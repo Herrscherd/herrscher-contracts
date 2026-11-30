@@ -24,6 +24,11 @@ const (
 	// CategoryForge is a plugin that connects a code forge (GitHub, GitLab, Forgejo),
 	// built by a [ForgeFactory] with the host's credentials and driven through [Forge].
 	CategoryForge Category = "forge"
+	// CategoryConnector is a plugin that connects an external capability an
+	// agent reads from or acts on (a drive, a bucket, a calendar), declared by
+	// a [Connector] whose operations the host turns into verbs, self tools,
+	// access checks, approvals and journal entries.
+	CategoryConnector Category = "connector"
 )
 
 // GateGrain is how finely a backend can enforce an approval policy on its own
