@@ -195,7 +195,11 @@ func (c *canaryStore) leaked(seen string) bool {
 
 const minMatchedSecretBytes = 16
 
-const base64GroupBytes = 3
+const (
+	base64GroupBytes  = 3
+	bitsPerByte       = 8
+	bitsPerBase64Char = 6
+)
 
 func encodedForms(value string) []string {
 	forms := []string{value, hex.EncodeToString([]byte(value)), strings.ToUpper(hex.EncodeToString([]byte(value)))}
@@ -211,8 +215,8 @@ func encodedForms(value string) []string {
 func base64Within(encoding *base64.Encoding, offset int, value string) string {
 	shifted := append(make([]byte, offset), value...)
 	encoded := strings.TrimRight(encoding.EncodeToString(shifted), "=")
-	first := (offset*8 + 5) / 6
-	last := len(shifted) * 8 / 6
+	first := (offset*bitsPerByte + bitsPerBase64Char - 1) / bitsPerBase64Char
+	last := len(shifted) * bitsPerByte / bitsPerBase64Char
 	return encoded[first:last]
 }
 
@@ -241,7 +245,8 @@ func checkConnectorStreamUnblocks[Instance any](report reporter, run func(ctx co
 		report.Errorf("run: stream %v, error %v, want a stream", output.Stream, err)
 		return
 	}
-	entered, finished := readInBackground(output.Stream)
+	progress := readInBackground(output.Stream)
+	entered, finished := progress.entered, progress.finished
 	deadline := time.NewTimer(timeout)
 	defer deadline.Stop()
 	select {
@@ -259,20 +264,26 @@ func checkConnectorStreamUnblocks[Instance any](report reporter, run func(ctx co
 	cancel()
 	closed := make(chan error, 1)
 	go func() { closed <- output.Stream.Close() }()
+	var closeErr error
 	for closed != nil || finished != nil {
 		select {
-		case <-closed:
+		case closeErr = <-closed:
 			closed = nil
 		case <-finished:
 			finished = nil
 		case <-deadline.C:
-			report.Errorf("within %v of a Read in progress, the cancel and the Close left %s", timeout, blockedParts(closed, finished))
+			report.Errorf("within %v of a Read in progress, the cancel and the Close (error %v) left %s", timeout, closeErr, blockedParts(closed, finished))
 			return
 		}
 	}
 }
 
-func readInBackground(stream io.Reader) (<-chan struct{}, <-chan struct{}) {
+type readProgress struct {
+	entered  <-chan struct{}
+	finished <-chan struct{}
+}
+
+func readInBackground(stream io.Reader) readProgress {
 	entered := make(chan struct{})
 	finished := make(chan struct{})
 	var once sync.Once
@@ -286,7 +297,7 @@ func readInBackground(stream io.Reader) (<-chan struct{}, <-chan struct{}) {
 			}
 		}
 	}()
-	return entered, finished
+	return readProgress{entered: entered, finished: finished}
 }
 
 func blockedParts(closed <-chan error, finished <-chan struct{}) string {

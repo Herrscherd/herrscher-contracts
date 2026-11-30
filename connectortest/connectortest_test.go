@@ -188,12 +188,21 @@ func streamUnblocks(t *testing.T, unblock bool) []string {
 	t.Helper()
 	stream := gateStream{gate: make(chan struct{}), once: &sync.Once{}, unblock: unblock}
 	t.Cleanup(stream.open)
-	run := func(context.Context, *store, contracts.OperationCall) (contracts.OperationOutput, error) {
-		return contracts.OperationOutput{Stream: stream}, nil
-	}
+	run := returningStream(stream)
 	report := &recorder{}
 	checkConnectorStreamUnblocks(report, run, &store{}, contracts.OperationCall{MaxBytes: 4}, shortTimeout)
 	return report.failures
+}
+
+var errNoStream = errors.New("no stream to return")
+
+func returningStream(stream io.ReadCloser) func(context.Context, *store, contracts.OperationCall) (contracts.OperationOutput, error) {
+	return func(context.Context, *store, contracts.OperationCall) (contracts.OperationOutput, error) {
+		if stream == nil {
+			return contracts.OperationOutput{}, errNoStream
+		}
+		return contracts.OperationOutput{Stream: stream}, nil
+	}
 }
 
 func TestCheckConnectorStreamUnblocksReportsACloseThatLeavesAReadBlocked(t *testing.T) {
@@ -229,9 +238,7 @@ func (l lateCloseStream) Close() error {
 func TestCheckConnectorStreamUnblocksClosesOnlyOnceAReadIsUnderWay(t *testing.T) {
 	stream := lateCloseStream{closed: &atomic.Bool{}, forever: make(chan struct{})}
 	t.Cleanup(func() { close(stream.forever) })
-	run := func(context.Context, *store, contracts.OperationCall) (contracts.OperationOutput, error) {
-		return contracts.OperationOutput{Stream: stream}, nil
-	}
+	run := returningStream(stream)
 	report := &recorder{}
 	checkConnectorStreamUnblocks(report, run, &store{}, contracts.OperationCall{MaxBytes: 4}, shortTimeout)
 	if len(report.failures) != 1 {
@@ -258,9 +265,7 @@ func (w waitingCloseStream) Close() error {
 func TestCheckConnectorStreamUnblocksReportsACloseThatWaitsForTheRead(t *testing.T) {
 	stream := waitingCloseStream{release: make(chan struct{}), done: make(chan struct{})}
 	t.Cleanup(func() { close(stream.release) })
-	run := func(context.Context, *store, contracts.OperationCall) (contracts.OperationOutput, error) {
-		return contracts.OperationOutput{Stream: stream}, nil
-	}
+	run := returningStream(stream)
 	report := &recorder{}
 	finished := make(chan struct{})
 	go func() {
