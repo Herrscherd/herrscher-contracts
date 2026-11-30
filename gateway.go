@@ -42,6 +42,18 @@ type NoticeSink interface {
 	Notify(ctx context.Context, conv Conversation, lang i18n.Language, notice Notice) (MessageID, error)
 }
 
+// OperatorPoster is the optional port of a gateway that posts a text meant for
+// the operator alone, such as the link of a sign in a session asked for. The
+// gateway keeps such a post out of every session's turn: out of the channel
+// context it hands an agent, out of a quoted reply, and out of any history it
+// keeps. WithdrawForOperator removes the post once it is no longer needed. A
+// gateway that cannot keep a post out of a session must not implement it: the
+// host then sends that text through no other port.
+type OperatorPoster interface {
+	PostForOperator(ctx context.Context, conv Conversation, text string) (MessageID, error)
+	WithdrawForOperator(ctx context.Context, conv Conversation, msg MessageID) error
+}
+
 // ErrNoticeFallbackPosted reports that a NoticeSink could not render a notice and
 // posted a plain-text fallback instead. Match it with errors.Is: the fallback is
 // already in the conversation, so the notice must not be sent again.

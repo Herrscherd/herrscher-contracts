@@ -45,6 +45,7 @@ it is absent.
 | `RoutedEventSink` | `event.go` | optional | `EmitTo(Conversation, Event)`, the multi-session variant, preferred over `EventSink` |
 | `Foreground` | `foreground.go` | optional | `RunForeground`: the gateway owns the main thread (a TUI). At most one |
 | `NoticeSink` | `gateway.go` | optional | `Notify(ctx, conv, lang, Notice)`: the gateway renders a notice itself, in the given language, with English as the fallback. Without it, `Degrade` renders the text |
+| `OperatorPoster` | `gateway.go` | optional | `PostForOperator(ctx, conv, text)` posts a text for the operator alone, kept out of every session's turn, channel context, quoted reply and history; `WithdrawForOperator(ctx, conv, msg)` removes it. A gateway that cannot keep a post out of a session does not implement it, and the host sends that text nowhere else |
 | `FileSender` | `gateway.go` | optional | `SendFiles(ctx, conv, replyTo, text, files)` posts text with files attached. Without it, `Degrade` replies with a text that lists the names and paths |
 | `SessionControlReceiver` | `session_control.go` | optional | `BindSessionControl` receives the host's session-control handle |
 | `CatalogSource` | `catalog_source.go` | optional, deprecated | `Catalog() fs.FS` on a live instance; use the descriptor field `Plugin.Catalog` instead |
