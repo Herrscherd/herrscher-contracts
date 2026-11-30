@@ -45,6 +45,10 @@ func keysKind() ConnectorKind {
 	}}
 }
 
+func newTestBucket(context.Context, ConnectorConfig, ConnectorSecrets) (*testBucket, error) {
+	return &testBucket{}, nil
+}
+
 type runFunc func(ctx context.Context, bucket *testBucket, call OperationCall) (OperationOutput, error)
 
 func testConnector(specs map[string]OperationSpec, runs map[string]runFunc) *Connector {
@@ -55,9 +59,7 @@ func testConnector(specs map[string]OperationSpec, runs map[string]runFunc) *Con
 		}
 	}
 	return NewConnector(testFamily, []ConnectorKind{keysKind()},
-		func(context.Context, ConnectorConfig, ConnectorSecrets) (*testBucket, error) {
-			return &testBucket{}, nil
-		}, operations...)
+		newTestBucket, operations...)
 }
 
 func streaming(text string) runFunc {
@@ -145,7 +147,7 @@ func TestValidateRefusesAnUnboundOperationAndADuplicate(t *testing.T) {
 		t.Errorf("unbound operation: Validate = %v, want ErrMissingRun", err)
 	}
 	duplicate := NewConnector(testFamily, []ConnectorKind{keysKind()},
-		func(context.Context, ConnectorConfig, ConnectorSecrets) (*testBucket, error) { return &testBucket{}, nil },
+		newTestBucket,
 		NewOperation(readSpec(), streaming("")), NewOperation(readSpec(), streaming("")))
 	if err := duplicate.Validate(); !errors.Is(err, ErrDuplicateDeclaration) {
 		t.Errorf("duplicate operation: Validate = %v, want ErrDuplicateDeclaration", err)
@@ -160,7 +162,9 @@ func TestValidateMatchesEachSignInWithItsSettings(t *testing.T) {
 	secret := []ConnectorSetting{{Key: "token", Help: "h", Secret: true}}
 	plain := []ConnectorSetting{{Key: "region", Help: "h"}}
 	endpoint := OAuthEndpoint{AuthURL: "https://auth.example/a", TokenURL: "https://auth.example/t", ClientID: "id"}
-	interactive := func(context.Context, PluginConfig, SignInTerminal) (map[string]ConnectorSecret, error) { return nil, nil }
+	interactive := func(context.Context, PluginConfig, SignInTerminal) (map[string]ConnectorSecret, error) {
+		return nil, nil
+	}
 	cases := []struct {
 		name  string
 		kind  ConnectorKind
@@ -182,7 +186,7 @@ func TestValidateMatchesEachSignInWithItsSettings(t *testing.T) {
 	for _, tc := range cases {
 		tc.kind.Name, tc.kind.Help = "kind", "h"
 		connector := NewConnector(testFamily, []ConnectorKind{tc.kind},
-			func(context.Context, ConnectorConfig, ConnectorSecrets) (*testBucket, error) { return &testBucket{}, nil },
+			newTestBucket,
 			NewOperation(readSpec(), streaming("")))
 		err := connector.Validate()
 		if tc.valid != (err == nil) || (err != nil && !errors.Is(err, ErrSignInMismatch)) {
