@@ -23,6 +23,8 @@ var (
 	ErrConnectorTooLarge = errors.New("larger than the cap of this operation")
 	// ErrMissingParam reports a call without a parameter its operation
 	// requires, or with a required scoped path at the root of the instance.
+	// [ConnectorInstance.Run] never sees a [ParamLocalSink], which the host
+	// owns, so the host checks a required sink itself.
 	ErrMissingParam = errors.New("the call lacks a required parameter")
 	// ErrUnknownOperation reports an operation the connector does not
 	// declare.

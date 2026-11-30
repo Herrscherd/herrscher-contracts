@@ -9,6 +9,7 @@ import (
 	"io"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -96,6 +97,10 @@ func TestCheckConnectorKeepsSecretsFindsTheSecretInEveryEncoding(t *testing.T) {
 		"base64 url": func(secret string) string { return base64.RawURLEncoding.EncodeToString([]byte(secret)) },
 		"hex":        func(secret string) string { return hex.EncodeToString([]byte(secret)) },
 		"upper hex":  func(secret string) string { return strings.ToUpper(hex.EncodeToString([]byte(secret))) },
+		"basic auth": func(secret string) string {
+			return "Basic " + base64.StdEncoding.EncodeToString([]byte("user:"+secret))
+		},
+		"one byte ahead, url": func(secret string) string { return base64.RawURLEncoding.EncodeToString([]byte("u" + secret + "x")) },
 	}
 	for name, encode := range encodings {
 		if failures := keepSecrets(t, vaultKind(true), returning(encode), 1); len(failures) != 1 {
@@ -120,6 +125,25 @@ func TestCheckConnectorKeepsSecretsReportsAReplacedSecretItReturns(t *testing.T)
 	}
 	if failures := keepSecrets(t, vaultKind(true), echo, 1); len(failures) != 1 {
 		t.Fatalf("reported %q, want the leak of the replaced secret", failures)
+	}
+}
+
+func TestCheckConnectorKeepsSecretsIgnoresAShortReplacedSecretInOrdinaryText(t *testing.T) {
+	short := func(ctx context.Context, instance *store, _ contracts.OperationCall) (contracts.OperationOutput, error) {
+		rotated, err := contracts.NewConnectorSecret("a")
+		if err != nil {
+			return contracts.OperationOutput{}, err
+		}
+		if err := instance.secrets.Replace(ctx, "key", rotated); err != nil {
+			return contracts.OperationOutput{}, err
+		}
+		if _, err := instance.secrets.Secret(ctx, "key"); err != nil {
+			return contracts.OperationOutput{}, err
+		}
+		return contracts.OperationOutput{Data: "61 items, a list"}, nil
+	}
+	if failures := keepSecrets(t, vaultKind(true), short, 1); len(failures) != 0 {
+		t.Fatalf("reported %q, want nothing for a one byte secret", failures)
 	}
 }
 
@@ -181,6 +205,75 @@ func TestCheckConnectorStreamUnblocksReportsACloseThatLeavesAReadBlocked(t *test
 func TestCheckConnectorStreamUnblocksPassesACloseThatUnblocks(t *testing.T) {
 	if failures := streamUnblocks(t, true); len(failures) != 0 {
 		t.Fatalf("reported %q, want nothing", failures)
+	}
+}
+
+type lateCloseStream struct {
+	closed  *atomic.Bool
+	forever chan struct{}
+}
+
+func (l lateCloseStream) Read([]byte) (int, error) {
+	if l.closed.Load() {
+		return 0, io.EOF
+	}
+	<-l.forever
+	return 0, io.EOF
+}
+
+func (l lateCloseStream) Close() error {
+	l.closed.Store(true)
+	return nil
+}
+
+func TestCheckConnectorStreamUnblocksClosesOnlyOnceAReadIsUnderWay(t *testing.T) {
+	stream := lateCloseStream{closed: &atomic.Bool{}, forever: make(chan struct{})}
+	t.Cleanup(func() { close(stream.forever) })
+	run := func(context.Context, *store, contracts.OperationCall) (contracts.OperationOutput, error) {
+		return contracts.OperationOutput{Stream: stream}, nil
+	}
+	report := &recorder{}
+	checkConnectorStreamUnblocks(report, run, &store{}, contracts.OperationCall{MaxBytes: 4}, shortTimeout)
+	if len(report.failures) != 1 {
+		t.Fatalf("reported %q, want the Read that Close left blocked", report.failures)
+	}
+}
+
+type waitingCloseStream struct {
+	release chan struct{}
+	done    chan struct{}
+}
+
+func (w waitingCloseStream) Read([]byte) (int, error) {
+	<-w.release
+	close(w.done)
+	return 0, io.EOF
+}
+
+func (w waitingCloseStream) Close() error {
+	<-w.done
+	return nil
+}
+
+func TestCheckConnectorStreamUnblocksReportsACloseThatWaitsForTheRead(t *testing.T) {
+	stream := waitingCloseStream{release: make(chan struct{}), done: make(chan struct{})}
+	t.Cleanup(func() { close(stream.release) })
+	run := func(context.Context, *store, contracts.OperationCall) (contracts.OperationOutput, error) {
+		return contracts.OperationOutput{Stream: stream}, nil
+	}
+	report := &recorder{}
+	finished := make(chan struct{})
+	go func() {
+		defer close(finished)
+		checkConnectorStreamUnblocks(report, run, &store{}, contracts.OperationCall{MaxBytes: 4}, shortTimeout)
+	}()
+	select {
+	case <-finished:
+	case <-time.After(10 * shortTimeout):
+		t.Fatal("the check hung on a Close that waits for the Read")
+	}
+	if len(report.failures) != 1 || !strings.Contains(report.failures[0], "Close blocked") {
+		t.Fatalf("reported %q, want the blocked Close", report.failures)
 	}
 }
 

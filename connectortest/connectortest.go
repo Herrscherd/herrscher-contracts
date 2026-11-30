@@ -64,7 +64,11 @@ func checkConnectorDeclarations(report reporter, connector *contracts.Connector)
 // invocations is empty, when the kind declares no secret, and when neither the
 // build nor any call read a declared secret, since the check would then prove
 // nothing. A replaced secret is what later calls read. A call may fail: only
-// what it returns is checked. Each call gets ten seconds.
+// what it returns is checked. Each call gets ten seconds. Every canary is
+// searched for as is, in hex and in the four base64 alphabets at the three
+// byte alignments, so a secret inside a longer encoded value such as an HTTP
+// Basic header is found. A secret the plugin writes back is searched for only
+// when it is 16 bytes or longer, since a shorter one matches ordinary text.
 func CheckConnectorKeepsSecrets(tb testing.TB, connector *contracts.Connector, config contracts.ConnectorConfig, invocations ...Invocation) {
 	tb.Helper()
 	checkConnectorKeepsSecrets(tb, connector, config, invocations, callTimeout)
@@ -141,6 +145,7 @@ func everythingReturned(output contracts.OperationOutput, runErr error) string {
 
 type canaryStore struct {
 	mu       sync.Mutex
+	reads    int
 	lent     []string
 	replaced map[string]contracts.ConnectorSecret
 }
@@ -148,8 +153,8 @@ type canaryStore struct {
 func (c *canaryStore) Secret(_ context.Context, key string) (contracts.ConnectorSecret, error) {
 	c.mu.Lock()
 	defer c.mu.Unlock()
+	c.reads++
 	if secret, replaced := c.replaced[key]; replaced {
-		c.lent = append(c.lent, secret.Reveal())
 		return secret, nil
 	}
 	c.lent = append(c.lent, canaryPrefix+key)
@@ -166,7 +171,7 @@ func (c *canaryStore) Replace(_ context.Context, key string, secret contracts.Co
 func (c *canaryStore) wasRead() bool {
 	c.mu.Lock()
 	defer c.mu.Unlock()
-	return len(c.lent) > 0
+	return c.reads > 0
 }
 
 func (c *canaryStore) leaked(seen string) bool {
@@ -174,7 +179,9 @@ func (c *canaryStore) leaked(seen string) bool {
 	defer c.mu.Unlock()
 	values := slices.Clone(c.lent)
 	for _, secret := range c.replaced {
-		values = append(values, secret.Reveal())
+		if len(secret.Reveal()) >= minMatchedSecretBytes {
+			values = append(values, secret.Reveal())
+		}
 	}
 	for _, value := range values {
 		for _, form := range encodedForms(value) {
@@ -186,23 +193,38 @@ func (c *canaryStore) leaked(seen string) bool {
 	return false
 }
 
+const minMatchedSecretBytes = 16
+
+const base64GroupBytes = 3
+
 func encodedForms(value string) []string {
-	raw := []byte(value)
-	return []string{
-		value,
-		base64.StdEncoding.EncodeToString(raw), base64.RawStdEncoding.EncodeToString(raw),
-		base64.URLEncoding.EncodeToString(raw), base64.RawURLEncoding.EncodeToString(raw),
-		hex.EncodeToString(raw), strings.ToUpper(hex.EncodeToString(raw)),
+	forms := []string{value, hex.EncodeToString([]byte(value)), strings.ToUpper(hex.EncodeToString([]byte(value)))}
+	encodings := []*base64.Encoding{base64.StdEncoding, base64.RawStdEncoding, base64.URLEncoding, base64.RawURLEncoding}
+	for _, encoding := range encodings {
+		for offset := range base64GroupBytes {
+			forms = append(forms, base64Within(encoding, offset, value))
+		}
 	}
+	return forms
+}
+
+func base64Within(encoding *base64.Encoding, offset int, value string) string {
+	shifted := append(make([]byte, offset), value...)
+	encoded := strings.TrimRight(encoding.EncodeToString(shifted), "=")
+	first := (offset*8 + 5) / 6
+	last := len(shifted) * 8 / 6
+	return encoded[first:last]
 }
 
 // CheckConnectorStreamUnblocks calls run, the function a plugin binds to a
 // streaming operation, directly on instance with call, so the stream it
 // returns is the plugin's own and not the host's bound. It starts a Read on
-// that stream, then cancels the context of the call and closes the stream,
-// and fails the test unless the Read returns within ten seconds. The host
-// relies on this to stop a stream: a plugin whose Close leaves a Read blocked
-// fails it. It fails as well when run returns an error or no stream.
+// that stream, waits until the reading goroutine has entered Read and then 50
+// milliseconds more so the Read is under way, then cancels the context of the
+// call and closes the stream, and fails the test unless both the Close and
+// the Read return within ten seconds. The host relies on this to stop a
+// stream: a plugin whose Close leaves a Read blocked, or waits for it, fails
+// it. It fails as well when run returns an error or no stream.
 func CheckConnectorStreamUnblocks[Instance any](tb testing.TB, run func(ctx context.Context, instance Instance, call contracts.OperationCall) (contracts.OperationOutput, error), instance Instance, call contracts.OperationCall) {
 	tb.Helper()
 	checkConnectorStreamUnblocks(tb, run, instance, call, callTimeout)
@@ -219,31 +241,68 @@ func checkConnectorStreamUnblocks[Instance any](report reporter, run func(ctx co
 		report.Errorf("run: stream %v, error %v, want a stream", output.Stream, err)
 		return
 	}
-	reading := make(chan struct{})
+	entered, finished := readInBackground(output.Stream)
+	deadline := time.NewTimer(timeout)
+	defer deadline.Stop()
+	select {
+	case <-entered:
+	case <-deadline.C:
+		report.Errorf("the reading goroutine did not start a Read within %v", timeout)
+		return
+	}
+	settle := time.NewTimer(readSettle)
+	defer settle.Stop()
+	select {
+	case <-settle.C:
+	case <-finished:
+	}
+	cancel()
+	closed := make(chan error, 1)
+	go func() { closed <- output.Stream.Close() }()
+	for closed != nil || finished != nil {
+		select {
+		case <-closed:
+			closed = nil
+		case <-finished:
+			finished = nil
+		case <-deadline.C:
+			report.Errorf("within %v of a Read in progress, the cancel and the Close left %s", timeout, blockedParts(closed, finished))
+			return
+		}
+	}
+}
+
+func readInBackground(stream io.Reader) (<-chan struct{}, <-chan struct{}) {
+	entered := make(chan struct{})
 	finished := make(chan struct{})
+	var once sync.Once
 	go func() {
 		defer close(finished)
-		close(reading)
 		buffer := make([]byte, readChunk)
 		for {
-			if _, readErr := output.Stream.Read(buffer); readErr != nil {
+			once.Do(func() { close(entered) })
+			if _, err := stream.Read(buffer); err != nil {
 				return
 			}
 		}
 	}()
-	<-reading
-	cancel()
-	closeErr := output.Stream.Close()
-	deadline := time.NewTimer(timeout)
-	defer deadline.Stop()
-	select {
-	case <-finished:
-	case <-deadline.C:
-		report.Errorf("a Read still blocked %v after the context was cancelled and Close returned %v", timeout, closeErr)
+	return entered, finished
+}
+
+func blockedParts(closed <-chan error, finished <-chan struct{}) string {
+	var parts []string
+	if closed != nil {
+		parts = append(parts, "Close blocked")
 	}
+	if finished != nil {
+		parts = append(parts, "the Read blocked")
+	}
+	return strings.Join(parts, " and ")
 }
 
 const readChunk = 32 << 10
+
+const readSettle = 50 * time.Millisecond
 
 // CheckConnectorHonoursCancel runs invocation on instance with a context
 // already cancelled and fails the test unless Run returns, and the stream it
