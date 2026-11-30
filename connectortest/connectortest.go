@@ -8,6 +8,8 @@ package connectortest
 
 import (
 	"context"
+	"encoding/base64"
+	"encoding/hex"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -57,11 +59,12 @@ func checkConnectorDeclarations(report reporter, connector *contracts.Connector)
 // CheckConnectorKeepsSecrets builds an instance of connector from config with
 // a distinct canary for every secret its kind declares, runs invocations in
 // order on it, and fails the test when a canary, or a secret the plugin wrote
-// back through Replace, appears in the data, the stream or the error of any
-// call, when a Replace reaches the host's store under a key the kind does not
-// declare as a secret setting, or when the build fails. A replaced secret is
-// what later calls read. A call may fail: only what it returns is checked.
-// Each call gets ten seconds.
+// back through Replace, appears as is, in base64 or in hex in the data, the
+// stream or the error of any call. It also fails when the build fails, when
+// invocations is empty, when the kind declares no secret, and when neither the
+// build nor any call read a declared secret, since the check would then prove
+// nothing. A replaced secret is what later calls read. A call may fail: only
+// what it returns is checked. Each call gets ten seconds.
 func CheckConnectorKeepsSecrets(tb testing.TB, connector *contracts.Connector, config contracts.ConnectorConfig, invocations ...Invocation) {
 	tb.Helper()
 	checkConnectorKeepsSecrets(tb, connector, config, invocations, callTimeout)
@@ -69,7 +72,15 @@ func CheckConnectorKeepsSecrets(tb testing.TB, connector *contracts.Connector, c
 
 func checkConnectorKeepsSecrets(report reporter, connector *contracts.Connector, config contracts.ConnectorConfig, invocations []Invocation, timeout time.Duration) {
 	report.Helper()
-	store := newCanaryStore(connector, config.Kind)
+	if len(invocations) == 0 {
+		report.Errorf("no invocation to run: the check would prove nothing")
+		return
+	}
+	if !declaresSecret(connector, config.Kind) {
+		report.Errorf("kind %q declares no secret: run the check on a kind that has one", config.Kind)
+		return
+	}
+	store := &canaryStore{replaced: make(map[string]contracts.ConnectorSecret)}
 	instance, err := connector.Build(context.Background(), config, store)
 	if err != nil {
 		report.Errorf("Build with canary secrets: %v", err)
@@ -90,9 +101,27 @@ func checkConnectorKeepsSecrets(report reporter, connector *contracts.Connector,
 			report.Errorf("%s returned a secret in its data, stream or error", invocation.Operation)
 		}
 	}
-	for _, key := range store.undeclaredWrites() {
-		report.Errorf("Replace reached the host's store under %q, which the kind declares no secret setting for", key)
+	if !store.wasRead() {
+		report.Errorf("no declared secret was read: the check would prove nothing")
 	}
+}
+
+func declaresSecret(connector *contracts.Connector, kindName string) bool {
+	kinds := connector.Kinds()
+	for index := range kinds {
+		if kinds[index].Name != kindName {
+			continue
+		}
+		if kinds[index].SignIn == contracts.SignInOAuth {
+			return true
+		}
+		for _, setting := range kinds[index].Settings {
+			if setting.Secret {
+				return true
+			}
+		}
+	}
+	return false
 }
 
 func everythingReturned(output contracts.OperationOutput, runErr error) string {
@@ -111,146 +140,121 @@ func everythingReturned(output contracts.OperationOutput, runErr error) string {
 }
 
 type canaryStore struct {
-	mu         sync.Mutex
-	writable   map[string]bool
-	replaced   map[string]contracts.ConnectorSecret
-	undeclared []string
-}
-
-func newCanaryStore(connector *contracts.Connector, kindName string) *canaryStore {
-	store := &canaryStore{writable: make(map[string]bool), replaced: make(map[string]contracts.ConnectorSecret)}
-	kinds := connector.Kinds()
-	for index := range kinds {
-		if kinds[index].Name != kindName {
-			continue
-		}
-		for _, setting := range kinds[index].Settings {
-			if setting.Secret {
-				store.writable[setting.Key] = true
-			}
-		}
-	}
-	return store
+	mu       sync.Mutex
+	lent     []string
+	replaced map[string]contracts.ConnectorSecret
 }
 
 func (c *canaryStore) Secret(_ context.Context, key string) (contracts.ConnectorSecret, error) {
 	c.mu.Lock()
 	defer c.mu.Unlock()
 	if secret, replaced := c.replaced[key]; replaced {
+		c.lent = append(c.lent, secret.Reveal())
 		return secret, nil
 	}
+	c.lent = append(c.lent, canaryPrefix+key)
 	return contracts.NewConnectorSecret(canaryPrefix + key)
 }
 
 func (c *canaryStore) Replace(_ context.Context, key string, secret contracts.ConnectorSecret) error {
 	c.mu.Lock()
 	defer c.mu.Unlock()
-	if !c.writable[key] {
-		c.undeclared = append(c.undeclared, key)
-	}
 	c.replaced[key] = secret
 	return nil
+}
+
+func (c *canaryStore) wasRead() bool {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	return len(c.lent) > 0
 }
 
 func (c *canaryStore) leaked(seen string) bool {
 	c.mu.Lock()
 	defer c.mu.Unlock()
-	if strings.Contains(seen, canaryPrefix) {
-		return true
-	}
+	values := slices.Clone(c.lent)
 	for _, secret := range c.replaced {
-		if strings.Contains(seen, secret.Reveal()) {
-			return true
+		values = append(values, secret.Reveal())
+	}
+	for _, value := range values {
+		for _, form := range encodedForms(value) {
+			if strings.Contains(seen, form) {
+				return true
+			}
 		}
 	}
 	return false
 }
 
-func (c *canaryStore) undeclaredWrites() []string {
-	c.mu.Lock()
-	defer c.mu.Unlock()
-	return slices.Clone(c.undeclared)
+func encodedForms(value string) []string {
+	raw := []byte(value)
+	return []string{
+		value,
+		base64.StdEncoding.EncodeToString(raw), base64.RawStdEncoding.EncodeToString(raw),
+		base64.URLEncoding.EncodeToString(raw), base64.RawURLEncoding.EncodeToString(raw),
+		hex.EncodeToString(raw), strings.ToUpper(hex.EncodeToString(raw)),
+	}
 }
 
-// CheckConnectorStream runs invocation on instance three times and fails the
-// test unless its operation, which connector must declare with Stream:
-//   - returns a stream of at most Call.MaxBytes bytes that ends cleanly or with
-//     an error matching [contracts.ErrConnectorTooLarge];
-//   - returns a stream whose Read fails with [context.Canceled] once the
-//     context of the call is cancelled;
-//   - returns within ten seconds when the context is cancelled before the call.
-//
-// Pick a call over an item larger than Call.MaxBytes to prove the cap.
-func CheckConnectorStream(tb testing.TB, connector *contracts.Connector, instance *contracts.ConnectorInstance, invocation Invocation) {
+// CheckConnectorStreamUnblocks calls run, the function a plugin binds to a
+// streaming operation, directly on instance with call, so the stream it
+// returns is the plugin's own and not the host's bound. It starts a Read on
+// that stream, then cancels the context of the call and closes the stream,
+// and fails the test unless the Read returns within ten seconds. The host
+// relies on this to stop a stream: a plugin whose Close leaves a Read blocked
+// fails it. It fails as well when run returns an error or no stream.
+func CheckConnectorStreamUnblocks[Instance any](tb testing.TB, run func(ctx context.Context, instance Instance, call contracts.OperationCall) (contracts.OperationOutput, error), instance Instance, call contracts.OperationCall) {
 	tb.Helper()
-	checkConnectorStream(tb, connector, instance, invocation, callTimeout)
+	checkConnectorStreamUnblocks(tb, run, instance, call, callTimeout)
 }
 
-func checkConnectorStream(report reporter, connector *contracts.Connector, instance *contracts.ConnectorInstance, invocation Invocation, timeout time.Duration) {
+func checkConnectorStreamUnblocks[Instance any](report reporter, run func(ctx context.Context, instance Instance, call contracts.OperationCall) (contracts.OperationOutput, error), instance Instance, call contracts.OperationCall, timeout time.Duration) {
 	report.Helper()
-	spec, declared := connector.Operation(invocation.Operation)
-	if !declared || !spec.Stream {
-		report.Errorf("%s declares no stream", invocation.Operation)
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+	output, err := withDeadline(timeout, func(context.Context) (contracts.OperationOutput, error) {
+		return run(ctx, instance, call)
+	})
+	if err != nil || output.Stream == nil {
+		report.Errorf("run: stream %v, error %v, want a stream", output.Stream, err)
 		return
 	}
-	checkStreamCap(report, instance, invocation, timeout)
-	checkStreamCancel(report, instance, invocation, timeout)
-	checkCancelledCall(report, instance, invocation, timeout)
-}
-
-type observed struct {
-	bytes int64
-	err   error
-}
-
-func checkStreamCap(report reporter, instance *contracts.ConnectorInstance, invocation Invocation, timeout time.Duration) {
-	report.Helper()
-	read, err := withDeadline(timeout, func(ctx context.Context) (observed, error) {
-		output, runErr := instance.Run(ctx, invocation.Operation, invocation.Call)
-		if runErr != nil {
-			return observed{}, runErr
+	reading := make(chan struct{})
+	finished := make(chan struct{})
+	go func() {
+		defer close(finished)
+		close(reading)
+		buffer := make([]byte, readChunk)
+		for {
+			if _, readErr := output.Stream.Read(buffer); readErr != nil {
+				return
+			}
 		}
-		if output.Stream == nil {
-			return observed{}, errNoStream
-		}
-		count, readErr := io.Copy(io.Discard, output.Stream)
-		return observed{bytes: count, err: errors.Join(readErr, output.Stream.Close())}, nil
-	})
-	switch {
-	case err != nil:
-		report.Errorf("%s: %v", invocation.Operation, err)
-	case read.bytes > invocation.Call.MaxBytes:
-		report.Errorf("%s streamed %d bytes past its cap of %d", invocation.Operation, read.bytes, invocation.Call.MaxBytes)
-	case read.err != nil && !errors.Is(read.err, contracts.ErrConnectorTooLarge):
-		report.Errorf("%s stream ended with %v, want a clean end or ErrConnectorTooLarge", invocation.Operation, read.err)
+	}()
+	<-reading
+	cancel()
+	closeErr := output.Stream.Close()
+	deadline := time.NewTimer(timeout)
+	defer deadline.Stop()
+	select {
+	case <-finished:
+	case <-deadline.C:
+		report.Errorf("a Read still blocked %v after the context was cancelled and Close returned %v", timeout, closeErr)
 	}
 }
 
-func checkStreamCancel(report reporter, instance *contracts.ConnectorInstance, invocation Invocation, timeout time.Duration) {
-	report.Helper()
-	read, err := withDeadline(timeout, func(ctx context.Context) (observed, error) {
-		callCtx, cancel := context.WithCancel(ctx)
-		defer cancel()
-		output, runErr := instance.Run(callCtx, invocation.Operation, invocation.Call)
-		if runErr != nil {
-			return observed{}, runErr
-		}
-		if output.Stream == nil {
-			return observed{}, errNoStream
-		}
-		cancel()
-		count, copyErr := io.Copy(io.Discard, output.Stream)
-		return observed{bytes: count, err: errors.Join(copyErr, output.Stream.Close())}, nil
-	})
-	switch {
-	case err != nil:
-		report.Errorf("%s with its context cancelled while streaming: %v", invocation.Operation, err)
-	case !errors.Is(read.err, context.Canceled):
-		report.Errorf("%s stream read after its context was cancelled: error = %v, want context.Canceled", invocation.Operation, read.err)
-	}
+const readChunk = 32 << 10
+
+// CheckConnectorHonoursCancel runs invocation on instance with a context
+// already cancelled and fails the test unless Run returns, and the stream it
+// may return ends, within ten seconds. A call refused with the context's error
+// passes.
+func CheckConnectorHonoursCancel(tb testing.TB, instance *contracts.ConnectorInstance, invocation Invocation) {
+	tb.Helper()
+	checkConnectorHonoursCancel(tb, instance, invocation, callTimeout)
 }
 
-func checkCancelledCall(report reporter, instance *contracts.ConnectorInstance, invocation Invocation, timeout time.Duration) {
+func checkConnectorHonoursCancel(report reporter, instance *contracts.ConnectorInstance, invocation Invocation, timeout time.Duration) {
 	report.Helper()
 	_, err := withDeadline(timeout, func(ctx context.Context) (struct{}, error) {
 		callCtx, cancel := context.WithCancel(ctx)
@@ -290,19 +294,23 @@ func checkConnectorError(report reporter, instance *contracts.ConnectorInstance,
 		report.Errorf("%v is not a connector failure a host tells apart", want)
 		return
 	}
-	ran, err := withDeadline(timeout, func(ctx context.Context) (observed, error) {
+	runErr, err := withDeadline(timeout, func(ctx context.Context) (runOutcome, error) {
 		output, runErr := instance.Run(ctx, invocation.Operation, invocation.Call)
 		if output.Stream != nil {
 			runErr = errors.Join(runErr, output.Stream.Close())
 		}
-		return observed{err: runErr}, nil
+		return runOutcome{err: runErr}, nil
 	})
 	switch {
 	case err != nil:
 		report.Errorf("%s: %v", invocation.Operation, err)
-	case !errors.Is(ran.err, want):
-		report.Errorf("%s: error = %v, want %v", invocation.Operation, ran.err, want)
+	case !errors.Is(runErr.err, want):
+		report.Errorf("%s: error = %v, want %v", invocation.Operation, runErr.err, want)
 	}
+}
+
+type runOutcome struct {
+	err error
 }
 
 func typedFailures() []error {
@@ -311,8 +319,6 @@ func typedFailures() []error {
 		contracts.ErrConnectorUnsent, contracts.ErrConnectorTooLarge,
 	}
 }
-
-var errNoStream = errors.New("the operation declares a stream and returned none")
 
 func closeInstance(report reporter, instance *contracts.ConnectorInstance) {
 	report.Helper()

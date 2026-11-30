@@ -28,15 +28,7 @@ func notesConnector() *contracts.Connector {
 		contracts.NewOperation(contracts.OperationSpec{
 			Name: "get", Help: "notes.get", Effect: contracts.EffectRead,
 			Params: []contracts.OperationParam{target, key}, Stream: true, MaxBytes: 1 << 10,
-		}, func(_ context.Context, store *notes, call contracts.OperationCall) (contracts.OperationOutput, error) {
-			store.mu.Lock()
-			defer store.mu.Unlock()
-			saved, found := store.texts[call.Path("key").String()]
-			if !found {
-				return contracts.OperationOutput{}, contracts.ErrConnectorNotFound
-			}
-			return contracts.OperationOutput{Stream: io.NopCloser(strings.NewReader(saved))}, nil
-		}),
+		}, getNote),
 		contracts.NewOperation(contracts.OperationSpec{
 			Name: "put", Help: "notes.put", Effect: contracts.EffectWrite,
 			Params: []contracts.OperationParam{target, key, text},
@@ -48,6 +40,16 @@ func notesConnector() *contracts.Connector {
 			return contracts.OperationOutput{}, nil
 		}),
 	)
+}
+
+func getNote(_ context.Context, store *notes, call contracts.OperationCall) (contracts.OperationOutput, error) {
+	store.mu.Lock()
+	defer store.mu.Unlock()
+	saved, found := store.texts[call.Path("key").String()]
+	if !found {
+		return contracts.OperationOutput{}, contracts.ErrConnectorNotFound
+	}
+	return contracts.OperationOutput{Stream: io.NopCloser(strings.NewReader(saved))}, nil
 }
 
 func ExampleNewConnector() {

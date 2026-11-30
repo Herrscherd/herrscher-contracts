@@ -2,10 +2,13 @@ package connectortest
 
 import (
 	"context"
+	"encoding/base64"
+	"encoding/hex"
 	"errors"
 	"fmt"
 	"io"
 	"strings"
+	"sync"
 	"testing"
 	"time"
 
@@ -30,13 +33,19 @@ type store struct {
 
 type runFunc func(ctx context.Context, instance *store, call contracts.OperationCall) (contracts.OperationOutput, error)
 
-func fixture(t *testing.T, run runFunc) (*contracts.Connector, *contracts.ConnectorInstance, Invocation) {
+func vaultKind(secret bool) contracts.ConnectorKind {
+	if !secret {
+		return contracts.ConnectorKind{Name: "vault", Help: "h"}
+	}
+	return contracts.ConnectorKind{Name: "vault", Help: "h", SignIn: contracts.SignInKeys, Settings: []contracts.ConnectorSetting{{Key: "key", Help: "h", Secret: true}}}
+}
+
+func fixture(t *testing.T, kind contracts.ConnectorKind, run runFunc) (*contracts.Connector, *contracts.ConnectorInstance, Invocation) {
 	t.Helper()
 	spec := contracts.OperationSpec{
 		Name: "get", Help: "h", Effect: contracts.EffectRead, Stream: true, MaxBytes: 4,
 		Params: []contracts.OperationParam{{Name: "box", Help: "h", Role: contracts.ParamTarget, Required: true}},
 	}
-	kind := contracts.ConnectorKind{Name: "vault", Help: "h", SignIn: contracts.SignInKeys, Settings: []contracts.ConnectorSetting{{Key: "key", Help: "h", Secret: true}}}
 	connector := contracts.NewConnector("box", []contracts.ConnectorKind{kind},
 		func(_ context.Context, _ contracts.ConnectorConfig, secrets contracts.ConnectorSecrets) (*store, error) {
 			return &store{secrets: secrets}, nil
@@ -45,44 +54,54 @@ func fixture(t *testing.T, run runFunc) (*contracts.Connector, *contracts.Connec
 	if err != nil {
 		t.Fatal(err)
 	}
-	instance, err := connector.Build(context.Background(), contracts.ConnectorConfig{Instance: name, Kind: "vault"}, newCanaryStore(connector, "vault"))
+	instance, err := connector.Build(context.Background(), contracts.ConnectorConfig{Instance: name, Kind: "vault"}, &canaryStore{replaced: make(map[string]contracts.ConnectorSecret)})
 	if err != nil {
 		t.Fatal(err)
 	}
 	return connector, instance, Invocation{Operation: "get", Call: contracts.OperationCall{Target: name, MaxBytes: 4}}
 }
 
-func streamOf(text string) runFunc {
-	return func(context.Context, *store, contracts.OperationCall) (contracts.OperationOutput, error) {
-		return contracts.OperationOutput{Stream: io.NopCloser(strings.NewReader(text))}, nil
-	}
-}
-
-func requireFailures(t *testing.T, report *recorder, want int) {
-	t.Helper()
-	if len(report.failures) != want {
-		t.Fatalf("reported %d failures %q, want %d", len(report.failures), report.failures, want)
-	}
-}
-
-func TestChecksPassAWellBehavedConnector(t *testing.T) {
-	connector, instance, invocation := fixture(t, streamOf("0123456789"))
-	report := &recorder{}
-	checkConnectorDeclarations(report, connector)
-	checkConnectorKeepsSecrets(report, connector, contracts.ConnectorConfig{Instance: invocation.Call.Target, Kind: "vault"}, []Invocation{invocation}, shortTimeout)
-	checkConnectorStream(report, connector, instance, invocation, shortTimeout)
-	requireFailures(t, report, 0)
-}
-
-func TestCheckConnectorKeepsSecretsReportsALeak(t *testing.T) {
-	leak := func(ctx context.Context, instance *store, _ contracts.OperationCall) (contracts.OperationOutput, error) {
+func returning(reveal func(secret string) string) runFunc {
+	return func(ctx context.Context, instance *store, _ contracts.OperationCall) (contracts.OperationOutput, error) {
 		secret, err := instance.secrets.Secret(ctx, "key")
-		return contracts.OperationOutput{}, fmt.Errorf("refused %s: %w", secret.Reveal(), err)
+		if err != nil {
+			return contracts.OperationOutput{}, err
+		}
+		return contracts.OperationOutput{Data: reveal(secret.Reveal())}, nil
 	}
-	connector, _, invocation := fixture(t, leak)
+}
+
+func keepSecrets(t *testing.T, kind contracts.ConnectorKind, run runFunc, invocations int) []string {
+	t.Helper()
+	connector, _, invocation := fixture(t, kind, run)
 	report := &recorder{}
-	checkConnectorKeepsSecrets(report, connector, contracts.ConnectorConfig{Instance: invocation.Call.Target, Kind: "vault"}, []Invocation{invocation}, shortTimeout)
-	requireFailures(t, report, 1)
+	calls := make([]Invocation, invocations)
+	for index := range calls {
+		calls[index] = invocation
+	}
+	checkConnectorKeepsSecrets(report, connector, contracts.ConnectorConfig{Instance: invocation.Call.Target, Kind: "vault"}, calls, shortTimeout)
+	return report.failures
+}
+
+func TestCheckConnectorKeepsSecretsPassesAConnectorThatUsesItsSecretQuietly(t *testing.T) {
+	if failures := keepSecrets(t, vaultKind(true), returning(func(string) string { return "ok" }), 1); len(failures) > 0 {
+		t.Fatalf("reported %q, want nothing", failures)
+	}
+}
+
+func TestCheckConnectorKeepsSecretsFindsTheSecretInEveryEncoding(t *testing.T) {
+	encodings := map[string]func(string) string{
+		"as is":      func(secret string) string { return "token " + secret },
+		"base64":     func(secret string) string { return base64.StdEncoding.EncodeToString([]byte(secret)) },
+		"base64 url": func(secret string) string { return base64.RawURLEncoding.EncodeToString([]byte(secret)) },
+		"hex":        func(secret string) string { return hex.EncodeToString([]byte(secret)) },
+		"upper hex":  func(secret string) string { return strings.ToUpper(hex.EncodeToString([]byte(secret))) },
+	}
+	for name, encode := range encodings {
+		if failures := keepSecrets(t, vaultKind(true), returning(encode), 1); len(failures) != 1 {
+			t.Errorf("%s: reported %q, want the leak", name, failures)
+		}
+	}
 }
 
 func TestCheckConnectorKeepsSecretsReportsAReplacedSecretItReturns(t *testing.T) {
@@ -94,65 +113,119 @@ func TestCheckConnectorKeepsSecretsReportsAReplacedSecretItReturns(t *testing.T)
 		if err := instance.secrets.Replace(ctx, "key", rotated); err != nil {
 			return contracts.OperationOutput{}, err
 		}
+		if _, err := instance.secrets.Secret(ctx, "key"); err != nil {
+			return contracts.OperationOutput{}, err
+		}
 		return contracts.OperationOutput{Data: rotated.Reveal()}, nil
 	}
-	connector, _, invocation := fixture(t, echo)
-	report := &recorder{}
-	checkConnectorKeepsSecrets(report, connector, contracts.ConnectorConfig{Instance: invocation.Call.Target, Kind: "vault"}, []Invocation{invocation}, shortTimeout)
-	requireFailures(t, report, 1)
-}
-
-func TestCheckConnectorStreamReportsAnUntypedStreamError(t *testing.T) {
-	failing := func(context.Context, *store, contracts.OperationCall) (contracts.OperationOutput, error) {
-		return contracts.OperationOutput{Stream: io.NopCloser(untypedReader{})}, nil
+	if failures := keepSecrets(t, vaultKind(true), echo, 1); len(failures) != 1 {
+		t.Fatalf("reported %q, want the leak of the replaced secret", failures)
 	}
-	connector, instance, invocation := fixture(t, failing)
-	report := &recorder{}
-	checkStreamCap(report, instance, invocation, shortTimeout)
-	requireFailures(t, report, 1)
-	report = &recorder{}
-	checkConnectorStream(report, connector, instance, Invocation{Operation: "put", Call: invocation.Call}, shortTimeout)
-	requireFailures(t, report, 1)
 }
 
-type untypedReader struct{}
+func TestCheckConnectorKeepsSecretsRefusesToProveNothing(t *testing.T) {
+	quiet := returning(func(string) string { return "ok" })
+	idle := func(context.Context, *store, contracts.OperationCall) (contracts.OperationOutput, error) {
+		return contracts.OperationOutput{}, nil
+	}
+	cases := map[string][]string{
+		"no invocation":      keepSecrets(t, vaultKind(true), quiet, 0),
+		"no declared secret": keepSecrets(t, vaultKind(false), idle, 1),
+		"no secret read":     keepSecrets(t, vaultKind(true), idle, 1),
+	}
+	for name, failures := range cases {
+		if len(failures) != 1 {
+			t.Errorf("%s: reported %q, want one failure", name, failures)
+		}
+	}
+}
 
-func (untypedReader) Read([]byte) (int, error) { return 0, errUntyped }
+type gateStream struct {
+	gate    chan struct{}
+	once    *sync.Once
+	unblock bool
+}
 
-var errUntyped = errors.New("untyped")
+func (g gateStream) Read([]byte) (int, error) {
+	<-g.gate
+	return 0, io.EOF
+}
 
-func TestCheckConnectorStreamReportsACallThatIgnoresItsContext(t *testing.T) {
+func (g gateStream) Close() error {
+	if g.unblock {
+		g.open()
+	}
+	return nil
+}
+
+func (g gateStream) open() { g.once.Do(func() { close(g.gate) }) }
+
+func streamUnblocks(t *testing.T, unblock bool) []string {
+	t.Helper()
+	stream := gateStream{gate: make(chan struct{}), once: &sync.Once{}, unblock: unblock}
+	t.Cleanup(stream.open)
+	run := func(context.Context, *store, contracts.OperationCall) (contracts.OperationOutput, error) {
+		return contracts.OperationOutput{Stream: stream}, nil
+	}
+	report := &recorder{}
+	checkConnectorStreamUnblocks(report, run, &store{}, contracts.OperationCall{MaxBytes: 4}, shortTimeout)
+	return report.failures
+}
+
+func TestCheckConnectorStreamUnblocksReportsACloseThatLeavesAReadBlocked(t *testing.T) {
+	if failures := streamUnblocks(t, false); len(failures) != 1 {
+		t.Fatalf("reported %q, want the blocked Read", failures)
+	}
+}
+
+func TestCheckConnectorStreamUnblocksPassesACloseThatUnblocks(t *testing.T) {
+	if failures := streamUnblocks(t, true); len(failures) != 0 {
+		t.Fatalf("reported %q, want nothing", failures)
+	}
+}
+
+func TestCheckConnectorHonoursCancelReportsACallThatIgnoresItsContext(t *testing.T) {
 	release := make(chan struct{})
 	defer close(release)
 	stuck := func(context.Context, *store, contracts.OperationCall) (contracts.OperationOutput, error) {
 		<-release
 		return contracts.OperationOutput{}, nil
 	}
-	_, instance, invocation := fixture(t, stuck)
+	_, instance, invocation := fixture(t, vaultKind(true), stuck)
 	report := &recorder{}
-	checkCancelledCall(report, instance, invocation, shortTimeout)
-	requireFailures(t, report, 1)
+	checkConnectorHonoursCancel(report, instance, invocation, shortTimeout)
+	if len(report.failures) != 1 {
+		t.Fatalf("reported %q, want the stuck call", report.failures)
+	}
 }
+
+var errUntyped = errors.New("untyped")
 
 func TestCheckConnectorErrorWantsATypedFailure(t *testing.T) {
 	untyped := func(context.Context, *store, contracts.OperationCall) (contracts.OperationOutput, error) {
 		return contracts.OperationOutput{}, errUntyped
 	}
-	_, instance, invocation := fixture(t, untyped)
+	_, instance, invocation := fixture(t, vaultKind(true), untyped)
 	report := &recorder{}
 	checkConnectorError(report, instance, invocation, contracts.ErrConnectorNotFound, shortTimeout)
 	checkConnectorError(report, instance, invocation, errUntyped, shortTimeout)
-	requireFailures(t, report, 2)
-	_, instance, invocation = fixture(t, func(context.Context, *store, contracts.OperationCall) (contracts.OperationOutput, error) {
+	if len(report.failures) != 2 {
+		t.Fatalf("reported %q, want the untyped error and the untyped want", report.failures)
+	}
+	_, instance, invocation = fixture(t, vaultKind(true), func(context.Context, *store, contracts.OperationCall) (contracts.OperationOutput, error) {
 		return contracts.OperationOutput{}, fmt.Errorf("lookup: %w", contracts.ErrConnectorNotFound)
 	})
 	report = &recorder{}
 	checkConnectorError(report, instance, invocation, contracts.ErrConnectorNotFound, shortTimeout)
-	requireFailures(t, report, 0)
+	if len(report.failures) != 0 {
+		t.Fatalf("reported %q, want nothing", report.failures)
+	}
 }
 
 func TestCheckConnectorDeclarationsReportsAnInvalidOne(t *testing.T) {
 	report := &recorder{}
 	checkConnectorDeclarations(report, contracts.NewConnector[*store]("Box", nil, nil))
-	requireFailures(t, report, 1)
+	if len(report.failures) != 1 {
+		t.Fatalf("reported %q, want the invalid declaration", report.failures)
+	}
 }

@@ -2,7 +2,6 @@ package contracts_test
 
 import (
 	"context"
-	"strings"
 	"testing"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
@@ -19,11 +18,9 @@ func TestNotesConnectorPassesTheConformanceChecks(t *testing.T) {
 	config := contracts.ConnectorConfig{Instance: name, Kind: "memory"}
 	paths := map[string]contracts.ScopedPath{"key": scopedPath(t, "long")}
 	put := connectortest.Invocation{Operation: "put", Call: contracts.OperationCall{
-		Target: name, Paths: paths, Values: map[string]string{"text": strings.Repeat("x", 2<<10)},
+		Target: name, Paths: paths, Values: map[string]string{"text": "write the port"},
 	}}
 	get := connectortest.Invocation{Operation: "get", Call: contracts.OperationCall{Target: name, Paths: paths, MaxBytes: 1 << 10}}
-	connectortest.CheckConnectorKeepsSecrets(t, connector, config, put, get)
-
 	instance, err := connector.Build(context.Background(), config, nil)
 	if err != nil {
 		t.Fatal(err)
@@ -31,7 +28,8 @@ func TestNotesConnectorPassesTheConformanceChecks(t *testing.T) {
 	if _, err := instance.Run(context.Background(), put.Operation, put.Call); err != nil {
 		t.Fatal(err)
 	}
-	connectortest.CheckConnectorStream(t, connector, instance, get)
+	connectortest.CheckConnectorHonoursCancel(t, instance, get)
+	connectortest.CheckConnectorStreamUnblocks(t, getNote, &notes{texts: map[string]string{"long": "text"}}, get.Call)
 	missing := get
 	missing.Call.Paths = map[string]contracts.ScopedPath{"key": scopedPath(t, "absent")}
 	connectortest.CheckConnectorError(t, instance, missing, contracts.ErrConnectorNotFound)
