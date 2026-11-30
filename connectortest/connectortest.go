@@ -67,8 +67,10 @@ func checkConnectorDeclarations(report reporter, connector *contracts.Connector)
 // what it returns is checked. Each call gets ten seconds. Every canary is
 // searched for as is, in hex and in the four base64 alphabets at the three
 // byte alignments, so a secret inside a longer encoded value such as an HTTP
-// Basic header is found. A secret the plugin writes back is searched for only
-// when it is 16 bytes or longer, since a shorter one matches ordinary text.
+// Basic header is found. Every secret the plugin writes back stays searched
+// for after a later rotation, but only when it is 16 bytes or longer, since a
+// shorter one matches ordinary text. An encoded form shorter than 4
+// characters is never searched for.
 func CheckConnectorKeepsSecrets(tb testing.TB, connector *contracts.Connector, config contracts.ConnectorConfig, invocations ...Invocation) {
 	tb.Helper()
 	checkConnectorKeepsSecrets(tb, connector, config, invocations, callTimeout)
@@ -165,6 +167,9 @@ func (c *canaryStore) Replace(_ context.Context, key string, secret contracts.Co
 	c.mu.Lock()
 	defer c.mu.Unlock()
 	c.replaced[key] = secret
+	if len(secret.Reveal()) >= minMatchedSecretBytes {
+		c.lent = append(c.lent, secret.Reveal())
+	}
 	return nil
 }
 
@@ -177,13 +182,7 @@ func (c *canaryStore) wasRead() bool {
 func (c *canaryStore) leaked(seen string) bool {
 	c.mu.Lock()
 	defer c.mu.Unlock()
-	values := slices.Clone(c.lent)
-	for _, secret := range c.replaced {
-		if len(secret.Reveal()) >= minMatchedSecretBytes {
-			values = append(values, secret.Reveal())
-		}
-	}
-	for _, value := range values {
+	for _, value := range c.lent {
 		for _, form := range encodedForms(value) {
 			if strings.Contains(seen, form) {
 				return true
@@ -209,8 +208,10 @@ func encodedForms(value string) []string {
 			forms = append(forms, base64Within(encoding, offset, value))
 		}
 	}
-	return forms
+	return slices.DeleteFunc(forms, func(form string) bool { return len(form) < minFormChars })
 }
+
+const minFormChars = 4
 
 func base64Within(encoding *base64.Encoding, offset int, value string) string {
 	shifted := append(make([]byte, offset), value...)

@@ -470,8 +470,9 @@ func (i *ConnectorInstance) Name() ConnectorName { return i.name }
 // [ErrWrongInstance], a call without a required parameter, or with a required
 // scoped path at the root, with [ErrMissingParam] (the host checks a required
 // sink, which Run never sees), and a MaxBytes outside 1 to the operation's
-// cap, on an operation that has one, with [ErrConnectorTooLarge]. It hands the plugin only the values, paths and
-// sources the operation declares, each source capped at the call's MaxBytes.
+// cap, on an operation that has one, with [ErrConnectorTooLarge]. It hands
+// the plugin only the values, paths and sources the operation declares, each
+// source capped at the call's MaxBytes.
 //
 // It returns the data encoded once as a [json.RawMessage], refused with
 // [ErrConnectorTooLarge] past MaxDataBytes. A stream the operation returns

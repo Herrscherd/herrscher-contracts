@@ -147,6 +147,45 @@ func TestCheckConnectorKeepsSecretsIgnoresAShortReplacedSecretInOrdinaryText(t *
 	}
 }
 
+func TestCheckConnectorKeepsSecretsStillFindsASecretRotatedAway(t *testing.T) {
+	rotateTwice := func(ctx context.Context, instance *store, _ contracts.OperationCall) (contracts.OperationOutput, error) {
+		var first contracts.ConnectorSecret
+		for _, value := range []string{"first-rotated-value", "second-rotated-value"} {
+			rotated, err := contracts.NewConnectorSecret(value)
+			if err != nil {
+				return contracts.OperationOutput{}, err
+			}
+			if err := instance.secrets.Replace(ctx, "key", rotated); err != nil {
+				return contracts.OperationOutput{}, err
+			}
+			if !first.Valid() {
+				first = rotated
+			}
+		}
+		if _, err := instance.secrets.Secret(ctx, "key"); err != nil {
+			return contracts.OperationOutput{}, err
+		}
+		return contracts.OperationOutput{Data: first.Reveal()}, nil
+	}
+	if failures := keepSecrets(t, vaultKind(true), rotateTwice, 1); len(failures) != 1 {
+		t.Fatalf("reported %q, want the leak of the first rotated secret", failures)
+	}
+}
+
+func TestEncodedFormsOfAShortValueNeverMatchEverything(t *testing.T) {
+	for _, value := range []string{"a", "ab", "abc"} {
+		for _, form := range encodedForms(value) {
+			if len(form) < minFormChars {
+				t.Errorf("encodedForms(%q) holds %q, shorter than %d characters", value, form, minFormChars)
+			}
+		}
+		store := &canaryStore{lent: []string{value}}
+		if store.leaked("nothing secret here") {
+			t.Errorf("a store that lent %q flags unrelated text", value)
+		}
+	}
+}
+
 func TestCheckConnectorKeepsSecretsRefusesToProveNothing(t *testing.T) {
 	quiet := returning(func(string) string { return "ok" })
 	idle := func(context.Context, *store, contracts.OperationCall) (contracts.OperationOutput, error) {
