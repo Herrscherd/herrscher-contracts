@@ -163,7 +163,7 @@ func TestValidateMatchesEachSignInWithItsSettings(t *testing.T) {
 	plain := []ConnectorSetting{{Key: "region", Help: "h"}}
 	endpoint := OAuthEndpoint{AuthURL: "https://auth.example/a", TokenURL: "https://auth.example/t", ClientID: "id"}
 	interactive := func(context.Context, PluginConfig, SignInTerminal) (map[string]ConnectorSecret, error) {
-		return map[string]ConnectorSecret{}, nil
+		return make(map[string]ConnectorSecret), nil
 	}
 	cases := []struct {
 		name  string

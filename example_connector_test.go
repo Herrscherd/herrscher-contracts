@@ -83,16 +83,16 @@ func putThenGet(ctx context.Context, connector *contracts.Connector) (notesRun, 
 	}
 	paths := map[string]contracts.ScopedPath{"key": key}
 	put := contracts.OperationCall{Target: name, Paths: paths, Values: map[string]string{"text": "write the port"}}
-	if _, err = instance.Run(ctx, "put", put); err != nil {
-		return notesRun{}, err
+	if _, putErr := instance.Run(ctx, "put", put); putErr != nil {
+		return notesRun{}, putErr
 	}
 	output, err := instance.Run(ctx, "get", contracts.OperationCall{Target: name, Paths: paths, MaxBytes: 1 << 10})
 	if err != nil {
 		return notesRun{}, err
 	}
 	text, readErr := io.ReadAll(output.Stream)
-	if err = errors.Join(readErr, output.Stream.Close()); err != nil {
-		return notesRun{}, err
+	if streamErr := errors.Join(readErr, output.Stream.Close()); streamErr != nil {
+		return notesRun{}, streamErr
 	}
 	subject, err := connector.Subject("put", map[string]string{"notes": "mine", "key": "ideas/today/", "text": "write the port"})
 	return notesRun{text: string(text), subject: strings.Join(subject, " ")}, err
