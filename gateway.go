@@ -44,14 +44,37 @@ type NoticeSink interface {
 
 // OperatorPoster is the optional port of a gateway that posts a text meant for
 // the operator alone, such as the link of a sign in a session asked for. The
-// gateway keeps such a post out of every session's turn: out of the channel
-// context it hands an agent, out of a quoted reply, and out of any history it
-// keeps. WithdrawForOperator removes the post once it is no longer needed. A
-// gateway that cannot keep a post out of a session must not implement it: the
-// host then sends that text through no other port.
+// gateway keeps such a post out of every session: out of the channel context
+// it hands an agent, out of a quoted reply, out of any history it keeps, and
+// out of what its own verbs and tools return, a channel read included. A post
+// too long for one message is split, and the id PostForOperator returns names
+// every part; WithdrawForOperator, given that id, removes them all. A gateway
+// that cannot keep a post out of a session must not implement it: the host
+// then sends that text through no other port. [Degrade] keeps the port, and
+// [OperatorPosterOf] tells whether a gateway, wrapped or not, has it.
 type OperatorPoster interface {
 	PostForOperator(ctx context.Context, conv Conversation, text string) (MessageID, error)
 	WithdrawForOperator(ctx context.Context, conv Conversation, msg MessageID) error
+}
+
+// ErrNoOperatorPost reports a post for the operator asked of a gateway that
+// cannot keep it out of a session. Nothing was posted.
+var ErrNoOperatorPost = errors.New("this gateway cannot post a message that no session reads")
+
+// OperatorPosterOf returns the operator port of gateway, looking through any
+// wrapper that names the gateway it wraps with an Unwrap method, as [Degrade]
+// does. It reports false when the gateway itself does not implement
+// [OperatorPoster], whatever its wrappers offer.
+func OperatorPosterOf(gateway Gateway) (OperatorPoster, bool) {
+	for {
+		wrapper, wraps := gateway.(interface{ Unwrap() Gateway })
+		if !wraps {
+			break
+		}
+		gateway = wrapper.Unwrap()
+	}
+	poster, ok := gateway.(OperatorPoster)
+	return poster, ok
 }
 
 // ErrNoticeFallbackPosted reports that a NoticeSink could not render a notice and
