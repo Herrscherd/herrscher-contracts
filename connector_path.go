@@ -6,6 +6,8 @@ import (
 	"strings"
 	"unicode"
 	"unicode/utf8"
+
+	"golang.org/x/text/unicode/norm"
 )
 
 const (
@@ -62,22 +64,31 @@ func validConnectorWord(raw string) bool {
 }
 
 // ScopedPath is a checked path inside a connector instance: relative, slash
-// separated, UTF-8, at most 1024 bytes, with no empty, . or .. segment, no
-// backslash, no control character and no invisible or format character, so two
-// paths that look the same are the same path. Build one with
-// [ParseScopedPath]. The zero value is the root of the instance.
+// separated, UTF-8 in Unicode normalization form C, at most 1024 bytes, with
+// no empty, . or .. segment, no backslash, no control character and no
+// invisible or format character. Two canonically equivalent spellings, such as
+// a precomposed é and an e followed by a combining accent, are one path. Two
+// paths that only look alike, such as a Latin a and a Cyrillic а, stay two
+// paths. Build one with [ParseScopedPath]. The zero value is the root of the
+// instance.
 type ScopedPath struct {
 	clean string
 }
 
-// ParseScopedPath checks a path inside a connector instance and drops a
-// trailing slash. A refused path returns an error matching
+// ParseScopedPath checks a path inside a connector instance, brings it to
+// normalization form C and drops a trailing slash. The rules apply to the text
+// as given and to its normalized form, so normalizing never lets a refused
+// path through. A refused path returns an error matching
 // [ErrInvalidScopedPath] that names the rule it breaks.
 func ParseScopedPath(raw string) (ScopedPath, error) {
 	if reason := scopedPathFault(raw); reason != "" {
 		return ScopedPath{}, fmt.Errorf("%w: %s", ErrInvalidScopedPath, reason)
 	}
-	return ScopedPath{clean: strings.TrimRight(raw, "/")}, nil
+	normalized := norm.NFC.String(raw)
+	if reason := scopedPathFault(normalized); reason != "" {
+		return ScopedPath{}, fmt.Errorf("%w: %s", ErrInvalidScopedPath, reason)
+	}
+	return ScopedPath{clean: strings.TrimRight(normalized, "/")}, nil
 }
 
 func scopedPathFault(raw string) string {

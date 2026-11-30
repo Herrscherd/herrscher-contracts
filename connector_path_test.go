@@ -84,6 +84,20 @@ func TestScopedPathWithinStopsAtASegmentBoundary(t *testing.T) {
 	}
 }
 
+func TestParseScopedPathMakesCanonicallyEquivalentSpellingsOnePath(t *testing.T) {
+	composed := mustScopedPath(t, "Neublox/caf\u00e9.md")
+	decomposed := mustScopedPath(t, "Neublox/cafe\u0301.md")
+	if composed != decomposed || decomposed.String() != "Neublox/caf\u00e9.md" {
+		t.Fatalf("NFD path = %q, NFC path = %q, want one NFC path", decomposed, composed)
+	}
+	if !mustScopedPath(t, "Re\u0301sume\u0301/a.md").Within(mustScopedPath(t, "R\u00e9sum\u00e9")) {
+		t.Fatal("an NFD path sits within the NFC scope it spells")
+	}
+	if mustScopedPath(t, "\u0430/x") == mustScopedPath(t, "a/x") {
+		t.Fatal("a Cyrillic a and a Latin a stay two paths")
+	}
+}
+
 func mustScopedPath(t *testing.T, raw string) ScopedPath {
 	t.Helper()
 	path, err := ParseScopedPath(raw)
