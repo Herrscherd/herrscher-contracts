@@ -76,6 +76,11 @@ type Plugin struct {
 	Orchestrator OrchestratorFactory
 	Compactor    CompactorFactory
 	Forge        ForgeFactory
+	// Connector declares the connector of a [CategoryConnector] plugin: its
+	// family, kinds, factory and operations. Unlike the other factories it is
+	// read before any instance exists, since the host builds verbs, self tools
+	// and approvals from the declarations alone. Nil for every other category.
+	Connector *Connector
 	// Skills builds the playbooks teaching an agent to use what this plugin
 	// contributes, installed by the host only when the plugin is in the build,
 	// so a Discord playbook never sits in the context of a machine that has no
@@ -178,6 +183,9 @@ func (r *Registry) Compactors() []Plugin { return r.byCategory(CategoryCompactor
 
 // Forges returns the registered plugins of the forge category.
 func (r *Registry) Forges() []Plugin { return r.byCategory(CategoryForge) }
+
+// Connectors returns the registered plugins of the connector category.
+func (r *Registry) Connectors() []Plugin { return r.byCategory(CategoryConnector) }
 
 // Default is the global registry plugins self-register into via init(). Precedent
 // in the stdlib: image.RegisterFormat, database/sql.Register. A blank import of a

@@ -1,0 +1,205 @@
+package contracts
+
+import (
+	"net/url"
+	"slices"
+)
+
+const reservedParamName = "json"
+
+// Validate checks the declaration, and returns the first fault as a
+// [*ConnectorDeclarationError]: a family, kind, operation, parameter or setting
+// name that is not a connector word or is declared twice, a missing help key
+// or function, an effect or a role outside its closed set, an operation
+// without exactly one required target, a write without a required scoped path,
+// a read with a local source, a sink without a stream, a size cap that does
+// not match the streams and sources declared or that passes its ceiling, and
+// a kind whose sign in does not match its settings. The host calls it when it
+// registers the plugin and refuses a connector that fails it.
+func (c *Connector) Validate() error {
+	if !validConnectorWord(c.family) {
+		return &ConnectorDeclarationError{Err: ErrInvalidConnectorWord}
+	}
+	if c.build == nil {
+		return &ConnectorDeclarationError{Err: ErrMissingRun}
+	}
+	if len(c.unbound) > 0 {
+		return &ConnectorDeclarationError{Operation: c.unbound[0], Err: ErrMissingRun}
+	}
+	if err := validateKinds(c.kinds); err != nil {
+		return err
+	}
+	seen := make(map[string]bool, len(c.operations))
+	for index := range c.operations {
+		spec := &c.operations[index]
+		if seen[spec.Name] {
+			return &ConnectorDeclarationError{Operation: spec.Name, Err: ErrDuplicateDeclaration}
+		}
+		seen[spec.Name] = true
+		if err := spec.validate(); err != nil {
+			return &ConnectorDeclarationError{Operation: spec.Name, Err: err}
+		}
+		if param, err := spec.validateParams(); err != nil {
+			return &ConnectorDeclarationError{Operation: spec.Name, Param: param, Err: err}
+		}
+	}
+	return nil
+}
+
+// ValidateFamily checks the family of a connector the host is about to
+// register: a connector word, none of the host's own verb families in
+// reserved (session, agent, approve, schedule, memory and every other family
+// the host registers), and none of the families in registered, those of the
+// connectors registered before it. It returns an error matching
+// [ErrInvalidConnectorWord], [ErrReservedFamily] or [ErrFamilyTaken]. The host
+// refuses a plugin that fails it, so a second connector never shadows the
+// first nor a verb of the host.
+func ValidateFamily(family string, reserved, registered []string) error {
+	switch {
+	case !validConnectorWord(family):
+		return ErrInvalidConnectorWord
+	case slices.Contains(reserved, family):
+		return ErrReservedFamily
+	case slices.Contains(registered, family):
+		return ErrFamilyTaken
+	}
+	return nil
+}
+
+func (s *OperationSpec) validate() error {
+	switch {
+	case !validConnectorWord(s.Name):
+		return ErrInvalidConnectorWord
+	case s.Help == "":
+		return ErrMissingHelp
+	case s.Effect < EffectRead || s.Effect > EffectAdmin:
+		return ErrUnknownEffect
+	case s.MaxDataBytes < 0:
+		return ErrInvalidDataCap
+	case s.MaxBytes > MaxOperationBytes || s.MaxDataBytes > MaxOperationDataBytes:
+		return ErrSizeCapTooLarge
+	}
+	counts := s.roleCounts()
+	switch {
+	case counts[ParamTarget] != 1 || !s.required(ParamTarget):
+		return ErrTargetCount
+	case s.Effect == EffectWrite && !s.required(ParamScopedPath):
+		return ErrWriteWithoutScopedPath
+	case s.Effect == EffectRead && counts[ParamLocalSource] > 0:
+		return ErrReadWithLocalSource
+	case counts[ParamLocalSink] > 1 || (counts[ParamLocalSink] == 1 && !s.Stream):
+		return ErrSinkWithoutStream
+	case (s.MaxBytes > 0) != (s.Stream || counts[ParamLocalSource] > 0):
+		return ErrMissingSizeCap
+	}
+	return nil
+}
+
+func (s *OperationSpec) validateParams() (string, error) {
+	names := make(map[string]bool, len(s.Params))
+	for index := range s.Params {
+		param := &s.Params[index]
+		switch {
+		case !validConnectorWord(param.Name):
+			return param.Name, ErrInvalidConnectorWord
+		case param.Name == reservedParamName:
+			return param.Name, ErrReservedParam
+		case names[param.Name]:
+			return param.Name, ErrDuplicateDeclaration
+		case param.Help == "":
+			return param.Name, ErrMissingHelp
+		case param.Role < ParamTarget || param.Role > ParamValue:
+			return param.Name, ErrUnknownParamRole
+		}
+		names[param.Name] = true
+	}
+	return "", nil
+}
+
+func (s *OperationSpec) roleCounts() map[ParamRole]int {
+	counts := make(map[ParamRole]int, len(s.Params))
+	for index := range s.Params {
+		counts[s.Params[index].Role]++
+	}
+	return counts
+}
+
+func (s *OperationSpec) required(role ParamRole) bool {
+	for index := range s.Params {
+		if s.Params[index].Role == role && s.Params[index].Required {
+			return true
+		}
+	}
+	return false
+}
+
+func validateKinds(kinds []ConnectorKind) error {
+	if len(kinds) == 0 {
+		return &ConnectorDeclarationError{Err: ErrNoConnectorKind}
+	}
+	seen := make(map[string]bool, len(kinds))
+	for index := range kinds {
+		kind := &kinds[index]
+		if seen[kind.Name] {
+			return &ConnectorDeclarationError{Kind: kind.Name, Err: ErrDuplicateDeclaration}
+		}
+		seen[kind.Name] = true
+		if err := kind.validate(); err != nil {
+			return &ConnectorDeclarationError{Kind: kind.Name, Err: err}
+		}
+	}
+	return nil
+}
+
+func (k *ConnectorKind) validate() error {
+	switch {
+	case !validConnectorWord(k.Name):
+		return ErrInvalidConnectorWord
+	case k.Help == "":
+		return ErrMissingHelp
+	}
+	keys := make(map[string]bool, len(k.Settings))
+	secrets := 0
+	for index := range k.Settings {
+		setting := &k.Settings[index]
+		switch {
+		case !validConnectorWord(setting.Key):
+			return ErrInvalidConnectorWord
+		case keys[setting.Key]:
+			return ErrDuplicateDeclaration
+		case setting.Help == "":
+			return ErrMissingHelp
+		case setting.Key == ConnectorAccessToken:
+			return ErrSignInMismatch
+		}
+		keys[setting.Key] = true
+		if setting.Secret {
+			secrets++
+		}
+	}
+	if !k.signInMatches(secrets) {
+		return ErrSignInMismatch
+	}
+	return nil
+}
+
+func (k *ConnectorKind) signInMatches(secrets int) bool {
+	endpointSet := k.OAuth.AuthURL != "" || k.OAuth.TokenURL != "" || k.OAuth.ClientID != "" || k.OAuth.PublicClientSecret != "" || len(k.OAuth.Scopes) > 0
+	interactiveSet := k.Interactive != nil
+	switch k.SignIn {
+	case SignInNone:
+		return secrets == 0 && !endpointSet && !interactiveSet
+	case SignInKeys:
+		return secrets > 0 && !endpointSet && !interactiveSet
+	case SignInOAuth:
+		return httpsURL(k.OAuth.AuthURL) && httpsURL(k.OAuth.TokenURL) && k.OAuth.ClientID != "" && !interactiveSet
+	case SignInInteractive:
+		return secrets > 0 && !endpointSet && interactiveSet
+	}
+	return false
+}
+
+func httpsURL(raw string) bool {
+	parsed, err := url.Parse(raw)
+	return err == nil && parsed.Scheme == "https" && parsed.Host != ""
+}
