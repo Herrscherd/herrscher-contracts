@@ -71,14 +71,3 @@ func (c *cappedReader) Read(buffer []byte) (int, error) {
 	c.left -= int64(read)
 	return read, err
 }
-
-func boundSources(sources map[string]io.Reader, maxBytes int64) map[string]io.Reader {
-	if sources == nil {
-		return nil
-	}
-	bounded := make(map[string]io.Reader, len(sources))
-	for name, source := range sources {
-		bounded[name] = &cappedReader{reader: source, left: maxBytes}
-	}
-	return bounded
-}

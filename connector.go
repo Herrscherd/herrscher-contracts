@@ -8,8 +8,8 @@ import (
 	"errors"
 	"fmt"
 	"io"
-	"maps"
 	"slices"
+	"strings"
 )
 
 // Effect is what an operation does to the service behind an instance, and so
@@ -62,8 +62,9 @@ const (
 	// A required one may not be the root.
 	ParamScopedPath
 	// ParamLocalSource is a file of the caller's worktree that the operation
-	// reads. The host opens it safely, as a regular file and within the
-	// operation's MaxBytes, and hands the plugin an [io.Reader], never a path.
+	// sends. The host opens it safely, as a regular file and within the
+	// call's MaxBytes, and hands the plugin an [io.Reader], never a path. A
+	// read never declares one: sending a file is a write.
 	ParamLocalSource
 	// ParamLocalSink is a file of the caller's worktree that receives the
 	// stream an operation returns. The host writes it; the plugin never sees
@@ -119,21 +120,28 @@ type OperationSpec struct {
 	Params []OperationParam
 	// Stream declares that the operation returns [OperationOutput.Stream].
 	Stream bool
-	// MaxBytes caps the stream it returns and every local source it reads.
-	// It is required when Stream is set or a [ParamLocalSource] is declared.
+	// MaxBytes caps the stream it returns and every local source it reads,
+	// at most [MaxOperationBytes]. It is required when Stream is set or a
+	// [ParamLocalSource] is declared.
 	MaxBytes int64
-	// MaxDataBytes caps the JSON encoding of the data it returns. Zero means
-	// [DefaultMaxDataBytes].
+	// MaxDataBytes caps the JSON encoding of the data it returns, at most
+	// [MaxOperationDataBytes]. Zero means [DefaultMaxDataBytes].
 	MaxDataBytes int64
 }
+
+// MaxOperationBytes is the ceiling of an operation's MaxBytes: 1 GiB.
+const MaxOperationBytes = 1 << 30
+
+// MaxOperationDataBytes is the ceiling of an operation's MaxDataBytes: 16 MiB.
+const MaxOperationDataBytes = 16 << 20
 
 // DefaultMaxDataBytes is the cap of the JSON encoding of an operation's data
 // when its MaxDataBytes is zero: 1 MiB.
 const DefaultMaxDataBytes = 1 << 20
 
 const (
-	subjectValueRunes   = 200
 	subjectValueKept    = 120
+	subjectDigestMark   = "…sha256:"
 	subjectDigestDigits = 16
 )
 
@@ -173,8 +181,10 @@ type ConnectorFactory[C any] func(ctx context.Context, config ConnectorConfig, s
 // plugin, every parameter already checked: the target the caller may reach,
 // paths inside the instance's scopes, and local sources opened and capped.
 // Paths and Values are keyed by parameter name; an absent path is the root.
-// MaxBytes is the cap of this call's stream, at most the operation's own: the
-// host lowers it for a stream it returns inline.
+// MaxBytes is the cap of this call's stream and of each of its local sources,
+// at most the operation's own: the host lowers it for a stream it returns
+// inline. [ConnectorInstance.Run] keeps only the paths, values and sources the
+// operation declares.
 type OperationCall struct {
 	Target   ConnectorName
 	Paths    map[string]ScopedPath
@@ -352,11 +362,10 @@ func (c *Connector) kind(name string) (ConnectorKind, bool) {
 
 // Build builds an instance from config, lending it secrets. A declaration
 // that [Connector.Validate] refuses is never built and returns its error. The
-// instance sees
-// only the secrets its kind declares: any other key returns an error matching
-// [ErrUndeclaredSecret] without reaching secrets. A config with a zero
-// Instance returns [ErrInvalidConnectorWord], and one whose Kind the connector
-// does not declare returns [ErrUnknownConnectorKind].
+// instance sees only the secrets its kind declares: any other key returns an
+// error matching [ErrUndeclaredSecret] without reaching secrets. A config with
+// a zero Instance returns [ErrInvalidConnectorWord], and one whose Kind the
+// connector does not declare returns [ErrUnknownConnectorKind].
 func (c *Connector) Build(ctx context.Context, config ConnectorConfig, secrets ConnectorSecrets) (*ConnectorInstance, error) {
 	if err := c.Validate(); err != nil {
 		return nil, err
@@ -378,13 +387,15 @@ func (c *Connector) Build(ctx context.Context, config ConnectorConfig, secrets C
 // Subject is the canonical approval subject of a call, as words: the family,
 // the operation, the target, every scoped path in declared order (empty when
 // absent), then every other parameter given, in declared order, as "--name"
-// and its value. A [ParamValue] longer than 200 runes reads as its first 120
-// runes, then "…sha256:" and the first 16 hex digits of the SHA-256 of the
-// whole value, so two different values never read the same. args holds the values by parameter name, whatever form the
-// caller typed them in; the target and the paths are parsed, so two spellings
-// of one call give one subject. An operation the connector does not declare
-// returns [ErrUnknownOperation], and a target or a path that does not parse
-// returns its parse error.
+// and its value. A [ParamValue] of 120 runes or more, or one that holds
+// "…sha256:", reads as its first 120 runes, then "…sha256:" and the first 16
+// hex digits of the SHA-256 of the whole value. A value shown whole holds no
+// "…sha256:", so no literal reads as the digest form of another value. args
+// holds the values by parameter name, whatever form the caller typed them in;
+// the target and the paths are parsed, so two spellings of one call give one
+// subject. An operation the connector does not declare returns
+// [ErrUnknownOperation], and a target or a path that does not parse returns
+// its parse error.
 func (c *Connector) Subject(operation string, args map[string]string) ([]string, error) {
 	spec, declared := c.Operation(operation)
 	if !declared {
@@ -425,11 +436,11 @@ func flaggedWords(params []OperationParam, args map[string]string) []string {
 
 func subjectValue(value string) string {
 	runes := []rune(value)
-	if len(runes) <= subjectValueRunes {
+	if len(runes) < subjectValueKept && !strings.Contains(value, subjectDigestMark) {
 		return value
 	}
 	digest := sha256.Sum256([]byte(value))
-	return string(runes[:subjectValueKept]) + "…sha256:" + hex.EncodeToString(digest[:])[:subjectDigestDigits]
+	return string(runes[:min(len(runes), subjectValueKept)]) + subjectDigestMark + hex.EncodeToString(digest[:])[:subjectDigestDigits]
 }
 
 func canonicalWord(role ParamRole, raw string) (string, error) {
@@ -453,16 +464,22 @@ type ConnectorInstance struct {
 // Name is the instance's name.
 func (i *ConnectorInstance) Name() ConnectorName { return i.name }
 
-// Run runs the operation named operation and returns its data encoded as a
-// [json.RawMessage], refused with [ErrConnectorTooLarge] past the operation's
-// MaxDataBytes. It refuses an operation the
-// connector does not declare with [ErrUnknownOperation], a call whose target
-// is not this instance with [ErrWrongInstance], and a MaxBytes outside 1 to the
-// operation's cap, on a call of an operation that has one, with
-// [ErrConnectorTooLarge]. A stream the operation returns without declaring
-// Stream is closed and refused with [ErrUndeclaredStream]; a declared one is
-// bounded to the call's MaxBytes and ends with [ErrConnectorTooLarge] past it,
-// and with the context's error once ctx is done.
+// Run runs the operation named operation on a call checked against its
+// declaration. It refuses an operation the connector does not declare with
+// [ErrUnknownOperation], a call whose target is not this instance with
+// [ErrWrongInstance], a call without a required parameter, or with a required
+// scoped path at the root, with [ErrMissingParam], and a MaxBytes outside 1 to
+// the operation's cap, on an operation that has one, with
+// [ErrConnectorTooLarge]. It hands the plugin only the values, paths and
+// sources the operation declares, each source capped at the call's MaxBytes.
+//
+// It returns the data encoded once as a [json.RawMessage], refused with
+// [ErrConnectorTooLarge] past MaxDataBytes. A stream the operation returns
+// without declaring Stream is closed and refused with [ErrUndeclaredStream]; a
+// declared one is bounded to the call's MaxBytes and ends with
+// [ErrConnectorTooLarge] past it, and with the context's error once ctx is
+// done. Whenever it returns an error, the output is empty and any stream the
+// plugin returned is closed.
 func (i *ConnectorInstance) Run(ctx context.Context, operation string, call OperationCall) (OperationOutput, error) {
 	index := slices.IndexFunc(i.specs, func(spec OperationSpec) bool { return spec.Name == operation })
 	run, bound := i.operations[operation]
@@ -470,32 +487,86 @@ func (i *ConnectorInstance) Run(ctx context.Context, operation string, call Oper
 		return OperationOutput{}, ErrUnknownOperation
 	}
 	spec := &i.specs[index]
-	if call.Target != i.name {
-		return OperationOutput{}, ErrWrongInstance
+	checked, err := i.checkedCall(spec, call)
+	if err != nil {
+		return OperationOutput{}, err
 	}
-	if spec.MaxBytes > 0 && (call.MaxBytes < 1 || call.MaxBytes > spec.MaxBytes) {
-		return OperationOutput{}, ErrConnectorTooLarge
-	}
-	call.Paths = maps.Clone(call.Paths)
-	call.Values = maps.Clone(call.Values)
-	call.Sources = boundSources(call.Sources, spec.MaxBytes)
-	output, err := run(ctx, call)
+	output, err := run(ctx, checked)
 	if err == nil {
 		output, err = encodedOutput(output, spec.dataCap())
 	}
-	if output.Stream == nil {
-		return output, err
+	if err == nil && output.Stream != nil && !spec.Stream {
+		err = ErrUndeclaredStream
 	}
-	if err != nil || !spec.Stream {
-		closeErr := output.Stream.Close()
-		output.Stream = nil
-		if err == nil {
-			err = ErrUndeclaredStream
-		}
-		return output, errors.Join(err, closeErr)
+	if err != nil {
+		return OperationOutput{}, errors.Join(err, closeStream(output.Stream))
 	}
-	output.Stream = BoundStream(ctx, output.Stream, call.MaxBytes)
+	if output.Stream != nil {
+		output.Stream = BoundStream(ctx, output.Stream, checked.MaxBytes)
+	}
 	return output, nil
+}
+
+func (i *ConnectorInstance) checkedCall(spec *OperationSpec, call OperationCall) (OperationCall, error) {
+	if call.Target != i.name {
+		return OperationCall{}, ErrWrongInstance
+	}
+	if spec.MaxBytes > 0 && (call.MaxBytes < 1 || call.MaxBytes > spec.MaxBytes) {
+		return OperationCall{}, ErrConnectorTooLarge
+	}
+	checked := OperationCall{Target: call.Target, MaxBytes: call.MaxBytes}
+	for index := range spec.Params {
+		param := &spec.Params[index]
+		given, err := takeParam(&checked, param, call)
+		if err != nil {
+			return OperationCall{}, err
+		}
+		if param.Required && !given {
+			return OperationCall{}, fmt.Errorf("%s: %w", param.Name, ErrMissingParam)
+		}
+	}
+	return checked, nil
+}
+
+func takeParam(checked *OperationCall, param *OperationParam, from OperationCall) (bool, error) {
+	switch param.Role {
+	case ParamScopedPath:
+		path, given := from.Paths[param.Name]
+		if given {
+			checked.Paths = withEntry(checked.Paths, param.Name, path)
+		}
+		return given && !path.IsRoot(), nil
+	case ParamValue:
+		value, given := from.Values[param.Name]
+		if given {
+			checked.Values = withEntry(checked.Values, param.Name, value)
+		}
+		return given, nil
+	case ParamLocalSource:
+		source, given := from.Sources[param.Name]
+		if given {
+			checked.Sources = withEntry[io.Reader](checked.Sources, param.Name, &cappedReader{reader: source, left: from.MaxBytes})
+		}
+		return given, nil
+	case ParamTarget, ParamLocalSink:
+		return true, nil
+	}
+	return false, ErrUnknownParamRole
+}
+
+func withEntry[Value any](entries map[string]Value, name string, value Value) map[string]Value {
+	if entries == nil {
+		entries = make(map[string]Value)
+	}
+	entries[name] = value
+	return entries
+}
+
+func closeStream(stream io.ReadCloser) error {
+	if stream == nil {
+		return nil
+	}
+	return stream.Close()
 }
 
 func encodedOutput(output OperationOutput, maxBytes int64) (OperationOutput, error) {
@@ -503,7 +574,6 @@ func encodedOutput(output OperationOutput, maxBytes int64) (OperationOutput, err
 		return output, nil
 	}
 	encoded, err := json.Marshal(output.Data)
-	output.Data = nil
 	if err != nil {
 		return output, fmt.Errorf("encode connector data: %w", err)
 	}

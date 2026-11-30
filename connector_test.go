@@ -97,6 +97,15 @@ func testInstance(t *testing.T) ConnectorName {
 	return name
 }
 
+func keyedCall(t *testing.T, maxBytes int64) OperationCall {
+	t.Helper()
+	key, err := ParseScopedPath("game/a.png")
+	if err != nil {
+		t.Fatal(err)
+	}
+	return OperationCall{Target: testInstance(t), Paths: map[string]ScopedPath{"key": key}, MaxBytes: maxBytes}
+}
+
 func TestValidateAcceptsTheStandardDeclaration(t *testing.T) {
 	if err := standardConnector().Validate(); err != nil {
 		t.Fatalf("Validate: %v", err)
@@ -131,6 +140,9 @@ func TestValidateNamesEachFaultAndWhereItIs(t *testing.T) {
 		{"duplicate param", withSpec(func(s *OperationSpec) { s.Params[1].Name = "key" }), "key", ErrDuplicateDeclaration},
 		{"param help", withSpec(func(s *OperationSpec) { s.Params[1].Help = "" }), "class", ErrMissingHelp},
 		{"zero role", withSpec(func(s *OperationSpec) { s.Params[1].Role = 0 }), "class", ErrUnknownParamRole},
+		{"read sending a local file", withSpec(func(s *OperationSpec) { s.Effect = EffectRead }), "", ErrReadWithLocalSource},
+		{"cap above its ceiling", withSpec(func(s *OperationSpec) { s.MaxBytes = MaxOperationBytes + 1 }), "", ErrSizeCapTooLarge},
+		{"data cap above its ceiling", withSpec(func(s *OperationSpec) { s.MaxDataBytes = MaxOperationDataBytes + 1 }), "", ErrSizeCapTooLarge},
 	}
 	for _, tc := range cases {
 		err := testConnector(tc.specs, map[string]runFunc{"get": streaming(""), "put": streaming("")}).Validate()
@@ -302,44 +314,56 @@ func TestValidateFamilyKeepsTheHostAndTheFirstConnector(t *testing.T) {
 	}
 }
 
-func TestSubjectNeverReadsTwoLongValuesTheSame(t *testing.T) {
-	connector := standardConnector()
-	prefix := strings.Repeat("é", 250)
-	subjects := make([]string, 0, 2)
-	for _, ending := range []string{"a", "b"} {
-		words, err := connector.Subject("put", map[string]string{"bucket": "assets", "key": "k", "class": prefix + ending})
-		if err != nil {
-			t.Fatal(err)
-		}
-		value := words[len(words)-1]
-		if !strings.HasPrefix(value, strings.Repeat("é", 120)+"…sha256:") || len([]rune(value)) != 120+len([]rune("…sha256:"))+16 {
-			t.Fatalf("long value reads %q, want 120 runes, …sha256: and 16 hex digits", value)
-		}
-		subjects = append(subjects, strings.Join(words, " "))
+func classOf(t *testing.T, class string) string {
+	t.Helper()
+	words, err := standardConnector().Subject("put", map[string]string{"bucket": "assets", "key": "k", "class": class})
+	if err != nil {
+		t.Fatal(err)
 	}
-	if subjects[0] == subjects[1] {
+	return words[len(words)-1]
+}
+
+func TestSubjectNeverReadsTwoValuesTheSame(t *testing.T) {
+	prefix := strings.Repeat("é", 250)
+	first, second := classOf(t, prefix+"a"), classOf(t, prefix+"b")
+	if first == second {
 		t.Fatal("two long values differing at the end read the same")
 	}
-	short, err := connector.Subject("put", map[string]string{"bucket": "assets", "key": "k", "class": strings.Repeat("é", 200)})
-	if err != nil || short[len(short)-1] != strings.Repeat("é", 200) {
-		t.Fatalf("a value of 200 runes reads %q, %v, want it whole", short[len(short)-1], err)
+	if !strings.HasPrefix(first, strings.Repeat("é", 120)+"…sha256:") || len([]rune(first)) != 120+len([]rune("…sha256:"))+16 {
+		t.Fatalf("long value reads %q, want 120 runes, …sha256: and 16 hex digits", first)
+	}
+	if forged := classOf(t, first); forged == first {
+		t.Fatalf("the literal %q reads as the digest form of another value", first)
+	}
+	if marked := classOf(t, "a…sha256:0123456789abcdef"); !strings.HasPrefix(marked, "a…sha256:0123456789abcdef…sha256:") {
+		t.Fatalf("a short value holding the mark reads %q, want its digest form", marked)
+	}
+	if whole := strings.Repeat("é", 119); classOf(t, whole) != whole {
+		t.Fatal("a value of 119 runes without the mark reads whole")
+	}
+	if atLimit := strings.Repeat("é", 120); classOf(t, atLimit) == atLimit {
+		t.Fatal("a value of 120 runes reads in its digest form")
 	}
 }
 
 func TestRunEncodesDataOnceWithinItsCap(t *testing.T) {
 	spec := readSpec()
 	spec.Stream, spec.MaxBytes, spec.MaxDataBytes = false, 0, 16
+	spec.Params = append(spec.Params, OperationParam{Name: "text", Help: "h", Role: ParamValue})
 	connector := testConnector(map[string]OperationSpec{"get": spec}, map[string]runFunc{"get": func(_ context.Context, _ *testBucket, call OperationCall) (OperationOutput, error) {
 		text, _ := call.Value("text")
 		return OperationOutput{Data: text}, nil
 	}})
 	instance := buildTest(t, connector, nil)
 	ctx := context.Background()
-	output, err := instance.Run(ctx, "get", OperationCall{Target: instance.Name(), Values: map[string]string{"text": "short"}})
+	call := keyedCall(t, 0)
+	call.Values = map[string]string{"text": "short"}
+	output, err := instance.Run(ctx, "get", call)
 	if raw, encoded := output.Data.(json.RawMessage); err != nil || !encoded || string(raw) != `"short"` {
 		t.Fatalf("Run = %v, %v, want the JSON encoding of the data", output.Data, err)
 	}
-	output, err = instance.Run(ctx, "get", OperationCall{Target: instance.Name(), Values: map[string]string{"text": strings.Repeat("x", 15)}})
+	call.Values = map[string]string{"text": strings.Repeat("x", 15)}
+	output, err = instance.Run(ctx, "get", call)
 	if !errors.Is(err, ErrConnectorTooLarge) || output.Data != nil {
 		t.Fatalf("data past its cap: Run = %v, %v, want ErrConnectorTooLarge and no data", output.Data, err)
 	}
@@ -356,7 +380,7 @@ func TestRunCapsDataAtOneMebibyteByDefault(t *testing.T) {
 		return OperationOutput{Data: strings.Repeat("x", DefaultMaxDataBytes)}, nil
 	}})
 	instance := buildTest(t, connector, nil)
-	if _, err := instance.Run(context.Background(), "get", OperationCall{Target: instance.Name()}); !errors.Is(err, ErrConnectorTooLarge) {
+	if _, err := instance.Run(context.Background(), "get", keyedCall(t, 0)); !errors.Is(err, ErrConnectorTooLarge) {
 		t.Fatalf("data past 1 MiB: Run = %v, want ErrConnectorTooLarge", err)
 	}
 }
@@ -390,6 +414,7 @@ func TestBuildRefusesWhatItCannotBuild(t *testing.T) {
 
 func TestRunRefusesACallItWasNotBuiltFor(t *testing.T) {
 	instance := buildTest(t, standardConnector(), nil)
+	keyed := keyedCall(t, 8)
 	other, err := ParseConnectorName("other")
 	if err != nil {
 		t.Fatal(err)
@@ -402,9 +427,12 @@ func TestRunRefusesACallItWasNotBuiltFor(t *testing.T) {
 		want      error
 	}{
 		{"undeclared operation", "drop", OperationCall{Target: instance.Name()}, ErrUnknownOperation},
-		{"another target", "get", OperationCall{Target: other, MaxBytes: 8}, ErrWrongInstance},
-		{"no cap", "get", OperationCall{Target: instance.Name()}, ErrConnectorTooLarge},
-		{"cap above the declared one", "get", OperationCall{Target: instance.Name(), MaxBytes: 9}, ErrConnectorTooLarge},
+		{"another target", "get", OperationCall{Target: other, Paths: keyed.Paths, MaxBytes: 8}, ErrWrongInstance},
+		{"no cap", "get", OperationCall{Target: instance.Name(), Paths: keyed.Paths}, ErrConnectorTooLarge},
+		{"cap above the declared one", "get", OperationCall{Target: instance.Name(), Paths: keyed.Paths, MaxBytes: 9}, ErrConnectorTooLarge},
+		{"required path missing", "get", OperationCall{Target: instance.Name(), MaxBytes: 8}, ErrMissingParam},
+		{"required path at the root", "get", OperationCall{Target: instance.Name(), Paths: map[string]ScopedPath{"key": {}}, MaxBytes: 8}, ErrMissingParam},
+		{"required source missing", "put", keyed, ErrMissingParam},
 	}
 	for _, tc := range cases {
 		if _, err := instance.Run(ctx, tc.operation, tc.call); !errors.Is(err, tc.want) {
@@ -430,7 +458,9 @@ func TestRunClosesAndRefusesAnUndeclaredStream(t *testing.T) {
 	connector := testConnector(map[string]OperationSpec{"put": spec}, map[string]runFunc{"put": func(context.Context, *testBucket, OperationCall) (OperationOutput, error) {
 		return OperationOutput{Stream: stream}, nil
 	}})
-	output, err := buildTest(t, connector, nil).Run(context.Background(), "put", OperationCall{Target: testInstance(t), MaxBytes: 8})
+	call := keyedCall(t, 8)
+	call.Sources = map[string]io.Reader{"from": strings.NewReader("data")}
+	output, err := buildTest(t, connector, nil).Run(context.Background(), "put", call)
 	if !errors.Is(err, ErrUndeclaredStream) || output.Stream != nil || !stream.closed {
 		t.Fatalf("Run = %v, %v, closed %v, want ErrUndeclaredStream with the stream closed", output.Stream, err, stream.closed)
 	}
@@ -447,7 +477,7 @@ func TestRunBoundsTheStreamAndTheSourcesToTheCallCap(t *testing.T) {
 	)
 	instance := buildTest(t, connector, nil)
 	ctx := context.Background()
-	output, err := instance.Run(ctx, "get", OperationCall{Target: instance.Name(), MaxBytes: 4})
+	output, err := instance.Run(ctx, "get", keyedCall(t, 4))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -455,13 +485,49 @@ func TestRunBoundsTheStreamAndTheSourcesToTheCallCap(t *testing.T) {
 	if string(read) != "0123" || !errors.Is(err, ErrConnectorTooLarge) {
 		t.Errorf("stream past the call cap = %q, %v, want 4 bytes then ErrConnectorTooLarge", read, err)
 	}
-	call := OperationCall{Target: instance.Name(), MaxBytes: 8, Sources: map[string]io.Reader{"from": strings.NewReader("0123456789")}}
+	call := keyedCall(t, 4)
+	call.Sources = map[string]io.Reader{"from": strings.NewReader("01234")}
 	if _, err := instance.Run(ctx, "put", call); !errors.Is(err, ErrConnectorTooLarge) {
-		t.Errorf("source past the cap: Run = %v, want ErrConnectorTooLarge", err)
+		t.Errorf("source past the call cap, within the declared one: Run = %v, want ErrConnectorTooLarge", err)
 	}
-	call.Sources["from"] = strings.NewReader("01234567")
+	call.Sources["from"] = strings.NewReader("0123")
 	if _, err := instance.Run(ctx, "put", call); err != nil {
-		t.Errorf("source at the cap: Run = %v, want nil", err)
+		t.Errorf("source at the call cap: Run = %v, want nil", err)
+	}
+}
+
+func TestRunHandsThePluginOnlyWhatTheOperationDeclares(t *testing.T) {
+	var seen OperationCall
+	connector := testConnector(map[string]OperationSpec{"put": writeSpec()}, map[string]runFunc{"put": func(_ context.Context, _ *testBucket, call OperationCall) (OperationOutput, error) {
+		seen = call
+		return OperationOutput{}, nil
+	}})
+	call := keyedCall(t, 8)
+	call.Paths["to"] = ScopedPath{clean: "home/.ssh/id_ed25519"}
+	call.Values = map[string]string{"class": "cold", "to": "/home/shan/.ssh/id_ed25519", "key": "other"}
+	call.Sources = map[string]io.Reader{"from": strings.NewReader("data"), "extra": strings.NewReader("x")}
+	if _, err := buildTest(t, connector, nil).Run(context.Background(), "put", call); err != nil {
+		t.Fatal(err)
+	}
+	if len(seen.Paths) != 1 || seen.Path("key").String() != "game/a.png" {
+		t.Errorf("plugin saw paths %v, want only key", seen.Paths)
+	}
+	if len(seen.Values) != 1 || seen.Values["class"] != "cold" {
+		t.Errorf("plugin saw values %v, want only class", seen.Values)
+	}
+	if _, extra := seen.Source("extra"); extra || len(seen.Sources) != 1 {
+		t.Errorf("plugin saw sources %v, want only from", seen.Sources)
+	}
+}
+
+func TestRunReturnsNothingButTheErrorWhenTheOperationFails(t *testing.T) {
+	stream := &closeRecorder{Reader: strings.NewReader("data")}
+	connector := testConnector(map[string]OperationSpec{"get": readSpec()}, map[string]runFunc{"get": func(context.Context, *testBucket, OperationCall) (OperationOutput, error) {
+		return OperationOutput{Data: strings.Repeat("x", 4<<20), Stream: stream}, ErrConnectorNotFound
+	}})
+	output, err := buildTest(t, connector, nil).Run(context.Background(), "get", keyedCall(t, 8))
+	if !errors.Is(err, ErrConnectorNotFound) || output.Data != nil || output.Stream != nil || !stream.closed {
+		t.Fatalf("Run = data %d bytes, stream %v, %v, closed %v, want only the error and the stream closed", len(fmt.Sprint(output.Data)), output.Stream, err, stream.closed)
 	}
 }
 

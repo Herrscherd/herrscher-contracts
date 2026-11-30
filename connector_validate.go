@@ -12,10 +12,10 @@ const reservedParamName = "json"
 // name that is not a connector word or is declared twice, a missing help key
 // or function, an effect or a role outside its closed set, an operation
 // without exactly one required target, a write without a required scoped path,
-// a sink without a stream, a size cap that does not match the streams and
-// sources declared, and a kind whose sign in does not match its settings. The
-// host calls it when it registers the plugin and refuses a connector that
-// fails it.
+// a read with a local source, a sink without a stream, a size cap that does
+// not match the streams and sources declared or that passes its ceiling, and
+// a kind whose sign in does not match its settings. The host calls it when it
+// registers the plugin and refuses a connector that fails it.
 func (c *Connector) Validate() error {
 	if !validConnectorWord(c.family) {
 		return &ConnectorDeclarationError{Err: ErrInvalidConnectorWord}
@@ -76,6 +76,8 @@ func (s *OperationSpec) validate() error {
 		return ErrUnknownEffect
 	case s.MaxDataBytes < 0:
 		return ErrInvalidDataCap
+	case s.MaxBytes > MaxOperationBytes || s.MaxDataBytes > MaxOperationDataBytes:
+		return ErrSizeCapTooLarge
 	}
 	counts := s.roleCounts()
 	switch {
@@ -83,6 +85,8 @@ func (s *OperationSpec) validate() error {
 		return ErrTargetCount
 	case s.Effect == EffectWrite && !s.required(ParamScopedPath):
 		return ErrWriteWithoutScopedPath
+	case s.Effect == EffectRead && counts[ParamLocalSource] > 0:
+		return ErrReadWithLocalSource
 	case counts[ParamLocalSink] > 1 || (counts[ParamLocalSink] == 1 && !s.Stream):
 		return ErrSinkWithoutStream
 	case (s.MaxBytes > 0) != (s.Stream || counts[ParamLocalSource] > 0):

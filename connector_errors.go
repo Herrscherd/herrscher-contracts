@@ -21,6 +21,9 @@ var (
 	// data whose JSON encoding is past MaxDataBytes, or a call whose cap lies
 	// outside 1 to the operation's MaxBytes.
 	ErrConnectorTooLarge = errors.New("larger than the cap of this operation")
+	// ErrMissingParam reports a call without a parameter its operation
+	// requires, or with a required scoped path at the root of the instance.
+	ErrMissingParam = errors.New("the call lacks a required parameter")
 	// ErrUnknownOperation reports an operation the connector does not
 	// declare.
 	ErrUnknownOperation = errors.New("the connector declares no such operation")
@@ -78,6 +81,13 @@ var (
 	ErrMissingSizeCap = errors.New("MaxBytes is positive exactly when the operation streams or reads a local source")
 	// ErrInvalidDataCap reports an operation whose MaxDataBytes is negative.
 	ErrInvalidDataCap = errors.New("MaxDataBytes is zero, for the default, or positive")
+	// ErrSizeCapTooLarge reports a MaxBytes above [MaxOperationBytes] or a
+	// MaxDataBytes above [MaxOperationDataBytes].
+	ErrSizeCapTooLarge = errors.New("a size cap is above its ceiling: 1 GiB for MaxBytes, 16 MiB for MaxDataBytes")
+	// ErrReadWithLocalSource reports a read that declares a local source:
+	// sending a file of the worktree changes the service, so it is a write
+	// and is put to the operator.
+	ErrReadWithLocalSource = errors.New("a read declares no local source: sending a file is a write")
 	// ErrNoConnectorKind reports a connector that declares no kind.
 	ErrNoConnectorKind = errors.New("a connector declares at least one kind")
 	// ErrSignInMismatch reports a kind whose sign in does not match what it

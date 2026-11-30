@@ -29,9 +29,9 @@ var (
 
 // ConnectorSecret is one secret of a connector instance. The value is
 // unexported and reached only through [ConnectorSecret.Reveal]. It never
-// prints through fmt or JSON: the text verbs and %#v print [redacted], and the JSON form
-// is the string "[redacted]", or null for the zero value. Build one with
-// [NewConnectorSecret].
+// prints through fmt or JSON: the text verbs and %#v print [redacted], and
+// the JSON form is the string "[redacted]", or null for the zero value. Build
+// one with [NewConnectorSecret].
 type ConnectorSecret struct {
 	value *string
 }
@@ -45,8 +45,10 @@ func NewConnectorSecret(value string) (ConnectorSecret, error) {
 	return ConnectorSecret{value: &value}, nil
 }
 
-// Reveal is the secret itself, for the one request that sends it. Never log,
-// return or store its result. It is empty for the zero value.
+// Reveal is the secret itself, for the one request that sends it. Never put
+// its result on argv, in a log, in an error or in any output, and never store
+// it: a child process receives it through its environment or its stdin, never
+// its arguments. It is empty for the zero value.
 func (s ConnectorSecret) Reveal() string {
 	if s.value == nil {
 		return ""
