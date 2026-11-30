@@ -135,23 +135,23 @@ func checkConnectorStream(report reporter, connector *contracts.Connector, insta
 	checkCancelledCall(report, instance, invocation, timeout)
 }
 
-type streamed struct {
+type observed struct {
 	bytes int64
 	err   error
 }
 
 func checkStreamCap(report reporter, instance *contracts.ConnectorInstance, invocation Invocation, timeout time.Duration) {
 	report.Helper()
-	read, err := withDeadline(timeout, func(ctx context.Context) (streamed, error) {
+	read, err := withDeadline(timeout, func(ctx context.Context) (observed, error) {
 		output, runErr := instance.Run(ctx, invocation.Operation, invocation.Call)
 		if runErr != nil {
-			return streamed{}, runErr
+			return observed{}, runErr
 		}
 		if output.Stream == nil {
-			return streamed{}, errNoStream
+			return observed{}, errNoStream
 		}
 		count, readErr := io.Copy(io.Discard, output.Stream)
-		return streamed{bytes: count, err: errors.Join(readErr, output.Stream.Close())}, nil
+		return observed{bytes: count, err: errors.Join(readErr, output.Stream.Close())}, nil
 	})
 	switch {
 	case err != nil:
@@ -165,19 +165,19 @@ func checkStreamCap(report reporter, instance *contracts.ConnectorInstance, invo
 
 func checkStreamCancel(report reporter, instance *contracts.ConnectorInstance, invocation Invocation, timeout time.Duration) {
 	report.Helper()
-	read, err := withDeadline(timeout, func(ctx context.Context) (streamed, error) {
+	read, err := withDeadline(timeout, func(ctx context.Context) (observed, error) {
 		callCtx, cancel := context.WithCancel(ctx)
 		defer cancel()
 		output, runErr := instance.Run(callCtx, invocation.Operation, invocation.Call)
 		if runErr != nil {
-			return streamed{}, runErr
+			return observed{}, runErr
 		}
 		if output.Stream == nil {
-			return streamed{}, errNoStream
+			return observed{}, errNoStream
 		}
 		cancel()
 		count, copyErr := io.Copy(io.Discard, output.Stream)
-		return streamed{bytes: count, err: errors.Join(copyErr, output.Stream.Close())}, nil
+		return observed{bytes: count, err: errors.Join(copyErr, output.Stream.Close())}, nil
 	})
 	switch {
 	case err != nil:
@@ -227,12 +227,12 @@ func checkConnectorError(report reporter, instance *contracts.ConnectorInstance,
 		report.Errorf("%v is not a connector failure a host tells apart", want)
 		return
 	}
-	ran, err := withDeadline(timeout, func(ctx context.Context) (streamed, error) {
+	ran, err := withDeadline(timeout, func(ctx context.Context) (observed, error) {
 		output, runErr := instance.Run(ctx, invocation.Operation, invocation.Call)
 		if output.Stream != nil {
 			runErr = errors.Join(runErr, output.Stream.Close())
 		}
-		return streamed{err: runErr}, nil
+		return observed{err: runErr}, nil
 	})
 	switch {
 	case err != nil:
