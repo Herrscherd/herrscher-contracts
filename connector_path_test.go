@@ -84,14 +84,16 @@ func TestScopedPathWithinStopsAtASegmentBoundary(t *testing.T) {
 	}
 }
 
-func TestParseScopedPathMakesCanonicallyEquivalentSpellingsOnePath(t *testing.T) {
-	composed := mustScopedPath(t, "Neublox/caf\u00e9.md")
-	decomposed := mustScopedPath(t, "Neublox/cafe\u0301.md")
-	if composed != decomposed || decomposed.String() != "Neublox/caf\u00e9.md" {
-		t.Fatalf("NFD path = %q, NFC path = %q, want one NFC path", decomposed, composed)
+func TestParseScopedPathKeepsEquivalentAndLookAlikeSpellingsApart(t *testing.T) {
+	decomposed := "Neublox/cafe\u0301.md"
+	if got := mustScopedPath(t, decomposed).String(); got != decomposed {
+		t.Fatalf("NFD path reads %q, want its bytes as given", got)
 	}
-	if !mustScopedPath(t, "Re\u0301sume\u0301/a.md").Within(mustScopedPath(t, "R\u00e9sum\u00e9")) {
-		t.Fatal("an NFD path sits within the NFC scope it spells")
+	if mustScopedPath(t, decomposed) == mustScopedPath(t, "Neublox/caf\u00e9.md") {
+		t.Fatal("an NFD and an NFC spelling stay two paths")
+	}
+	if mustScopedPath(t, "Re\u0301sume\u0301/a.md").Within(mustScopedPath(t, "R\u00e9sum\u00e9")) {
+		t.Fatal("an NFD path does not sit within the NFC scope that looks the same")
 	}
 	if mustScopedPath(t, "\u0430/x") == mustScopedPath(t, "a/x") {
 		t.Fatal("a Cyrillic a and a Latin a stay two paths")

@@ -520,6 +520,26 @@ func TestRunHandsThePluginOnlyWhatTheOperationDeclares(t *testing.T) {
 	}
 }
 
+func TestRunHandsThePluginAnNFDPathByteForByte(t *testing.T) {
+	var seen string
+	connector := testConnector(map[string]OperationSpec{"get": readSpec()}, map[string]runFunc{"get": func(_ context.Context, _ *testBucket, call OperationCall) (OperationOutput, error) {
+		seen = call.Path("key").String()
+		return OperationOutput{}, nil
+	}})
+	decomposed := "photos/cafe\u0301.jpg"
+	key, err := ParseScopedPath(decomposed)
+	if err != nil {
+		t.Fatal(err)
+	}
+	call := OperationCall{Target: testInstance(t), Paths: map[string]ScopedPath{"key": key}, MaxBytes: 8}
+	if _, err := buildTest(t, connector, nil).Run(context.Background(), "get", call); err != nil {
+		t.Fatal(err)
+	}
+	if seen != decomposed {
+		t.Fatalf("plugin saw %q, want the NFD bytes %q", seen, decomposed)
+	}
+}
+
 func TestRunReturnsNothingButTheErrorWhenTheOperationFails(t *testing.T) {
 	stream := &closeRecorder{Reader: strings.NewReader("data")}
 	connector := testConnector(map[string]OperationSpec{"get": readSpec()}, map[string]runFunc{"get": func(context.Context, *testBucket, OperationCall) (OperationOutput, error) {
