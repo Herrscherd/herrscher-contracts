@@ -2,6 +2,7 @@ package contracts
 
 import (
 	"net/url"
+	"slices"
 )
 
 const reservedParamName = "json"
@@ -45,6 +46,26 @@ func (c *Connector) Validate() error {
 	return nil
 }
 
+// ValidateFamily checks the family of a connector the host is about to
+// register: a connector word, none of the host's own verb families in
+// reserved (session, agent, approve, schedule, memory and every other family
+// the host registers), and none of the families in registered, those of the
+// connectors registered before it. It returns an error matching
+// [ErrInvalidConnectorWord], [ErrReservedFamily] or [ErrFamilyTaken]. The host
+// refuses a plugin that fails it, so a second connector never shadows the
+// first nor a verb of the host.
+func ValidateFamily(family string, reserved, registered []string) error {
+	switch {
+	case !validConnectorWord(family):
+		return ErrInvalidConnectorWord
+	case slices.Contains(reserved, family):
+		return ErrReservedFamily
+	case slices.Contains(registered, family):
+		return ErrFamilyTaken
+	}
+	return nil
+}
+
 func (s *OperationSpec) validate() error {
 	switch {
 	case !validConnectorWord(s.Name):
@@ -53,6 +74,8 @@ func (s *OperationSpec) validate() error {
 		return ErrMissingHelp
 	case s.Effect < EffectRead || s.Effect > EffectAdmin:
 		return ErrUnknownEffect
+	case s.MaxDataBytes < 0:
+		return ErrInvalidDataCap
 	}
 	counts := s.roleCounts()
 	switch {
@@ -157,7 +180,7 @@ func (k *ConnectorKind) validate() error {
 }
 
 func (k *ConnectorKind) signInMatches(secrets int) bool {
-	endpointSet := k.OAuth.AuthURL != "" || k.OAuth.TokenURL != "" || k.OAuth.ClientID != "" || len(k.OAuth.Scopes) > 0
+	endpointSet := k.OAuth.AuthURL != "" || k.OAuth.TokenURL != "" || k.OAuth.ClientID != "" || k.OAuth.PublicClientSecret != "" || len(k.OAuth.Scopes) > 0
 	interactiveSet := k.Interactive != nil
 	switch k.SignIn {
 	case SignInNone:

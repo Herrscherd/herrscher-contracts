@@ -18,7 +18,8 @@ var (
 	// a failed write without it counts as having reached the service.
 	ErrConnectorUnsent = errors.New("the write failed before anything reached the service")
 	// ErrConnectorTooLarge reports a stream or a local source past its cap,
-	// or a call whose cap lies outside 1 to the operation's MaxBytes.
+	// data whose JSON encoding is past MaxDataBytes, or a call whose cap lies
+	// outside 1 to the operation's MaxBytes.
 	ErrConnectorTooLarge = errors.New("larger than the cap of this operation")
 	// ErrUnknownOperation reports an operation the connector does not
 	// declare.
@@ -31,6 +32,17 @@ var (
 	// ErrUndeclaredStream reports an operation that returned a stream
 	// without declaring Stream. The host closes the stream unread.
 	ErrUndeclaredStream = errors.New("the operation returned a stream it does not declare")
+)
+
+// Reasons [ValidateFamily] refuses the family of a connector the host is about
+// to register.
+var (
+	// ErrReservedFamily reports a family that is a verb family of the host
+	// itself, such as session or approve.
+	ErrReservedFamily = errors.New("the family is a verb family of the host")
+	// ErrFamilyTaken reports a family another registered connector already
+	// declares. The host registers the first and refuses the next.
+	ErrFamilyTaken = errors.New("another connector already declares this family")
 )
 
 // Reasons a connector declaration is refused, each wrapped in a
@@ -64,6 +76,8 @@ var (
 	// ErrMissingSizeCap reports an operation that streams or reads a local
 	// source without a positive MaxBytes, or declares one it never uses.
 	ErrMissingSizeCap = errors.New("MaxBytes is positive exactly when the operation streams or reads a local source")
+	// ErrInvalidDataCap reports an operation whose MaxDataBytes is negative.
+	ErrInvalidDataCap = errors.New("MaxDataBytes is zero, for the default, or positive")
 	// ErrNoConnectorKind reports a connector that declares no kind.
 	ErrNoConnectorKind = errors.New("a connector declares at least one kind")
 	// ErrSignInMismatch reports a kind whose sign in does not match what it

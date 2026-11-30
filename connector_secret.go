@@ -78,21 +78,43 @@ func (s ConnectorSecret) MarshalJSON() ([]byte, error) {
 // build time or on each call, and stores none. A key the kind does not declare
 // returns an error matching [ErrUndeclaredSecret], and a declared key the host
 // does not hold one matching [ErrConnectorSecretMissing].
+//
+// Replace writes back a secret the service rotated, such as a refresh token a
+// vendor command renewed, so the host keeps the one that works. It accepts only
+// a key the kind declares as a secret setting, never [ConnectorAccessToken],
+// which the host refreshes itself; any other key returns an error matching
+// [ErrUndeclaredSecret] and never reaches the host's store. A plugin never
+// returns or prints the secret it replaces.
 type ConnectorSecrets interface {
 	Secret(ctx context.Context, key string) (ConnectorSecret, error)
+	Replace(ctx context.Context, key string, secret ConnectorSecret) error
 }
 
 type declaredSecrets struct {
 	source   ConnectorSecrets
-	declared map[string]bool
+	readable map[string]bool
+	writable map[string]bool
 }
 
 func (d declaredSecrets) Secret(ctx context.Context, key string) (ConnectorSecret, error) {
-	if !d.declared[key] {
+	if !d.readable[key] {
 		return ConnectorSecret{}, ErrUndeclaredSecret
 	}
 	if d.source == nil {
 		return ConnectorSecret{}, ErrConnectorSecretMissing
 	}
 	return d.source.Secret(ctx, key)
+}
+
+func (d declaredSecrets) Replace(ctx context.Context, key string, secret ConnectorSecret) error {
+	if !d.writable[key] {
+		return ErrUndeclaredSecret
+	}
+	if !secret.Valid() {
+		return ErrInvalidConnectorSecret
+	}
+	if d.source == nil {
+		return ErrConnectorSecretMissing
+	}
+	return d.source.Replace(ctx, key, secret)
 }

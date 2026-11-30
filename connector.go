@@ -2,6 +2,9 @@ package contracts
 
 import (
 	"context"
+	"crypto/sha256"
+	"encoding/hex"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"io"
@@ -20,7 +23,8 @@ const (
 	EffectRead Effect = iota + 1
 	// EffectWrite changes the service. A session needs write access to the
 	// instance and the host puts every call to the operator, a steward's and a
-	// bypass session's included.
+	// bypass session's included. A failed write counts as having reached the
+	// service unless its error wraps [ErrConnectorUnsent].
 	EffectWrite
 	// EffectAdmin changes the service beyond its content, such as deleting a
 	// bucket. Only the operator runs it: it is never put to the operator on a
@@ -118,6 +122,26 @@ type OperationSpec struct {
 	// MaxBytes caps the stream it returns and every local source it reads.
 	// It is required when Stream is set or a [ParamLocalSource] is declared.
 	MaxBytes int64
+	// MaxDataBytes caps the JSON encoding of the data it returns. Zero means
+	// [DefaultMaxDataBytes].
+	MaxDataBytes int64
+}
+
+// DefaultMaxDataBytes is the cap of the JSON encoding of an operation's data
+// when its MaxDataBytes is zero: 1 MiB.
+const DefaultMaxDataBytes = 1 << 20
+
+const (
+	subjectValueRunes   = 200
+	subjectValueKept    = 120
+	subjectDigestDigits = 16
+)
+
+func (s *OperationSpec) dataCap() int64 {
+	if s.MaxDataBytes > 0 {
+		return s.MaxDataBytes
+	}
+	return DefaultMaxDataBytes
 }
 
 // Operation is an [OperationSpec] bound to the one function that runs it on an
@@ -174,9 +198,10 @@ func (c OperationCall) Source(name string) (io.Reader, bool) {
 	return source, ok
 }
 
-// OperationOutput is what an operation returns. Data is structured, encoded to
-// JSON by the host, and holds no secret. Stream is set only by an operation
-// that declares Stream; the host closes it.
+// OperationOutput is what an operation returns. Data is structured and holds
+// no secret; [ConnectorInstance.Run] encodes it to JSON once and hands the
+// host a [json.RawMessage], refused past the operation's MaxDataBytes. Stream
+// is set only by an operation that declares Stream; the host closes it.
 type OperationOutput struct {
 	Data   any
 	Stream io.ReadCloser
@@ -214,7 +239,9 @@ type boundOperation func(ctx context.Context, call OperationCall) (OperationOutp
 //     the operator every time; admin is the operator's alone and never asked on
 //     a session's behalf.
 //   - [ParamScopedPath]: parsed by [ParseScopedPath], refused outside the scopes
-//     the instance exposes, before any question is asked.
+//     the instance exposes, before any question is asked. When a read's scoped
+//     path is absent or the root and the instance exposes scopes, the host
+//     answers the list of those scopes itself and the plugin is never called.
 //   - [ParamLocalSource] and [ParamLocalSink]: opened by the host inside the
 //     session's worktree through an os.Root, with no link, no FIFO, no control
 //     path and no .git, within MaxBytes, staged and renamed for a sink.
@@ -222,12 +249,18 @@ type boundOperation func(ctx context.Context, call OperationCall) (OperationOutp
 //     caller typed.
 //   - The journal: every call, with the session's incarnation, the target, the
 //     paths, the bytes and the outcome, written before the result is returned,
-//     within the quota of the session's delegation tree.
+//     within the quota of the session's delegation tree. A failed write counts
+//     as having reached the service unless its error wraps
+//     [ErrConnectorUnsent].
+//   - The family: [ValidateFamily] at registration, so a connector never
+//     shadows another nor a verb family of the host.
 //
 // # Drives
 //
 // The drive family maps onto it one verb at a time. drive ls is a read with a
-// target and an optional scoped path, returning entries as Data. drive read is
+// target and an optional scoped path, returning entries as Data; at the root of
+// an instance that exposes folders, the host answers the list of folders
+// itself and never calls the plugin. drive read is
 // a read with a target, a required scoped path and a sink, declaring Stream and
 // a 64 MiB cap; the host returns 1 MiB of text inline when no sink is named.
 // drive write is a write with a target, a required scoped path and a source,
@@ -335,7 +368,7 @@ func (c *Connector) Build(ctx context.Context, config ConnectorConfig, secrets C
 	if !known {
 		return nil, ErrUnknownConnectorKind
 	}
-	bound, closer, err := c.build(ctx, config, declaredSecrets{source: secrets, declared: kind.secretKeys()})
+	bound, closer, err := c.build(ctx, config, kind.lentSecrets(secrets))
 	if err != nil {
 		return nil, fmt.Errorf("build %s %s: %w", c.family, config.Instance, err)
 	}
@@ -345,7 +378,9 @@ func (c *Connector) Build(ctx context.Context, config ConnectorConfig, secrets C
 // Subject is the canonical approval subject of a call, as words: the family,
 // the operation, the target, every scoped path in declared order (empty when
 // absent), then every other parameter given, in declared order, as "--name"
-// and its value. args holds the values by parameter name, whatever form the
+// and its value. A [ParamValue] longer than 200 runes reads as its first 120
+// runes, then "…sha256:" and the first 16 hex digits of the SHA-256 of the
+// whole value, so two different values never read the same. args holds the values by parameter name, whatever form the
 // caller typed them in; the target and the paths are parsed, so two spellings
 // of one call give one subject. An operation the connector does not declare
 // returns [ErrUnknownOperation], and a target or a path that does not parse
@@ -379,10 +414,22 @@ func flaggedWords(params []OperationParam, args map[string]string) []string {
 			continue
 		}
 		if value, given := args[param.Name]; given {
+			if param.Role == ParamValue {
+				value = subjectValue(value)
+			}
 			words = append(words, "--"+param.Name, value)
 		}
 	}
 	return words
+}
+
+func subjectValue(value string) string {
+	runes := []rune(value)
+	if len(runes) <= subjectValueRunes {
+		return value
+	}
+	digest := sha256.Sum256([]byte(value))
+	return string(runes[:subjectValueKept]) + "…sha256:" + hex.EncodeToString(digest[:])[:subjectDigestDigits]
 }
 
 func canonicalWord(role ParamRole, raw string) (string, error) {
@@ -406,7 +453,9 @@ type ConnectorInstance struct {
 // Name is the instance's name.
 func (i *ConnectorInstance) Name() ConnectorName { return i.name }
 
-// Run runs the operation named operation. It refuses an operation the
+// Run runs the operation named operation and returns its data encoded as a
+// [json.RawMessage], refused with [ErrConnectorTooLarge] past the operation's
+// MaxDataBytes. It refuses an operation the
 // connector does not declare with [ErrUnknownOperation], a call whose target
 // is not this instance with [ErrWrongInstance], and a MaxBytes outside 1 to the
 // operation's cap, on a call of an operation that has one, with
@@ -431,6 +480,9 @@ func (i *ConnectorInstance) Run(ctx context.Context, operation string, call Oper
 	call.Values = maps.Clone(call.Values)
 	call.Sources = boundSources(call.Sources, spec.MaxBytes)
 	output, err := run(ctx, call)
+	if err == nil {
+		output, err = encodedOutput(output, spec.dataCap())
+	}
 	if output.Stream == nil {
 		return output, err
 	}
@@ -443,6 +495,22 @@ func (i *ConnectorInstance) Run(ctx context.Context, operation string, call Oper
 		return output, errors.Join(err, closeErr)
 	}
 	output.Stream = BoundStream(ctx, output.Stream, call.MaxBytes)
+	return output, nil
+}
+
+func encodedOutput(output OperationOutput, maxBytes int64) (OperationOutput, error) {
+	if output.Data == nil {
+		return output, nil
+	}
+	encoded, err := json.Marshal(output.Data)
+	output.Data = nil
+	if err != nil {
+		return output, fmt.Errorf("encode connector data: %w", err)
+	}
+	if int64(len(encoded)) > maxBytes {
+		return output, ErrConnectorTooLarge
+	}
+	output.Data = json.RawMessage(encoded)
 	return output, nil
 }
 

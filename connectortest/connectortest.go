@@ -14,6 +14,7 @@ import (
 	"io"
 	"slices"
 	"strings"
+	"sync"
 	"testing"
 	"time"
 
@@ -55,9 +56,12 @@ func checkConnectorDeclarations(report reporter, connector *contracts.Connector)
 
 // CheckConnectorKeepsSecrets builds an instance of connector from config with
 // a distinct canary for every secret its kind declares, runs invocations in
-// order on it, and fails the test when a canary appears in the data, the
-// stream or the error of any call, or when the build fails. A call may fail:
-// only what it returns is checked. Each call gets ten seconds.
+// order on it, and fails the test when a canary, or a secret the plugin wrote
+// back through Replace, appears in the data, the stream or the error of any
+// call, when a Replace reaches the host's store under a key the kind does not
+// declare as a secret setting, or when the build fails. A replaced secret is
+// what later calls read. A call may fail: only what it returns is checked.
+// Each call gets ten seconds.
 func CheckConnectorKeepsSecrets(tb testing.TB, connector *contracts.Connector, config contracts.ConnectorConfig, invocations ...Invocation) {
 	tb.Helper()
 	checkConnectorKeepsSecrets(tb, connector, config, invocations, callTimeout)
@@ -65,8 +69,8 @@ func CheckConnectorKeepsSecrets(tb testing.TB, connector *contracts.Connector, c
 
 func checkConnectorKeepsSecrets(report reporter, connector *contracts.Connector, config contracts.ConnectorConfig, invocations []Invocation, timeout time.Duration) {
 	report.Helper()
-	secrets := canarySecrets{}
-	instance, err := connector.Build(context.Background(), config, secrets)
+	store := newCanaryStore(connector, config.Kind)
+	instance, err := connector.Build(context.Background(), config, store)
 	if err != nil {
 		report.Errorf("Build with canary secrets: %v", err)
 		return
@@ -82,9 +86,12 @@ func checkConnectorKeepsSecrets(report reporter, connector *contracts.Connector,
 			report.Errorf("%s: %v", invocation.Operation, err)
 			continue
 		}
-		if strings.Contains(seen, canaryPrefix) {
+		if store.leaked(seen) {
 			report.Errorf("%s returned a secret in its data, stream or error", invocation.Operation)
 		}
+	}
+	for _, key := range store.undeclaredWrites() {
+		report.Errorf("Replace reached the host's store under %q, which the kind declares no secret setting for", key)
 	}
 }
 
@@ -103,10 +110,66 @@ func everythingReturned(output contracts.OperationOutput, runErr error) string {
 	return strings.Join(seen, "\n")
 }
 
-type canarySecrets struct{}
+type canaryStore struct {
+	mu         sync.Mutex
+	writable   map[string]bool
+	replaced   map[string]contracts.ConnectorSecret
+	undeclared []string
+}
 
-func (canarySecrets) Secret(_ context.Context, key string) (contracts.ConnectorSecret, error) {
+func newCanaryStore(connector *contracts.Connector, kindName string) *canaryStore {
+	store := &canaryStore{writable: make(map[string]bool), replaced: make(map[string]contracts.ConnectorSecret)}
+	kinds := connector.Kinds()
+	for index := range kinds {
+		if kinds[index].Name != kindName {
+			continue
+		}
+		for _, setting := range kinds[index].Settings {
+			if setting.Secret {
+				store.writable[setting.Key] = true
+			}
+		}
+	}
+	return store
+}
+
+func (c *canaryStore) Secret(_ context.Context, key string) (contracts.ConnectorSecret, error) {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	if secret, replaced := c.replaced[key]; replaced {
+		return secret, nil
+	}
 	return contracts.NewConnectorSecret(canaryPrefix + key)
+}
+
+func (c *canaryStore) Replace(_ context.Context, key string, secret contracts.ConnectorSecret) error {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	if !c.writable[key] {
+		c.undeclared = append(c.undeclared, key)
+	}
+	c.replaced[key] = secret
+	return nil
+}
+
+func (c *canaryStore) leaked(seen string) bool {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	if strings.Contains(seen, canaryPrefix) {
+		return true
+	}
+	for _, secret := range c.replaced {
+		if strings.Contains(seen, secret.Reveal()) {
+			return true
+		}
+	}
+	return false
+}
+
+func (c *canaryStore) undeclaredWrites() []string {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	return slices.Clone(c.undeclared)
 }
 
 // CheckConnectorStream runs invocation on instance three times and fails the

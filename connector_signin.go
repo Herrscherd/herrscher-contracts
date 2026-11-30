@@ -64,12 +64,18 @@ type ConnectorSetting struct {
 }
 
 // OAuthEndpoint is what the host needs to run the browser sign in of a
-// [SignInOAuth] kind. Both URLs are https.
+// [SignInOAuth] kind. Both URLs are https. The client registration belongs to
+// the plugin: ClientID is the plugin's own application, and
+// PublicClientSecret is the secret of an installed application when the
+// provider requires one. That secret is public by design (Google documents
+// installed application secrets as not confidential), so it ships in the
+// plugin's source and is never treated as a secret of the operator.
 type OAuthEndpoint struct {
-	AuthURL  string
-	TokenURL string
-	ClientID string
-	Scopes   []string
+	AuthURL            string
+	TokenURL           string
+	ClientID           string
+	PublicClientSecret string
+	Scopes             []string
 }
 
 // SignInTerminal is the operator's terminal, lent to an [InteractiveSignIn]
@@ -105,15 +111,17 @@ type ConnectorKind struct {
 	Interactive InteractiveSignIn
 }
 
-func (k *ConnectorKind) secretKeys() map[string]bool {
-	keys := make(map[string]bool)
+func (k *ConnectorKind) lentSecrets(source ConnectorSecrets) declaredSecrets {
+	writable := make(map[string]bool)
+	readable := make(map[string]bool)
 	for index := range k.Settings {
 		if k.Settings[index].Secret {
-			keys[k.Settings[index].Key] = true
+			writable[k.Settings[index].Key] = true
+			readable[k.Settings[index].Key] = true
 		}
 	}
 	if k.SignIn == SignInOAuth {
-		keys[ConnectorAccessToken] = true
+		readable[ConnectorAccessToken] = true
 	}
-	return keys
+	return declaredSecrets{source: source, readable: readable, writable: writable}
 }

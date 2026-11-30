@@ -45,7 +45,7 @@ func fixture(t *testing.T, run runFunc) (*contracts.Connector, *contracts.Connec
 	if err != nil {
 		t.Fatal(err)
 	}
-	instance, err := connector.Build(context.Background(), contracts.ConnectorConfig{Instance: name, Kind: "vault"}, canarySecrets{})
+	instance, err := connector.Build(context.Background(), contracts.ConnectorConfig{Instance: name, Kind: "vault"}, newCanaryStore(connector, "vault"))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -80,6 +80,23 @@ func TestCheckConnectorKeepsSecretsReportsALeak(t *testing.T) {
 		return contracts.OperationOutput{}, fmt.Errorf("refused %s: %w", secret.Reveal(), err)
 	}
 	connector, _, invocation := fixture(t, leak)
+	report := &recorder{}
+	checkConnectorKeepsSecrets(report, connector, contracts.ConnectorConfig{Instance: invocation.Call.Target, Kind: "vault"}, []Invocation{invocation}, shortTimeout)
+	requireFailures(t, report, 1)
+}
+
+func TestCheckConnectorKeepsSecretsReportsAReplacedSecretItReturns(t *testing.T) {
+	echo := func(ctx context.Context, instance *store, _ contracts.OperationCall) (contracts.OperationOutput, error) {
+		rotated, err := contracts.NewConnectorSecret("rotated-by-the-plugin")
+		if err != nil {
+			return contracts.OperationOutput{}, err
+		}
+		if err := instance.secrets.Replace(ctx, "key", rotated); err != nil {
+			return contracts.OperationOutput{}, err
+		}
+		return contracts.OperationOutput{Data: rotated.Reveal()}, nil
+	}
+	connector, _, invocation := fixture(t, echo)
 	report := &recorder{}
 	checkConnectorKeepsSecrets(report, connector, contracts.ConnectorConfig{Instance: invocation.Call.Target, Kind: "vault"}, []Invocation{invocation}, shortTimeout)
 	requireFailures(t, report, 1)

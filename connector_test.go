@@ -218,7 +218,13 @@ func TestSubjectIsOneWhateverTheSpelling(t *testing.T) {
 }
 
 type recordingSecrets struct {
-	asked []string
+	asked    []string
+	replaced []string
+}
+
+func (r *recordingSecrets) Replace(_ context.Context, key string, _ ConnectorSecret) error {
+	r.replaced = append(r.replaced, key)
+	return nil
 }
 
 func (r *recordingSecrets) Secret(_ context.Context, key string) (ConnectorSecret, error) {
@@ -239,6 +245,119 @@ func TestBuildLendsOnlyTheSecretsTheKindDeclares(t *testing.T) {
 	}
 	if strings.Join(source.asked, ",") != "secret_access_key" {
 		t.Fatalf("the host source was asked for %q, want only the declared secret", source.asked)
+	}
+}
+
+func TestBuildLetsAnInstanceReplaceOnlyItsDeclaredSecrets(t *testing.T) {
+	source := &recordingSecrets{}
+	lent := capturedSecrets(t, standardConnector(), source)
+	rotated, err := NewConnectorSecret("rotated")
+	if err != nil {
+		t.Fatal(err)
+	}
+	ctx := context.Background()
+	if err := lent.Replace(ctx, "secret_access_key", rotated); err != nil {
+		t.Errorf("declared secret: Replace = %v", err)
+	}
+	for _, key := range []string{"access_key_id", "session_token", ConnectorAccessToken} {
+		if err := lent.Replace(ctx, key, rotated); !errors.Is(err, ErrUndeclaredSecret) {
+			t.Errorf("Replace(%q) = %v, want ErrUndeclaredSecret", key, err)
+		}
+	}
+	if err := lent.Replace(ctx, "secret_access_key", ConnectorSecret{}); !errors.Is(err, ErrInvalidConnectorSecret) {
+		t.Errorf("Replace with the zero secret = %v, want ErrInvalidConnectorSecret", err)
+	}
+	if strings.Join(source.replaced, ",") != "secret_access_key" {
+		t.Fatalf("the host store received %q, want only the declared secret", source.replaced)
+	}
+}
+
+func TestBuildNeverLetsAnOAuthInstanceReplaceItsAccessToken(t *testing.T) {
+	oauth := ConnectorKind{Name: "s3", Help: "h", SignIn: SignInOAuth, OAuth: OAuthEndpoint{
+		AuthURL: "https://auth.example/a", TokenURL: "https://auth.example/t", ClientID: "id", PublicClientSecret: "public",
+	}}
+	connector := NewConnector(testFamily, []ConnectorKind{oauth}, newTestBucket, NewOperation(readSpec(), streaming("")))
+	source := &recordingSecrets{}
+	lent := capturedSecrets(t, connector, source)
+	if _, err := lent.Secret(context.Background(), ConnectorAccessToken); err != nil {
+		t.Errorf("Secret(access token) = %v", err)
+	}
+	rotated, err := NewConnectorSecret("rotated")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := lent.Replace(context.Background(), ConnectorAccessToken, rotated); !errors.Is(err, ErrUndeclaredSecret) || len(source.replaced) > 0 {
+		t.Fatalf("Replace(access token) = %v, reached %q, want ErrUndeclaredSecret and nothing stored", err, source.replaced)
+	}
+}
+
+func TestValidateFamilyKeepsTheHostAndTheFirstConnector(t *testing.T) {
+	reserved := []string{"session", "approve"}
+	registered := []string{"drive"}
+	cases := map[string]error{"bucket": nil, "session": ErrReservedFamily, "drive": ErrFamilyTaken, "Drive": ErrInvalidConnectorWord, "": ErrInvalidConnectorWord}
+	for family, want := range cases {
+		if err := ValidateFamily(family, reserved, registered); !errors.Is(err, want) || (want == nil && err != nil) {
+			t.Errorf("ValidateFamily(%q) = %v, want %v", family, err, want)
+		}
+	}
+}
+
+func TestSubjectNeverReadsTwoLongValuesTheSame(t *testing.T) {
+	connector := standardConnector()
+	prefix := strings.Repeat("é", 250)
+	subjects := make([]string, 0, 2)
+	for _, ending := range []string{"a", "b"} {
+		words, err := connector.Subject("put", map[string]string{"bucket": "assets", "key": "k", "class": prefix + ending})
+		if err != nil {
+			t.Fatal(err)
+		}
+		value := words[len(words)-1]
+		if !strings.HasPrefix(value, strings.Repeat("é", 120)+"…sha256:") || len([]rune(value)) != 120+len([]rune("…sha256:"))+16 {
+			t.Fatalf("long value reads %q, want 120 runes, …sha256: and 16 hex digits", value)
+		}
+		subjects = append(subjects, strings.Join(words, " "))
+	}
+	if subjects[0] == subjects[1] {
+		t.Fatal("two long values differing at the end read the same")
+	}
+	short, err := connector.Subject("put", map[string]string{"bucket": "assets", "key": "k", "class": strings.Repeat("é", 200)})
+	if err != nil || short[len(short)-1] != strings.Repeat("é", 200) {
+		t.Fatalf("a value of 200 runes reads %q, %v, want it whole", short[len(short)-1], err)
+	}
+}
+
+func TestRunEncodesDataOnceWithinItsCap(t *testing.T) {
+	spec := readSpec()
+	spec.Stream, spec.MaxBytes, spec.MaxDataBytes = false, 0, 16
+	connector := testConnector(map[string]OperationSpec{"get": spec}, map[string]runFunc{"get": func(_ context.Context, _ *testBucket, call OperationCall) (OperationOutput, error) {
+		text, _ := call.Value("text")
+		return OperationOutput{Data: text}, nil
+	}})
+	instance := buildTest(t, connector, nil)
+	ctx := context.Background()
+	output, err := instance.Run(ctx, "get", OperationCall{Target: instance.Name(), Values: map[string]string{"text": "short"}})
+	if raw, encoded := output.Data.(json.RawMessage); err != nil || !encoded || string(raw) != `"short"` {
+		t.Fatalf("Run = %v, %v, want the JSON encoding of the data", output.Data, err)
+	}
+	output, err = instance.Run(ctx, "get", OperationCall{Target: instance.Name(), Values: map[string]string{"text": strings.Repeat("x", 15)}})
+	if !errors.Is(err, ErrConnectorTooLarge) || output.Data != nil {
+		t.Fatalf("data past its cap: Run = %v, %v, want ErrConnectorTooLarge and no data", output.Data, err)
+	}
+	spec.MaxDataBytes = -1
+	if err := testConnector(map[string]OperationSpec{"get": spec}, map[string]runFunc{"get": streaming("")}).Validate(); !errors.Is(err, ErrInvalidDataCap) {
+		t.Fatalf("negative data cap: Validate = %v, want ErrInvalidDataCap", err)
+	}
+}
+
+func TestRunCapsDataAtOneMebibyteByDefault(t *testing.T) {
+	spec := readSpec()
+	spec.Stream, spec.MaxBytes = false, 0
+	connector := testConnector(map[string]OperationSpec{"get": spec}, map[string]runFunc{"get": func(context.Context, *testBucket, OperationCall) (OperationOutput, error) {
+		return OperationOutput{Data: strings.Repeat("x", DefaultMaxDataBytes)}, nil
+	}})
+	instance := buildTest(t, connector, nil)
+	if _, err := instance.Run(context.Background(), "get", OperationCall{Target: instance.Name()}); !errors.Is(err, ErrConnectorTooLarge) {
+		t.Fatalf("data past 1 MiB: Run = %v, want ErrConnectorTooLarge", err)
 	}
 }
 
