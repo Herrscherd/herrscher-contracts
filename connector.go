@@ -368,8 +368,13 @@ func (c *Connector) Subject(operation string, args map[string]string) ([]string,
 			words = append(words, word)
 		}
 	}
-	for index := range spec.Params {
-		param := &spec.Params[index]
+	return append(words, flaggedWords(spec.Params, args)...), nil
+}
+
+func flaggedWords(params []OperationParam, args map[string]string) []string {
+	var words []string
+	for index := range params {
+		param := &params[index]
 		if param.Role == ParamTarget || param.Role == ParamScopedPath {
 			continue
 		}
@@ -377,7 +382,7 @@ func (c *Connector) Subject(operation string, args map[string]string) ([]string,
 			words = append(words, "--"+param.Name, value)
 		}
 	}
-	return words, nil
+	return words
 }
 
 func canonicalWord(role ParamRole, raw string) (string, error) {

@@ -51,44 +51,49 @@ func notesConnector() *contracts.Connector {
 }
 
 func ExampleNewConnector() {
-	text, subject, err := putThenGet(context.Background(), notesConnector())
+	run, err := putThenGet(context.Background(), notesConnector())
 	if err != nil {
 		fmt.Println(err)
 		return
 	}
-	fmt.Println(text)
-	fmt.Println(subject)
+	fmt.Println(run.text)
+	fmt.Println(run.subject)
 	// Output:
 	// write the port
 	// notes put mine ideas/today --text write the port
 }
 
-func putThenGet(ctx context.Context, connector *contracts.Connector) (string, string, error) {
+type notesRun struct {
+	text    string
+	subject string
+}
+
+func putThenGet(ctx context.Context, connector *contracts.Connector) (notesRun, error) {
 	name, err := contracts.ParseConnectorName("mine")
 	if err != nil {
-		return "", "", err
+		return notesRun{}, err
 	}
 	key, err := contracts.ParseScopedPath("ideas/today")
 	if err != nil {
-		return "", "", err
+		return notesRun{}, err
 	}
 	instance, err := connector.Build(ctx, contracts.ConnectorConfig{Instance: name, Kind: "memory"}, nil)
 	if err != nil {
-		return "", "", err
+		return notesRun{}, err
 	}
 	paths := map[string]contracts.ScopedPath{"key": key}
 	put := contracts.OperationCall{Target: name, Paths: paths, Values: map[string]string{"text": "write the port"}}
-	if _, err := instance.Run(ctx, "put", put); err != nil {
-		return "", "", err
+	if _, err = instance.Run(ctx, "put", put); err != nil {
+		return notesRun{}, err
 	}
 	output, err := instance.Run(ctx, "get", contracts.OperationCall{Target: name, Paths: paths, MaxBytes: 1 << 10})
 	if err != nil {
-		return "", "", err
+		return notesRun{}, err
 	}
-	text, err := io.ReadAll(output.Stream)
-	if err := errors.Join(err, output.Stream.Close()); err != nil {
-		return "", "", err
+	text, readErr := io.ReadAll(output.Stream)
+	if err = errors.Join(readErr, output.Stream.Close()); err != nil {
+		return notesRun{}, err
 	}
 	subject, err := connector.Subject("put", map[string]string{"notes": "mine", "key": "ideas/today/", "text": "write the port"})
-	return string(text), strings.Join(subject, " "), err
+	return notesRun{text: string(text), subject: strings.Join(subject, " ")}, err
 }

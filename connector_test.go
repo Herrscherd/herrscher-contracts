@@ -163,7 +163,7 @@ func TestValidateMatchesEachSignInWithItsSettings(t *testing.T) {
 	plain := []ConnectorSetting{{Key: "region", Help: "h"}}
 	endpoint := OAuthEndpoint{AuthURL: "https://auth.example/a", TokenURL: "https://auth.example/t", ClientID: "id"}
 	interactive := func(context.Context, PluginConfig, SignInTerminal) (map[string]ConnectorSecret, error) {
-		return nil, nil
+		return map[string]ConnectorSecret{}, nil
 	}
 	cases := []struct {
 		name  string
@@ -296,6 +296,7 @@ func TestRunRefusesACallItWasNotBuiltFor(t *testing.T) {
 
 type closeRecorder struct {
 	io.Reader
+
 	closed bool
 }
 
@@ -381,11 +382,13 @@ func TestConnectorSecretNeverPrints(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	encoded, err := json.Marshal(struct{ Secret ConnectorSecret }{secret})
+	encoded, err := json.Marshal(struct {
+		Secret ConnectorSecret `json:"secret"`
+	}{secret})
 	if err != nil {
 		t.Fatal(err)
 	}
-	for _, shown := range []string{fmt.Sprint(secret), fmt.Sprintf("%+v %#v %s %q", secret, secret, secret, secret), string(encoded)} {
+	for _, shown := range []string{fmt.Sprintf("%v %+v %#v %s %q", secret, secret, secret, secret, secret), string(encoded)} {
 		if strings.Contains(shown, "s3cr3t") {
 			t.Errorf("secret printed: %s", shown)
 		}
