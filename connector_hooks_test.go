@@ -51,9 +51,13 @@ func TestHooksReachThePluginOnlyWhenItSetsThem(t *testing.T) {
 	errGone := errors.New("gone")
 	var forgotten ConnectorConfig
 	hooked := standardConnector().WithHooks(ConnectorHooks{
-		Holds:  func(_ context.Context, dir string, name ConnectorName) (bool, error) { return dir == "dir" && name.String() == "assets", nil },
+		Holds: func(_ context.Context, dir string, name ConnectorName) (bool, error) {
+			return dir == "dir" && name.String() == "assets", nil
+		},
 		Forget: func(_ context.Context, config ConnectorConfig) error { forgotten = config; return errGone },
-		Tool:   func(context.Context, string) (ConnectorTool, error) { return ConnectorTool{Command: "tool", Version: "v1"}, nil },
+		Tool: func(context.Context, string) (ConnectorTool, error) {
+			return ConnectorTool{Command: "tool", Version: "v1"}, nil
+		},
 	})
 	if held, err := hooked.Holds(ctx, "dir", testInstance(t)); !held || err != nil {
 		t.Errorf("Holds = %v, %v, want true", held, err)
