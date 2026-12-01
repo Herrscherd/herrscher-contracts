@@ -13,7 +13,8 @@ type AgentInfo struct {
 	Model string `json:"Model,omitempty"`
 }
 
-// RosterProvider lists the agents a session may delegate to. It is an OPTIONAL
+// RosterProvider lists the agents a session may delegate to. An agent appears once,
+// then once more per readable worker role, with Role and Model set. It is an OPTIONAL
 // capability the host supplies to the bridge: a nil provider (or an empty roster)
 // yields no delegation affordance, so a deployment with no agents is unchanged.
 type RosterProvider interface {
