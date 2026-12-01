@@ -171,13 +171,15 @@ func (k *ConnectorKind) validate() error {
 			return ErrMissingHelp
 		case setting.Key == ConnectorAccessToken:
 			return ErrSignInMismatch
+		case setting.SignInOnly && (!setting.Secret || k.SignIn != SignInInteractive):
+			return ErrSignInMismatch
 		}
 		keys[setting.Key] = true
 		if setting.Secret {
 			secrets++
 		}
 	}
-	if !k.signInMatches(secrets) {
+	if !k.signInMatches(secrets) || (k.Linked && (k.SignIn != SignInInteractive || secrets > 0)) {
 		return ErrSignInMismatch
 	}
 	return nil
@@ -194,7 +196,7 @@ func (k *ConnectorKind) signInMatches(secrets int) bool {
 	case SignInOAuth:
 		return httpsURL(k.OAuth.AuthURL) && httpsURL(k.OAuth.TokenURL) && k.OAuth.ClientID != "" && !interactiveSet
 	case SignInInteractive:
-		return secrets > 0 && !endpointSet && interactiveSet
+		return !endpointSet && interactiveSet
 	}
 	return false
 }

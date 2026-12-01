@@ -93,10 +93,11 @@ var (
 	// ErrNoConnectorKind reports a connector that declares no kind.
 	ErrNoConnectorKind = errors.New("a connector declares at least one kind")
 	// ErrSignInMismatch reports a kind whose sign in does not match what it
-	// declares: secrets on a kind that needs none, no secret on a keys or
-	// interactive kind, an OAuth endpoint that is incomplete or not https, an
-	// interactive kind without its function, or a setting under the reserved
-	// key of the access token.
+	// declares: secrets on a kind that needs none, no secret on a keys kind,
+	// an OAuth endpoint that is incomplete or not https, an interactive kind
+	// without its function, a setting under the reserved key of the access
+	// token, a sign in only setting that is not a secret of an interactive
+	// kind, or a linked kind that is not interactive or declares a secret.
 	ErrSignInMismatch = errors.New("the sign in does not match the settings declared")
 )
 

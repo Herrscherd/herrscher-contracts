@@ -174,7 +174,7 @@ func TestValidateMatchesEachSignInWithItsSettings(t *testing.T) {
 	secret := []ConnectorSetting{{Key: "token", Help: "h", Secret: true}}
 	plain := []ConnectorSetting{{Key: "region", Help: "h"}}
 	endpoint := OAuthEndpoint{AuthURL: "https://auth.example/a", TokenURL: "https://auth.example/t", ClientID: "id"}
-	interactive := func(context.Context, PluginConfig, SignInTerminal) (map[string]ConnectorSecret, error) {
+	interactive := func(context.Context, SignInRun) (map[string]ConnectorSecret, error) {
 		return make(map[string]ConnectorSecret), nil
 	}
 	cases := []struct {
@@ -192,6 +192,13 @@ func TestValidateMatchesEachSignInWithItsSettings(t *testing.T) {
 		{"oauth shadowing the token", ConnectorKind{SignIn: SignInOAuth, OAuth: endpoint, Settings: []ConnectorSetting{{Key: ConnectorAccessToken, Help: "h"}}}, false},
 		{"interactive with its function", ConnectorKind{SignIn: SignInInteractive, Settings: secret, Interactive: interactive}, true},
 		{"interactive without function", ConnectorKind{SignIn: SignInInteractive, Settings: secret}, false},
+		{"interactive keeping its own credential", ConnectorKind{SignIn: SignInInteractive, Settings: plain, Interactive: interactive}, true},
+		{"interactive with a sign in only secret", ConnectorKind{SignIn: SignInInteractive, Settings: []ConnectorSetting{{Key: "password", Help: "h", Secret: true, SignInOnly: true}}, Interactive: interactive}, true},
+		{"sign in only that is no secret", ConnectorKind{SignIn: SignInInteractive, Settings: []ConnectorSetting{{Key: "password", Help: "h", SignInOnly: true}}, Interactive: interactive}, false},
+		{"keys with a sign in only secret", ConnectorKind{SignIn: SignInKeys, Settings: []ConnectorSetting{{Key: "password", Help: "h", Secret: true, SignInOnly: true}}}, false},
+		{"linked interactive", ConnectorKind{SignIn: SignInInteractive, Settings: plain, Interactive: interactive, Linked: true}, true},
+		{"linked with a secret to ask", ConnectorKind{SignIn: SignInInteractive, Settings: secret, Interactive: interactive, Linked: true}, false},
+		{"linked keys", ConnectorKind{SignIn: SignInKeys, Settings: secret, Linked: true}, false},
 		{"keys with an endpoint", ConnectorKind{SignIn: SignInKeys, Settings: secret, OAuth: endpoint}, false},
 		{"unknown sign in", ConnectorKind{SignIn: SignIn(9)}, false},
 	}

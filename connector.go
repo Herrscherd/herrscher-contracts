@@ -157,6 +157,7 @@ func (s *OperationSpec) dataCap() int64 {
 type Operation[C any] struct {
 	spec OperationSpec
 	run  func(ctx context.Context, instance C, call OperationCall) (OperationOutput, error)
+	text TextRenderer
 }
 
 // NewOperation binds a declaration to the function that runs it.
@@ -165,12 +166,15 @@ func NewOperation[C any](spec OperationSpec, run func(ctx context.Context, insta
 }
 
 // ConnectorConfig is what a connector receives to build an instance: its name,
-// its kind and its non-secret settings. Secrets come through
-// [ConnectorSecrets] alone.
+// its kind, its non-secret settings and Dir, the directory the host keeps for
+// the connector's own files, the same for every instance of the family and
+// readable by the operator alone, empty when the host gives none. Secrets come
+// through [ConnectorSecrets] alone.
 type ConnectorConfig struct {
 	Instance ConnectorName
 	Kind     string
 	Settings PluginConfig
+	Dir      string
 }
 
 // ConnectorFactory builds the instance of type C that the operations of a
@@ -264,6 +268,10 @@ type boundOperation func(ctx context.Context, call OperationCall) (OperationOutp
 //     [ErrConnectorUnsent].
 //   - The family: [ValidateFamily] at registration, so a connector never
 //     shadows another nor a verb family of the host.
+//   - [ConnectorHooks]: Holds before an add, Forget on a removal, Tool for
+//     the health of the host, each on [ConnectorConfig.Dir], the directory
+//     the host keeps for the connector's own files.
+//   - [Operation.WithText]: the text a human reads in place of the JSON data.
 //
 // # Drives
 //
@@ -275,7 +283,9 @@ type boundOperation func(ctx context.Context, call OperationCall) (OperationOutp
 // a 64 MiB cap; the host returns 1 MiB of text inline when no sink is named.
 // drive write is a write with a target, a required scoped path and a source,
 // capped at 64 MiB. The kinds gdrive, dropbox and onedrive sign in
-// interactively, s3 and r2 with keys. drive list, grant, remove, log, usage and
+// interactively and are [ConnectorKind.Linked], so a session may ask for one;
+// proton signs in interactively with [ConnectorSetting.SignInOnly] secrets;
+// s3 and r2 with keys. drive list, grant, remove, log, usage and
 // prune stay in the host, since they act on the catalogue and the journal, not
 // on the service.
 //
@@ -291,7 +301,9 @@ type Connector struct {
 	family     string
 	kinds      []ConnectorKind
 	operations []OperationSpec
+	texts      map[string]TextRenderer
 	unbound    []string
+	hooks      ConnectorHooks
 	build      func(ctx context.Context, config ConnectorConfig, secrets ConnectorSecrets) (map[string]boundOperation, io.Closer, error)
 }
 
@@ -301,14 +313,18 @@ type Connector struct {
 // implements [io.Closer], the host closes an instance it no longer uses.
 func NewConnector[C any](family string, kinds []ConnectorKind, build ConnectorFactory[C], operations ...Operation[C]) *Connector {
 	specs := make([]OperationSpec, 0, len(operations))
+	texts := make(map[string]TextRenderer)
 	var unbound []string
 	for index := range operations {
 		specs = append(specs, operations[index].spec)
 		if operations[index].run == nil {
 			unbound = append(unbound, operations[index].spec.Name)
 		}
+		if operations[index].text != nil {
+			texts[operations[index].spec.Name] = operations[index].text
+		}
 	}
-	connector := &Connector{family: family, kinds: slices.Clone(kinds), operations: specs, unbound: unbound}
+	connector := &Connector{family: family, kinds: slices.Clone(kinds), operations: specs, texts: texts, unbound: unbound}
 	if build == nil {
 		return connector
 	}
