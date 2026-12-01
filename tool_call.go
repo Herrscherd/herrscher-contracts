@@ -24,6 +24,10 @@ import (
 // stamps it, and it is what travels on Event and in the journal. Its zone
 // offset must be a whole number of minutes, since the wire form writes no
 // seconds, and its year must be from 0 to 9999, the years the wire form writes.
+// OutputBytes is the size in bytes of the result a finished call returned,
+// which a backend reads from the result and the host estimates in tokens. It is
+// a size and never the result itself, so an exporter may send it, and zero means
+// the backend did not measure the result. A started call carries no size.
 // The zero value is not a valid call: its ID is empty and its State is zero,
 // and [ToolCall.Validate] refuses it.
 type ToolCall struct {
@@ -33,12 +37,15 @@ type ToolCall struct {
 	State  ToolCallState `json:"state"`
 	At     time.Time     `json:"at,omitzero"`
 	Error  string        `json:"error,omitempty"`
+
+	OutputBytes int `json:"output_bytes,omitempty"`
 }
 
 // ErrInvalidToolCall is returned for every refusal of a tool call. A call is
 // refused when it breaks a ToolCall rule: no id, no tool, no known state, an
 // error on a call that did not fail, a detail on a finished call, an At whose
-// year is outside 0 to 9999, or an At whose zone offset has seconds. A
+// year is outside 0 to 9999, an At whose zone offset has seconds, or an output
+// size that is negative or carried by a call that has not finished. A
 // BackendEvent is refused by [BackendEvent.ValidateToolCall] when its kind and
 // call do not match: a tool_done event without a call, a call whose state does
 // not fit its kind (not started on a tool event, not finished on a tool_done
@@ -48,7 +55,8 @@ type ToolCall struct {
 // carries a call, or a call that carries a stamped At. A call is also refused
 // when it is decoded, and every such refusal matches ErrInvalidToolCall: a
 // field of the wrong JSON type, a state text that names no state (which also
-// matches ErrUnknownToolCallState), or an at that is not an RFC 3339 time. For
+// matches ErrUnknownToolCallState), an output_bytes that is negative, or an at
+// that is not an RFC 3339 time. For
 // a field of the wrong JSON type, and for an at that is not an RFC 3339 time,
 // no other cause is wrapped: the message names the field, and never the value.
 // A document that is not valid JSON is not a refused call: encoding/json
@@ -68,8 +76,9 @@ type ToolCall struct {
 var ErrInvalidToolCall = errors.New("invalid tool call")
 
 // Validate reports whether the call is well formed: an ID, a Tool and a known
-// State are required, Error is allowed only on a failed call, and Detail is
-// refused on a finished call. A non-zero At must have a zone offset of whole
+// State are required, Error is allowed only on a failed call, Detail is
+// refused on a finished call, and OutputBytes is refused when negative or on a
+// call that has not finished. A non-zero At must have a zone offset of whole
 // minutes, because the wire form writes no seconds and would drop them, and a
 // year from 0 to 9999, the years the wire form writes. It returns an error
 // matching [ErrInvalidToolCall] otherwise.
@@ -87,6 +96,10 @@ func (c ToolCall) Validate() error {
 		return fmt.Errorf("%w: error on a %v call", ErrInvalidToolCall, c.State)
 	case c.Detail != "" && c.State.Finished():
 		return fmt.Errorf("%w: detail on a %v call", ErrInvalidToolCall, c.State)
+	case c.OutputBytes < 0:
+		return fmt.Errorf("%w: negative output size", ErrInvalidToolCall)
+	case c.OutputBytes > 0 && !c.State.Finished():
+		return fmt.Errorf("%w: output size on a %v call", ErrInvalidToolCall, c.State)
 	case c.hasSecondsOffset():
 		return fmt.Errorf("%w: at has an offset with seconds", ErrInvalidToolCall)
 	case c.hasYearOutOfRange():
@@ -150,7 +163,7 @@ func (c *ToolCall) UnmarshalJSON(data []byte) error {
 }
 
 func toolCallWireFields() []string {
-	return []string{"id", "tool", "detail", "state", "error", "at"}
+	return []string{"id", "tool", "detail", "state", "error", "output_bytes", "at"}
 }
 
 type toolCallWire ToolCall
