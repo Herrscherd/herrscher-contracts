@@ -76,6 +76,12 @@ type Capabilities struct {
 	// hand a compaction stage the session's history, and to know ahead of time that
 	// a stage which edits the history has nothing to work on for this backend.
 	HistoryEditor bool
+	// DeferredTools is true when the backend can load its tool definitions on
+	// demand through a tool search instead of sending every schema on each turn,
+	// so the host may offer that as a per-agent switch. The zero value is false:
+	// a backend that predates this field, or does not offer it, sends every
+	// schema as before.
+	DeferredTools bool
 }
 
 // Status is a plugin's own claim about its maturity. It exists so maturity is

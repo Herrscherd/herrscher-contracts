@@ -16,6 +16,20 @@ func TestManifestCarriesCapabilities(t *testing.T) {
 	}
 }
 
+func TestDeferredToolsIsOffByDefault(t *testing.T) {
+	var c Capabilities
+	if c.DeferredTools {
+		t.Fatalf("DeferredTools zero value = true, want false")
+	}
+}
+
+func TestManifestCarriesDeferredTools(t *testing.T) {
+	m := Manifest{Kind: "claude", Category: CategoryBackend, Capabilities: Capabilities{DeferredTools: true}}
+	if !m.Capabilities.DeferredTools {
+		t.Fatalf("DeferredTools not carried by manifest")
+	}
+}
+
 func TestManifestAttachmentHostsDefaultToNone(t *testing.T) {
 	var m Manifest
 	if len(m.AttachmentHosts) != 0 {

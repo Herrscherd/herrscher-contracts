@@ -31,6 +31,8 @@ it is absent.
 | `HistoryEditor` | `history.go` | optional | `ReadHistory(ctx)` returns the conversation the model sees, `PruneHistory(ctx, edits)` prunes tool calls from it in place, all or nothing |
 | `FileProducer` | `backend.go` | optional | `TakeFiles()` hands over the files the last `Respond` rendered, once |
 
+A backend that loads its tool definitions on demand through a tool search declares it with `Capabilities.DeferredTools` in its manifest (`manifest.go`). The field is false by default, so a backend that does not declare it keeps sending every schema.
+
 ### Channel edge
 
 | Port | File | Kind | What it does |
