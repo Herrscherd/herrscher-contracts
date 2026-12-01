@@ -12,6 +12,11 @@ import (
 // plugin does not announce. The manager always calls the rich method; degradation
 // lives here, never in the domain.
 //
+// The wrapper keeps OperatorPoster: it hands a post for the operator to the
+// wrapped gateway when that gateway has the port, and otherwise posts nothing
+// and returns ErrNoOperatorPost, never falling back to another port. Its
+// Unwrap method returns the wrapped gateway, for OperatorPosterOf.
+//
 // A gateway without NoticeSink receives a notice as plain text: Degrade renders it
 // and posts the text through the gateway's Post as it is, without escaping its Text
 // arguments. Escaping depends on the markup of the platform, which Degrade does not
@@ -38,6 +43,24 @@ type degrading struct {
 }
 
 func (d degrading) Manifest() Manifest { return d.g.Manifest() }
+
+func (d degrading) Unwrap() Gateway { return d.g }
+
+func (d degrading) PostForOperator(ctx context.Context, conv Conversation, text string) (MessageID, error) {
+	poster, ok := d.g.(OperatorPoster)
+	if !ok {
+		return "", ErrNoOperatorPost
+	}
+	return poster.PostForOperator(ctx, conv, text)
+}
+
+func (d degrading) WithdrawForOperator(ctx context.Context, conv Conversation, msg MessageID) error {
+	poster, ok := d.g.(OperatorPoster)
+	if !ok {
+		return ErrNoOperatorPost
+	}
+	return poster.WithdrawForOperator(ctx, conv, msg)
+}
 
 func (d degrading) Post(ctx context.Context, conv Conversation, text string) (MessageID, error) {
 	return d.g.Post(ctx, conv, text)
