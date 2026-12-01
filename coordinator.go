@@ -16,9 +16,13 @@ type HandoffRequest struct {
 // task to a worker W branched off L's committed tip. Unlike a handoff, L stays
 // alive and W records L as its parent for the result-back channel (Report).
 type DelegateRequest struct {
-	FromSession string
-	ToAgent     string
-	Task        string
+	FromSession string `json:"FromSession"`
+	ToAgent     string `json:"ToAgent"`
+	Task        string `json:"Task"`
+	// Role names the worker role the delegation runs under, empty for a plain delegation.
+	Role string `json:"Role,omitempty"`
+	// Model is the model the worker runs on, the one mapped to Role, empty when none applies.
+	Model string `json:"Model,omitempty"`
 }
 
 // ReportRequest is a worker W's completion signal to its lead: W reports a

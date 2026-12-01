@@ -3,10 +3,14 @@ package contracts
 // AgentInfo is the delegation-relevant projection of a roster agent: what the
 // model needs to name a delegate and reason about what it is good for.
 type AgentInfo struct {
-	Name    string
-	Backend string
-	Summary string
-	Tags    []string
+	Name    string   `json:"Name"`
+	Backend string   `json:"Backend"`
+	Summary string   `json:"Summary"`
+	Tags    []string `json:"Tags"`
+	// Role is the worker role a delegation to this agent runs under, empty when the agent has none.
+	Role string `json:"Role,omitempty"`
+	// Model is the model mapped to Role for the worker, empty when the role has no model.
+	Model string `json:"Model,omitempty"`
 }
 
 // RosterProvider lists the agents a session may delegate to. It is an OPTIONAL
