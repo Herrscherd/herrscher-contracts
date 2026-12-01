@@ -36,9 +36,10 @@ type ToolCall struct {
 
 	// OutputBytes is the size in bytes of the text a finished call returned, as a
 	// backend reads it from the result. It is a size and never the result itself,
-	// so an exporter may send it. Nil means the backend did not measure the result;
-	// a pointer to zero means it measured an empty result. Non-text blocks of the
-	// result, such as images, are not counted. A started call carries no size.
+	// so an exporter may send it. Nil means the backend did not measure the
+	// result; a pointer to zero means it measured an empty result. Non-text blocks
+	// of the result, such as images, are not counted. A started call carries no
+	// size.
 	OutputBytes *int `json:"output_bytes,omitempty"`
 }
 
