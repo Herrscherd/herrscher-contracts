@@ -1,6 +1,7 @@
 package contracts
 
 import (
+	"context"
 	"encoding/json"
 	"strings"
 	"testing"
@@ -57,5 +58,24 @@ func TestDelegateRequestRoleAndModelRoundTrip(t *testing.T) {
 	}
 	if got != want {
 		t.Fatalf("round trip of %s = %+v, want %+v", encoded, got, want)
+	}
+}
+
+func TestFanOutAndRouteRequestsCarryTheRole(t *testing.T) {
+	fake := &fakeCoordinator{}
+	var c Coordinator = fake
+	fan := FanOutRequest{FromSession: "lead", ToAgent: "scripter", Tasks: []string{"a"}, Role: "search"}
+	if _, err := c.FanOut(context.Background(), fan); err != nil {
+		t.Fatalf("FanOut() error = %v", err)
+	}
+	if got := fake.gotFan; got.Role != "search" {
+		t.Fatalf("FanOut received Role %q, want search", got.Role)
+	}
+	route := RouteRequest{FromSession: "lead", Task: "résume", Role: "search"}
+	if _, _, err := c.Route(context.Background(), route); err != nil {
+		t.Fatalf("Route() error = %v", err)
+	}
+	if got := fake.gotRoute; got.Role != "search" {
+		t.Fatalf("Route received Role %q, want search", got.Role)
 	}
 }

@@ -56,6 +56,8 @@ type FanOutRequest struct {
 	FromSession string
 	ToAgent     string
 	Tasks       []string
+	// Role names the worker role every worker of the cohort runs under, empty for plain workers.
+	Role string
 }
 
 // RouteRequest is a lead handing off a task WITHOUT naming the agent: the host
@@ -65,6 +67,8 @@ type FanOutRequest struct {
 type RouteRequest struct {
 	FromSession string
 	Task        string
+	// Role restricts the match to agents declaring this worker role, and the worker runs on the model mapped to it; empty for a plain route.
+	Role string
 }
 
 // Coordinator is the inter-session coordination port. It lives at the layer that
