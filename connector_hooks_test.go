@@ -13,7 +13,9 @@ func TestBuildNeverLendsASignInOnlySecret(t *testing.T) {
 	interactive := ConnectorKind{Name: "s3", Help: "h", SignIn: SignInInteractive, Settings: []ConnectorSetting{
 		{Key: "password", Help: "h", Secret: true, SignInOnly: true},
 		{Key: "session", Help: "h", Secret: true},
-	}, Interactive: func(context.Context, SignInRun) (map[string]ConnectorSecret, error) { return nil, nil }}
+	}, Interactive: func(context.Context, SignInRun) (map[string]ConnectorSecret, error) {
+		return make(map[string]ConnectorSecret), nil
+	}}
 	connector := NewConnector(testFamily, []ConnectorKind{interactive}, newTestBucket, NewOperation(readSpec(), streaming("")))
 	source := &recordingSecrets{}
 	lent := capturedSecrets(t, connector, source)
@@ -88,11 +90,11 @@ func TestTextRendersOnlyTheOperationsThatDeclareIt(t *testing.T) {
 	view := TextView{Paths: map[string]ScopedPath{"key": key}, Data: json.RawMessage("3"), Text: func(key string, params map[string]any) string {
 		return key + "=" + fmt.Sprint(params["Count"])
 	}}
-	text, declared, err := connector.Text("get", view)
-	if !declared || err != nil || text != "count=3 in a/b" {
-		t.Errorf("Text(get) = %q, %v, %v", text, declared, err)
+	text, err := connector.Text("get", view)
+	if err != nil || text != "count=3 in a/b" {
+		t.Errorf("Text(get) = %q, %v", text, err)
 	}
-	if _, declared, _ := connector.Text("put", view); declared {
-		t.Error("Text(put) declared a renderer the operation never bound")
+	if _, err := connector.Text("put", view); !errors.Is(err, ErrNoText) {
+		t.Errorf("Text(put) = %v, want ErrNoText for an operation that binds no renderer", err)
 	}
 }

@@ -3,6 +3,7 @@ package contracts
 import (
 	"context"
 	"encoding/json"
+	"errors"
 )
 
 // ConnectorHooks are what a connector does outside its operations, each
@@ -89,15 +90,18 @@ func (o Operation[C]) WithText(render TextRenderer) Operation[C] {
 	return o
 }
 
-// Text renders view as the operation named operation declares, and reports
-// false when it declares no renderer.
-func (c *Connector) Text(operation string, view TextView) (string, bool, error) {
+// ErrNoText reports an operation that binds no [TextRenderer]: the host
+// prints its data as JSON.
+var ErrNoText = errors.New("the operation renders no text")
+
+// Text renders view as the operation named operation declares, and returns
+// [ErrNoText] when it declares no renderer.
+func (c *Connector) Text(operation string, view TextView) (string, error) {
 	render, declared := c.texts[operation]
 	if !declared {
-		return "", false, nil
+		return "", ErrNoText
 	}
-	text, err := render(view)
-	return text, true, err
+	return render(view)
 }
 
 // ConnectorScope is one scope of an instance as the host answers a read at the
