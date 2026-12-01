@@ -112,12 +112,16 @@ type SignInTerminal struct {
 // operator. The plugin calls it right before it writes anything that names
 // the instance, under its own lock when it keeps one, and stops with its
 // error.
+//
+// Text renders a key of the plugin's own catalog in the operator's language,
+// for what the plugin writes on the terminal.
 type SignInRun struct {
 	Config   ConnectorConfig
 	Secrets  map[string]ConnectorSecret
 	Terminal SignInTerminal
 	Link     func(link string)
 	Claim    func() error
+	Text     func(key string, params map[string]any) string
 }
 
 // Linked reports whether the daemon runs this sign in, with links in place
