@@ -56,9 +56,11 @@ type ToolCall struct {
 // carries a call, or a call that carries a stamped At. A call is also refused
 // when it is decoded, and every such refusal matches ErrInvalidToolCall: a
 // field of the wrong JSON type, a state text that names no state (which also
-// matches ErrUnknownToolCallState), an output_bytes that is negative, or an at
-// that is not an RFC 3339 time. For a field of the wrong JSON type and for an at
-// that is not an RFC 3339 time, no other cause is wrapped: the message names the field, and never the value.
+// matches ErrUnknownToolCallState), an output_bytes that is negative, an
+// output_bytes on a call that has not finished, or an at that is not an RFC
+// 3339 time. For a field of the wrong JSON type and for an at that is not an
+// RFC 3339 time, no other cause is wrapped: the message names the field, and
+// never the value.
 // A document that is not valid JSON is not a refused call: encoding/json
 // reports it as a *json.SyntaxError before any UnmarshalJSON runs, and that
 // error does not match ErrInvalidToolCall. No refusal echoes the input it
