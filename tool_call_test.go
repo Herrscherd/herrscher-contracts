@@ -230,8 +230,9 @@ func TestToolCallMarshalRoundTripsValidCalls(t *testing.T) {
 		"stamped at -05:30":                  {ID: "c1", Tool: "Bash", State: ToolCallFailed, At: time.Date(2026, 11, 22, 4, 30, 0, 0, time.FixedZone("ist", -(5*60+30)*60)), Error: "exit 1"},
 		"year 0":                             {ID: "c1", Tool: "Bash", State: ToolCallFailed, At: time.Date(0, 1, 1, 0, 0, 0, 0, time.UTC), Error: "exit 1"},
 		"year 9999":                          {ID: "c1", Tool: "Bash", State: ToolCallFailed, At: time.Date(9999, 12, 31, 23, 59, 59, 0, time.UTC), Error: "exit 1"},
-		"succeeded with output size":         {ID: "c1", Tool: "Bash", State: ToolCallSucceeded, OutputBytes: 4096},
-		"failed with output size":            {ID: "c1", Tool: "Bash", State: ToolCallFailed, Error: "exit 1", OutputBytes: 17},
+		"succeeded with output size":         {ID: "c1", Tool: "Bash", State: ToolCallSucceeded, OutputBytes: sizeOf(4096)},
+		"failed with output size":            {ID: "c1", Tool: "Bash", State: ToolCallFailed, Error: "exit 1", OutputBytes: sizeOf(17)},
+		"succeeded with measured empty size": {ID: "c1", Tool: "Bash", State: ToolCallSucceeded, OutputBytes: sizeOf(0)},
 	}
 	for name, want := range cases {
 		t.Run(name, func(t *testing.T) {
@@ -250,11 +251,22 @@ func TestToolCallMarshalRoundTripsValidCalls(t *testing.T) {
 	}
 }
 
+func sizeOf(bytes int) *int {
+	return &bytes
+}
+
+func sameSize(a, b *int) bool {
+	if a == nil || b == nil {
+		return a == b
+	}
+	return *a == *b
+}
+
 func sameToolCall(a, b ToolCall) bool {
 	_, aOffset := a.At.Zone()
 	_, bOffset := b.At.Zone()
 	return a.ID == b.ID && a.Tool == b.Tool && a.Detail == b.Detail && a.State == b.State &&
-		a.Error == b.Error && a.OutputBytes == b.OutputBytes && a.At.Equal(b.At) && aOffset == bOffset
+		a.Error == b.Error && sameSize(a.OutputBytes, b.OutputBytes) && a.At.Equal(b.At) && aOffset == bOffset
 }
 
 func TestToolCallUnmarshalReadsOutputBytesFromItsWireKey(t *testing.T) {
@@ -263,8 +275,8 @@ func TestToolCallUnmarshalReadsOutputBytesFromItsWireKey(t *testing.T) {
 	if err := json.Unmarshal([]byte(raw), &call); err != nil {
 		t.Fatalf("Unmarshal(%s): %v", raw, err)
 	}
-	if call.OutputBytes != 42 {
-		t.Fatalf("Unmarshal(%s).OutputBytes = %d, want 42", raw, call.OutputBytes)
+	if !sameSize(call.OutputBytes, sizeOf(42)) {
+		t.Fatalf("Unmarshal(%s).OutputBytes = %v, want 42", raw, call.OutputBytes)
 	}
 }
 
@@ -278,8 +290,28 @@ func TestToolCallOmitsOutputBytesWhenNotMeasured(t *testing.T) {
 	}
 }
 
+func TestToolCallWritesOutputBytesZeroWhenMeasuredEmpty(t *testing.T) {
+	raw, err := json.Marshal(ToolCall{ID: "c1", Tool: "Bash", State: ToolCallSucceeded, OutputBytes: sizeOf(0)})
+	if err != nil {
+		t.Fatalf("Marshal: %v", err)
+	}
+	if !strings.Contains(string(raw), `"output_bytes":0`) {
+		t.Fatalf("Marshal of a measured empty result = %s, want output_bytes:0", raw)
+	}
+}
+
+func TestToolCallDecodesAbsentOutputBytesAsNotMeasured(t *testing.T) {
+	var call ToolCall
+	if err := json.Unmarshal([]byte(`{"id":"c1","tool":"Bash","state":"succeeded"}`), &call); err != nil {
+		t.Fatalf("Unmarshal: %v", err)
+	}
+	if call.OutputBytes != nil {
+		t.Fatalf("absent output_bytes decoded as %d, want nil", *call.OutputBytes)
+	}
+}
+
 func TestToolCallValidateRefusesOutputBytesOnAStartedCall(t *testing.T) {
-	call := ToolCall{ID: "c1", Tool: "Bash", State: ToolCallStarted, OutputBytes: 1}
+	call := ToolCall{ID: "c1", Tool: "Bash", State: ToolCallStarted, OutputBytes: sizeOf(1)}
 	if err := call.Validate(); !errors.Is(err, ErrInvalidToolCall) {
 		t.Fatalf("Validate(started with output size) = %v, want ErrInvalidToolCall", err)
 	}

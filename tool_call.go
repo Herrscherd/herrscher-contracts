@@ -24,10 +24,6 @@ import (
 // stamps it, and it is what travels on Event and in the journal. Its zone
 // offset must be a whole number of minutes, since the wire form writes no
 // seconds, and its year must be from 0 to 9999, the years the wire form writes.
-// OutputBytes is the size in bytes of the result a finished call returned,
-// which a backend reads from the result and the host estimates in tokens. It is
-// a size and never the result itself, so an exporter may send it, and zero means
-// the backend did not measure the result. A started call carries no size.
 // The zero value is not a valid call: its ID is empty and its State is zero,
 // and [ToolCall.Validate] refuses it.
 type ToolCall struct {
@@ -38,7 +34,12 @@ type ToolCall struct {
 	At     time.Time     `json:"at,omitzero"`
 	Error  string        `json:"error,omitempty"`
 
-	OutputBytes int `json:"output_bytes,omitempty"`
+	// OutputBytes is the size in bytes of the text a finished call returned, as a
+	// backend reads it from the result. It is a size and never the result itself,
+	// so an exporter may send it. Nil means the backend did not measure the result;
+	// a pointer to zero means it measured an empty result. Non-text blocks of the
+	// result, such as images, are not counted. A started call carries no size.
+	OutputBytes *int `json:"output_bytes,omitempty"`
 }
 
 // ErrInvalidToolCall is returned for every refusal of a tool call. A call is
@@ -56,9 +57,8 @@ type ToolCall struct {
 // when it is decoded, and every such refusal matches ErrInvalidToolCall: a
 // field of the wrong JSON type, a state text that names no state (which also
 // matches ErrUnknownToolCallState), an output_bytes that is negative, or an at
-// that is not an RFC 3339 time. For
-// a field of the wrong JSON type, and for an at that is not an RFC 3339 time,
-// no other cause is wrapped: the message names the field, and never the value.
+// that is not an RFC 3339 time. For a field of the wrong JSON type and for an at
+// that is not an RFC 3339 time, no other cause is wrapped: the message names the field, and never the value.
 // A document that is not valid JSON is not a refused call: encoding/json
 // reports it as a *json.SyntaxError before any UnmarshalJSON runs, and that
 // error does not match ErrInvalidToolCall. No refusal echoes the input it
@@ -96,9 +96,9 @@ func (c ToolCall) Validate() error {
 		return fmt.Errorf("%w: error on a %v call", ErrInvalidToolCall, c.State)
 	case c.Detail != "" && c.State.Finished():
 		return fmt.Errorf("%w: detail on a %v call", ErrInvalidToolCall, c.State)
-	case c.OutputBytes < 0:
+	case c.OutputBytes != nil && *c.OutputBytes < 0:
 		return fmt.Errorf("%w: negative output size", ErrInvalidToolCall)
-	case c.OutputBytes > 0 && !c.State.Finished():
+	case c.OutputBytes != nil && !c.State.Finished():
 		return fmt.Errorf("%w: output size on a %v call", ErrInvalidToolCall, c.State)
 	case c.hasSecondsOffset():
 		return fmt.Errorf("%w: at has an offset with seconds", ErrInvalidToolCall)
