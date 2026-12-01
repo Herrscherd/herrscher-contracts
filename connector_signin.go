@@ -105,8 +105,9 @@ type SignInTerminal struct {
 // Terminal is the operator's terminal when the operator runs the sign in.
 // Link is set instead when the daemon runs it for a session, on a
 // [ConnectorKind.Linked] kind: the terminal is then zero, and the plugin hands
-// each link the operator must open to Link, which the host posts to the
-// operator alone and never to a session.
+// each link the operator must open to Link, with note, the text, rendered by
+// Text, of what the operator needs to open it, such as a tunnel to a port.
+// The host posts both to the operator alone and never to a session.
 //
 // Claim refuses an instance name taken while the sign in waited for the
 // operator. The plugin calls it right before it writes anything that names
@@ -119,7 +120,7 @@ type SignInRun struct {
 	Config   ConnectorConfig
 	Secrets  map[string]ConnectorSecret
 	Terminal SignInTerminal
-	Link     func(link string)
+	Link     func(link, note string)
 	Claim    func() error
 	Text     func(key string, params map[string]any) string
 }
