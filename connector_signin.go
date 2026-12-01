@@ -89,6 +89,9 @@ type OAuthEndpoint struct {
 type SignInTerminal struct {
 	In  io.Reader
 	Out io.Writer
+	// Err is where a vendor command the sign in runs reports its progress,
+	// the terminal's error stream. Nil sends it to Out.
+	Err io.Writer
 }
 
 // SignInRun is one sign in of a [SignInInteractive] kind as the host hands

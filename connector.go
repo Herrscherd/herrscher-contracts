@@ -185,16 +185,19 @@ type ConnectorFactory[C any] func(ctx context.Context, config ConnectorConfig, s
 // plugin, every parameter already checked: the target the caller may reach,
 // paths inside the instance's scopes, and local sources opened and capped.
 // Paths and Values are keyed by parameter name; an absent path is the root.
-// MaxBytes is the cap of this call's stream and of each of its local sources,
-// at most the operation's own: the host lowers it for a stream it returns
-// inline. [ConnectorInstance.Run] keeps only the paths, values and sources the
+// SourceSizes holds the size of each local source the host opened, by
+// parameter name, so a plugin can announce it to the service. MaxBytes is the
+// cap of this call's stream and of each of its local sources, at most the
+// operation's own: the host lowers it for a stream it returns inline.
+// [ConnectorInstance.Run] keeps only the paths, values and sources the
 // operation declares.
 type OperationCall struct {
-	Target   ConnectorName
-	Paths    map[string]ScopedPath
-	Values   map[string]string
-	Sources  map[string]io.Reader
-	MaxBytes int64
+	Target      ConnectorName
+	Paths       map[string]ScopedPath
+	Values      map[string]string
+	Sources     map[string]io.Reader
+	SourceSizes map[string]int64
+	MaxBytes    int64
 }
 
 // Path returns the scoped path named name, the root when it is absent.
@@ -204,6 +207,13 @@ func (c OperationCall) Path(name string) ScopedPath { return c.Paths[name] }
 func (c OperationCall) Value(name string) (string, bool) {
 	value, ok := c.Values[name]
 	return value, ok
+}
+
+// SourceSize returns the size of the local source named name, and false when
+// the host gave none.
+func (c OperationCall) SourceSize(name string) (int64, bool) {
+	size, ok := c.SourceSizes[name]
+	return size, ok
 }
 
 // Source returns the local source named name and whether it was given.
@@ -563,6 +573,9 @@ func takeParam(checked *OperationCall, param *OperationParam, from OperationCall
 		source, given := from.Sources[param.Name]
 		if given {
 			checked.Sources = withEntry[io.Reader](checked.Sources, param.Name, &cappedReader{reader: source, left: from.MaxBytes})
+			if size, sized := from.SourceSizes[param.Name]; sized {
+				checked.SourceSizes = withEntry(checked.SourceSizes, param.Name, size)
+			}
 		}
 		return given, nil
 	case ParamTarget, ParamLocalSink:
