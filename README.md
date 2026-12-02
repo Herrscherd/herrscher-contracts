@@ -66,6 +66,7 @@ it is absent.
 | `Orchestrator` | `orchestrator.go` | required | `Context`, `Observe`, `Consolidate`, `Close`. Session-scoped |
 | `CurationHook` | `memory.go` | required | `Consolidate`, embedded in `Orchestrator` |
 | `TurnReactor` | `turn_reactor.go` | optional | `React` handles in-band memory markers and strips them |
+| `MessageContext` | `message_context.go` | optional | `ContextFor` recalls the background for the message being answered, within a token cap |
 
 ### Code forge
 

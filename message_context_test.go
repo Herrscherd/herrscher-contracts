@@ -14,6 +14,7 @@ func (fixedDigest) Close() error                                  { return nil }
 
 type targetedRecall struct {
 	fixedDigest
+
 	gotMessage string
 	gotCap     int
 }

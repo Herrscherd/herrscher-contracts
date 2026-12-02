@@ -9,6 +9,7 @@ import "context"
 // that digest to the cap. Like Context it never fails the turn.
 type MessageContext interface {
 	// ContextFor returns the background recalled for message, estimated within
-	// maxTokens. It returns "" when nothing is recalled for the message.
+	// maxTokens. The host calls it only with a positive maxTokens. It returns ""
+	// when nothing is recalled for the message.
 	ContextFor(ctx context.Context, message string, maxTokens int) string
 }
