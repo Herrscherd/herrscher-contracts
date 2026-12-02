@@ -105,8 +105,9 @@ func (c *Connector) Text(operation string, view TextView) (string, error) {
 	return render(view)
 }
 
-// ConnectorScope is one scope of an instance as the host answers a read at the
-// root of an instance that exposes scopes, in place of calling the plugin.
+// ConnectorScope is one scope of an instance as the host answers a read that
+// declares a scoped path, called at the root of an instance that exposes
+// scopes, in place of calling the plugin.
 // The data of that answer is a JSON array of them, so a [TextRenderer] reads
 // it as it reads a listing.
 type ConnectorScope struct {

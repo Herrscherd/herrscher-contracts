@@ -267,9 +267,11 @@ type boundOperation func(ctx context.Context, call OperationCall) (OperationOutp
 //     the operator every time; admin is the operator's alone and never asked on
 //     a session's behalf.
 //   - [ParamScopedPath]: parsed by [ParseScopedPath], refused outside the scopes
-//     the instance exposes, before any question is asked. When a read's scoped
-//     path is absent or the root and the instance exposes scopes, the host
-//     answers the list of those scopes itself and the plugin is never called.
+//     the instance exposes, before any question is asked. When a read that
+//     declares a scoped path is called with every one absent or at the root,
+//     on an instance that exposes scopes, the host answers the list of those
+//     scopes itself and the plugin is never called. A read that declares no
+//     scoped path always runs.
 //   - [ParamLocalSource] and [ParamLocalSink]: opened by the host inside the
 //     session's worktree through an os.Root, with no link, no FIFO, no control
 //     path and no .git, within MaxBytes, staged and renamed for a sink.
