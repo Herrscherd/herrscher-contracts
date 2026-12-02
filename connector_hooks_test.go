@@ -98,3 +98,41 @@ func TestTextRendersOnlyTheOperationsThatDeclareIt(t *testing.T) {
 		t.Errorf("Text(put) = %v, want ErrNoText for an operation that binds no renderer", err)
 	}
 }
+
+func TestValidateRefusesEveryNameTheHostKeeps(t *testing.T) {
+	for _, name := range ReservedOperations() {
+		spec := readSpec()
+		spec.Name = name
+		err := NewConnector(testFamily, []ConnectorKind{keysKind()}, newTestBucket, NewOperation(spec, streaming(""))).Validate()
+		if declaration, located := errors.AsType[*ConnectorDeclarationError](err); !errors.Is(err, ErrReservedOperation) || !located || declaration.Operation != name {
+			t.Errorf("operation %q: Validate = %v, want ErrReservedOperation on it", name, err)
+		}
+	}
+	for _, key := range ReservedSettings() {
+		kind := keysKind()
+		kind.Settings = append(kind.Settings, ConnectorSetting{Key: key, Help: "h"})
+		err := NewConnector(testFamily, []ConnectorKind{kind}, newTestBucket, NewOperation(readSpec(), streaming(""))).Validate()
+		if declaration, located := errors.AsType[*ConnectorDeclarationError](err); !errors.Is(err, ErrReservedSetting) || !located || declaration.Kind != kind.Name {
+			t.Errorf("setting %q: Validate = %v, want ErrReservedSetting on its kind", key, err)
+		}
+	}
+}
+
+func TestRunHandsTheMetaToTheHostEncodedWithinTheCap(t *testing.T) {
+	spec := readSpec()
+	spec.Stream, spec.MaxBytes, spec.MaxDataBytes = false, 0, 24
+	meta := func(value any) runFunc {
+		return func(context.Context, *testBucket, OperationCall) (OperationOutput, error) {
+			return OperationOutput{Data: 1, Meta: value}, nil
+		}
+	}
+	connector := testConnector(map[string]OperationSpec{"get": spec}, map[string]runFunc{"get": meta(map[string]bool{"truncated": true})})
+	output, err := buildTest(t, connector, nil).Run(context.Background(), "get", keyedCall(t, 0))
+	if raw, encoded := output.Meta.(json.RawMessage); err != nil || !encoded || string(raw) != `{"truncated":true}` {
+		t.Fatalf("Run = %#v, %v, want the meta encoded", output.Meta, err)
+	}
+	large := testConnector(map[string]OperationSpec{"get": spec}, map[string]runFunc{"get": meta(strings.Repeat("x", 32))})
+	if _, err := buildTest(t, large, nil).Run(context.Background(), "get", keyedCall(t, 0)); !errors.Is(err, ErrConnectorTooLarge) {
+		t.Fatalf("Run with meta past the cap = %v, want ErrConnectorTooLarge", err)
+	}
+}

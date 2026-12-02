@@ -125,6 +125,7 @@ func TestValidateNamesEachFaultAndWhereItIs(t *testing.T) {
 		want  error
 	}{
 		{"operation name", withSpec(func(s *OperationSpec) { s.Name = "Put" }), "", ErrInvalidConnectorWord},
+		{"operation named like a host verb", withSpec(func(s *OperationSpec) { s.Name = "grant" }), "", ErrReservedOperation},
 		{"operation help", withSpec(func(s *OperationSpec) { s.Help = "" }), "", ErrMissingHelp},
 		{"zero effect", withSpec(func(s *OperationSpec) { s.Effect = 0 }), "", ErrUnknownEffect},
 		{"no target", withSpec(func(s *OperationSpec) { s.Params = s.Params[:3] }), "", ErrTargetCount},

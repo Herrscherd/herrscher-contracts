@@ -224,10 +224,14 @@ func (c OperationCall) Source(name string) (io.Reader, bool) {
 
 // OperationOutput is what an operation returns. Data is structured and holds
 // no secret; [ConnectorInstance.Run] encodes it to JSON once and hands the
-// host a [json.RawMessage], refused past the operation's MaxDataBytes. Stream
+// host a [json.RawMessage], refused past the operation's MaxDataBytes. Meta is
+// encoded the same way, within the same cap, and reaches the operation's
+// [TextRenderer] alone, never the JSON the host prints, such as a listing cut
+// short. Stream
 // is set only by an operation that declares Stream; the host closes it.
 type OperationOutput struct {
 	Data   any
+	Meta   any
 	Stream io.ReadCloser
 }
 
@@ -600,18 +604,32 @@ func closeStream(stream io.ReadCloser) error {
 }
 
 func encodedOutput(output OperationOutput, maxBytes int64) (OperationOutput, error) {
-	if output.Data == nil {
-		return output, nil
+	if output.Data != nil {
+		data, err := encodedValue(output.Data, maxBytes)
+		if err != nil {
+			return output, err
+		}
+		output.Data = data
 	}
-	encoded, err := json.Marshal(output.Data)
+	if output.Meta != nil {
+		meta, err := encodedValue(output.Meta, maxBytes)
+		if err != nil {
+			return output, err
+		}
+		output.Meta = meta
+	}
+	return output, nil
+}
+
+func encodedValue(value any, maxBytes int64) (json.RawMessage, error) {
+	encoded, err := json.Marshal(value)
 	if err != nil {
-		return output, fmt.Errorf("encode connector data: %w", err)
+		return nil, fmt.Errorf("encode connector data: %w", err)
 	}
 	if int64(len(encoded)) > maxBytes {
-		return output, ErrConnectorTooLarge
+		return nil, ErrConnectorTooLarge
 	}
-	output.Data = json.RawMessage(encoded)
-	return output, nil
+	return json.RawMessage(encoded), nil
 }
 
 // Close closes the plugin's instance when it implements [io.Closer].

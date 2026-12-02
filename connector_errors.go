@@ -66,6 +66,12 @@ var (
 	ErrUnknownEffect = errors.New("effect is none of read, write and admin")
 	// ErrUnknownParamRole reports a parameter role outside the closed set.
 	ErrUnknownParamRole = errors.New("parameter role is none of target, scoped_path, local_source, local_sink and value")
+	// ErrReservedOperation reports an operation named like a verb the host
+	// gives every family itself, one of [ReservedOperations].
+	ErrReservedOperation = errors.New("the operation name is a verb the host gives every family")
+	// ErrReservedSetting reports a setting keyed like a flag of the host's add
+	// verb, one of [ReservedSettings].
+	ErrReservedSetting = errors.New("the setting key is a flag of the host's add verb")
 	// ErrReservedParam reports a parameter named json, which the host keeps
 	// for its machine output flag.
 	ErrReservedParam = errors.New("json is reserved for the host")

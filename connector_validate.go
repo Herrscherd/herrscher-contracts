@@ -7,6 +7,20 @@ import (
 
 const reservedParamName = "json"
 
+// ReservedOperations are the operation names the host keeps for the verbs it
+// gives every family itself: an operation never takes one, so it never
+// shadows them.
+func ReservedOperations() []string {
+	return []string{"list", "log", "grant", "remove", "add", "usage", "prune"}
+}
+
+// ReservedSettings are the setting keys the host keeps for the flags of the
+// add verb of every family: a setting never takes one, so it never shadows
+// them.
+func ReservedSettings() []string {
+	return []string{"name", "kind", "folders", "agents", reservedParamName}
+}
+
 // Validate checks the declaration, and returns the first fault as a
 // [*ConnectorDeclarationError]: a family, kind, operation, parameter or setting
 // name that is not a connector word or is declared twice, a missing help key
@@ -70,6 +84,8 @@ func (s *OperationSpec) validate() error {
 	switch {
 	case !validConnectorWord(s.Name):
 		return ErrInvalidConnectorWord
+	case slices.Contains(ReservedOperations(), s.Name):
+		return ErrReservedOperation
 	case s.Help == "":
 		return ErrMissingHelp
 	case s.Effect < EffectRead || s.Effect > EffectAdmin:
@@ -165,6 +181,8 @@ func (k *ConnectorKind) validate() error {
 		switch {
 		case !validConnectorWord(setting.Key):
 			return ErrInvalidConnectorWord
+		case slices.Contains(ReservedSettings(), setting.Key):
+			return ErrReservedSetting
 		case keys[setting.Key]:
 			return ErrDuplicateDeclaration
 		case setting.Help == "":

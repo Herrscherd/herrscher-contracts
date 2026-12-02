@@ -67,12 +67,13 @@ func (c *Connector) Tool(ctx context.Context, dir string) (ConnectorTool, bool, 
 }
 
 // TextView is what a [TextRenderer] receives: the target and the paths of the
-// call, the data the operation returned, and Text, which renders a key of the
+// call, the data and the meta the operation returned, and Text, which renders a key of the
 // plugin's own catalog in the caller's language.
 type TextView struct {
 	Target ConnectorName
 	Paths  map[string]ScopedPath
 	Data   json.RawMessage
+	Meta   json.RawMessage
 	Text   func(key string, params map[string]any) string
 }
 
