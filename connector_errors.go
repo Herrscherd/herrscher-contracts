@@ -66,6 +66,12 @@ var (
 	ErrUnknownEffect = errors.New("effect is none of read, write and admin")
 	// ErrUnknownParamRole reports a parameter role outside the closed set.
 	ErrUnknownParamRole = errors.New("parameter role is none of target, scoped_path, local_source, local_sink and value")
+	// ErrReservedOperation reports an operation named like a verb the host
+	// gives every family itself, one of [ReservedOperations].
+	ErrReservedOperation = errors.New("the operation name is a verb the host gives every family")
+	// ErrReservedSetting reports a setting keyed like a flag of the host's add
+	// verb, one of [ReservedSettings].
+	ErrReservedSetting = errors.New("the setting key is a flag of the host's add verb")
 	// ErrReservedParam reports a parameter named json, which the host keeps
 	// for its machine output flag.
 	ErrReservedParam = errors.New("json is reserved for the host")
@@ -93,10 +99,11 @@ var (
 	// ErrNoConnectorKind reports a connector that declares no kind.
 	ErrNoConnectorKind = errors.New("a connector declares at least one kind")
 	// ErrSignInMismatch reports a kind whose sign in does not match what it
-	// declares: secrets on a kind that needs none, no secret on a keys or
-	// interactive kind, an OAuth endpoint that is incomplete or not https, an
-	// interactive kind without its function, or a setting under the reserved
-	// key of the access token.
+	// declares: secrets on a kind that needs none, no secret on a keys kind,
+	// an OAuth endpoint that is incomplete or not https, an interactive kind
+	// without its function, a setting under the reserved key of the access
+	// token, a sign in only setting that is not a secret of an interactive
+	// kind, or a linked kind that is not interactive or declares a secret.
 	ErrSignInMismatch = errors.New("the sign in does not match the settings declared")
 )
 

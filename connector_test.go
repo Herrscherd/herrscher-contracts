@@ -125,6 +125,7 @@ func TestValidateNamesEachFaultAndWhereItIs(t *testing.T) {
 		want  error
 	}{
 		{"operation name", withSpec(func(s *OperationSpec) { s.Name = "Put" }), "", ErrInvalidConnectorWord},
+		{"operation named like a host verb", withSpec(func(s *OperationSpec) { s.Name = "grant" }), "", ErrReservedOperation},
 		{"operation help", withSpec(func(s *OperationSpec) { s.Help = "" }), "", ErrMissingHelp},
 		{"zero effect", withSpec(func(s *OperationSpec) { s.Effect = 0 }), "", ErrUnknownEffect},
 		{"no target", withSpec(func(s *OperationSpec) { s.Params = s.Params[:3] }), "", ErrTargetCount},
@@ -174,7 +175,7 @@ func TestValidateMatchesEachSignInWithItsSettings(t *testing.T) {
 	secret := []ConnectorSetting{{Key: "token", Help: "h", Secret: true}}
 	plain := []ConnectorSetting{{Key: "region", Help: "h"}}
 	endpoint := OAuthEndpoint{AuthURL: "https://auth.example/a", TokenURL: "https://auth.example/t", ClientID: "id"}
-	interactive := func(context.Context, PluginConfig, SignInTerminal) (map[string]ConnectorSecret, error) {
+	interactive := func(context.Context, SignInRun) (map[string]ConnectorSecret, error) {
 		return make(map[string]ConnectorSecret), nil
 	}
 	cases := []struct {
@@ -192,6 +193,13 @@ func TestValidateMatchesEachSignInWithItsSettings(t *testing.T) {
 		{"oauth shadowing the token", ConnectorKind{SignIn: SignInOAuth, OAuth: endpoint, Settings: []ConnectorSetting{{Key: ConnectorAccessToken, Help: "h"}}}, false},
 		{"interactive with its function", ConnectorKind{SignIn: SignInInteractive, Settings: secret, Interactive: interactive}, true},
 		{"interactive without function", ConnectorKind{SignIn: SignInInteractive, Settings: secret}, false},
+		{"interactive keeping its own credential", ConnectorKind{SignIn: SignInInteractive, Settings: plain, Interactive: interactive}, true},
+		{"interactive with a sign in only secret", ConnectorKind{SignIn: SignInInteractive, Settings: []ConnectorSetting{{Key: "password", Help: "h", Secret: true, SignInOnly: true}}, Interactive: interactive}, true},
+		{"sign in only that is no secret", ConnectorKind{SignIn: SignInInteractive, Settings: []ConnectorSetting{{Key: "password", Help: "h", SignInOnly: true}}, Interactive: interactive}, false},
+		{"keys with a sign in only secret", ConnectorKind{SignIn: SignInKeys, Settings: []ConnectorSetting{{Key: "password", Help: "h", Secret: true, SignInOnly: true}}}, false},
+		{"linked interactive", ConnectorKind{SignIn: SignInInteractive, Settings: plain, Interactive: interactive, Linked: true}, true},
+		{"linked with a secret to ask", ConnectorKind{SignIn: SignInInteractive, Settings: secret, Interactive: interactive, Linked: true}, false},
+		{"linked keys", ConnectorKind{SignIn: SignInKeys, Settings: secret, Linked: true}, false},
 		{"keys with an endpoint", ConnectorKind{SignIn: SignInKeys, Settings: secret, OAuth: endpoint}, false},
 		{"unknown sign in", ConnectorKind{SignIn: SignIn(9)}, false},
 	}
@@ -506,6 +514,7 @@ func TestRunHandsThePluginOnlyWhatTheOperationDeclares(t *testing.T) {
 	call.Paths["to"] = ScopedPath{clean: "home/.ssh/id_ed25519"}
 	call.Values = map[string]string{"class": "cold", "to": "/home/shan/.ssh/id_ed25519", "key": "other"}
 	call.Sources = map[string]io.Reader{"from": strings.NewReader("data"), "extra": strings.NewReader("x")}
+	call.SourceSizes = map[string]int64{"from": 4, "extra": 1}
 	if _, err := buildTest(t, connector, nil).Run(context.Background(), "put", call); err != nil {
 		t.Fatal(err)
 	}
@@ -517,6 +526,9 @@ func TestRunHandsThePluginOnlyWhatTheOperationDeclares(t *testing.T) {
 	}
 	if _, extra := seen.Source("extra"); extra || len(seen.Sources) != 1 {
 		t.Errorf("plugin saw sources %v, want only from", seen.Sources)
+	}
+	if size, sized := seen.SourceSize("from"); !sized || size != 4 || len(seen.SourceSizes) != 1 {
+		t.Errorf("plugin saw source sizes %v, want only from at 4", seen.SourceSizes)
 	}
 }
 

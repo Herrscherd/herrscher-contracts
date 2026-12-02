@@ -157,6 +157,7 @@ func (s *OperationSpec) dataCap() int64 {
 type Operation[C any] struct {
 	spec OperationSpec
 	run  func(ctx context.Context, instance C, call OperationCall) (OperationOutput, error)
+	text TextRenderer
 }
 
 // NewOperation binds a declaration to the function that runs it.
@@ -165,12 +166,15 @@ func NewOperation[C any](spec OperationSpec, run func(ctx context.Context, insta
 }
 
 // ConnectorConfig is what a connector receives to build an instance: its name,
-// its kind and its non-secret settings. Secrets come through
-// [ConnectorSecrets] alone.
+// its kind, its non-secret settings and Dir, the directory the host keeps for
+// the connector's own files, the same for every instance of the family and
+// readable by the operator alone, empty when the host gives none. Secrets come
+// through [ConnectorSecrets] alone.
 type ConnectorConfig struct {
 	Instance ConnectorName
 	Kind     string
 	Settings PluginConfig
+	Dir      string
 }
 
 // ConnectorFactory builds the instance of type C that the operations of a
@@ -181,16 +185,19 @@ type ConnectorFactory[C any] func(ctx context.Context, config ConnectorConfig, s
 // plugin, every parameter already checked: the target the caller may reach,
 // paths inside the instance's scopes, and local sources opened and capped.
 // Paths and Values are keyed by parameter name; an absent path is the root.
-// MaxBytes is the cap of this call's stream and of each of its local sources,
-// at most the operation's own: the host lowers it for a stream it returns
-// inline. [ConnectorInstance.Run] keeps only the paths, values and sources the
+// SourceSizes holds the size of each local source the host opened, by
+// parameter name, so a plugin can announce it to the service. MaxBytes is the
+// cap of this call's stream and of each of its local sources, at most the
+// operation's own: the host lowers it for a stream it returns inline.
+// [ConnectorInstance.Run] keeps only the paths, values and sources the
 // operation declares.
 type OperationCall struct {
-	Target   ConnectorName
-	Paths    map[string]ScopedPath
-	Values   map[string]string
-	Sources  map[string]io.Reader
-	MaxBytes int64
+	Target      ConnectorName
+	Paths       map[string]ScopedPath
+	Values      map[string]string
+	Sources     map[string]io.Reader
+	SourceSizes map[string]int64
+	MaxBytes    int64
 }
 
 // Path returns the scoped path named name, the root when it is absent.
@@ -202,6 +209,13 @@ func (c OperationCall) Value(name string) (string, bool) {
 	return value, ok
 }
 
+// SourceSize returns the size of the local source named name, and false when
+// the host gave none.
+func (c OperationCall) SourceSize(name string) (int64, bool) {
+	size, ok := c.SourceSizes[name]
+	return size, ok
+}
+
 // Source returns the local source named name and whether it was given.
 func (c OperationCall) Source(name string) (io.Reader, bool) {
 	source, ok := c.Sources[name]
@@ -210,10 +224,14 @@ func (c OperationCall) Source(name string) (io.Reader, bool) {
 
 // OperationOutput is what an operation returns. Data is structured and holds
 // no secret; [ConnectorInstance.Run] encodes it to JSON once and hands the
-// host a [json.RawMessage], refused past the operation's MaxDataBytes. Stream
+// host a [json.RawMessage], refused past the operation's MaxDataBytes. Meta is
+// encoded the same way, within the same cap, and reaches the operation's
+// [TextRenderer] alone, never the JSON the host prints, such as a listing cut
+// short. Stream
 // is set only by an operation that declares Stream; the host closes it.
 type OperationOutput struct {
 	Data   any
+	Meta   any
 	Stream io.ReadCloser
 }
 
@@ -249,9 +267,11 @@ type boundOperation func(ctx context.Context, call OperationCall) (OperationOutp
 //     the operator every time; admin is the operator's alone and never asked on
 //     a session's behalf.
 //   - [ParamScopedPath]: parsed by [ParseScopedPath], refused outside the scopes
-//     the instance exposes, before any question is asked. When a read's scoped
-//     path is absent or the root and the instance exposes scopes, the host
-//     answers the list of those scopes itself and the plugin is never called.
+//     the instance exposes, before any question is asked. When a read that
+//     declares a scoped path is called with every one absent or at the root,
+//     on an instance that exposes scopes, the host answers the list of those
+//     scopes itself and the plugin is never called. A read that declares no
+//     scoped path always runs.
 //   - [ParamLocalSource] and [ParamLocalSink]: opened by the host inside the
 //     session's worktree through an os.Root, with no link, no FIFO, no control
 //     path and no .git, within MaxBytes, staged and renamed for a sink.
@@ -264,6 +284,10 @@ type boundOperation func(ctx context.Context, call OperationCall) (OperationOutp
 //     [ErrConnectorUnsent].
 //   - The family: [ValidateFamily] at registration, so a connector never
 //     shadows another nor a verb family of the host.
+//   - [ConnectorHooks]: Holds before an add, Forget on a removal, Tool for
+//     the health of the host, each on [ConnectorConfig.Dir], the directory
+//     the host keeps for the connector's own files.
+//   - [Operation.WithText]: the text a human reads in place of the JSON data.
 //
 // # Drives
 //
@@ -275,7 +299,9 @@ type boundOperation func(ctx context.Context, call OperationCall) (OperationOutp
 // a 64 MiB cap; the host returns 1 MiB of text inline when no sink is named.
 // drive write is a write with a target, a required scoped path and a source,
 // capped at 64 MiB. The kinds gdrive, dropbox and onedrive sign in
-// interactively, s3 and r2 with keys. drive list, grant, remove, log, usage and
+// interactively and are [ConnectorKind.Linked], so a session may ask for one;
+// proton signs in interactively with [ConnectorSetting.SignInOnly] secrets;
+// s3 and r2 with keys. drive list, grant, remove, log, usage and
 // prune stay in the host, since they act on the catalogue and the journal, not
 // on the service.
 //
@@ -291,7 +317,9 @@ type Connector struct {
 	family     string
 	kinds      []ConnectorKind
 	operations []OperationSpec
+	texts      map[string]TextRenderer
 	unbound    []string
+	hooks      ConnectorHooks
 	build      func(ctx context.Context, config ConnectorConfig, secrets ConnectorSecrets) (map[string]boundOperation, io.Closer, error)
 }
 
@@ -301,14 +329,18 @@ type Connector struct {
 // implements [io.Closer], the host closes an instance it no longer uses.
 func NewConnector[C any](family string, kinds []ConnectorKind, build ConnectorFactory[C], operations ...Operation[C]) *Connector {
 	specs := make([]OperationSpec, 0, len(operations))
+	texts := make(map[string]TextRenderer)
 	var unbound []string
 	for index := range operations {
 		specs = append(specs, operations[index].spec)
 		if operations[index].run == nil {
 			unbound = append(unbound, operations[index].spec.Name)
 		}
+		if operations[index].text != nil {
+			texts[operations[index].spec.Name] = operations[index].text
+		}
 	}
-	connector := &Connector{family: family, kinds: slices.Clone(kinds), operations: specs, unbound: unbound}
+	connector := &Connector{family: family, kinds: slices.Clone(kinds), operations: specs, texts: texts, unbound: unbound}
 	if build == nil {
 		return connector
 	}
@@ -547,6 +579,9 @@ func takeParam(checked *OperationCall, param *OperationParam, from OperationCall
 		source, given := from.Sources[param.Name]
 		if given {
 			checked.Sources = withEntry[io.Reader](checked.Sources, param.Name, &cappedReader{reader: source, left: from.MaxBytes})
+			if size, sized := from.SourceSizes[param.Name]; sized {
+				checked.SourceSizes = withEntry(checked.SourceSizes, param.Name, size)
+			}
 		}
 		return given, nil
 	case ParamTarget, ParamLocalSink:
@@ -571,18 +606,32 @@ func closeStream(stream io.ReadCloser) error {
 }
 
 func encodedOutput(output OperationOutput, maxBytes int64) (OperationOutput, error) {
-	if output.Data == nil {
-		return output, nil
+	if output.Data != nil {
+		data, err := encodedValue(output.Data, maxBytes)
+		if err != nil {
+			return output, err
+		}
+		output.Data = data
 	}
-	encoded, err := json.Marshal(output.Data)
+	if output.Meta != nil {
+		meta, err := encodedValue(output.Meta, maxBytes)
+		if err != nil {
+			return output, err
+		}
+		output.Meta = meta
+	}
+	return output, nil
+}
+
+func encodedValue(value any, maxBytes int64) (json.RawMessage, error) {
+	encoded, err := json.Marshal(value)
 	if err != nil {
-		return output, fmt.Errorf("encode connector data: %w", err)
+		return nil, fmt.Errorf("encode connector data: %w", err)
 	}
 	if int64(len(encoded)) > maxBytes {
-		return output, ErrConnectorTooLarge
+		return nil, ErrConnectorTooLarge
 	}
-	output.Data = json.RawMessage(encoded)
-	return output, nil
+	return json.RawMessage(encoded), nil
 }
 
 // Close closes the plugin's instance when it implements [io.Closer].
