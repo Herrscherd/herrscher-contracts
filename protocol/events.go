@@ -276,16 +276,17 @@ func EventTypes() []string {
 		EventChunk, EventThinking, EventStatus, EventToolDone, EventTodos, EventSubagent,
 		EventReset, EventReply, EventAbandoned, EventClosed, EventNotice, EventBackendNotice,
 		EventInput, EventHuman, EventPaused, EventInterrupt, EventPick, EventLanguage,
-		EventMenu, EventApproval, EventApprovalRisk, EventApprovalSubject, EventApprovalAsk,
+		EventMenu, EventApproval, EventApprovalRisk, EventApprovalSubject,
 		EventApprovalAnswered, EventCompactionStarted, EventCompactionDone, EventCompactionFailed,
 		EventOutboundFiles, EventGap, EventCaughtUp, EventError,
 	}
 }
 
-// BridgeEventTypes lists the event types that travel between the daemon and its bridge and never reach the events socket: the history and compaction exchanges a session answers from inside the daemon. In declaration order.
+// BridgeEventTypes lists the event types that travel between the daemon and its bridge and never reach the events socket: the history and compaction exchanges a session answers from inside the daemon, and the approval asks the bridge relays to the approval socket. In declaration order.
 func BridgeEventTypes() []string {
 	return []string{
 		EventCompactNow, EventCompact, EventCompactProgress, EventCompactResult, EventCompactError,
 		EventHistoryRead, EventHistory, EventHistoryPrune, EventHistoryPruned, EventHistoryError,
+		EventApprovalAsk,
 	}
 }

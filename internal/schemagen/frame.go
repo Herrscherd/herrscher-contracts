@@ -88,7 +88,6 @@ func valueRules() map[string]*jsonschema.Schema {
 		protocol.EventApproval:          approvalID,
 		protocol.EventApprovalRisk:      approvalID,
 		protocol.EventApprovalSubject:   approvalID,
-		protocol.EventApprovalAsk:       jsonValue("ApprovalRequest"),
 		protocol.EventApprovalAnswered:  approvalID,
 		protocol.EventCompactionStarted: enumSchema(triggerNames()),
 		protocol.EventCompactionDone:    jsonValue("CompactionDone"),

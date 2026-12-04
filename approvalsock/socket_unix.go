@@ -9,6 +9,13 @@ import (
 	"os"
 	"path/filepath"
 	"syscall"
+	"time"
+)
+
+const (
+	lockSuffix     = ".lock"
+	lockMode       = 0o600
+	lockRetryDelay = 10 * time.Millisecond
 )
 
 func lockSocket(ctx context.Context, path string) (func() error, error) {

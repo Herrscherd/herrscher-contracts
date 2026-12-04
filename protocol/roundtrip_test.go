@@ -140,6 +140,7 @@ func TestSchemaRefusesWhatTheProtocolRefuses(t *testing.T) {
 		"approval answer without version":        {validatorFor(t, compiler, "ApprovalAnswer"), map[string]any{"ID": "ap1", "Decision": "allow", "Reason": ""}},
 		"approval answer of another version":     {validatorFor(t, compiler, "ApprovalAnswer"), map[string]any{"ID": "ap1", "Decision": "allow", "Reason": "", "protocol": 2}},
 		"approval request of another version":    {validatorFor(t, compiler, "ApprovalRequest"), map[string]any{"ID": "ap1", "Tool": "Bash", "Subject": "x", "protocol": 2}},
+		"approval request without version":       {validatorFor(t, compiler, "ApprovalRequest"), map[string]any{"ID": "ap1", "Tool": "Bash", "Subject": "x"}},
 		"approval outcome outside the set":       {frame, eventFrame(map[string]any{"t": "approval_answered", "session": "s", "value": "ap1", "text": "maybe"})},
 		"approval answered without outcome":      {frame, eventFrame(map[string]any{"t": "approval_answered", "session": "s", "value": "ap1"})},
 		"cursor with an empty session":           {validatorFor(t, compiler, "EventCursor"), map[string]any{"session": ""}},
@@ -213,7 +214,6 @@ func embeddedDefinitions() map[string]string {
 	return map[string]string{
 		protocol.EventCompactionDone:   "CompactionDone",
 		protocol.EventCompactionFailed: "CompactionFailure",
-		protocol.EventApprovalAsk:      "ApprovalRequest",
 		protocol.EventMenu:             "MenuPayload",
 		protocol.EventOutboundFiles:    "OutboundFrame",
 	}
@@ -334,7 +334,6 @@ func eventExamples() []any {
 		stamp(contracts.Event{T: protocol.EventApproval, Value: "ap1", Text: "2026-12-04T10:00:00Z"}),
 		stamp(contracts.Event{T: protocol.EventApprovalRisk, Value: "ap1", Text: "high"}),
 		stamp(contracts.Event{T: protocol.EventApprovalSubject, Value: "ap1", Text: "rm -rf build"}),
-		stamp(contracts.Event{T: protocol.EventApprovalAsk, Value: encoded(contracts.ApprovalRequest{ID: "ap1", Tool: "Bash", Subject: "rm -rf build", Protocol: protocol.Version})}),
 		stamp(contracts.Event{T: protocol.EventApprovalAnswered, Value: "ap1", Text: "allow"}),
 		stamp(contracts.Event{T: protocol.EventCompactionStarted, Value: contracts.TriggerManual.String(), Tokens: 180000}),
 		stamp(contracts.Event{T: protocol.EventCompactionDone, Value: encoded(protocol.CompactionDone{Trigger: contracts.TriggerManual}), Text: "compacted", Tokens: 40000}),

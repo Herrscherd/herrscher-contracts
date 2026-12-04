@@ -382,33 +382,6 @@
               "t": {
                 "type": "string",
                 "enum": [
-                  "approval_ask"
-                ]
-              }
-            },
-            "required": [
-              "t"
-            ]
-          },
-          "then": {
-            "properties": {
-              "value": {
-                "type": "string",
-                "pattern": "^\\s*\\{",
-                "contentMediaType": "application/json",
-                "contentSchema": {
-                  "$ref": "#/$defs/ApprovalRequest"
-                }
-              }
-            }
-          }
-        },
-        {
-          "if": {
-            "properties": {
-              "t": {
-                "type": "string",
-                "enum": [
                   "approval_answered"
                 ]
               }
@@ -650,7 +623,6 @@
             "approval",
             "approval_risk",
             "approval_subject",
-            "approval_ask",
             "approval_answered",
             "compaction_started",
             "compaction_done",
