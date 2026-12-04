@@ -1087,7 +1087,8 @@
             "properties": {
               "name": {
                 "type": "string",
-                "maxLength": 256
+                "maxLength": 256,
+                "description": "At most 256 bytes of UTF-8. A JSON Schema validator counts characters, so only the Go code enforces the byte limit."
               },
               "kind": {
                 "type": "integer",

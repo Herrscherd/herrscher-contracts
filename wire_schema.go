@@ -103,7 +103,7 @@ func (ToolCall) JSONSchemaExtend(schema *jsonschema.Schema) {
 // JSONSchema describes one notice argument, as Arg.MarshalJSON writes it.
 func (a Arg) JSONSchema() *jsonschema.Schema {
 	return namedProperties(
-		field("name", &jsonschema.Schema{Type: "string", MaxLength: uint64Pointer(maxNoticeSchemaNameChars)}),
+		field("name", &jsonschema.Schema{Type: "string", MaxLength: uint64Pointer(maxNoticeSchemaNameChars), Description: "At most 256 bytes of UTF-8. A JSON Schema validator counts characters, so only the Go code enforces the byte limit."}),
 		field("kind", integerRange("1", maxNoticeSchemaKind)),
 		field("value", &jsonschema.Schema{}),
 	)
