@@ -2,7 +2,9 @@ package protocol
 
 import (
 	"encoding/json"
+	"errors"
 	"fmt"
+	"slices"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
 )
@@ -61,6 +63,37 @@ const (
 	CaughtUpEmpty   = "empty"
 	ClosedRenamed   = "renamed"
 )
+
+// EventErrorCode is the stable name of a failure on the events socket, the value of an error event. The set grows only by addition, and reading a code refuses any other text.
+type EventErrorCode string
+
+// ErrorMalformedCursor is the value of an error event that answers a cursor line the daemon cannot read.
+const ErrorMalformedCursor EventErrorCode = "malformed_cursor"
+
+// EventErrorCodes lists every code of the events socket this version defines, in declaration order.
+func EventErrorCodes() []EventErrorCode {
+	return []EventErrorCode{ErrorMalformedCursor}
+}
+
+// ParseEventErrorCode reads a code of the events socket from its text form. Any other text, the empty string included, returns an error matching [ErrInvalidErrorCode].
+func ParseEventErrorCode(text string) (EventErrorCode, error) {
+	return parseSocketCode(text, "events", EventErrorCodes())
+}
+
+// MarshalText writes the code. A value that names no code of the events socket returns an error matching [ErrInvalidErrorCode].
+func (c EventErrorCode) MarshalText() ([]byte, error) {
+	return marshalSocketCode(c, ParseEventErrorCode)
+}
+
+// UnmarshalText reads the code. Text that names no code of the events socket returns an error matching [ErrInvalidErrorCode], which never echoes the text received.
+func (c *EventErrorCode) UnmarshalText(text []byte) error {
+	code, err := ParseEventErrorCode(string(text))
+	if err != nil {
+		return err
+	}
+	*c = code
+	return nil
+}
 
 // CompactErrorNoCompactor is the value of a compact_error event from a backend that implements no compaction.
 const CompactErrorNoCompactor = "no_compactor"
@@ -121,6 +154,30 @@ type CompactionFailure struct {
 	Trigger contracts.CompactTrigger `json:"trigger"`
 	Notice  *contracts.Notice        `json:"notice,omitempty"`
 	Reason  string                   `json:"reason,omitempty"`
+}
+
+// ErrInvalidCompactReason is returned when a compaction_failed payload names a reason this version does not define. Match it with errors.Is.
+var ErrInvalidCompactReason = errors.New("unknown compaction failure reason")
+
+// UnmarshalJSON reads the failure. A reason is read only from the closed set of [CompactReasons]: any other text, the empty string included, returns an error matching [ErrInvalidCompactReason].
+func (f *CompactionFailure) UnmarshalJSON(data []byte) error {
+	type wire CompactionFailure
+	var decoded struct {
+		wire
+
+		Reason *string `json:"reason,omitempty"`
+	}
+	if err := json.Unmarshal(data, &decoded); err != nil {
+		return err
+	}
+	if decoded.Reason != nil && !slices.Contains(CompactReasons(), *decoded.Reason) {
+		return ErrInvalidCompactReason
+	}
+	*f = CompactionFailure(decoded.wire)
+	if decoded.Reason != nil {
+		f.Reason = *decoded.Reason
+	}
+	return nil
 }
 
 // CompactResult is the JSON carried in the value of a compact_result event: the notice of a finished compaction and the stats of its stages, each present when the backend reported it.
@@ -185,9 +242,15 @@ func EventTypes() []string {
 		EventReset, EventReply, EventAbandoned, EventClosed, EventNotice, EventBackendNotice,
 		EventInput, EventHuman, EventPaused, EventInterrupt, EventPick, EventLanguage,
 		EventMenu, EventApproval, EventApprovalRisk, EventApprovalSubject, EventApprovalAsk,
-		EventApprovalAnswered, EventCompactNow, EventCompactionStarted, EventCompactionDone,
-		EventCompactionFailed, EventCompact, EventCompactProgress, EventCompactResult,
-		EventCompactError, EventHistoryRead, EventHistory, EventHistoryPrune, EventHistoryPruned,
-		EventHistoryError, EventOutboundFiles, EventGap, EventCaughtUp, EventError,
+		EventApprovalAnswered, EventCompactionStarted, EventCompactionDone, EventCompactionFailed,
+		EventOutboundFiles, EventGap, EventCaughtUp, EventError,
+	}
+}
+
+// BridgeEventTypes lists the event types that travel between the daemon and its bridge and never reach the events socket: the history and compaction exchanges a session answers from inside the daemon. In declaration order.
+func BridgeEventTypes() []string {
+	return []string{
+		EventCompactNow, EventCompact, EventCompactProgress, EventCompactResult, EventCompactError,
+		EventHistoryRead, EventHistory, EventHistoryPrune, EventHistoryPruned, EventHistoryError,
 	}
 }

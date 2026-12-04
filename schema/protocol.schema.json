@@ -104,8 +104,7 @@
           "type": "string",
           "enum": [
             "malformed_request",
-            "command_failed",
-            "malformed_cursor"
+            "command_failed"
           ]
         },
         "notice": {
@@ -119,92 +118,6 @@
       "type": "object",
       "required": [
         "protocol"
-      ]
-    },
-    "CompactOutcome": {
-      "type": "string",
-      "enum": [
-        "done",
-        "short",
-        "failed"
-      ]
-    },
-    "CompactResult": {
-      "properties": {
-        "notice": {
-          "$ref": "#/$defs/Notice"
-        },
-        "stats": {
-          "$ref": "#/$defs/CompactStats"
-        }
-      },
-      "additionalProperties": false,
-      "type": "object"
-    },
-    "CompactStats": {
-      "properties": {
-        "Stage": {
-          "type": "string"
-        },
-        "Outcome": {
-          "$ref": "#/$defs/CompactOutcome"
-        },
-        "Calls": {
-          "type": "integer"
-        },
-        "Kept": {
-          "type": "integer"
-        },
-        "Truncated": {
-          "type": "integer"
-        },
-        "Pruned": {
-          "type": "integer"
-        },
-        "Pinned": {
-          "type": "integer"
-        },
-        "CharsBefore": {
-          "type": "integer"
-        },
-        "CharsAfter": {
-          "type": "integer"
-        },
-        "TokensRemoved": {
-          "type": "integer"
-        },
-        "Requests": {
-          "type": "integer"
-        },
-        "RequestTokens": {
-          "type": "integer"
-        },
-        "StateTokens": {
-          "type": "integer"
-        },
-        "StateReduction": {
-          "type": "string"
-        },
-        "Duration": {
-          "type": "integer"
-        }
-      },
-      "additionalProperties": false,
-      "type": "object",
-      "required": [
-        "Stage",
-        "Outcome",
-        "Calls",
-        "Kept",
-        "Truncated",
-        "Pruned",
-        "Pinned",
-        "CharsBefore",
-        "CharsAfter",
-        "TokensRemoved",
-        "Requests",
-        "RequestTokens",
-        "Duration"
       ]
     },
     "CompactTrigger": {
@@ -293,7 +206,8 @@
     "EventCursor": {
       "properties": {
         "session": {
-          "type": "string"
+          "type": "string",
+          "minLength": 1
         },
         "since": {
           "type": "integer"
@@ -587,151 +501,6 @@
               "t": {
                 "type": "string",
                 "enum": [
-                  "compact"
-                ]
-              }
-            },
-            "required": [
-              "t"
-            ]
-          },
-          "then": {
-            "properties": {
-              "value": {
-                "type": "string",
-                "enum": [
-                  "manual",
-                  "automatic"
-                ]
-              }
-            }
-          }
-        },
-        {
-          "if": {
-            "properties": {
-              "t": {
-                "type": "string",
-                "enum": [
-                  "compact_result"
-                ]
-              }
-            },
-            "required": [
-              "t"
-            ]
-          },
-          "then": {
-            "properties": {
-              "value": {
-                "anyOf": [
-                  {
-                    "type": "string",
-                    "enum": [
-                      ""
-                    ]
-                  },
-                  {
-                    "type": "string",
-                    "pattern": "^\\s*\\{",
-                    "contentMediaType": "application/json",
-                    "contentSchema": {
-                      "$ref": "#/$defs/CompactResult"
-                    }
-                  }
-                ]
-              }
-            }
-          }
-        },
-        {
-          "if": {
-            "properties": {
-              "t": {
-                "type": "string",
-                "enum": [
-                  "compact_error"
-                ]
-              }
-            },
-            "required": [
-              "t"
-            ]
-          },
-          "then": {
-            "properties": {
-              "value": {
-                "type": "string",
-                "enum": [
-                  "",
-                  "no_compactor"
-                ]
-              }
-            }
-          }
-        },
-        {
-          "if": {
-            "properties": {
-              "t": {
-                "type": "string",
-                "enum": [
-                  "history_pruned"
-                ]
-              }
-            },
-            "required": [
-              "t"
-            ]
-          },
-          "then": {
-            "properties": {
-              "value": {
-                "type": "string",
-                "pattern": "^\\s*\\{",
-                "contentMediaType": "application/json",
-                "contentSchema": {
-                  "$ref": "#/$defs/HistoryOutcome"
-                }
-              }
-            }
-          }
-        },
-        {
-          "if": {
-            "properties": {
-              "t": {
-                "type": "string",
-                "enum": [
-                  "history_error"
-                ]
-              }
-            },
-            "required": [
-              "t"
-            ]
-          },
-          "then": {
-            "properties": {
-              "value": {
-                "type": "string",
-                "enum": [
-                  "no_history_editor",
-                  "invalid_edit",
-                  "unknown_call",
-                  "history_too_large",
-                  "other"
-                ]
-              }
-            }
-          }
-        },
-        {
-          "if": {
-            "properties": {
-              "t": {
-                "type": "string",
-                "enum": [
                   "outbound_files"
                 ]
               }
@@ -825,8 +594,6 @@
               "value": {
                 "type": "string",
                 "enum": [
-                  "malformed_request",
-                  "command_failed",
                   "malformed_cursor"
                 ]
               }
@@ -862,19 +629,9 @@
             "approval_subject",
             "approval_ask",
             "approval_answered",
-            "compact_now",
             "compaction_started",
             "compaction_done",
             "compaction_failed",
-            "compact",
-            "compact_progress",
-            "compact_result",
-            "compact_error",
-            "history_read",
-            "history",
-            "history_prune",
-            "history_pruned",
-            "history_error",
             "outbound_files",
             "gap",
             "caught_up",
@@ -960,7 +717,8 @@
           "$ref": "#/$defs/ToolCall"
         },
         "protocol": {
-          "type": "integer"
+          "type": "integer",
+          "const": 1
         },
         "session": {
           "type": "string"
@@ -975,26 +733,6 @@
         "t",
         "protocol",
         "session"
-      ]
-    },
-    "HistoryOutcome": {
-      "properties": {
-        "edited": {
-          "type": "integer"
-        },
-        "chars_before": {
-          "type": "integer"
-        },
-        "chars_after": {
-          "type": "integer"
-        }
-      },
-      "additionalProperties": false,
-      "type": "object",
-      "required": [
-        "edited",
-        "chars_before",
-        "chars_after"
       ]
     },
     "InjectedPart": {

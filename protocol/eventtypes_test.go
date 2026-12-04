@@ -19,14 +19,22 @@ func TestEveryDeclaredEventConstantIsAnEventType(t *testing.T) {
 	if len(declared) == 0 {
 		t.Fatalf("no Event constant found in %s", eventsSource)
 	}
-	types := protocol.EventTypes()
+	types := append(protocol.EventTypes(), protocol.BridgeEventTypes()...)
 	for _, value := range declared {
 		if !slices.Contains(types, value) {
-			t.Errorf("event constant value %q is missing from EventTypes", value)
+			t.Errorf("event constant value %q is missing from EventTypes and BridgeEventTypes", value)
 		}
 	}
 	if len(types) != len(declared) {
-		t.Errorf("EventTypes lists %d values, the constants declare %d", len(types), len(declared))
+		t.Errorf("EventTypes and BridgeEventTypes list %d values, the constants declare %d", len(types), len(declared))
+	}
+}
+
+func TestSocketEventTypesAndBridgeEventTypesDoNotOverlap(t *testing.T) {
+	for _, value := range protocol.BridgeEventTypes() {
+		if slices.Contains(protocol.EventTypes(), value) {
+			t.Errorf("event type %q is on the events socket and on the bridge alike", value)
+		}
 	}
 }
 

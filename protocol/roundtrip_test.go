@@ -118,21 +118,32 @@ func TestSchemaRefusesWhatTheProtocolRefuses(t *testing.T) {
 		schema *jsonschema.Schema
 		value  any
 	}{
-		"unknown event type":          {frame, eventFrame(map[string]any{"t": "history_seen", "session": "s"})},
-		"unknown gap value":           {frame, eventFrame(map[string]any{"t": "gap", "session": "s", "value": "lost"})},
-		"bare compaction trigger":     {frame, eventFrame(map[string]any{"t": "compaction_done", "session": "s", "value": "manual"})},
-		"non numeric backend notice":  {frame, eventFrame(map[string]any{"t": "backend_notice", "session": "s", "value": "x"})},
-		"unknown compact trigger":     {frame, eventFrame(map[string]any{"t": "compact", "session": "s", "value": "bogus"})},
-		"unknown history failure":     {frame, eventFrame(map[string]any{"t": "history_error", "session": "s", "value": "boom"})},
-		"unknown error event code":    {frame, eventFrame(map[string]any{"t": "error", "session": "s", "value": "boom"})},
-		"frame without version":       {frame, map[string]any{"t": "chunk", "session": "s"}},
-		"other protocol version":      {response, map[string]any{"protocol": 2, "ok": "done"}},
-		"unknown error code":          {response, map[string]any{"protocol": 1, "err": "x", "code": "boom"}},
-		"capitalised approval field":  {validatorFor(t, compiler, "ApprovalAnswer"), map[string]any{"ID": "ap1", "Decision": "allow", "Reason": "", "Note": "x"}},
-		"unknown approval refusal":    {validatorFor(t, compiler, "ApprovalAnswer"), map[string]any{"ID": "ap1", "Decision": "deny", "Reason": "", "Refusal": "boom"}},
-		"notice name over 256 chars":  {validatorFor(t, compiler, "Notice"), map[string]any{"code": 1, "args": []any{map[string]any{"name": strings.Repeat("n", 257), "kind": 1, "value": "x"}}}},
-		"notice with 17 arguments":    {validatorFor(t, compiler, "Notice"), map[string]any{"code": 1, "args": repeatedArgs(17)}},
-		"session list of a bad state": {validatorFor(t, compiler, "SessionList"), badPullRequestState(t)},
+		"unknown event type":                     {frame, eventFrame(map[string]any{"t": "history_seen", "session": "s"})},
+		"unknown gap value":                      {frame, eventFrame(map[string]any{"t": "gap", "session": "s", "value": "lost"})},
+		"bare compaction trigger":                {frame, eventFrame(map[string]any{"t": "compaction_done", "session": "s", "value": "manual"})},
+		"non numeric backend notice":             {frame, eventFrame(map[string]any{"t": "backend_notice", "session": "s", "value": "x"})},
+		"unknown compact trigger":                {frame, eventFrame(map[string]any{"t": "compact", "session": "s", "value": "bogus"})},
+		"unknown history failure":                {frame, eventFrame(map[string]any{"t": "history_error", "session": "s", "value": "boom"})},
+		"unknown error event code":               {frame, eventFrame(map[string]any{"t": "error", "session": "s", "value": "boom"})},
+		"frame without version":                  {frame, map[string]any{"t": "chunk", "session": "s"}},
+		"event frame of another version":         {frame, map[string]any{"protocol": 2, "t": "chunk", "session": "s"}},
+		"bridge event on the socket":             {frame, eventFrame(map[string]any{"t": "history_read", "session": "s"})},
+		"compact result on the socket":           {frame, eventFrame(map[string]any{"t": "compact_result", "session": "s"})},
+		"command code on the socket":             {frame, eventFrame(map[string]any{"t": "error", "session": "s", "value": "command_failed"})},
+		"approval refusal on the socket":         {frame, eventFrame(map[string]any{"t": "error", "session": "s", "value": "invalid"})},
+		"other protocol version":                 {response, map[string]any{"protocol": 2, "ok": "done"}},
+		"unknown error code":                     {response, map[string]any{"protocol": 1, "err": "x", "code": "boom"}},
+		"event error code in a command response": {response, map[string]any{"protocol": 1, "err": "x", "code": "malformed_cursor"}},
+		"approval refusal in a command response": {response, map[string]any{"protocol": 1, "err": "x", "code": "invalid"}},
+		"event frame in a command response":      {response, map[string]any{"protocol": 1, "t": "chunk", "session": "s"}},
+		"command code on the approval socket":    {validatorFor(t, compiler, "ApprovalAnswer"), map[string]any{"ID": "ap1", "Decision": "deny", "Reason": "", "Refusal": "malformed_request"}},
+		"cursor with an empty session":           {validatorFor(t, compiler, "EventCursor"), map[string]any{"session": ""}},
+		"cursor without a session":               {validatorFor(t, compiler, "EventCursor"), map[string]any{"since": 3}},
+		"capitalised approval field":             {validatorFor(t, compiler, "ApprovalAnswer"), map[string]any{"ID": "ap1", "Decision": "allow", "Reason": "", "Note": "x"}},
+		"unknown approval refusal":               {validatorFor(t, compiler, "ApprovalAnswer"), map[string]any{"ID": "ap1", "Decision": "deny", "Reason": "", "Refusal": "boom"}},
+		"notice name over 256 chars":             {validatorFor(t, compiler, "Notice"), map[string]any{"code": 1, "args": []any{map[string]any{"name": strings.Repeat("n", 257), "kind": 1, "value": "x"}}}},
+		"notice with 17 arguments":               {validatorFor(t, compiler, "Notice"), map[string]any{"code": 1, "args": repeatedArgs(17)}},
+		"session list of a bad state":            {validatorFor(t, compiler, "SessionList"), badPullRequestState(t)},
 	}
 	for name, tc := range cases {
 		if err := tc.schema.Validate(tc.value); err == nil {
@@ -150,9 +161,10 @@ func TestEmbeddedValuesRefusedWhenTheyBreakTheirSchema(t *testing.T) {
 		"text that is not json":       {"CompactionDone", "{not json"},
 		"bogus trigger in a payload":  {"CompactionDone", `{"trigger":"bogus"}`},
 		"bogus reason in a failure":   {"CompactionFailure", `{"trigger":"manual","reason":"x"}`},
+		"empty reason in a failure":   {"CompactionFailure", `{"trigger":"manual","reason":""}`},
 		"unknown field in a menu":     {"MenuPayload", `{"prompt":"p","options":[],"extra":1}`},
 		"unknown field in an outbox":  {"OutboundFrame", `{"files":[{"name":"a","dir":"/x"}]}`},
-		"history outcome as a string": {"HistoryOutcome", `"done"`},
+		"history outcome as a string": {"OutboundFrame", `"done"`},
 	}
 	for name, tc := range cases {
 		if err := validateEmbedded(t, compiler, tc.definition, tc.value); err == nil {
@@ -199,7 +211,6 @@ func embeddedDefinitions() map[string]string {
 		protocol.EventApprovalAsk:      "ApprovalRequest",
 		protocol.EventMenu:             "MenuPayload",
 		protocol.EventOutboundFiles:    "OutboundFrame",
-		protocol.EventHistoryPruned:    "HistoryOutcome",
 	}
 }
 
@@ -232,10 +243,6 @@ func messageExamples() map[string][]any {
 		},
 		"CompactionDone":    {protocol.CompactionDone{Trigger: contracts.TriggerManual}},
 		"CompactionFailure": {protocol.CompactionFailure{Trigger: contracts.TriggerAutomatic, Reason: protocol.CompactReasonHistoryTimeout}},
-		"CompactResult": {
-			protocol.CompactResult{Notice: &contracts.Notice{Code: contracts.CodeSessionCreated, Args: []contracts.Arg{contracts.Text("Name", "alice")}}, Stats: &contracts.CompactStats{Stage: "summary", Outcome: contracts.CompactDone}},
-		},
-		"HistoryOutcome": {protocol.HistoryOutcome{Edited: 2, CharsBefore: 900, CharsAfter: 120}},
 		"OutboundFrame": {
 			protocol.OutboundFrame{Files: []protocol.OutboundFile{{Name: "report.md", ContentType: "text/markdown"}}, Refused: []string{"huge.bin"}},
 		},
@@ -294,19 +301,9 @@ func eventExamples() []any {
 		stamp(contracts.Event{T: protocol.EventApprovalSubject, Value: "ap1", Text: "rm -rf build"}),
 		stamp(contracts.Event{T: protocol.EventApprovalAsk, Value: encoded(contracts.ApprovalRequest{ID: "ap1", Tool: "Bash", Subject: "rm -rf build"})}),
 		stamp(contracts.Event{T: protocol.EventApprovalAnswered, Value: "ap1", Text: "allow"}),
-		stamp(contracts.Event{T: protocol.EventCompactNow}),
 		stamp(contracts.Event{T: protocol.EventCompactionStarted, Value: contracts.TriggerManual.String(), Tokens: 180000}),
 		stamp(contracts.Event{T: protocol.EventCompactionDone, Value: encoded(protocol.CompactionDone{Trigger: contracts.TriggerManual}), Text: "compacted", Tokens: 40000}),
 		stamp(contracts.Event{T: protocol.EventCompactionFailed, Value: encoded(protocol.CompactionFailure{Trigger: contracts.TriggerAutomatic, Reason: protocol.CompactReasonHistoryTimeout})}),
-		stamp(contracts.Event{T: protocol.EventCompact, Value: contracts.TriggerManual.String(), Text: "keep the decisions", Who: "call-1"}),
-		stamp(contracts.Event{T: protocol.EventCompactProgress, Text: "summarising 12 turns", Who: "call-1"}),
-		stamp(contracts.Event{T: protocol.EventCompactResult, Value: encoded(protocol.CompactResult{Stats: &contracts.CompactStats{Stage: "summary", Outcome: contracts.CompactShort}}), Who: "call-1", Tokens: 40000}),
-		stamp(contracts.Event{T: protocol.EventCompactError, Value: protocol.CompactErrorNoCompactor, Text: "backend implements no compaction", Who: "call-1"}),
-		stamp(contracts.Event{T: protocol.EventHistoryRead, Who: "call-1"}),
-		stamp(contracts.Event{T: protocol.EventHistory, Text: `{"messages":[]}`, Done: true, Who: "call-1"}),
-		stamp(contracts.Event{T: protocol.EventHistoryPrune, Text: `[{"call_id":"c1","action":"drop"}]`, Who: "call-1"}),
-		stamp(contracts.Event{T: protocol.EventHistoryPruned, Value: encoded(protocol.HistoryOutcome{Edited: 1, CharsBefore: 900, CharsAfter: 120}), Who: "call-1"}),
-		stamp(contracts.Event{T: protocol.EventHistoryError, Value: protocol.HistoryFailureTooLarge, Text: "history too large", Who: "call-1"}),
 		stamp(contracts.Event{T: protocol.EventOutboundFiles, Value: encoded(protocol.OutboundFrame{Files: []protocol.OutboundFile{{Name: "report.md", ContentType: "text/markdown"}}})}),
 		stamp(contracts.Event{T: protocol.EventGap, Value: protocol.GapExpired}),
 		stamp(contracts.Event{T: protocol.EventCaughtUp, Value: protocol.CaughtUpIdle}),

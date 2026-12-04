@@ -12,14 +12,15 @@ import (
 )
 
 const (
-	typeString  = "string"
-	typeInteger = "integer"
-	typeArray   = "array"
-	jsonMedia   = "application/json"
-	jsonStart   = "^\\s*\\{"
-	valueField  = "value"
-	typeField   = "t"
-	decimalExpr = "^[0-9]+$"
+	typeString    = "string"
+	typeInteger   = "integer"
+	typeArray     = "array"
+	jsonMedia     = "application/json"
+	jsonStart     = "^\\s*\\{"
+	valueField    = "value"
+	typeField     = "t"
+	protocolField = "protocol"
+	decimalExpr   = "^[0-9]+$"
 )
 
 var (
@@ -61,10 +62,6 @@ func stringsSchema(values []string) *jsonschema.Schema {
 	return &jsonschema.Schema{Type: typeString, Enum: enum}
 }
 
-func optionalValue(rule *jsonschema.Schema) *jsonschema.Schema {
-	return &jsonschema.Schema{AnyOf: []*jsonschema.Schema{stringsSchema([]string{""}), rule}}
-}
-
 func valueRules() map[string]*jsonschema.Schema {
 	approvalID := nonEmptyText()
 	return map[string]*jsonschema.Schema{
@@ -92,23 +89,13 @@ func valueRules() map[string]*jsonschema.Schema {
 		protocol.EventApprovalSubject:   approvalID,
 		protocol.EventApprovalAsk:       jsonValue("ApprovalRequest"),
 		protocol.EventApprovalAnswered:  approvalID,
-		protocol.EventCompactNow:        nil,
 		protocol.EventCompactionStarted: enumSchema(triggerNames()),
 		protocol.EventCompactionDone:    jsonValue("CompactionDone"),
 		protocol.EventCompactionFailed:  jsonValue("CompactionFailure"),
-		protocol.EventCompact:           enumSchema(triggerNames()),
-		protocol.EventCompactProgress:   nil,
-		protocol.EventCompactResult:     optionalValue(jsonValue("CompactResult")),
-		protocol.EventCompactError:      stringsSchema([]string{"", protocol.CompactErrorNoCompactor}),
-		protocol.EventHistoryRead:       nil,
-		protocol.EventHistory:           nil,
-		protocol.EventHistoryPrune:      nil,
-		protocol.EventHistoryPruned:     jsonValue("HistoryOutcome"),
-		protocol.EventHistoryError:      stringsSchema(protocol.HistoryFailures()),
 		protocol.EventOutboundFiles:     jsonValue("OutboundFrame"),
 		protocol.EventGap:               stringsSchema([]string{protocol.GapExpired, protocol.GapDropped}),
 		protocol.EventCaughtUp:          stringsSchema([]string{protocol.CaughtUpIdle, protocol.CaughtUpRunning, protocol.CaughtUpEmpty}),
-		protocol.EventError:             enumSchema(protocol.ErrorCodes()),
+		protocol.EventError:             enumSchema(protocol.EventErrorCodes()),
 	}
 }
 
@@ -137,6 +124,7 @@ func refineFrame(defs jsonschema.Definitions) error {
 		return err
 	}
 	frame.Properties.Set(typeField, stringsSchema(protocol.EventTypes()))
+	frame.Properties.Set(protocolField, &jsonschema.Schema{Type: typeInteger, Const: protocol.Version})
 	var branches []*jsonschema.Schema
 	for _, eventType := range protocol.EventTypes() {
 		rule := rules[eventType]

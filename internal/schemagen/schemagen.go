@@ -15,7 +15,6 @@ import (
 const SchemaID = "https://github.com/Herrscherd/herrscher-contracts/schema/protocol.schema.json"
 
 const (
-	fileMode      = 0o600
 	schemaTitle   = "herrscher protocol"
 	versionExtra  = "x-protocol-version"
 	messagesExtra = "x-messages"
@@ -43,8 +42,6 @@ func auxiliary() []message {
 	return []message{
 		{name: "CompactionDone", value: protocol.CompactionDone{}},
 		{name: "CompactionFailure", value: protocol.CompactionFailure{}},
-		{name: "CompactResult", value: protocol.CompactResult{}},
-		{name: "HistoryOutcome", value: protocol.HistoryOutcome{}},
 		{name: "OutboundFrame", value: protocol.OutboundFrame{}},
 		{name: "MenuPayload", value: protocol.MenuPayload{}},
 	}
@@ -63,6 +60,7 @@ func Build() (*jsonschema.Schema, error) {
 	refineRequest(defs)
 	refineResponse(defs)
 	refineCompactionFailure(defs)
+	refineCursor(defs)
 	return &jsonschema.Schema{
 		Version:     jsonschema.Version,
 		ID:          SchemaID,
@@ -115,7 +113,12 @@ func refineRequest(defs jsonschema.Definitions) {
 func refineResponse(defs jsonschema.Definitions) {
 	response := defs["CommandResponse"]
 	response.Properties.Set("protocol", &jsonschema.Schema{Type: typeInteger, Const: protocol.Version})
-	response.Properties.Set("code", enumSchema(protocol.ErrorCodes()))
+	response.Properties.Set("code", enumSchema(protocol.CommandErrorCodes()))
+}
+
+func refineCursor(defs jsonschema.Definitions) {
+	cursor := defs["EventCursor"]
+	cursor.Properties.Set("session", nonEmptyText())
 }
 
 func refineCompactionFailure(defs jsonschema.Definitions) {

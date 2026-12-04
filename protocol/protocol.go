@@ -2,6 +2,10 @@
 package protocol
 
 import (
+	"errors"
+	"fmt"
+	"slices"
+
 	contracts "github.com/Herrscherd/herrscher-contracts"
 )
 
@@ -17,27 +21,64 @@ type CommandRequest struct {
 
 // CommandResponse is the one line the daemon writes back on the command socket. Exactly one of Ok and Err is set. Code is set with Err and names the failure for a program; Err stays the text for a person.
 type CommandResponse struct {
-	Protocol int       `json:"protocol"`
-	Ok       *string   `json:"ok,omitempty"`
-	Err      *string   `json:"err,omitempty"`
-	Code     ErrorCode `json:"code,omitempty"`
-	Notice   string    `json:"notice,omitempty"`
-	Output   string    `json:"output,omitempty"`
+	Protocol int              `json:"protocol"`
+	Ok       *string          `json:"ok,omitempty"`
+	Err      *string          `json:"err,omitempty"`
+	Code     CommandErrorCode `json:"code,omitempty"`
+	Notice   string           `json:"notice,omitempty"`
+	Output   string           `json:"output,omitempty"`
 }
 
-// ErrorCode is the stable name of a failure on a socket. The set grows only by addition.
-type ErrorCode string
+// ErrInvalidErrorCode is returned for text that names no error code of the socket it is read from. Match it with errors.Is.
+var ErrInvalidErrorCode = errors.New("unknown error code")
 
-// The codes a daemon writes on the sockets.
+// CommandErrorCode is the stable name of a failure on the command socket. The set grows only by addition, and reading a code refuses any other text.
+type CommandErrorCode string
+
+// The codes the daemon writes on the command socket.
 const (
-	ErrorMalformedRequest ErrorCode = "malformed_request"
-	ErrorCommandFailed    ErrorCode = "command_failed"
-	ErrorMalformedCursor  ErrorCode = "malformed_cursor"
+	ErrorMalformedRequest CommandErrorCode = "malformed_request"
+	ErrorCommandFailed    CommandErrorCode = "command_failed"
 )
 
-// ErrorCodes lists every code this version defines, in declaration order.
-func ErrorCodes() []ErrorCode {
-	return []ErrorCode{ErrorMalformedRequest, ErrorCommandFailed, ErrorMalformedCursor}
+// CommandErrorCodes lists every code of the command socket this version defines, in declaration order.
+func CommandErrorCodes() []CommandErrorCode {
+	return []CommandErrorCode{ErrorMalformedRequest, ErrorCommandFailed}
+}
+
+// ParseCommandErrorCode reads a code of the command socket from its text form. Any other text, the empty string included, returns an error matching [ErrInvalidErrorCode].
+func ParseCommandErrorCode(text string) (CommandErrorCode, error) {
+	return parseSocketCode(text, "command", CommandErrorCodes())
+}
+
+// MarshalText writes the code. A value that names no code of the command socket returns an error matching [ErrInvalidErrorCode].
+func (c CommandErrorCode) MarshalText() ([]byte, error) {
+	return marshalSocketCode(c, ParseCommandErrorCode)
+}
+
+// UnmarshalText reads the code. Text that names no code of the command socket returns an error matching [ErrInvalidErrorCode], which never echoes the text received.
+func (c *CommandErrorCode) UnmarshalText(text []byte) error {
+	code, err := ParseCommandErrorCode(string(text))
+	if err != nil {
+		return err
+	}
+	*c = code
+	return nil
+}
+
+func parseSocketCode[T ~string](text, socket string, codes []T) (T, error) {
+	code := T(text)
+	if slices.Contains(codes, code) {
+		return code, nil
+	}
+	return "", fmt.Errorf("%w: %s socket", ErrInvalidErrorCode, socket)
+}
+
+func marshalSocketCode[T ~string](code T, parse func(string) (T, error)) ([]byte, error) {
+	if _, err := parse(string(code)); err != nil {
+		return nil, err
+	}
+	return []byte(code), nil
 }
 
 // EventCursor is the first line a client may write on the events socket: the session to catch up on and the last seq it saw, or no seq for the turn in progress.
