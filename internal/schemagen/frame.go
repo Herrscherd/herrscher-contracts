@@ -4,7 +4,7 @@ import (
 	"fmt"
 
 	"github.com/invopop/jsonschema"
-	"github.com/wk8/go-ordered-map/v2"
+	orderedmap "github.com/wk8/go-ordered-map/v2"
 
 	"github.com/Herrscherd/herrscher-contracts/protocol"
 )
