@@ -152,6 +152,9 @@ type ApprovalRequest struct {
 	ID      string `json:"ID"`
 	Tool    string `json:"Tool"`
 	Subject string `json:"Subject"`
+	// Protocol is the version of the approval socket the request speaks. Ask writes it
+	// on every request, and the socket refuses a request whose version it does not know.
+	Protocol int `json:"protocol,omitempty"`
 }
 
 // UnmarshalJSON reads the request. A null leaves it unchanged. A field of the
@@ -174,18 +177,19 @@ func (r *ApprovalRequest) UnmarshalJSON(data []byte) error {
 }
 
 func approvalRequestWireFields() []string {
-	return []string{"ID", "Tool", "Subject"}
+	return []string{"ID", "Tool", "Subject", "protocol"}
 }
 
 func approvalAnswerWireFields() []string {
-	return []string{"ID", "Decision", wireReason, "Refusal"}
+	return []string{"ID", "Decision", wireReason, "Refusal", "protocol"}
 }
 
 type approvalAnswerText struct {
-	ID       string `json:"ID"`
-	Decision string `json:"Decision"`
-	Reason   string `json:"Reason"`
-	Refusal  string `json:"Refusal"`
+	ID       string          `json:"ID"`
+	Decision string          `json:"Decision"`
+	Reason   string          `json:"Reason"`
+	Refusal  string          `json:"Refusal"`
+	Protocol json.RawMessage `json:"protocol"`
 }
 
 // ApprovalAnswer is the verdict on the request with the same ID.
@@ -198,6 +202,10 @@ type ApprovalAnswer struct {
 	// when an asker or the daemon decided. A non-empty Refusal must come with
 	// DecisionDeny: [ApprovalAnswer.MarshalJSON] refuses to write any other decision.
 	Refusal ApprovalRefusal `json:"Refusal,omitempty"`
+	// Protocol is the version of the approval socket the answer speaks. The socket
+	// writes it on every answer and a client refuses an answer whose version it does
+	// not know.
+	Protocol int `json:"protocol,omitempty"`
 }
 
 // RefusedAnswer builds the answer to the request with requestID when the transport refused

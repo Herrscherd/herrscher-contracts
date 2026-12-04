@@ -8,11 +8,31 @@ import (
 	"github.com/Herrscherd/herrscher-contracts/protocol"
 )
 
-func TestCommandResponseRefusesAnEventsSocketCode(t *testing.T) {
-	var response protocol.CommandResponse
-	err := json.Unmarshal([]byte(`{"protocol":1,"err":"x","code":"malformed_cursor"}`), &response)
-	if !errors.Is(err, protocol.ErrInvalidErrorCode) {
-		t.Fatalf("decode err = %v, want ErrInvalidErrorCode", err)
+func TestCommandResponseReadsAnUnknownCodeAsUnknownAndKeepsItsText(t *testing.T) {
+	for _, code := range []string{"malformed_cursor", "boom", ""} {
+		var response protocol.CommandResponse
+		if err := json.Unmarshal([]byte(`{"protocol":1,"err":"x","code":"`+code+`"}`), &response); err != nil {
+			t.Fatalf("code %q: decode: %v", code, err)
+		}
+		if response.Code != protocol.ErrorUnknown {
+			t.Errorf("code %q read as %q, want %q", code, response.Code, protocol.ErrorUnknown)
+		}
+		if response.Err == nil || *response.Err != "x" {
+			t.Errorf("code %q dropped the error text: %v", code, response.Err)
+		}
+	}
+}
+
+func TestParseApprovalOutcomeReadsOnlyTheClosedSet(t *testing.T) {
+	for _, outcome := range protocol.ApprovalOutcomes() {
+		if got, err := protocol.ParseApprovalOutcome(outcome); err != nil || got != outcome {
+			t.Errorf("outcome %q: got %q, err %v", outcome, got, err)
+		}
+	}
+	for _, text := range []string{"", "maybe", "Allow", "denied"} {
+		if _, err := protocol.ParseApprovalOutcome(text); !errors.Is(err, protocol.ErrInvalidApprovalOutcome) {
+			t.Errorf("outcome %q: err = %v, want ErrInvalidApprovalOutcome", text, err)
+		}
 	}
 }
 

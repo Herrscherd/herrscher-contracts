@@ -184,7 +184,7 @@ type SessionInfo struct {
 	AutoCompactPercent int `json:"AutoCompactPercent"`
 	// ContextWindow is the context window size, in tokens, that the host resolved
 	// for the session's vendor. A frontend divides ContextTokens by it to show an
-	// occupancy. Zero when the host did not resolve it, such as an older daemon.
+	// occupancy. Zero means the host did not resolve it.
 	ContextWindow int `json:"ContextWindow"`
 	// Language is the language of the session. Zero means unknown: the reader falls
 	// back to the operator's default language.
@@ -192,6 +192,17 @@ type SessionInfo struct {
 	// PullRequest is the pull request the session opened. Its zero value means the
 	// session has none, and an older daemon sends none.
 	PullRequest SessionPullRequest `json:"PullRequest,omitzero"`
+}
+
+// MarshalJSON writes the session with its Gateways as an array, empty when nil, so
+// the wire never carries null where the schema names an array.
+func (s SessionInfo) MarshalJSON() ([]byte, error) {
+	type wire SessionInfo
+	out := wire(s)
+	if out.Gateways == nil {
+		out.Gateways = []string{}
+	}
+	return json.Marshal(out)
 }
 
 // ErrInvalidSessionPullRequest is returned when a [SessionPullRequest] is neither

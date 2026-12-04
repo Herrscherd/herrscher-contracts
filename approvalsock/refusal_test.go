@@ -111,7 +111,7 @@ func TestServeAnswersClientThatClosesBeforeLineWithStreamClosed(t *testing.T) {
 
 func TestAskReturnsTheRefusalTheDaemonWrote(t *testing.T) {
 	t.Parallel()
-	path := fakeServer(t, `{"ID":"","Decision":"deny","Reason":"","Refusal":"too_many"}`+"\n")
+	path := fakeServer(t, `{"ID":"","Decision":"deny","Reason":"","Refusal":"too_many","protocol":1}`+"\n")
 	answer, err := approvalsock.Ask(t.Context(), path, contracts.ApprovalRequest{ID: "21"})
 	if err != nil {
 		t.Fatalf("Ask error = %v, want the refusal as an answer", err)

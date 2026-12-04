@@ -19,6 +19,7 @@ const (
 	jsonStart     = "^\\s*\\{"
 	valueField    = "value"
 	typeField     = "t"
+	textField     = "text"
 	protocolField = "protocol"
 	decimalExpr   = "^[0-9]+$"
 )
@@ -114,6 +115,12 @@ func singleProperty(name string, schema *jsonschema.Schema) *orderedmap.OrderedM
 	return props
 }
 
+func textRules() map[string]*jsonschema.Schema {
+	return map[string]*jsonschema.Schema{
+		protocol.EventApprovalAnswered: stringsSchema(protocol.ApprovalOutcomes()),
+	}
+}
+
 func refineFrame(defs jsonschema.Definitions) error {
 	frame, ok := defs["EventFrame"]
 	if !ok {
@@ -125,15 +132,24 @@ func refineFrame(defs jsonschema.Definitions) error {
 	}
 	frame.Properties.Set(typeField, stringsSchema(protocol.EventTypes()))
 	frame.Properties.Set(protocolField, &jsonschema.Schema{Type: typeInteger, Const: protocol.Version})
+	texts := textRules()
 	var branches []*jsonschema.Schema
 	for _, eventType := range protocol.EventTypes() {
-		rule := rules[eventType]
-		if rule == nil {
+		props := jsonschema.NewProperties()
+		then := &jsonschema.Schema{Properties: props}
+		if rule := rules[eventType]; rule != nil {
+			props.Set(valueField, rule)
+		}
+		if rule := texts[eventType]; rule != nil {
+			props.Set(textField, rule)
+			then.Required = []string{textField}
+		}
+		if props.Len() == 0 {
 			continue
 		}
 		branches = append(branches, &jsonschema.Schema{
 			If:   &jsonschema.Schema{Properties: singleProperty(typeField, stringsSchema([]string{eventType})), Required: []string{typeField}},
-			Then: &jsonschema.Schema{Properties: singleProperty(valueField, rule)},
+			Then: then,
 		})
 	}
 	frame.AllOf = branches

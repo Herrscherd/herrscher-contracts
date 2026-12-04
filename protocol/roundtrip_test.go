@@ -136,11 +136,16 @@ func TestSchemaRefusesWhatTheProtocolRefuses(t *testing.T) {
 		"event error code in a command response": {response, map[string]any{"protocol": 1, "err": "x", "code": "malformed_cursor"}},
 		"approval refusal in a command response": {response, map[string]any{"protocol": 1, "err": "x", "code": "invalid"}},
 		"event frame in a command response":      {response, map[string]any{"protocol": 1, "t": "chunk", "session": "s"}},
-		"command code on the approval socket":    {validatorFor(t, compiler, "ApprovalAnswer"), map[string]any{"ID": "ap1", "Decision": "deny", "Reason": "", "Refusal": "malformed_request"}},
+		"command code on the approval socket":    {validatorFor(t, compiler, "ApprovalAnswer"), map[string]any{"ID": "ap1", "Decision": "deny", "Reason": "", "Refusal": "malformed_request", "protocol": protocol.Version}},
+		"approval answer without version":        {validatorFor(t, compiler, "ApprovalAnswer"), map[string]any{"ID": "ap1", "Decision": "allow", "Reason": ""}},
+		"approval answer of another version":     {validatorFor(t, compiler, "ApprovalAnswer"), map[string]any{"ID": "ap1", "Decision": "allow", "Reason": "", "protocol": 2}},
+		"approval request of another version":    {validatorFor(t, compiler, "ApprovalRequest"), map[string]any{"ID": "ap1", "Tool": "Bash", "Subject": "x", "protocol": 2}},
+		"approval outcome outside the set":       {frame, eventFrame(map[string]any{"t": "approval_answered", "session": "s", "value": "ap1", "text": "maybe"})},
+		"approval answered without outcome":      {frame, eventFrame(map[string]any{"t": "approval_answered", "session": "s", "value": "ap1"})},
 		"cursor with an empty session":           {validatorFor(t, compiler, "EventCursor"), map[string]any{"session": ""}},
 		"cursor without a session":               {validatorFor(t, compiler, "EventCursor"), map[string]any{"since": 3}},
-		"capitalised approval field":             {validatorFor(t, compiler, "ApprovalAnswer"), map[string]any{"ID": "ap1", "Decision": "allow", "Reason": "", "Note": "x"}},
-		"unknown approval refusal":               {validatorFor(t, compiler, "ApprovalAnswer"), map[string]any{"ID": "ap1", "Decision": "deny", "Reason": "", "Refusal": "boom"}},
+		"capitalised approval field":             {validatorFor(t, compiler, "ApprovalAnswer"), map[string]any{"ID": "ap1", "Decision": "allow", "Reason": "", "Note": "x", "protocol": protocol.Version}},
+		"unknown approval refusal":               {validatorFor(t, compiler, "ApprovalAnswer"), map[string]any{"ID": "ap1", "Decision": "deny", "Reason": "", "Refusal": "boom", "protocol": protocol.Version}},
 		"notice name over 256 chars":             {validatorFor(t, compiler, "Notice"), map[string]any{"code": 1, "args": []any{map[string]any{"name": strings.Repeat("n", 257), "kind": 1, "value": "x"}}}},
 		"notice with 17 arguments":               {validatorFor(t, compiler, "Notice"), map[string]any{"code": 1, "args": repeatedArgs(17)}},
 		"session list of a bad state":            {validatorFor(t, compiler, "SessionList"), badPullRequestState(t)},
@@ -236,10 +241,10 @@ func messageExamples() map[string][]any {
 			protocol.EventCursor{Session: "alice", Since: &since},
 		},
 		"EventFrame":      eventExamples(),
-		"ApprovalRequest": {contracts.ApprovalRequest{ID: "ap1", Tool: "Bash", Subject: "rm -rf build"}},
+		"ApprovalRequest": {contracts.ApprovalRequest{ID: "ap1", Tool: "Bash", Subject: "rm -rf build", Protocol: protocol.Version}},
 		"ApprovalAnswer": {
-			contracts.ApprovalAnswer{ID: "ap1", Decision: contracts.DecisionAllow, Reason: "approved by policy"},
-			contracts.ApprovalAnswer{ID: "ap1", Decision: contracts.DecisionDeny, Reason: "timed out", Refusal: contracts.RefusalDeadline},
+			contracts.ApprovalAnswer{ID: "ap1", Decision: contracts.DecisionAllow, Reason: "approved by policy", Protocol: protocol.Version},
+			contracts.ApprovalAnswer{ID: "ap1", Decision: contracts.DecisionDeny, Reason: "timed out", Refusal: contracts.RefusalDeadline, Protocol: protocol.Version},
 		},
 		"CompactionDone":    {protocol.CompactionDone{Trigger: contracts.TriggerManual}},
 		"CompactionFailure": {protocol.CompactionFailure{Trigger: contracts.TriggerAutomatic, Reason: protocol.CompactReasonHistoryTimeout}},
@@ -247,6 +252,36 @@ func messageExamples() map[string][]any {
 			protocol.OutboundFrame{Files: []protocol.OutboundFile{{Name: "report.md", ContentType: "text/markdown"}}, Refused: []string{"huge.bin"}},
 		},
 		"MenuPayload": {protocol.MenuPayload{Prompt: "choose a model", Options: []protocol.MenuOption{{Label: "fast", Value: "1"}}}},
+	}
+}
+
+func TestSessionListWithNullPullRequestAndNilGatewaysValidates(t *testing.T) {
+	compiler := compiledSchema(t)
+	list := protocol.SessionList{{Name: "alice", Type: "terminal"}, {Name: "bob", Gateways: nil}}
+	encoded, err := json.Marshal(list)
+	if err != nil {
+		t.Fatalf("marshal: %v", err)
+	}
+	var decoded any
+	if err := json.Unmarshal(encoded, &decoded); err != nil {
+		t.Fatalf("unmarshal: %v", err)
+	}
+	if err := validatorFor(t, compiler, "SessionList").Validate(decoded); err != nil {
+		t.Fatalf("wire %s refused: %v", encoded, err)
+	}
+	var back protocol.SessionList
+	if err := json.Unmarshal(encoded, &back); err != nil {
+		t.Fatalf("decode: %v", err)
+	}
+	if len(back) != 2 || back[0].PullRequest != (contracts.SessionPullRequest{}) {
+		t.Fatalf("round trip = %+v", back)
+	}
+}
+
+func TestNilSessionListValidatesAsAnEmptyArray(t *testing.T) {
+	compiler := compiledSchema(t)
+	if err := validatorFor(t, compiler, "SessionList").Validate(wireValue(t, protocol.SessionList(nil))); err != nil {
+		t.Fatalf("nil session list refused: %v", err)
 	}
 }
 
@@ -299,7 +334,7 @@ func eventExamples() []any {
 		stamp(contracts.Event{T: protocol.EventApproval, Value: "ap1", Text: "2026-12-04T10:00:00Z"}),
 		stamp(contracts.Event{T: protocol.EventApprovalRisk, Value: "ap1", Text: "high"}),
 		stamp(contracts.Event{T: protocol.EventApprovalSubject, Value: "ap1", Text: "rm -rf build"}),
-		stamp(contracts.Event{T: protocol.EventApprovalAsk, Value: encoded(contracts.ApprovalRequest{ID: "ap1", Tool: "Bash", Subject: "rm -rf build"})}),
+		stamp(contracts.Event{T: protocol.EventApprovalAsk, Value: encoded(contracts.ApprovalRequest{ID: "ap1", Tool: "Bash", Subject: "rm -rf build", Protocol: protocol.Version})}),
 		stamp(contracts.Event{T: protocol.EventApprovalAnswered, Value: "ap1", Text: "allow"}),
 		stamp(contracts.Event{T: protocol.EventCompactionStarted, Value: contracts.TriggerManual.String(), Tokens: 180000}),
 		stamp(contracts.Event{T: protocol.EventCompactionDone, Value: encoded(protocol.CompactionDone{Trigger: contracts.TriggerManual}), Text: "compacted", Tokens: 40000}),

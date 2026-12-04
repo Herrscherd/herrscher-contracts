@@ -18,6 +18,7 @@ import (
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher-contracts/approvalsock"
+	"github.com/Herrscherd/herrscher-contracts/protocol"
 )
 
 func allowAll(_ context.Context, req contracts.ApprovalRequest) contracts.ApprovalAnswer {
@@ -86,7 +87,7 @@ func sendRequest(t *testing.T, path, id string) net.Conn {
 	if err != nil {
 		t.Fatalf("dial: %v", err)
 	}
-	encoded, err := json.Marshal(contracts.ApprovalRequest{ID: id, Tool: "Bash", Subject: "ls"})
+	encoded, err := json.Marshal(contracts.ApprovalRequest{ID: id, Tool: "Bash", Subject: "ls", Protocol: protocol.Version})
 	if err != nil {
 		t.Fatalf("marshal: %v", err)
 	}
@@ -103,7 +104,7 @@ func probeRequest(t *testing.T, path, id string) (net.Conn, error) {
 	if err != nil {
 		t.Fatalf("dial: %v", err)
 	}
-	encoded, err := json.Marshal(contracts.ApprovalRequest{ID: id, Tool: "Bash", Subject: "ls"})
+	encoded, err := json.Marshal(contracts.ApprovalRequest{ID: id, Tool: "Bash", Subject: "ls", Protocol: protocol.Version})
 	if err != nil {
 		t.Fatalf("marshal: %v", err)
 	}
@@ -216,12 +217,12 @@ func TestServeReportsMalformedRequest(t *testing.T) {
 
 func requestLineOfLength(t *testing.T, length int) []byte {
 	t.Helper()
-	empty, err := json.Marshal(contracts.ApprovalRequest{ID: "10", Tool: "Bash"})
+	empty, err := json.Marshal(contracts.ApprovalRequest{ID: "10", Tool: "Bash", Protocol: protocol.Version})
 	if err != nil {
 		t.Fatalf("marshal: %v", err)
 	}
 	subject := strings.Repeat("x", length-len(empty))
-	line, err := json.Marshal(contracts.ApprovalRequest{ID: "10", Tool: "Bash", Subject: subject})
+	line, err := json.Marshal(contracts.ApprovalRequest{ID: "10", Tool: "Bash", Subject: subject, Protocol: protocol.Version})
 	if err != nil {
 		t.Fatalf("marshal: %v", err)
 	}
@@ -312,7 +313,7 @@ func TestAskRejectsAnswerWithAnotherID(t *testing.T) {
 
 func TestAskRejectsAnswerWithoutID(t *testing.T) {
 	t.Parallel()
-	path := fakeServer(t, `{"Decision":"allow"}`+"\n")
+	path := fakeServer(t, `{"Decision":"allow","protocol":1}`+"\n")
 	answer, err := approvalsock.Ask(t.Context(), path, contracts.ApprovalRequest{ID: "14"})
 	if !errors.Is(err, approvalsock.ErrAnswerMismatch) {
 		t.Fatalf("Ask = %+v, error %v; want ErrAnswerMismatch for an answer without ID", answer, err)
@@ -392,8 +393,8 @@ func TestAskReportsAnAnswerClosedWithoutSentinel(t *testing.T) {
 func TestAskRefusesUnknownDecision(t *testing.T) {
 	t.Parallel()
 	for name, reply := range map[string]string{
-		"maybe":   `{"ID":"11","Decision":"maybe"}`,
-		"missing": `{"ID":"11"}`,
+		"maybe":   `{"ID":"11","Decision":"maybe","protocol":1}`,
+		"missing": `{"ID":"11","protocol":1}`,
 	} {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()

@@ -100,6 +100,21 @@ func (ToolCall) JSONSchemaExtend(schema *jsonschema.Schema) {
 	schema.Required = slices.DeleteFunc(schema.Required, func(name string) bool { return name == "at" })
 }
 
+// JSONSchemaExtend leaves PullRequest out of the required fields: a session writes it only when it has a pull request, as its omitzero tag says.
+func (SessionInfo) JSONSchemaExtend(schema *jsonschema.Schema) {
+	schema.Required = slices.DeleteFunc(schema.Required, func(name string) bool { return name == "PullRequest" })
+}
+
+// JSONSchemaExtend requires the protocol version of an approval request: the Go encoder omits it only when unset, and the approval socket always sets it.
+func (ApprovalRequest) JSONSchemaExtend(schema *jsonschema.Schema) {
+	schema.Required = append(schema.Required, "protocol")
+}
+
+// JSONSchemaExtend requires the protocol version of an approval answer: the Go encoder omits it only when unset, and the approval socket always sets it.
+func (ApprovalAnswer) JSONSchemaExtend(schema *jsonschema.Schema) {
+	schema.Required = append(schema.Required, "protocol")
+}
+
 // JSONSchema describes one notice argument, as Arg.MarshalJSON writes it.
 func (a Arg) JSONSchema() *jsonschema.Schema {
 	return namedProperties(

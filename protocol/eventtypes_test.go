@@ -15,7 +15,7 @@ import (
 const eventsSource = "events.go"
 
 func TestEveryDeclaredEventConstantIsAnEventType(t *testing.T) {
-	declared := declaredEventValues(t)
+	declared := declaredValues(t, "Event")
 	if len(declared) == 0 {
 		t.Fatalf("no Event constant found in %s", eventsSource)
 	}
@@ -38,7 +38,23 @@ func TestSocketEventTypesAndBridgeEventTypesDoNotOverlap(t *testing.T) {
 	}
 }
 
-func declaredEventValues(t *testing.T) []string {
+func TestEveryDeclaredCompactReasonConstantIsAReason(t *testing.T) {
+	declared := declaredValues(t, "CompactReason")
+	if len(declared) == 0 {
+		t.Fatalf("no CompactReason constant found in %s", eventsSource)
+	}
+	reasons := protocol.CompactReasons()
+	for _, value := range declared {
+		if !slices.Contains(reasons, value) {
+			t.Errorf("compaction reason constant value %q is missing from CompactReasons", value)
+		}
+	}
+	if len(reasons) != len(declared) {
+		t.Errorf("CompactReasons lists %d values, the constants declare %d", len(reasons), len(declared))
+	}
+}
+
+func declaredValues(t *testing.T, prefix string) []string {
 	t.Helper()
 	file, err := parser.ParseFile(token.NewFileSet(), eventsSource, nil, parser.SkipObjectResolution)
 	if err != nil {
@@ -51,13 +67,13 @@ func declaredEventValues(t *testing.T) []string {
 			continue
 		}
 		for _, spec := range gen.Specs {
-			values = append(values, eventValuesOf(t, spec)...)
+			values = append(values, valuesWithPrefix(t, spec, prefix)...)
 		}
 	}
 	return values
 }
 
-func eventValuesOf(t *testing.T, spec ast.Spec) []string {
+func valuesWithPrefix(t *testing.T, spec ast.Spec, prefix string) []string {
 	t.Helper()
 	value, ok := spec.(*ast.ValueSpec)
 	if !ok {
@@ -65,7 +81,7 @@ func eventValuesOf(t *testing.T, spec ast.Spec) []string {
 	}
 	var values []string
 	for index, name := range value.Names {
-		if !strings.HasPrefix(name.Name, "Event") || index >= len(value.Values) {
+		if !strings.HasPrefix(name.Name, prefix) || index >= len(value.Values) {
 			continue
 		}
 		literal, ok := value.Values[index].(*ast.BasicLit)

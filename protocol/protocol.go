@@ -2,6 +2,7 @@
 package protocol
 
 import (
+	"encoding/json"
 	"errors"
 	"fmt"
 	"slices"
@@ -35,15 +36,17 @@ var ErrInvalidErrorCode = errors.New("unknown error code")
 // CommandErrorCode is the stable name of a failure on the command socket. The set grows only by addition, and reading a code refuses any other text.
 type CommandErrorCode string
 
-// The codes the daemon writes on the command socket.
+// The codes the daemon writes on the command socket, and ErrorUnknown, the code a
+// reader gives to any other text it receives.
 const (
 	ErrorMalformedRequest CommandErrorCode = "malformed_request"
 	ErrorCommandFailed    CommandErrorCode = "command_failed"
+	ErrorUnknown          CommandErrorCode = "unknown"
 )
 
 // CommandErrorCodes lists every code of the command socket this version defines, in declaration order.
 func CommandErrorCodes() []CommandErrorCode {
-	return []CommandErrorCode{ErrorMalformedRequest, ErrorCommandFailed}
+	return []CommandErrorCode{ErrorMalformedRequest, ErrorCommandFailed, ErrorUnknown}
 }
 
 // ParseCommandErrorCode reads a code of the command socket from its text form. Any other text, the empty string included, returns an error matching [ErrInvalidErrorCode].
@@ -56,11 +59,13 @@ func (c CommandErrorCode) MarshalText() ([]byte, error) {
 	return marshalSocketCode(c, ParseCommandErrorCode)
 }
 
-// UnmarshalText reads the code. Text that names no code of the command socket returns an error matching [ErrInvalidErrorCode], which never echoes the text received.
+// UnmarshalText reads the code. Text that names no code of the command socket, the
+// empty text included, is read as [ErrorUnknown], so a response from a newer daemon
+// keeps its error text, and it never echoes the text received.
 func (c *CommandErrorCode) UnmarshalText(text []byte) error {
 	code, err := ParseCommandErrorCode(string(text))
 	if err != nil {
-		return err
+		code = ErrorUnknown
 	}
 	*c = code
 	return nil
@@ -98,3 +103,11 @@ type EventFrame struct {
 
 // SessionList is the JSON a command answers with its ok field for session list --json: every session the daemon knows.
 type SessionList []contracts.SessionInfo
+
+// MarshalJSON writes the list as an array, empty when nil, so the wire never carries null where the schema names an array.
+func (l SessionList) MarshalJSON() ([]byte, error) {
+	if l == nil {
+		return []byte("[]"), nil
+	}
+	return json.Marshal([]contracts.SessionInfo(l))
+}

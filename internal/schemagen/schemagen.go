@@ -61,6 +61,7 @@ func Build() (*jsonschema.Schema, error) {
 	refineResponse(defs)
 	refineCompactionFailure(defs)
 	refineCursor(defs)
+	refineApproval(defs)
 	return &jsonschema.Schema{
 		Version:     jsonschema.Version,
 		ID:          SchemaID,
@@ -124,6 +125,12 @@ func refineCursor(defs jsonschema.Definitions) {
 func refineCompactionFailure(defs jsonschema.Definitions) {
 	failure := defs["CompactionFailure"]
 	failure.Properties.Set("reason", stringsSchema(protocol.CompactReasons()))
+}
+
+func refineApproval(defs jsonschema.Definitions) {
+	for _, name := range []string{"ApprovalRequest", "ApprovalAnswer"} {
+		defs[name].Properties.Set(protocolField, &jsonschema.Schema{Type: typeInteger, Const: protocol.Version})
+	}
 }
 
 func uint64Pointer(value uint64) *uint64 {

@@ -24,6 +24,7 @@ import (
 	"time"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher-contracts/protocol"
 )
 
 // EnvApprovalSocket names the environment variable that carries the socket path
@@ -38,12 +39,26 @@ const MaxConcurrentConnections = 16
 const (
 	maxMessageBytes = 64 << 10
 	messageDeadline = 5 * time.Second
-	answerDeadline  = 10 * time.Minute
 	probeTimeout    = time.Second
 	minAcceptDelay  = 5 * time.Millisecond
 	maxAcceptDelay  = time.Second
 	backoffFactor   = 2
 )
+
+const answerDeadline = 10 * time.Minute
+
+type answerDeadlineKey struct{}
+
+func withAnswerDeadline(ctx context.Context, deadline time.Duration) context.Context {
+	return context.WithValue(ctx, answerDeadlineKey{}, deadline)
+}
+
+func answerDeadlineOf(ctx context.Context) time.Duration {
+	if deadline, ok := ctx.Value(answerDeadlineKey{}).(time.Duration); ok {
+		return deadline
+	}
+	return answerDeadline
+}
 
 var (
 	// ErrNoAsker is returned by Serve when it is given no asker to answer with.
@@ -80,6 +95,9 @@ var (
 	ErrBusy = errors.New("approval socket is answering the maximum number of connections")
 	// ErrReportsDropped is the cause of a ReportsDroppedError.
 	ErrReportsDropped = errors.New("approval connection errors were dropped while the error handler was busy")
+	// ErrProtocolMismatch is returned when a request or an answer speaks an approval
+	// protocol version other than the one this module speaks. Match it with errors.Is.
+	ErrProtocolMismatch = errors.New("approval socket speaks another protocol version")
 )
 
 // Op names the step of a connection that failed.
@@ -173,12 +191,16 @@ func WithErrorHandler(report func(error)) Option {
 // a malformed line with the refusal invalid, an oversized one with too_large, a
 // silent one that runs out of its read deadline with deadline, and a client that
 // closes before sending a line with stream_closed. Any other read failure is
-// answered with unclassified. The hook reads every refusal as a denial.
+// answered with unclassified. A request whose protocol is not the version this
+// module speaks is answered with invalid. The hook reads every refusal as a denial.
 //
 // The context of asker ends when ctx ends, after ten minutes, or when the hook
-// closes its connection or half-closes its write side: a
-// hook keeps its write side open until the answer arrives. Once that context has
-// ended, Serve writes no answer, and the hook reads the closed stream as a denial.
+// closes its connection or half-closes its write side: a hook keeps its write side
+// open until the answer arrives. When asker returns after ctx ended, Serve answers
+// with the refusal cancelled, and when it returns after ten minutes with the refusal
+// deadline, in both cases instead of its own answer. Serve writes nothing when the
+// hook has already left. Each answer write is bounded by a write deadline, and the
+// connection closes after it in every case.
 // Serve returns nil once ctx ends, after the socket file is removed, every
 // connection in progress has returned, and report has returned for every failure
 // it queued. asker must therefore return when its context ends.
@@ -223,7 +245,8 @@ func Serve(ctx context.Context, path string, asker contracts.ApprovalAsker, opts
 // whatever its ID, since the daemon refused the approval itself and Allowed reports
 // false for it. An answer whose ID is not req.ID, or is absent, and carries no
 // Refusal, matches ErrAnswerMismatch. A request whose ID is empty matches ErrMissingRequestID
-// and is not sent. Every error means the daemon was not reached, and the
+// and is not sent. An answer whose protocol is not the version this module speaks
+// matches ErrProtocolMismatch. Every error means the daemon was not reached, and the
 // caller must treat it as a denial.
 func Ask(ctx context.Context, path string, req contracts.ApprovalRequest) (contracts.ApprovalAnswer, error) {
 	if req.ID == "" {
@@ -232,6 +255,7 @@ func Ask(ctx context.Context, path string, req contracts.ApprovalRequest) (contr
 	if _, err := checkPrivateDirectory(filepath.Dir(path)); err != nil {
 		return contracts.ApprovalAnswer{}, err
 	}
+	req.Protocol = protocol.Version
 	line, err := encodeLine(req)
 	if err != nil {
 		return contracts.ApprovalAnswer{}, err
@@ -307,15 +331,20 @@ func acceptConnections(ctx context.Context, listener net.Listener, asker contrac
 }
 
 func refuseBusy(connection net.Conn) error {
-	return errors.Join(connectionError(OpBusy, ErrBusy), refuse(connection, contracts.RefusalTooMany), closeConnection(connection))
+	return errors.Join(connectionError(OpBusy, ErrBusy), refuse(connection, "", contracts.RefusalTooMany), closeConnection(connection))
 }
 
-func refuse(connection net.Conn, refusal contracts.ApprovalRefusal) error {
-	answer, err := contracts.RefusedAnswer("", refusal)
+func refuse(connection net.Conn, requestID string, refusal contracts.ApprovalRefusal) error {
+	return connectionError(OpAnswer, writeRefusal(connection, requestID, refusal))
+}
+
+func writeRefusal(connection net.Conn, requestID string, refusal contracts.ApprovalRefusal) error {
+	answer, err := contracts.RefusedAnswer(requestID, refusal)
 	if err != nil {
 		return err
 	}
-	return connectionError(OpAnswer, writeMessage(connection, answer))
+	answer.Protocol = protocol.Version
+	return writeMessage(connection, answer)
 }
 
 func answerConnection(ctx context.Context, connection net.Conn, asker contracts.ApprovalAsker, failures *reporter, slots <-chan struct{}) {
@@ -329,36 +358,49 @@ func answerConnection(ctx context.Context, connection net.Conn, asker contracts.
 func serveRequest(ctx context.Context, connection net.Conn, asker contracts.ApprovalAsker) error {
 	request, refusal, err := readRequest(connection)
 	if err != nil {
-		return errors.Join(err, refuse(connection, refusal), closeConnection(connection))
+		return errors.Join(err, refuse(connection, "", refusal), closeConnection(connection))
 	}
 	if err = connection.SetReadDeadline(time.Time{}); err != nil {
-		return errors.Join(connectionError(OpRead, fmt.Errorf("clear read deadline: %w", err)), closeConnection(connection))
+		return errors.Join(connectionError(OpRead, fmt.Errorf("clear read deadline: %w", err)), refuse(connection, request.ID, contracts.RefusalUnclassified), closeConnection(connection))
 	}
 	return answerRequest(ctx, connection, asker, request)
 }
 
 func answerRequest(ctx context.Context, connection net.Conn, asker contracts.ApprovalAsker, request contracts.ApprovalRequest) error {
-	askCtx, cancel := context.WithTimeout(ctx, answerDeadline)
+	askCtx, cancel := context.WithTimeout(ctx, answerDeadlineOf(ctx))
 	defer cancel()
 	var gate sync.Mutex
+	var left bool
 	departed := make(chan error, 1)
 	go func() {
 		departed <- readUntilDeparture(connection, func() {
 			gate.Lock()
 			defer gate.Unlock()
+			left = true
 			cancel()
 		})
 	}()
 	answer := asker(askCtx, request)
 	gate.Lock()
 	var writeErr error
-	if askCtx.Err() == nil {
-		writeErr = writeMessage(connection, answer)
+	if !left {
+		writeErr = writeVerdict(ctx, askCtx, connection, request.ID, answer)
 	}
 	gate.Unlock()
 	err := connectionError(OpAnswer, writeErr)
 	err = errors.Join(err, closeConnection(connection))
 	return errors.Join(err, <-departed)
+}
+
+func writeVerdict(ctx, askCtx context.Context, connection net.Conn, requestID string, answer contracts.ApprovalAnswer) error {
+	switch {
+	case askCtx.Err() == nil:
+		answer.Protocol = protocol.Version
+		return writeMessage(connection, answer)
+	case ctx.Err() != nil:
+		return writeRefusal(connection, requestID, contracts.RefusalCancelled)
+	}
+	return writeRefusal(connection, requestID, contracts.RefusalDeadline)
 }
 
 func readUntilDeparture(connection net.Conn, depart func()) error {
@@ -404,6 +446,9 @@ func roundTrip(connection net.Conn, line []byte, requestID string) (contracts.Ap
 	var answer contracts.ApprovalAnswer
 	if err := json.Unmarshal(answerLine, &answer); err != nil {
 		return contracts.ApprovalAnswer{}, decodeAnswerError(err)
+	}
+	if answer.Protocol != protocol.Version {
+		return contracts.ApprovalAnswer{}, ErrProtocolMismatch
 	}
 	if _, err := contracts.ParseApprovalDecision(string(answer.Decision)); err != nil {
 		return contracts.ApprovalAnswer{}, fmt.Errorf("read approval answer: %w", err)
@@ -457,6 +502,9 @@ func readRequest(connection net.Conn) (contracts.ApprovalRequest, contracts.Appr
 	}
 	if err := json.Unmarshal(line, &request); err != nil {
 		return request, contracts.RefusalInvalid, connectionError(OpRead, fmt.Errorf("decode approval request: %w", err))
+	}
+	if request.Protocol != protocol.Version {
+		return request, contracts.RefusalInvalid, connectionError(OpRead, ErrProtocolMismatch)
 	}
 	return request, "", nil
 }

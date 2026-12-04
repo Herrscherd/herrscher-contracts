@@ -2,6 +2,7 @@ package protocol
 
 import (
 	"encoding/json"
+	"errors"
 	"fmt"
 	"slices"
 
@@ -215,6 +216,40 @@ type MenuOption struct {
 type MenuPayload struct {
 	Prompt  string       `json:"prompt"`
 	Options []MenuOption `json:"options"`
+}
+
+// MarshalJSON writes the payload with its options as an array, empty when nil, so the wire never carries null where the schema names an array.
+func (p MenuPayload) MarshalJSON() ([]byte, error) {
+	type wire MenuPayload
+	out := wire(p)
+	if out.Options == nil {
+		out.Options = []MenuOption{}
+	}
+	return json.Marshal(out)
+}
+
+// The outcomes of an approval, in the text of an approval_answered event: the verdict of the asker, or the reason no verdict came.
+const (
+	ApprovalOutcomeAllow   = "allow"
+	ApprovalOutcomeDeny    = "deny"
+	ApprovalOutcomeExpired = "expired"
+	ApprovalOutcomeEnded   = "ended"
+)
+
+// ApprovalOutcomes lists every outcome an approval_answered event can carry, in declaration order.
+func ApprovalOutcomes() []string {
+	return []string{ApprovalOutcomeAllow, ApprovalOutcomeDeny, ApprovalOutcomeExpired, ApprovalOutcomeEnded}
+}
+
+// ErrInvalidApprovalOutcome is returned for text that names no approval outcome. Match it with errors.Is.
+var ErrInvalidApprovalOutcome = errors.New("unknown approval outcome")
+
+// ParseApprovalOutcome reads the text of an approval_answered event as one of [ApprovalOutcomes]. Any other text, the empty string included, returns an error matching [ErrInvalidApprovalOutcome].
+func ParseApprovalOutcome(text string) (string, error) {
+	if slices.Contains(ApprovalOutcomes(), text) {
+		return text, nil
+	}
+	return "", ErrInvalidApprovalOutcome
 }
 
 // EncodeCompactionDone returns the JSON form of done.
