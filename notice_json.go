@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"strings"
 )
 
 // ErrNoticeLimit reports a notice whose argument count, argument name or argument size exceeds its JSON limits.
@@ -42,6 +43,17 @@ func noticeWireFields() []string {
 	return []string{"code", noticeWireArgs}
 }
 
+func refuseMiscasedFields(fields map[string]json.RawMessage) error {
+	for _, name := range noticeWireFields() {
+		for key := range fields {
+			if key != name && strings.EqualFold(key, name) {
+				return fmt.Errorf("%w: notice fields are named in lower case", ErrNoticeArgs)
+			}
+		}
+	}
+	return nil
+}
+
 // MarshalJSON encodes the notice as {"code":N,"args":[...]}, args omitted when empty.
 func (n Notice) MarshalJSON() ([]byte, error) {
 	if len(n.Args) > maxNoticeArgs {
@@ -50,13 +62,22 @@ func (n Notice) MarshalJSON() ([]byte, error) {
 	return json.Marshal(noticeWire{Code: uint16(n.Code), Args: n.Args})
 }
 
-// UnmarshalJSON reads the form MarshalJSON writes and the capitalised v0.30.0
-// form; null leaves the notice unchanged, as in v0.30.0. A wrong shape, a wrong
-// JSON type or a number out of range is refused with [ErrNoticeArgs], and an
-// argument list or a value over its limit with [ErrNoticeLimit].
+// UnmarshalJSON reads the form MarshalJSON writes; null leaves the notice unchanged.
+// A field named in another case, such as the capitalised form of the earlier
+// protocol, is refused with [ErrNoticeArgs], since encoding/json would otherwise
+// match it to the wire field. A wrong shape, a wrong JSON type or a number out of
+// range is refused with [ErrNoticeArgs], and an argument list or a value over its
+// limit with [ErrNoticeLimit].
 func (n *Notice) UnmarshalJSON(data []byte) error {
 	if string(data) == jsonNull {
 		return nil
+	}
+	var fields map[string]json.RawMessage
+	if err := json.Unmarshal(data, &fields); err != nil {
+		return nameWrongJSONType(err, ErrNoticeArgs, "notice", noticeWireFields())
+	}
+	if err := refuseMiscasedFields(fields); err != nil {
+		return err
 	}
 	var envelope noticeWireIn
 	if err := json.Unmarshal(data, &envelope); err != nil {

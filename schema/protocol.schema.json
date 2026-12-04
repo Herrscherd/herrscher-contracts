@@ -14,7 +14,7 @@
           "type": "string"
         },
         "Refusal": {
-          "type": "string"
+          "$ref": "#/$defs/ApprovalRefusal"
         }
       },
       "additionalProperties": false,
@@ -30,6 +30,20 @@
       "enum": [
         "allow",
         "deny"
+      ]
+    },
+    "ApprovalRefusal": {
+      "type": "string",
+      "enum": [
+        "invalid",
+        "too_large",
+        "too_many",
+        "no_asker",
+        "cancelled",
+        "deadline",
+        "stream_closed",
+        "send_failed",
+        "unclassified"
       ]
     },
     "ApprovalRequest": {
@@ -90,7 +104,8 @@
           "type": "string",
           "enum": [
             "malformed_request",
-            "command_failed"
+            "command_failed",
+            "malformed_cursor"
           ]
         },
         "notice": {
@@ -106,10 +121,103 @@
         "protocol"
       ]
     },
+    "CompactOutcome": {
+      "type": "string",
+      "enum": [
+        "done",
+        "short",
+        "failed"
+      ]
+    },
+    "CompactResult": {
+      "properties": {
+        "notice": {
+          "$ref": "#/$defs/Notice"
+        },
+        "stats": {
+          "$ref": "#/$defs/CompactStats"
+        }
+      },
+      "additionalProperties": false,
+      "type": "object"
+    },
+    "CompactStats": {
+      "properties": {
+        "Stage": {
+          "type": "string"
+        },
+        "Outcome": {
+          "$ref": "#/$defs/CompactOutcome"
+        },
+        "Calls": {
+          "type": "integer"
+        },
+        "Kept": {
+          "type": "integer"
+        },
+        "Truncated": {
+          "type": "integer"
+        },
+        "Pruned": {
+          "type": "integer"
+        },
+        "Pinned": {
+          "type": "integer"
+        },
+        "CharsBefore": {
+          "type": "integer"
+        },
+        "CharsAfter": {
+          "type": "integer"
+        },
+        "TokensRemoved": {
+          "type": "integer"
+        },
+        "Requests": {
+          "type": "integer"
+        },
+        "RequestTokens": {
+          "type": "integer"
+        },
+        "StateTokens": {
+          "type": "integer"
+        },
+        "StateReduction": {
+          "type": "string"
+        },
+        "Duration": {
+          "type": "integer"
+        }
+      },
+      "additionalProperties": false,
+      "type": "object",
+      "required": [
+        "Stage",
+        "Outcome",
+        "Calls",
+        "Kept",
+        "Truncated",
+        "Pruned",
+        "Pinned",
+        "CharsBefore",
+        "CharsAfter",
+        "TokensRemoved",
+        "Requests",
+        "RequestTokens",
+        "Duration"
+      ]
+    },
+    "CompactTrigger": {
+      "type": "string",
+      "enum": [
+        "manual",
+        "automatic"
+      ]
+    },
     "CompactionDone": {
       "properties": {
         "trigger": {
-          "type": "string"
+          "$ref": "#/$defs/CompactTrigger"
         },
         "notice": {
           "$ref": "#/$defs/Notice"
@@ -124,13 +232,28 @@
     "CompactionFailure": {
       "properties": {
         "trigger": {
-          "type": "string"
+          "$ref": "#/$defs/CompactTrigger"
         },
         "notice": {
           "$ref": "#/$defs/Notice"
         },
         "reason": {
-          "type": "string"
+          "type": "string",
+          "enum": [
+            "bridge_gone",
+            "no_compactor_factory",
+            "nil_compactor",
+            "no_compactor_plugin",
+            "no_history_port",
+            "history_timeout",
+            "compaction_timeout",
+            "turn_queue_full",
+            "turn_queue_full_after_send",
+            "demux_stopped",
+            "history_too_large",
+            "too_many_edits",
+            "unknown"
+          ]
         }
       },
       "additionalProperties": false,
@@ -238,6 +361,33 @@
               "t": {
                 "type": "string",
                 "enum": [
+                  "menu"
+                ]
+              }
+            },
+            "required": [
+              "t"
+            ]
+          },
+          "then": {
+            "properties": {
+              "value": {
+                "type": "string",
+                "pattern": "^\\s*\\{",
+                "contentMediaType": "application/json",
+                "contentSchema": {
+                  "$ref": "#/$defs/MenuPayload"
+                }
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "t": {
+                "type": "string",
+                "enum": [
                   "approval"
                 ]
               }
@@ -334,7 +484,7 @@
               "t": {
                 "type": "string",
                 "enum": [
-                  "approval_answer"
+                  "approval_answered"
                 ]
               }
             },
@@ -437,6 +587,178 @@
               "t": {
                 "type": "string",
                 "enum": [
+                  "compact"
+                ]
+              }
+            },
+            "required": [
+              "t"
+            ]
+          },
+          "then": {
+            "properties": {
+              "value": {
+                "type": "string",
+                "enum": [
+                  "manual",
+                  "automatic"
+                ]
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "t": {
+                "type": "string",
+                "enum": [
+                  "compact_result"
+                ]
+              }
+            },
+            "required": [
+              "t"
+            ]
+          },
+          "then": {
+            "properties": {
+              "value": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "enum": [
+                      ""
+                    ]
+                  },
+                  {
+                    "type": "string",
+                    "pattern": "^\\s*\\{",
+                    "contentMediaType": "application/json",
+                    "contentSchema": {
+                      "$ref": "#/$defs/CompactResult"
+                    }
+                  }
+                ]
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "t": {
+                "type": "string",
+                "enum": [
+                  "compact_error"
+                ]
+              }
+            },
+            "required": [
+              "t"
+            ]
+          },
+          "then": {
+            "properties": {
+              "value": {
+                "type": "string",
+                "enum": [
+                  "",
+                  "no_compactor"
+                ]
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "t": {
+                "type": "string",
+                "enum": [
+                  "history_pruned"
+                ]
+              }
+            },
+            "required": [
+              "t"
+            ]
+          },
+          "then": {
+            "properties": {
+              "value": {
+                "type": "string",
+                "pattern": "^\\s*\\{",
+                "contentMediaType": "application/json",
+                "contentSchema": {
+                  "$ref": "#/$defs/HistoryOutcome"
+                }
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "t": {
+                "type": "string",
+                "enum": [
+                  "history_error"
+                ]
+              }
+            },
+            "required": [
+              "t"
+            ]
+          },
+          "then": {
+            "properties": {
+              "value": {
+                "type": "string",
+                "enum": [
+                  "no_history_editor",
+                  "invalid_edit",
+                  "unknown_call",
+                  "history_too_large",
+                  "other"
+                ]
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "t": {
+                "type": "string",
+                "enum": [
+                  "outbound_files"
+                ]
+              }
+            },
+            "required": [
+              "t"
+            ]
+          },
+          "then": {
+            "properties": {
+              "value": {
+                "type": "string",
+                "pattern": "^\\s*\\{",
+                "contentMediaType": "application/json",
+                "contentSchema": {
+                  "$ref": "#/$defs/OutboundFrame"
+                }
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "t": {
+                "type": "string",
+                "enum": [
                   "gap"
                 ]
               }
@@ -483,6 +805,33 @@
               }
             }
           }
+        },
+        {
+          "if": {
+            "properties": {
+              "t": {
+                "type": "string",
+                "enum": [
+                  "error"
+                ]
+              }
+            },
+            "required": [
+              "t"
+            ]
+          },
+          "then": {
+            "properties": {
+              "value": {
+                "type": "string",
+                "enum": [
+                  "malformed_request",
+                  "command_failed",
+                  "malformed_cursor"
+                ]
+              }
+            }
+          }
         }
       ],
       "properties": {
@@ -512,14 +861,24 @@
             "approval_risk",
             "approval_subject",
             "approval_ask",
-            "approval_answer",
+            "approval_answered",
             "compact_now",
             "compaction_started",
             "compaction_done",
             "compaction_failed",
+            "compact",
+            "compact_progress",
+            "compact_result",
+            "compact_error",
+            "history_read",
+            "history",
+            "history_prune",
+            "history_pruned",
+            "history_error",
             "outbound_files",
             "gap",
-            "caught_up"
+            "caught_up",
+            "error"
           ]
         },
         "who": {
@@ -535,11 +894,7 @@
           "type": "boolean"
         },
         "outcome": {
-          "type": "string",
-          "enum": [
-            "failed",
-            "interrupted"
-          ]
+          "$ref": "#/$defs/TurnOutcome"
         },
         "cost": {
           "type": "number"
@@ -604,6 +959,9 @@
         "tool_call": {
           "$ref": "#/$defs/ToolCall"
         },
+        "protocol": {
+          "type": "integer"
+        },
         "session": {
           "type": "string"
         },
@@ -615,7 +973,28 @@
       "type": "object",
       "required": [
         "t",
+        "protocol",
         "session"
+      ]
+    },
+    "HistoryOutcome": {
+      "properties": {
+        "edited": {
+          "type": "integer"
+        },
+        "chars_before": {
+          "type": "integer"
+        },
+        "chars_after": {
+          "type": "integer"
+        }
+      },
+      "additionalProperties": false,
+      "type": "object",
+      "required": [
+        "edited",
+        "chars_before",
+        "chars_after"
       ]
     },
     "InjectedPart": {
@@ -632,6 +1011,41 @@
       "required": [
         "part",
         "tokens"
+      ]
+    },
+    "MenuOption": {
+      "properties": {
+        "label": {
+          "type": "string"
+        },
+        "value": {
+          "type": "string"
+        }
+      },
+      "additionalProperties": false,
+      "type": "object",
+      "required": [
+        "label",
+        "value"
+      ]
+    },
+    "MenuPayload": {
+      "properties": {
+        "prompt": {
+          "type": "string"
+        },
+        "options": {
+          "items": {
+            "$ref": "#/$defs/MenuOption"
+          },
+          "type": "array"
+        }
+      },
+      "additionalProperties": false,
+      "type": "object",
+      "required": [
+        "prompt",
+        "options"
       ]
     },
     "ModelUsage": {
@@ -670,7 +1084,25 @@
         },
         "args": {
           "items": {
-            "$ref": "#/$defs/NoticeArg"
+            "properties": {
+              "name": {
+                "type": "string",
+                "maxLength": 256
+              },
+              "kind": {
+                "type": "integer",
+                "maximum": 255,
+                "minimum": 1
+              },
+              "value": true
+            },
+            "additionalProperties": false,
+            "type": "object",
+            "required": [
+              "name",
+              "kind",
+              "value"
+            ]
           },
           "type": "array",
           "maxItems": 16
@@ -679,27 +1111,162 @@
       "additionalProperties": false,
       "type": "object",
       "required": [
-        "code"
+        "code",
+        "args"
       ]
     },
-    "NoticeArg": {
+    "OutboundFile": {
       "properties": {
         "name": {
           "type": "string"
         },
-        "kind": {
-          "type": "integer",
-          "maximum": 255,
-          "minimum": 0
-        },
-        "value": true
+        "content_type": {
+          "type": "string"
+        }
       },
       "additionalProperties": false,
       "type": "object",
       "required": [
-        "name",
-        "kind",
-        "value"
+        "name"
+      ]
+    },
+    "OutboundFrame": {
+      "properties": {
+        "files": {
+          "items": {
+            "$ref": "#/$defs/OutboundFile"
+          },
+          "type": "array"
+        },
+        "refused": {
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        }
+      },
+      "additionalProperties": false,
+      "type": "object"
+    },
+    "PullRequestState": {
+      "type": "string",
+      "enum": [
+        "open",
+        "closed",
+        "merged"
+      ]
+    },
+    "SessionInfo": {
+      "properties": {
+        "Name": {
+          "type": "string"
+        },
+        "Incarnation": {
+          "type": "string"
+        },
+        "ChannelID": {
+          "type": "string"
+        },
+        "Type": {
+          "type": "string"
+        },
+        "Gateways": {
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "Vendor": {
+          "type": "string"
+        },
+        "Model": {
+          "type": "string"
+        },
+        "Effort": {
+          "type": "string"
+        },
+        "Project": {
+          "type": "string"
+        },
+        "Dir": {
+          "type": "string"
+        },
+        "Archived": {
+          "type": "boolean"
+        },
+        "Resumable": {
+          "type": "boolean"
+        },
+        "LastTs": {
+          "type": "string"
+        },
+        "ContextTokens": {
+          "type": "integer"
+        },
+        "AutoCompactPercent": {
+          "type": "integer"
+        },
+        "ContextWindow": {
+          "type": "integer"
+        },
+        "Language": {
+          "type": "integer"
+        },
+        "PullRequest": {
+          "$ref": "#/$defs/SessionPullRequest"
+        }
+      },
+      "additionalProperties": false,
+      "type": "object",
+      "required": [
+        "Name",
+        "Incarnation",
+        "ChannelID",
+        "Type",
+        "Gateways",
+        "Vendor",
+        "Model",
+        "Effort",
+        "Project",
+        "Dir",
+        "Archived",
+        "Resumable",
+        "LastTs",
+        "ContextTokens",
+        "AutoCompactPercent",
+        "ContextWindow",
+        "Language",
+        "PullRequest"
+      ]
+    },
+    "SessionList": {
+      "items": {
+        "$ref": "#/$defs/SessionInfo"
+      },
+      "type": "array"
+    },
+    "SessionPullRequest": {
+      "properties": {
+        "Number": {
+          "type": "integer"
+        },
+        "State": {
+          "$ref": "#/$defs/PullRequestState"
+        },
+        "Draft": {
+          "type": "boolean"
+        },
+        "URL": {
+          "type": "string"
+        }
+      },
+      "additionalProperties": false,
+      "type": "object",
+      "required": [
+        "Number",
+        "State",
+        "Draft",
+        "URL"
       ]
     },
     "Subagent": {
@@ -743,23 +1310,16 @@
     "ToolCall": {
       "properties": {
         "id": {
-          "type": "string",
-          "minLength": 1
+          "type": "string"
         },
         "tool": {
-          "type": "string",
-          "minLength": 1
+          "type": "string"
         },
         "detail": {
           "type": "string"
         },
         "state": {
-          "type": "string",
-          "enum": [
-            "started",
-            "succeeded",
-            "failed"
-          ]
+          "$ref": "#/$defs/ToolCallState"
         },
         "at": {
           "type": "string",
@@ -769,8 +1329,7 @@
           "type": "string"
         },
         "output_bytes": {
-          "type": "integer",
-          "minimum": 0
+          "type": "integer"
         }
       },
       "additionalProperties": false,
@@ -779,6 +1338,21 @@
         "id",
         "tool",
         "state"
+      ]
+    },
+    "ToolCallState": {
+      "type": "string",
+      "enum": [
+        "started",
+        "succeeded",
+        "failed"
+      ]
+    },
+    "TurnOutcome": {
+      "type": "string",
+      "enum": [
+        "failed",
+        "interrupted"
       ]
     }
   },
@@ -791,6 +1365,10 @@
     {
       "direction": "daemon to client, command socket, one line",
       "name": "CommandResponse"
+    },
+    {
+      "direction": "daemon to client, the ok field of a command given session list --json",
+      "name": "SessionList"
     },
     {
       "direction": "client to daemon, events socket, optional first line",

@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"slices"
 )
 
 // ApprovalDecision is the verdict on one tool approval request. The closed set is
@@ -103,13 +104,20 @@ var ErrRefusedAllow = errors.New("approval answer allows a refused tool")
 // or the value. Match it with errors.Is.
 var ErrInvalidApproval = errors.New("invalid approval")
 
+// ApprovalRefusals lists the refusal codes this version defines, in declaration order.
+func ApprovalRefusals() []ApprovalRefusal {
+	return []ApprovalRefusal{
+		RefusalInvalid, RefusalTooLarge, RefusalTooMany, RefusalNoAsker,
+		RefusalCancelled, RefusalDeadline, RefusalStreamClosed, RefusalSendFailed,
+		RefusalUnclassified,
+	}
+}
+
 // ParseApprovalRefusal reads a known refusal code from its text form. Any other text,
 // the empty string included, returns an error matching [ErrInvalidRefusal].
 func ParseApprovalRefusal(text string) (ApprovalRefusal, error) {
-	switch refusal := ApprovalRefusal(text); refusal {
-	case RefusalInvalid, RefusalTooLarge, RefusalTooMany, RefusalNoAsker,
-		RefusalCancelled, RefusalDeadline, RefusalStreamClosed, RefusalSendFailed,
-		RefusalUnclassified:
+	refusal := ApprovalRefusal(text)
+	if slices.Contains(ApprovalRefusals(), refusal) {
 		return refusal, nil
 	}
 	return "", ErrInvalidRefusal

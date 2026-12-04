@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"encoding/json"
 	"os"
+	"strings"
 	"testing"
 
 	"github.com/santhosh-tekuri/jsonschema/v6"
@@ -26,6 +27,7 @@ func compiledSchema(t *testing.T) *jsonschema.Compiler {
 		t.Fatalf("parse %s: %v", schemaFile, err)
 	}
 	compiler := jsonschema.NewCompiler()
+	compiler.AssertContent()
 	if err := compiler.AddResource(schemagen.ID, doc); err != nil {
 		t.Fatalf("add schema resource: %v", err)
 	}
@@ -67,16 +69,15 @@ func TestEveryMessageExampleValidatesAgainstSchema(t *testing.T) {
 }
 
 func TestEveryEventTypeHasAnExample(t *testing.T) {
-	examples := messageExamples()["EventFrame"]
 	seen := make(map[string]bool)
-	for _, example := range examples {
+	for _, example := range messageExamples()["EventFrame"] {
 		frame, ok := example.(protocol.EventFrame)
 		if !ok {
 			t.Fatalf("EventFrame example is %T", example)
 		}
 		seen[frame.T] = true
 	}
-	for _, eventType := range protocol.EventTypes {
+	for _, eventType := range protocol.EventTypes() {
 		if !seen[eventType] {
 			t.Errorf("event type %q has no example", eventType)
 		}
@@ -85,20 +86,28 @@ func TestEveryEventTypeHasAnExample(t *testing.T) {
 
 func TestEmbeddedValuesValidateAgainstTheirSchema(t *testing.T) {
 	compiler := compiledSchema(t)
-	for _, event := range messageExamples()["EventFrame"] {
-		frame := event.(protocol.EventFrame)
-		definition, embedded := embeddedDefinitions[frame.T]
+	for _, example := range messageExamples()["EventFrame"] {
+		frame, ok := example.(protocol.EventFrame)
+		if !ok {
+			t.Fatalf("EventFrame example is %T", example)
+		}
+		definition, embedded := embeddedDefinitions()[frame.T]
 		if !embedded {
 			continue
 		}
-		var inner any
-		if err := json.Unmarshal([]byte(frame.Value), &inner); err != nil {
-			t.Fatalf("value of %s is not JSON: %v", frame.T, err)
-		}
-		if err := validatorFor(t, compiler, definition).Validate(inner); err != nil {
+		if err := validateEmbedded(t, compiler, definition, frame.Value); err != nil {
 			t.Errorf("value of %s: %v", frame.T, err)
 		}
 	}
+}
+
+func validateEmbedded(t *testing.T, compiler *jsonschema.Compiler, definition, value string) error {
+	t.Helper()
+	var inner any
+	if err := json.Unmarshal([]byte(value), &inner); err != nil {
+		return err
+	}
+	return validatorFor(t, compiler, definition).Validate(inner)
 }
 
 func TestSchemaRefusesWhatTheProtocolRefuses(t *testing.T) {
@@ -109,12 +118,21 @@ func TestSchemaRefusesWhatTheProtocolRefuses(t *testing.T) {
 		schema *jsonschema.Schema
 		value  any
 	}{
-		"unknown event type":         {frame, map[string]any{"t": "history_read", "session": "s"}},
-		"unknown gap value":          {frame, map[string]any{"t": "gap", "session": "s", "value": "lost"}},
-		"bare compaction trigger":    {frame, map[string]any{"t": "compaction_done", "session": "s", "value": "manual"}},
-		"non numeric backend notice": {frame, map[string]any{"t": "backend_notice", "session": "s", "value": "x"}},
-		"other protocol version":     {response, map[string]any{"protocol": 2, "ok": "done"}},
-		"unknown error code":         {response, map[string]any{"protocol": 1, "err": "x", "code": "boom"}},
+		"unknown event type":          {frame, eventFrame(map[string]any{"t": "history_seen", "session": "s"})},
+		"unknown gap value":           {frame, eventFrame(map[string]any{"t": "gap", "session": "s", "value": "lost"})},
+		"bare compaction trigger":     {frame, eventFrame(map[string]any{"t": "compaction_done", "session": "s", "value": "manual"})},
+		"non numeric backend notice":  {frame, eventFrame(map[string]any{"t": "backend_notice", "session": "s", "value": "x"})},
+		"unknown compact trigger":     {frame, eventFrame(map[string]any{"t": "compact", "session": "s", "value": "bogus"})},
+		"unknown history failure":     {frame, eventFrame(map[string]any{"t": "history_error", "session": "s", "value": "boom"})},
+		"unknown error event code":    {frame, eventFrame(map[string]any{"t": "error", "session": "s", "value": "boom"})},
+		"frame without version":       {frame, map[string]any{"t": "chunk", "session": "s"}},
+		"other protocol version":      {response, map[string]any{"protocol": 2, "ok": "done"}},
+		"unknown error code":          {response, map[string]any{"protocol": 1, "err": "x", "code": "boom"}},
+		"capitalised approval field":  {validatorFor(t, compiler, "ApprovalAnswer"), map[string]any{"ID": "ap1", "Decision": "allow", "Reason": "", "Note": "x"}},
+		"unknown approval refusal":    {validatorFor(t, compiler, "ApprovalAnswer"), map[string]any{"ID": "ap1", "Decision": "deny", "Reason": "", "Refusal": "boom"}},
+		"notice name over 256 chars":  {validatorFor(t, compiler, "Notice"), map[string]any{"code": 1, "args": []any{map[string]any{"name": strings.Repeat("n", 257), "kind": 1, "value": "x"}}}},
+		"notice with 17 arguments":    {validatorFor(t, compiler, "Notice"), map[string]any{"code": 1, "args": repeatedArgs(17)}},
+		"session list of a bad state": {validatorFor(t, compiler, "SessionList"), []any{map[string]any{"Name": "s", "PullRequest": map[string]any{"Number": 1, "State": "bogus"}}}},
 	}
 	for name, tc := range cases {
 		if err := tc.schema.Validate(tc.value); err == nil {
@@ -123,10 +141,48 @@ func TestSchemaRefusesWhatTheProtocolRefuses(t *testing.T) {
 	}
 }
 
-var embeddedDefinitions = map[string]string{
-	protocol.EventCompactionDone:   "CompactionDone",
-	protocol.EventCompactionFailed: "CompactionFailure",
-	protocol.EventApprovalAsk:      "ApprovalRequest",
+func TestEmbeddedValuesRefusedWhenTheyBreakTheirSchema(t *testing.T) {
+	compiler := compiledSchema(t)
+	cases := map[string]struct {
+		definition string
+		value      string
+	}{
+		"text that is not json":       {"CompactionDone", "{not json"},
+		"bogus trigger in a payload":  {"CompactionDone", `{"trigger":"bogus"}`},
+		"bogus reason in a failure":   {"CompactionFailure", `{"trigger":"manual","reason":"x"}`},
+		"unknown field in a menu":     {"MenuPayload", `{"prompt":"p","options":[],"extra":1}`},
+		"unknown field in an outbox":  {"OutboundFrame", `{"files":[{"name":"a","dir":"/x"}]}`},
+		"history outcome as a string": {"HistoryOutcome", `"done"`},
+	}
+	for name, tc := range cases {
+		if err := validateEmbedded(t, compiler, tc.definition, tc.value); err == nil {
+			t.Errorf("%s was accepted", name)
+		}
+	}
+}
+
+func eventFrame(fields map[string]any) map[string]any {
+	fields["protocol"] = protocol.Version
+	return fields
+}
+
+func repeatedArgs(count int) []any {
+	args := make([]any, 0, count)
+	for range count {
+		args = append(args, map[string]any{"name": "n", "kind": 1, "value": "x"})
+	}
+	return args
+}
+
+func embeddedDefinitions() map[string]string {
+	return map[string]string{
+		protocol.EventCompactionDone:   "CompactionDone",
+		protocol.EventCompactionFailed: "CompactionFailure",
+		protocol.EventApprovalAsk:      "ApprovalRequest",
+		protocol.EventMenu:             "MenuPayload",
+		protocol.EventOutboundFiles:    "OutboundFrame",
+		protocol.EventHistoryPruned:    "HistoryOutcome",
+	}
 }
 
 func messageExamples() map[string][]any {
@@ -142,6 +198,10 @@ func messageExamples() map[string][]any {
 			protocol.CommandResponse{Protocol: protocol.Version, Err: &errText, Code: protocol.ErrorCommandFailed, Output: "partial"},
 			protocol.CommandResponse{Protocol: protocol.Version, Err: &errText, Code: protocol.ErrorMalformedRequest},
 		},
+		"SessionList": {
+			protocol.SessionList{sessionInfoExample()},
+			protocol.SessionList{},
+		},
 		"EventCursor": {
 			protocol.EventCursor{Session: "alice"},
 			protocol.EventCursor{Session: "alice", Since: &since},
@@ -152,18 +212,49 @@ func messageExamples() map[string][]any {
 			contracts.ApprovalAnswer{ID: "ap1", Decision: contracts.DecisionAllow, Reason: "approved by policy"},
 			contracts.ApprovalAnswer{ID: "ap1", Decision: contracts.DecisionDeny, Reason: "timed out", Refusal: contracts.RefusalDeadline},
 		},
+		"CompactionDone":    {protocol.CompactionDone{Trigger: contracts.TriggerManual}},
+		"CompactionFailure": {protocol.CompactionFailure{Trigger: contracts.TriggerAutomatic, Reason: protocol.CompactReasonHistoryTimeout}},
+		"CompactResult": {
+			protocol.CompactResult{Notice: &contracts.Notice{Code: contracts.CodeSessionCreated, Args: []contracts.Arg{contracts.Text("Name", "alice")}}, Stats: &contracts.CompactStats{Stage: "summary", Outcome: contracts.CompactDone}},
+		},
+		"HistoryOutcome": {protocol.HistoryOutcome{Edited: 2, CharsBefore: 900, CharsAfter: 120}},
+		"OutboundFrame": {
+			protocol.OutboundFrame{Files: []protocol.OutboundFile{{Name: "report.md", ContentType: "text/markdown"}}, Refused: []string{"huge.bin"}},
+		},
+		"MenuPayload": {protocol.MenuPayload{Prompt: "choose a model", Options: []protocol.MenuOption{{Label: "fast", Value: "1"}}}},
+	}
+}
+
+func sessionInfoExample() contracts.SessionInfo {
+	return contracts.SessionInfo{
+		Name:               "alice",
+		Incarnation:        "inc-1",
+		ChannelID:          "chan-1",
+		Type:               "terminal",
+		Gateways:           []string{"terminal"},
+		Vendor:             "claude",
+		Model:              "claude-opus-5",
+		Effort:             "high",
+		Project:            "herrscher",
+		Dir:                "herrscher",
+		Resumable:          true,
+		LastTs:             "2026-12-04T10:00:00Z",
+		ContextTokens:      120000,
+		AutoCompactPercent: 80,
+		ContextWindow:      200000,
+		PullRequest:        contracts.SessionPullRequest{Number: 452, State: contracts.PullRequestOpen, URL: "https://github.com/Herrscherd/herrscher/pull/452"},
 	}
 }
 
 func eventExamples() []any {
 	stamp := func(event contracts.Event) any {
-		return protocol.EventFrame{Event: event, Session: "alice", Seq: 1}
+		return protocol.EventFrame{Event: event, Protocol: protocol.Version, Session: "alice", Seq: 1}
 	}
 	return []any{
 		stamp(contracts.Event{T: protocol.EventChunk, Text: "reading envfile.go"}),
 		stamp(contracts.Event{T: protocol.EventThinking, Text: "planning"}),
 		stamp(contracts.Event{T: protocol.EventStatus, Text: "reading envfile.go", Tokens: 120}),
-		stamp(contracts.Event{T: protocol.EventToolDone, ToolCall: &contracts.ToolCall{ID: "call-1", Tool: "Read", State: contracts.ToolCallSucceeded, OutputBytes: intPtr(512)}}),
+		stamp(contracts.Event{T: protocol.EventToolDone, ToolCall: &contracts.ToolCall{ID: "call-1", Tool: "Read", State: contracts.ToolCallSucceeded, OutputBytes: intPointer(512)}}),
 		stamp(contracts.Event{T: protocol.EventTodos, Todos: []contracts.TodoItem{{Text: "write the schema", State: "doing"}}}),
 		stamp(contracts.Event{T: protocol.EventSubagent, Subagent: &contracts.Subagent{ID: "sub-1", Name: "reviewer", State: "running"}}),
 		stamp(contracts.Event{T: protocol.EventReset}),
@@ -179,19 +270,29 @@ func eventExamples() []any {
 		stamp(contracts.Event{T: protocol.EventInterrupt}),
 		stamp(contracts.Event{T: protocol.EventPick, Value: "2"}),
 		stamp(contracts.Event{T: protocol.EventLanguage, Value: "fr"}),
-		stamp(contracts.Event{T: protocol.EventMenu, Text: "choose a model", Value: `{"choices":[]}`}),
+		stamp(contracts.Event{T: protocol.EventMenu, Text: "choose a model\n  • 1: fast", Value: encoded(protocol.MenuPayload{Prompt: "choose a model", Options: []protocol.MenuOption{{Label: "fast", Value: "1"}}})}),
 		stamp(contracts.Event{T: protocol.EventApproval, Value: "ap1", Text: "2026-12-04T10:00:00Z"}),
 		stamp(contracts.Event{T: protocol.EventApprovalRisk, Value: "ap1", Text: "high"}),
 		stamp(contracts.Event{T: protocol.EventApprovalSubject, Value: "ap1", Text: "rm -rf build"}),
 		stamp(contracts.Event{T: protocol.EventApprovalAsk, Value: encoded(contracts.ApprovalRequest{ID: "ap1", Tool: "Bash", Subject: "rm -rf build"})}),
-		stamp(contracts.Event{T: protocol.EventApprovalAnswer, Value: "ap1", Text: "allow"}),
+		stamp(contracts.Event{T: protocol.EventApprovalAnswered, Value: "ap1", Text: "allow"}),
 		stamp(contracts.Event{T: protocol.EventCompactNow}),
 		stamp(contracts.Event{T: protocol.EventCompactionStarted, Value: contracts.TriggerManual.String(), Tokens: 180000}),
-		stamp(contracts.Event{T: protocol.EventCompactionDone, Value: encoded(protocol.CompactionDone{Trigger: contracts.TriggerManual.String()}), Text: "compacted", Tokens: 40000}),
-		stamp(contracts.Event{T: protocol.EventCompactionFailed, Value: encoded(protocol.CompactionFailure{Trigger: contracts.TriggerAutomatic.String(), Reason: protocol.CompactReasonHistoryTimeout})}),
-		stamp(contracts.Event{T: protocol.EventOutboundFiles, Value: "report.md"}),
+		stamp(contracts.Event{T: protocol.EventCompactionDone, Value: encoded(protocol.CompactionDone{Trigger: contracts.TriggerManual}), Text: "compacted", Tokens: 40000}),
+		stamp(contracts.Event{T: protocol.EventCompactionFailed, Value: encoded(protocol.CompactionFailure{Trigger: contracts.TriggerAutomatic, Reason: protocol.CompactReasonHistoryTimeout})}),
+		stamp(contracts.Event{T: protocol.EventCompact, Value: contracts.TriggerManual.String(), Text: "keep the decisions", Who: "call-1"}),
+		stamp(contracts.Event{T: protocol.EventCompactProgress, Text: "summarising 12 turns", Who: "call-1"}),
+		stamp(contracts.Event{T: protocol.EventCompactResult, Value: encoded(protocol.CompactResult{Stats: &contracts.CompactStats{Stage: "summary", Outcome: contracts.CompactShort}}), Who: "call-1", Tokens: 40000}),
+		stamp(contracts.Event{T: protocol.EventCompactError, Value: protocol.CompactErrorNoCompactor, Text: "backend implements no compaction", Who: "call-1"}),
+		stamp(contracts.Event{T: protocol.EventHistoryRead, Who: "call-1"}),
+		stamp(contracts.Event{T: protocol.EventHistory, Text: `{"messages":[]}`, Done: true, Who: "call-1"}),
+		stamp(contracts.Event{T: protocol.EventHistoryPrune, Text: `[{"call_id":"c1","action":"drop"}]`, Who: "call-1"}),
+		stamp(contracts.Event{T: protocol.EventHistoryPruned, Value: encoded(protocol.HistoryOutcome{Edited: 1, CharsBefore: 900, CharsAfter: 120}), Who: "call-1"}),
+		stamp(contracts.Event{T: protocol.EventHistoryError, Value: protocol.HistoryFailureTooLarge, Text: "history too large", Who: "call-1"}),
+		stamp(contracts.Event{T: protocol.EventOutboundFiles, Value: encoded(protocol.OutboundFrame{Files: []protocol.OutboundFile{{Name: "report.md", ContentType: "text/markdown"}}})}),
 		stamp(contracts.Event{T: protocol.EventGap, Value: protocol.GapExpired}),
 		stamp(contracts.Event{T: protocol.EventCaughtUp, Value: protocol.CaughtUpIdle}),
+		stamp(contracts.Event{T: protocol.EventError, Value: string(protocol.ErrorMalformedCursor)}),
 	}
 }
 
@@ -203,6 +304,6 @@ func encoded(payload any) string {
 	return string(data)
 }
 
-func intPtr(v int) *int {
+func intPointer(v int) *int {
 	return &v
 }

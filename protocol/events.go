@@ -32,14 +32,24 @@ const (
 	EventApprovalRisk      = "approval_risk"
 	EventApprovalSubject   = "approval_subject"
 	EventApprovalAsk       = "approval_ask"
-	EventApprovalAnswer    = "approval_answer"
+	EventApprovalAnswered  = "approval_answered"
 	EventCompactNow        = "compact_now"
 	EventCompactionStarted = "compaction_started"
 	EventCompactionDone    = "compaction_done"
 	EventCompactionFailed  = "compaction_failed"
+	EventCompact           = "compact"
+	EventCompactProgress   = "compact_progress"
+	EventCompactResult     = "compact_result"
+	EventCompactError      = "compact_error"
+	EventHistoryRead       = "history_read"
+	EventHistory           = "history"
+	EventHistoryPrune      = "history_prune"
+	EventHistoryPruned     = "history_pruned"
+	EventHistoryError      = "history_error"
 	EventOutboundFiles     = "outbound_files"
 	EventGap               = "gap"
 	EventCaughtUp          = "caught_up"
+	EventError             = "error"
 )
 
 // The values of the value of a gap, caught_up or closed event.
@@ -51,6 +61,9 @@ const (
 	CaughtUpEmpty   = "empty"
 	ClosedRenamed   = "renamed"
 )
+
+// The values of the value of a compact_error event.
+const CompactErrorNoCompactor = "no_compactor"
 
 // The reasons a compaction failed that carry no notice code. They travel in CompactionFailure.Reason.
 const (
@@ -69,17 +82,82 @@ const (
 	CompactReasonUnknown                = "unknown"
 )
 
+// CompactReasons lists every compaction failure reason this version defines.
+func CompactReasons() []string {
+	return []string{
+		CompactReasonBridgeGone, CompactReasonNoCompactorFactory, CompactReasonNilCompactor,
+		CompactReasonNoCompactorPlugin, CompactReasonNoHistoryPort, CompactReasonHistoryTimeout,
+		CompactReasonCompactionTimeout, CompactReasonTurnQueueFull, CompactReasonTurnQueueFullAfterSend,
+		CompactReasonDemuxStopped, CompactReasonHistoryTooLarge, CompactReasonTooManyEdits,
+		CompactReasonUnknown,
+	}
+}
+
+// The failure codes of a history_error event, in its value.
+const (
+	HistoryFailureNoEditor    = "no_history_editor"
+	HistoryFailureInvalidEdit = "invalid_edit"
+	HistoryFailureUnknownCall = "unknown_call"
+	HistoryFailureTooLarge    = "history_too_large"
+	HistoryFailureOther       = "other"
+)
+
+// HistoryFailures lists every history failure code this version defines.
+func HistoryFailures() []string {
+	return []string{
+		HistoryFailureNoEditor, HistoryFailureInvalidEdit, HistoryFailureUnknownCall,
+		HistoryFailureTooLarge, HistoryFailureOther,
+	}
+}
+
 // CompactionDone is the JSON carried in the value of a compaction_done event: the trigger, and the notice of a success the gateway renders itself, when there is one.
 type CompactionDone struct {
-	Trigger string            `json:"trigger"`
-	Notice  *contracts.Notice `json:"notice,omitempty"`
+	Trigger contracts.CompactTrigger `json:"trigger"`
+	Notice  *contracts.Notice        `json:"notice,omitempty"`
 }
 
 // CompactionFailure is the JSON carried in the value of a compaction_failed event: the trigger, then either a notice or a reason.
 type CompactionFailure struct {
-	Trigger string            `json:"trigger"`
-	Notice  *contracts.Notice `json:"notice,omitempty"`
-	Reason  string            `json:"reason,omitempty"`
+	Trigger contracts.CompactTrigger `json:"trigger"`
+	Notice  *contracts.Notice        `json:"notice,omitempty"`
+	Reason  string                   `json:"reason,omitempty"`
+}
+
+// CompactResult is the JSON carried in the value of a compact_result event: the notice of a finished compaction and the stats of its stages, each present when the backend reported it.
+type CompactResult struct {
+	Notice *contracts.Notice       `json:"notice,omitempty"`
+	Stats  *contracts.CompactStats `json:"stats,omitempty"`
+}
+
+// HistoryOutcome is the JSON carried in the value of a history_pruned event: how many calls an edit changed, and the size of the history before and after.
+type HistoryOutcome struct {
+	Edited      int `json:"edited"`
+	CharsBefore int `json:"chars_before"`
+	CharsAfter  int `json:"chars_after"`
+}
+
+// OutboundFile names one file a turn produced for a gateway to send. The daemon never sends its path.
+type OutboundFile struct {
+	Name        string `json:"name"`
+	ContentType string `json:"content_type,omitempty"`
+}
+
+// OutboundFrame is the JSON carried in the value of an outbound_files event: the files a turn produced, and the names of the files the daemon refused.
+type OutboundFrame struct {
+	Files   []OutboundFile `json:"files,omitempty"`
+	Refused []string       `json:"refused,omitempty"`
+}
+
+// MenuOption is one choice of a menu.
+type MenuOption struct {
+	Label string `json:"label"`
+	Value string `json:"value"`
+}
+
+// MenuPayload is the JSON carried in the value of a menu event: the prompt, and the choices the TUI draws.
+type MenuPayload struct {
+	Prompt  string       `json:"prompt"`
+	Options []MenuOption `json:"options"`
 }
 
 // EncodeCompactionDone returns the JSON form of done.
@@ -101,11 +179,15 @@ func encodeJSON(what string, payload any) (string, error) {
 }
 
 // EventTypes lists every value that EventFrame.T takes on the events socket, in declaration order.
-var EventTypes = []string{
-	EventChunk, EventThinking, EventStatus, EventToolDone, EventTodos, EventSubagent,
-	EventReset, EventReply, EventAbandoned, EventClosed, EventNotice, EventBackendNotice,
-	EventInput, EventHuman, EventPaused, EventInterrupt, EventPick, EventLanguage,
-	EventMenu, EventApproval, EventApprovalRisk, EventApprovalSubject, EventApprovalAsk,
-	EventApprovalAnswer, EventCompactNow, EventCompactionStarted, EventCompactionDone,
-	EventCompactionFailed, EventOutboundFiles, EventGap, EventCaughtUp,
+func EventTypes() []string {
+	return []string{
+		EventChunk, EventThinking, EventStatus, EventToolDone, EventTodos, EventSubagent,
+		EventReset, EventReply, EventAbandoned, EventClosed, EventNotice, EventBackendNotice,
+		EventInput, EventHuman, EventPaused, EventInterrupt, EventPick, EventLanguage,
+		EventMenu, EventApproval, EventApprovalRisk, EventApprovalSubject, EventApprovalAsk,
+		EventApprovalAnswered, EventCompactNow, EventCompactionStarted, EventCompactionDone,
+		EventCompactionFailed, EventCompact, EventCompactProgress, EventCompactResult,
+		EventCompactError, EventHistoryRead, EventHistory, EventHistoryPrune, EventHistoryPruned,
+		EventHistoryError, EventOutboundFiles, EventGap, EventCaughtUp, EventError,
+	}
 }

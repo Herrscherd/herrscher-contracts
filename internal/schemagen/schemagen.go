@@ -1,9 +1,9 @@
+// Package schemagen builds the JSON Schema of the herrscher protocol from the Go types of package protocol and of contracts.
 package schemagen
 
 import (
 	"encoding/json"
 	"fmt"
-	"reflect"
 
 	"github.com/invopop/jsonschema"
 
@@ -11,68 +11,90 @@ import (
 	"github.com/Herrscherd/herrscher-contracts/protocol"
 )
 
+// ID is the identifier of the protocol schema.
 const ID = "https://github.com/Herrscherd/herrscher-contracts/schema/protocol.schema.json"
 
+const (
+	fileMode      = 0o600
+	schemaTitle   = "herrscher protocol"
+	versionExtra  = "x-protocol-version"
+	messagesExtra = "x-messages"
+)
+
 type message struct {
-	Name      string
-	Direction string
-	typ       reflect.Type
+	name      string
+	direction string
+	value     any
 }
 
-var auxiliary = []reflect.Type{
-	reflect.TypeFor[protocol.CompactionDone](),
-	reflect.TypeFor[protocol.CompactionFailure](),
+func messages() []message {
+	return []message{
+		{name: "CommandRequest", direction: "client to daemon, command socket, one line", value: protocol.CommandRequest{}},
+		{name: "CommandResponse", direction: "daemon to client, command socket, one line", value: protocol.CommandResponse{}},
+		{name: "SessionList", direction: "daemon to client, the ok field of a command given session list --json", value: protocol.SessionList{}},
+		{name: "EventCursor", direction: "client to daemon, events socket, optional first line", value: protocol.EventCursor{}},
+		{name: "EventFrame", direction: "daemon to client, events socket, one line per event", value: protocol.EventFrame{}},
+		{name: "ApprovalRequest", direction: "client to daemon, approval socket", value: contracts.ApprovalRequest{}},
+		{name: "ApprovalAnswer", direction: "daemon to client, approval socket", value: contracts.ApprovalAnswer{}},
+	}
 }
 
-var messages = []message{
-	{Name: "CommandRequest", Direction: "client to daemon, command socket, one line", typ: reflect.TypeFor[protocol.CommandRequest]()},
-	{Name: "CommandResponse", Direction: "daemon to client, command socket, one line", typ: reflect.TypeFor[protocol.CommandResponse]()},
-	{Name: "EventCursor", Direction: "client to daemon, events socket, optional first line", typ: reflect.TypeFor[protocol.EventCursor]()},
-	{Name: "EventFrame", Direction: "daemon to client, events socket, one line per event", typ: reflect.TypeFor[protocol.EventFrame]()},
-	{Name: "ApprovalRequest", Direction: "client to daemon, approval socket", typ: reflect.TypeFor[contracts.ApprovalRequest]()},
-	{Name: "ApprovalAnswer", Direction: "daemon to client, approval socket", typ: reflect.TypeFor[contracts.ApprovalAnswer]()},
+func auxiliary() []message {
+	return []message{
+		{name: "CompactionDone", value: protocol.CompactionDone{}},
+		{name: "CompactionFailure", value: protocol.CompactionFailure{}},
+		{name: "CompactResult", value: protocol.CompactResult{}},
+		{name: "HistoryOutcome", value: protocol.HistoryOutcome{}},
+		{name: "OutboundFrame", value: protocol.OutboundFrame{}},
+		{name: "MenuPayload", value: protocol.MenuPayload{}},
+	}
 }
 
+// Build returns the protocol schema, generated from the types of package protocol and of contracts.
 func Build() (*jsonschema.Schema, error) {
-	reflector := &jsonschema.Reflector{Mapper: mapType}
+	reflector := &jsonschema.Reflector{}
 	defs := jsonschema.Definitions{}
-	names := make([]string, 0, len(messages))
-	for _, msg := range messages {
-		reflected := reflector.ReflectFromType(msg.typ)
-		for name, def := range reflected.Definitions {
-			defs[name] = def
-		}
-		names = append(names, msg.Name)
-	}
-	for _, typ := range auxiliary {
-		for name, def := range reflector.ReflectFromType(typ).Definitions {
-			defs[name] = def
-		}
-	}
-	for name, def := range manualDefinitions() {
-		defs[name] = def
+	for _, msg := range append(messages(), auxiliary()...) {
+		addDefinition(defs, reflector, msg)
 	}
 	if err := refineFrame(defs); err != nil {
 		return nil, err
 	}
 	refineRequest(defs)
 	refineResponse(defs)
-	messageList := make([]map[string]string, 0, len(messages))
-	for _, msg := range messages {
-		messageList = append(messageList, map[string]string{"name": msg.Name, "direction": msg.Direction})
-	}
+	refineCompactionFailure(defs)
 	return &jsonschema.Schema{
 		Version:     jsonschema.Version,
 		ID:          ID,
-		Title:       "herrscher protocol",
+		Title:       schemaTitle,
 		Definitions: defs,
 		Extras: map[string]any{
-			"x-protocol-version": protocol.Version,
-			"x-messages":         messageList,
+			versionExtra:  protocol.Version,
+			messagesExtra: messageList(),
 		},
 	}, nil
 }
 
+func addDefinition(defs jsonschema.Definitions, reflector *jsonschema.Reflector, msg message) {
+	root := reflector.Reflect(msg.value)
+	for name, def := range root.Definitions {
+		defs[name] = def
+	}
+	if root.Ref == "" {
+		root.Definitions = nil
+		defs[msg.name] = root
+	}
+}
+
+func messageList() []map[string]string {
+	list := make([]map[string]string, 0, len(messages()))
+	for _, msg := range messages() {
+		list = append(list, map[string]string{"name": msg.name, "direction": msg.direction})
+	}
+	return list
+}
+
+// Marshal returns the protocol schema as the indented JSON file that is committed.
 func Marshal() ([]byte, error) {
 	schema, err := Build()
 	if err != nil {
@@ -85,90 +107,22 @@ func Marshal() ([]byte, error) {
 	return append(out, '\n'), nil
 }
 
-func mapType(t reflect.Type) *jsonschema.Schema {
-	switch t {
-	case reflect.TypeFor[contracts.TurnOutcome]():
-		return stringEnum("failed", "interrupted")
-	case reflect.TypeFor[contracts.ApprovalDecision]():
-		return stringEnum(string(contracts.DecisionAllow), string(contracts.DecisionDeny))
-	case reflect.TypeFor[contracts.ApprovalRefusal](), reflect.TypeFor[contracts.CompactOutcome]():
-		return nil
-	case reflect.TypeFor[contracts.CompactTrigger]():
-		return stringEnum(triggerNames()...)
-	case reflect.TypeFor[protocol.ErrorCode]():
-		return stringEnum(string(protocol.ErrorMalformedRequest), string(protocol.ErrorCommandFailed))
-	case reflect.TypeFor[contracts.Notice](), reflect.TypeFor[contracts.ApprovalAnswer]():
-		return &jsonschema.Schema{Ref: "#/$defs/" + t.Name()}
-	case reflect.TypeFor[contracts.ToolCall]():
-		return &jsonschema.Schema{Ref: "#/$defs/ToolCall"}
-	}
-	return nil
+func refineRequest(defs jsonschema.Definitions) {
+	request := defs["CommandRequest"]
+	request.Properties.Set("argv", &jsonschema.Schema{Type: typeArray, MinItems: uint64Pointer(1), Items: &jsonschema.Schema{Type: typeString}})
 }
 
-func triggerNames() []string {
-	triggers := contracts.CompactTriggers()
-	names := make([]string, 0, len(triggers))
-	for _, trigger := range triggers {
-		names = append(names, trigger.String())
-	}
-	return names
+func refineResponse(defs jsonschema.Definitions) {
+	response := defs["CommandResponse"]
+	response.Properties.Set("protocol", &jsonschema.Schema{Type: typeInteger, Const: protocol.Version})
+	response.Properties.Set("code", enumSchema(protocol.ErrorCodes()))
 }
 
-func stringEnum(values ...string) *jsonschema.Schema {
-	enum := make([]any, 0, len(values))
-	for _, value := range values {
-		enum = append(enum, value)
-	}
-	return &jsonschema.Schema{Type: "string", Enum: enum}
+func refineCompactionFailure(defs jsonschema.Definitions) {
+	failure := defs["CompactionFailure"]
+	failure.Properties.Set("reason", stringsSchema(protocol.CompactReasons()))
 }
 
-func manualDefinitions() jsonschema.Definitions {
-	return jsonschema.Definitions{
-		"Notice": objectSchema([]string{"code"},
-			property("code", &jsonschema.Schema{Type: "integer", Minimum: "0", Maximum: "65535"}),
-			property("args", &jsonschema.Schema{Type: "array", MaxItems: uint64Ptr(16), Items: &jsonschema.Schema{Ref: "#/$defs/NoticeArg"}}),
-		),
-		"NoticeArg": objectSchema([]string{"name", "kind", "value"},
-			property("name", &jsonschema.Schema{Type: "string"}),
-			property("kind", &jsonschema.Schema{Type: "integer", Minimum: "0", Maximum: "255"}),
-			property("value", &jsonschema.Schema{}),
-		),
-		"ToolCall": objectSchema([]string{"id", "tool", "state"},
-			property("id", &jsonschema.Schema{Type: "string", MinLength: uint64Ptr(1)}),
-			property("tool", &jsonschema.Schema{Type: "string", MinLength: uint64Ptr(1)}),
-			property("detail", &jsonschema.Schema{Type: "string"}),
-			property("state", stringEnum("started", "succeeded", "failed")),
-			property("at", &jsonschema.Schema{Type: "string", Format: "date-time"}),
-			property("error", &jsonschema.Schema{Type: "string"}),
-			property("output_bytes", &jsonschema.Schema{Type: "integer", Minimum: "0"}),
-		),
-		"ApprovalAnswer": objectSchema([]string{"ID", "Decision", "Reason"},
-			property("ID", &jsonschema.Schema{Type: "string"}),
-			property("Decision", &jsonschema.Schema{Ref: "#/$defs/ApprovalDecision"}),
-			property("Reason", &jsonschema.Schema{Type: "string"}),
-			property("Refusal", &jsonschema.Schema{Type: "string"}),
-		),
-		"ApprovalDecision": stringEnum(string(contracts.DecisionAllow), string(contracts.DecisionDeny)),
-	}
-}
-
-func objectSchema(required []string, properties ...propertyEntry) *jsonschema.Schema {
-	props := jsonschema.NewProperties()
-	for _, entry := range properties {
-		props.Set(entry.name, entry.schema)
-	}
-	return &jsonschema.Schema{Type: "object", Required: required, Properties: props, AdditionalProperties: jsonschema.FalseSchema}
-}
-
-type propertyEntry struct {
-	name   string
-	schema *jsonschema.Schema
-}
-
-func property(name string, schema *jsonschema.Schema) propertyEntry {
-	return propertyEntry{name: name, schema: schema}
-}
-
-func uint64Ptr(v uint64) *uint64 {
-	return &v
+func uint64Pointer(value uint64) *uint64 {
+	return &value
 }
