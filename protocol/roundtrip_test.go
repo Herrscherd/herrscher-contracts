@@ -163,9 +163,19 @@ func TestEmbeddedValuesRefusedWhenTheyBreakTheirSchema(t *testing.T) {
 
 func badPullRequestState(t *testing.T) any {
 	t.Helper()
-	list := wireValue(t, protocol.SessionList{sessionInfoExample()}).([]any)
-	session := list[0].(map[string]any)
-	session["PullRequest"].(map[string]any)["State"] = "bogus"
+	list, ok := wireValue(t, protocol.SessionList{sessionInfoExample()}).([]any)
+	if !ok || len(list) != 1 {
+		t.Fatalf("session list example is not a one-element array")
+	}
+	session, ok := list[0].(map[string]any)
+	if !ok {
+		t.Fatalf("session example is not an object")
+	}
+	pullRequest, ok := session["PullRequest"].(map[string]any)
+	if !ok {
+		t.Fatalf("session example has no pull request object")
+	}
+	pullRequest["State"] = "bogus"
 	return list
 }
 
