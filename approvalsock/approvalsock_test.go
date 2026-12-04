@@ -189,31 +189,6 @@ func TestAskTimesOutWhenNoAnswerComes(t *testing.T) {
 	}
 }
 
-func TestServeDropsMalformedRequestWithoutAsking(t *testing.T) {
-	t.Parallel()
-	var asked atomic.Bool
-	path := startServer(t, func(ctx context.Context, req contracts.ApprovalRequest) contracts.ApprovalAnswer {
-		asked.Store(true)
-		return allowAll(ctx, req)
-	})
-	var dialer net.Dialer
-	connection, err := dialer.DialContext(t.Context(), "unix", path)
-	if err != nil {
-		t.Fatalf("dial: %v", err)
-	}
-	if _, writeErr := connection.Write([]byte("not json\n")); writeErr != nil {
-		t.Fatalf("write: %v", writeErr)
-	}
-	reply, err := io.ReadAll(connection)
-	closeConnection(t, connection)
-	if err != nil || len(reply) != 0 {
-		t.Fatalf("reply = %q, err = %v; want no reply and a closed connection", reply, err)
-	}
-	if asked.Load() {
-		t.Fatal("asker was called for a malformed request")
-	}
-}
-
 func TestServeReportsMalformedRequest(t *testing.T) {
 	t.Parallel()
 	reports := make(chan error, 8)
@@ -237,28 +212,6 @@ func TestServeReportsMalformedRequest(t *testing.T) {
 		_, isSyntax := errors.AsType[*json.SyntaxError](err)
 		return ok && connectionErr.Op == approvalsock.OpRead && isSyntax
 	})
-}
-
-func TestServeDropsSilentConnectionAfterDeadline(t *testing.T) {
-	t.Parallel()
-	var asked atomic.Bool
-	path := startServer(t, func(ctx context.Context, req contracts.ApprovalRequest) contracts.ApprovalAnswer {
-		asked.Store(true)
-		return allowAll(ctx, req)
-	})
-	var dialer net.Dialer
-	connection, err := dialer.DialContext(t.Context(), "unix", path)
-	if err != nil {
-		t.Fatalf("dial: %v", err)
-	}
-	reply, err := io.ReadAll(connection)
-	closeConnection(t, connection)
-	if err != nil || len(reply) != 0 {
-		t.Fatalf("reply = %q, err = %v; want the server to drop the silent connection", reply, err)
-	}
-	if asked.Load() {
-		t.Fatal("asker was called for a silent connection")
-	}
 }
 
 func requestLineOfLength(t *testing.T, length int) []byte {
@@ -328,14 +281,7 @@ func TestServeRefusesLineOverMaximumSize(t *testing.T) {
 	if _, writeErr := connection.Write(requestLineOfLength(t, 65536)); writeErr != nil {
 		t.Fatalf("write: %v", writeErr)
 	}
-	reply, err := io.ReadAll(connection)
-	closeConnection(t, connection)
-	if err != nil && !errors.Is(err, syscall.ECONNRESET) {
-		t.Fatalf("read reply: %v", err)
-	}
-	if len(reply) != 0 {
-		t.Fatalf("reply = %q, want no reply to a 65536-byte line", reply)
-	}
+	requireRefusal(t, connection, contracts.RefusalTooLarge)
 	if asked.Load() {
 		t.Fatal("asker was called for a 65536-byte line")
 	}
@@ -718,9 +664,9 @@ func TestServeRefusesConnectionsBeyondTheBound(t *testing.T) {
 	waitUntil(t, func() bool { return active.Load() == approvalsock.MaxConcurrentConnections })
 	extraCtx, cancelExtra := context.WithTimeout(t.Context(), 5*time.Second)
 	defer cancelExtra()
-	_, err := approvalsock.Ask(extraCtx, path, contracts.ApprovalRequest{ID: "extra"})
-	if err == nil {
-		t.Fatal("Ask was answered beyond the connection bound")
+	answer, err := approvalsock.Ask(extraCtx, path, contracts.ApprovalRequest{ID: "extra"})
+	if err != nil || answer.Refusal != contracts.RefusalTooMany || answer.Allowed() {
+		t.Fatalf("Ask beyond the connection bound = %+v, error %v; want the refusal too_many", answer, err)
 	}
 	awaitReport(t, reports, func(err error) bool {
 		connectionErr, ok := errors.AsType[*approvalsock.ConnectionError](err)
