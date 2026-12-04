@@ -15,9 +15,11 @@ import (
 const SchemaID = "https://github.com/Herrscherd/herrscher-contracts/schema/protocol.schema.json"
 
 const (
-	schemaTitle   = "herrscher protocol"
-	versionExtra  = "x-protocol-version"
-	messagesExtra = "x-messages"
+	schemaTitle        = "herrscher protocol"
+	versionExtra       = "x-protocol-version"
+	messagesExtra      = "x-messages"
+	approvalRequestDef = "ApprovalRequest"
+	approvalAnswerDef  = "ApprovalAnswer"
 )
 
 type message struct {
@@ -33,8 +35,21 @@ func messages() []message {
 		{name: "SessionList", direction: "daemon to client, the ok field of a command given session list --json", value: protocol.SessionList{}},
 		{name: "EventCursor", direction: "client to daemon, events socket, optional first line", value: protocol.EventCursor{}},
 		{name: "EventFrame", direction: "daemon to client, events socket, one line per event", value: protocol.EventFrame{}},
-		{name: "ApprovalRequest", direction: "client to daemon, approval socket", value: contracts.ApprovalRequest{}},
-		{name: "ApprovalAnswer", direction: "daemon to client, approval socket", value: contracts.ApprovalAnswer{}},
+		{name: approvalRequestDef, direction: "client to daemon, approval socket", value: contracts.ApprovalRequest{}},
+		{name: approvalAnswerDef, direction: "daemon to client, approval socket", value: contracts.ApprovalAnswer{}},
+	}
+}
+
+type hubMessage struct {
+	name      string
+	direction string
+	ref       string
+}
+
+func hubMessages() []hubMessage {
+	return []hubMessage{
+		{name: "HubApprovalAsk", direction: "bridge to daemon, hub message approval_ask, the value of the message", ref: approvalRequestDef},
+		{name: "HubApprovalAnswer", direction: "daemon to bridge, hub message approval_answer, the value of the message", ref: approvalAnswerDef},
 	}
 }
 
@@ -53,6 +68,9 @@ func Build() (*jsonschema.Schema, error) {
 	defs := jsonschema.Definitions{}
 	for _, msg := range append(messages(), auxiliary()...) {
 		addDefinition(defs, reflector, msg)
+	}
+	for _, hub := range hubMessages() {
+		defs[hub.name] = &jsonschema.Schema{Ref: "#/$defs/" + hub.ref}
 	}
 	if err := refineFrame(defs); err != nil {
 		return nil, err
@@ -86,9 +104,12 @@ func addDefinition(defs jsonschema.Definitions, reflector *jsonschema.Reflector,
 }
 
 func messageList() []map[string]string {
-	list := make([]map[string]string, 0, len(messages()))
+	list := make([]map[string]string, 0, len(messages())+len(hubMessages()))
 	for _, msg := range messages() {
 		list = append(list, map[string]string{"name": msg.name, "direction": msg.direction})
+	}
+	for _, hub := range hubMessages() {
+		list = append(list, map[string]string{"name": hub.name, "direction": hub.direction})
 	}
 	return list
 }
@@ -128,7 +149,7 @@ func refineCompactionFailure(defs jsonschema.Definitions) {
 }
 
 func refineApproval(defs jsonschema.Definitions) {
-	for _, name := range []string{"ApprovalRequest", "ApprovalAnswer"} {
+	for _, name := range []string{approvalRequestDef, approvalAnswerDef} {
 		defs[name].Properties.Set(protocolField, &jsonschema.Schema{Type: typeInteger, Const: protocol.Version})
 	}
 }

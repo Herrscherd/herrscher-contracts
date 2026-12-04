@@ -730,6 +730,12 @@
         "session"
       ]
     },
+    "HubApprovalAnswer": {
+      "$ref": "#/$defs/ApprovalAnswer"
+    },
+    "HubApprovalAsk": {
+      "$ref": "#/$defs/ApprovalRequest"
+    },
     "InjectedPart": {
       "properties": {
         "part": {
@@ -1118,6 +1124,14 @@
     {
       "direction": "daemon to client, approval socket",
       "name": "ApprovalAnswer"
+    },
+    {
+      "direction": "bridge to daemon, hub message approval_ask, the value of the message",
+      "name": "HubApprovalAsk"
+    },
+    {
+      "direction": "daemon to bridge, hub message approval_answer, the value of the message",
+      "name": "HubApprovalAnswer"
     }
   ],
   "x-protocol-version": 1

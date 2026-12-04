@@ -141,6 +141,8 @@ func TestSchemaRefusesWhatTheProtocolRefuses(t *testing.T) {
 		"approval answer of another version":     {validatorFor(t, compiler, "ApprovalAnswer"), map[string]any{"ID": "ap1", "Decision": "allow", "Reason": "", "protocol": 2}},
 		"approval request of another version":    {validatorFor(t, compiler, "ApprovalRequest"), map[string]any{"ID": "ap1", "Tool": "Bash", "Subject": "x", "protocol": 2}},
 		"approval request without version":       {validatorFor(t, compiler, "ApprovalRequest"), map[string]any{"ID": "ap1", "Tool": "Bash", "Subject": "x"}},
+		"hub approval answer of another version": {validatorFor(t, compiler, "HubApprovalAnswer"), map[string]any{"ID": "ap1", "Decision": "allow", "Reason": "", "protocol": 2}},
+		"hub approval ask without version":       {validatorFor(t, compiler, "HubApprovalAsk"), map[string]any{"ID": "ap1", "Tool": "Bash", "Subject": "x"}},
 		"approval outcome outside the set":       {frame, eventFrame(map[string]any{"t": "approval_answered", "session": "s", "value": "ap1", "text": "maybe"})},
 		"approval answered without outcome":      {frame, eventFrame(map[string]any{"t": "approval_answered", "session": "s", "value": "ap1"})},
 		"cursor with an empty session":           {validatorFor(t, compiler, "EventCursor"), map[string]any{"session": ""}},
@@ -245,6 +247,10 @@ func messageExamples() map[string][]any {
 		"ApprovalAnswer": {
 			contracts.ApprovalAnswer{ID: "ap1", Decision: contracts.DecisionAllow, Reason: "approved by policy", Protocol: protocol.Version},
 			contracts.ApprovalAnswer{ID: "ap1", Decision: contracts.DecisionDeny, Reason: "timed out", Refusal: contracts.RefusalDeadline, Protocol: protocol.Version},
+		},
+		"HubApprovalAsk": {contracts.ApprovalRequest{ID: "ap1", Tool: "Bash", Subject: "rm -rf build", Protocol: protocol.Version}},
+		"HubApprovalAnswer": {
+			contracts.ApprovalAnswer{ID: "ap1", Decision: contracts.DecisionDeny, Reason: "approval.protocol_mismatch", Protocol: protocol.Version},
 		},
 		"CompactionDone":    {protocol.CompactionDone{Trigger: contracts.TriggerManual}},
 		"CompactionFailure": {protocol.CompactionFailure{Trigger: contracts.TriggerAutomatic, Reason: protocol.CompactReasonHistoryTimeout}},
