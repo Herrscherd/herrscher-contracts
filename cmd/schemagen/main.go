@@ -9,16 +9,20 @@ import (
 	"github.com/Herrscherd/herrscher-contracts/internal/schemagen"
 )
 
-const fileMode = 0o600
+const (
+	fileMode         = 0o600
+	exitFailure      = 1
+	exitWriteFailure = 2
+)
 
 func main() {
 	out := flag.String("o", "schema/protocol.schema.json", "file the schema is written to")
 	flag.Parse()
 	if err := run(*out); err != nil {
 		if _, writeErr := fmt.Fprintln(os.Stderr, "schemagen:", err); writeErr != nil {
-			os.Exit(2)
+			os.Exit(exitWriteFailure)
 		}
-		os.Exit(1)
+		os.Exit(exitFailure)
 	}
 }
 

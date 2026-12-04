@@ -11,8 +11,8 @@ import (
 	"github.com/Herrscherd/herrscher-contracts/protocol"
 )
 
-// ID is the identifier of the protocol schema.
-const ID = "https://github.com/Herrscherd/herrscher-contracts/schema/protocol.schema.json"
+// SchemaID is the identifier of the protocol schema.
+const SchemaID = "https://github.com/Herrscherd/herrscher-contracts/schema/protocol.schema.json"
 
 const (
 	fileMode      = 0o600
@@ -65,7 +65,7 @@ func Build() (*jsonschema.Schema, error) {
 	refineCompactionFailure(defs)
 	return &jsonschema.Schema{
 		Version:     jsonschema.Version,
-		ID:          ID,
+		ID:          SchemaID,
 		Title:       schemaTitle,
 		Definitions: defs,
 		Extras: map[string]any{

@@ -28,7 +28,7 @@ func compiledSchema(t *testing.T) *jsonschema.Compiler {
 	}
 	compiler := jsonschema.NewCompiler()
 	compiler.AssertContent()
-	if err := compiler.AddResource(schemagen.ID, doc); err != nil {
+	if err := compiler.AddResource(schemagen.SchemaID, doc); err != nil {
 		t.Fatalf("add schema resource: %v", err)
 	}
 	return compiler
@@ -36,7 +36,7 @@ func compiledSchema(t *testing.T) *jsonschema.Compiler {
 
 func validatorFor(t *testing.T, compiler *jsonschema.Compiler, definition string) *jsonschema.Schema {
 	t.Helper()
-	schema, err := compiler.Compile(schemagen.ID + "#/$defs/" + definition)
+	schema, err := compiler.Compile(schemagen.SchemaID + "#/$defs/" + definition)
 	if err != nil {
 		t.Fatalf("compile %s: %v", definition, err)
 	}
@@ -132,7 +132,7 @@ func TestSchemaRefusesWhatTheProtocolRefuses(t *testing.T) {
 		"unknown approval refusal":    {validatorFor(t, compiler, "ApprovalAnswer"), map[string]any{"ID": "ap1", "Decision": "deny", "Reason": "", "Refusal": "boom"}},
 		"notice name over 256 chars":  {validatorFor(t, compiler, "Notice"), map[string]any{"code": 1, "args": []any{map[string]any{"name": strings.Repeat("n", 257), "kind": 1, "value": "x"}}}},
 		"notice with 17 arguments":    {validatorFor(t, compiler, "Notice"), map[string]any{"code": 1, "args": repeatedArgs(17)}},
-		"session list of a bad state": {validatorFor(t, compiler, "SessionList"), []any{map[string]any{"Name": "s", "PullRequest": map[string]any{"Number": 1, "State": "bogus"}}}},
+		"session list of a bad state": {validatorFor(t, compiler, "SessionList"), badPullRequestState(t)},
 	}
 	for name, tc := range cases {
 		if err := tc.schema.Validate(tc.value); err == nil {
@@ -159,6 +159,14 @@ func TestEmbeddedValuesRefusedWhenTheyBreakTheirSchema(t *testing.T) {
 			t.Errorf("%s was accepted", name)
 		}
 	}
+}
+
+func badPullRequestState(t *testing.T) any {
+	t.Helper()
+	list := wireValue(t, protocol.SessionList{sessionInfoExample()}).([]any)
+	session := list[0].(map[string]any)
+	session["PullRequest"].(map[string]any)["State"] = "bogus"
+	return list
 }
 
 func eventFrame(fields map[string]any) map[string]any {

@@ -62,7 +62,7 @@ const (
 	ClosedRenamed   = "renamed"
 )
 
-// The values of the value of a compact_error event.
+// CompactErrorNoCompactor is the value of a compact_error event from a backend that implements no compaction.
 const CompactErrorNoCompactor = "no_compactor"
 
 // The reasons a compaction failed that carry no notice code. They travel in CompactionFailure.Reason.
