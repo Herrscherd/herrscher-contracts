@@ -2,7 +2,6 @@ package protocol
 
 import (
 	"encoding/json"
-	"errors"
 	"fmt"
 	"slices"
 
@@ -156,10 +155,7 @@ type CompactionFailure struct {
 	Reason  string                   `json:"reason,omitempty"`
 }
 
-// ErrInvalidCompactReason is returned when a compaction_failed payload names a reason this version does not define. Match it with errors.Is.
-var ErrInvalidCompactReason = errors.New("unknown compaction failure reason")
-
-// UnmarshalJSON reads the failure. A reason is read only from the closed set of [CompactReasons]: any other text, the empty string included, returns an error matching [ErrInvalidCompactReason].
+// UnmarshalJSON reads the failure. A reason is read into the closed set of [CompactReasons]: a reason this version does not define, the empty one included, is read as [CompactReasonUnknown], so a newer daemon's failure still shows as a failure. A failure with no reason keeps an empty Reason.
 func (f *CompactionFailure) UnmarshalJSON(data []byte) error {
 	type wire CompactionFailure
 	var decoded struct {
@@ -170,14 +166,18 @@ func (f *CompactionFailure) UnmarshalJSON(data []byte) error {
 	if err := json.Unmarshal(data, &decoded); err != nil {
 		return err
 	}
-	if decoded.Reason != nil && !slices.Contains(CompactReasons(), *decoded.Reason) {
-		return ErrInvalidCompactReason
-	}
 	*f = CompactionFailure(decoded.wire)
 	if decoded.Reason != nil {
-		f.Reason = *decoded.Reason
+		f.Reason = readCompactReason(*decoded.Reason)
 	}
 	return nil
+}
+
+func readCompactReason(text string) string {
+	if slices.Contains(CompactReasons(), text) {
+		return text
+	}
+	return CompactReasonUnknown
 }
 
 // CompactResult is the JSON carried in the value of a compact_result event: the notice of a finished compaction and the stats of its stages, each present when the backend reported it.

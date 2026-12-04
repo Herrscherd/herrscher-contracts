@@ -46,18 +46,23 @@ func TestCommandErrorCodeMarshalRefusesUnknownCode(t *testing.T) {
 	}
 }
 
-func TestCompactionFailureRefusesReasonOutsideTheSet(t *testing.T) {
+func TestCompactionFailureReadsAReasonOutsideTheSetAsUnknown(t *testing.T) {
 	var failure protocol.CompactionFailure
-	err := json.Unmarshal([]byte(`{"trigger":"manual","reason":"out of tokens"}`), &failure)
-	if !errors.Is(err, protocol.ErrInvalidCompactReason) {
-		t.Fatalf("decode err = %v, want ErrInvalidCompactReason", err)
+	if err := json.Unmarshal([]byte(`{"trigger":"manual","reason":"out of tokens"}`), &failure); err != nil {
+		t.Fatalf("decode: %v", err)
+	}
+	if failure.Reason != protocol.CompactReasonUnknown {
+		t.Fatalf("reason = %q, want %q", failure.Reason, protocol.CompactReasonUnknown)
 	}
 }
 
-func TestCompactionFailureRefusesEmptyReason(t *testing.T) {
+func TestCompactionFailureReadsAnEmptyReasonAsUnknown(t *testing.T) {
 	var failure protocol.CompactionFailure
-	if err := json.Unmarshal([]byte(`{"trigger":"manual","reason":""}`), &failure); !errors.Is(err, protocol.ErrInvalidCompactReason) {
-		t.Fatalf("decode err = %v, want ErrInvalidCompactReason", err)
+	if err := json.Unmarshal([]byte(`{"trigger":"manual","reason":""}`), &failure); err != nil {
+		t.Fatalf("decode: %v", err)
+	}
+	if failure.Reason != protocol.CompactReasonUnknown {
+		t.Fatalf("reason = %q, want %q", failure.Reason, protocol.CompactReasonUnknown)
 	}
 }
 
