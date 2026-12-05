@@ -175,6 +175,12 @@ func TestValidateMatchesEachSignInWithItsSettings(t *testing.T) {
 	secret := []ConnectorSetting{{Key: "token", Help: "h", Secret: true}}
 	plain := []ConnectorSetting{{Key: "region", Help: "h"}}
 	endpoint := OAuthEndpoint{AuthURL: "https://auth.example/a", TokenURL: "https://auth.example/t", ClientID: "id"}
+	clientSetting := OAuthEndpoint{AuthURL: endpoint.AuthURL, TokenURL: endpoint.TokenURL, ClientIDSetting: "client_id"}
+	withBoth := clientSetting
+	withBoth.ClientID = "id"
+	requiredClient := []ConnectorSetting{{Key: "client_id", Help: "h", Required: true}}
+	optionalClient := []ConnectorSetting{{Key: "client_id", Help: "h"}}
+	secretClient := []ConnectorSetting{{Key: "client_id", Help: "h", Required: true, Secret: true}}
 	interactive := func(context.Context, SignInRun) (map[string]ConnectorSecret, error) {
 		return make(map[string]ConnectorSecret), nil
 	}
@@ -190,6 +196,12 @@ func TestValidateMatchesEachSignInWithItsSettings(t *testing.T) {
 		{"oauth with its endpoint", ConnectorKind{SignIn: SignInOAuth, OAuth: endpoint}, true},
 		{"oauth over http", ConnectorKind{SignIn: SignInOAuth, OAuth: OAuthEndpoint{AuthURL: "http://a.example", TokenURL: endpoint.TokenURL, ClientID: "id"}}, false},
 		{"oauth without client", ConnectorKind{SignIn: SignInOAuth, OAuth: OAuthEndpoint{AuthURL: endpoint.AuthURL, TokenURL: endpoint.TokenURL}}, false},
+		{"oauth with a client id setting", ConnectorKind{SignIn: SignInOAuth, Settings: requiredClient, OAuth: clientSetting}, true},
+		{"oauth with the client id and its setting", ConnectorKind{SignIn: SignInOAuth, Settings: requiredClient, OAuth: withBoth}, false},
+		{"oauth with no client at all", ConnectorKind{SignIn: SignInOAuth, OAuth: OAuthEndpoint{AuthURL: endpoint.AuthURL, TokenURL: endpoint.TokenURL}}, false},
+		{"oauth with an unknown client id setting", ConnectorKind{SignIn: SignInOAuth, Settings: plain, OAuth: clientSetting}, false},
+		{"oauth with a client id setting not required", ConnectorKind{SignIn: SignInOAuth, Settings: optionalClient, OAuth: clientSetting}, false},
+		{"oauth with a secret client id setting", ConnectorKind{SignIn: SignInOAuth, Settings: secretClient, OAuth: clientSetting}, false},
 		{"oauth shadowing the token", ConnectorKind{SignIn: SignInOAuth, OAuth: endpoint, Settings: []ConnectorSetting{{Key: ConnectorAccessToken, Help: "h"}}}, false},
 		{"interactive with its function", ConnectorKind{SignIn: SignInInteractive, Settings: secret, Interactive: interactive}, true},
 		{"interactive without function", ConnectorKind{SignIn: SignInInteractive, Settings: secret}, false},
