@@ -56,6 +56,24 @@ func wireValue(t *testing.T, payload any) any {
 	return decoded
 }
 
+func TestHubApprovalAnswerExampleCarriesARefusalNotACode(t *testing.T) {
+	for _, example := range messageExamples()["HubApprovalAnswer"] {
+		answer, ok := example.(contracts.ApprovalAnswer)
+		if !ok {
+			t.Fatalf("example %T, want contracts.ApprovalAnswer", example)
+		}
+		if answer.Refusal != contracts.RefusalInvalid {
+			t.Errorf("Refusal %q, want %q: the refusal of another protocol version travels in Refusal", answer.Refusal, contracts.RefusalInvalid)
+		}
+		if answer.Reason == "" || strings.Contains(answer.Reason, ".") {
+			t.Errorf("Reason %q, want text for the person, not a dotted key", answer.Reason)
+		}
+		if _, err := contracts.ParseApprovalRefusal(answer.Reason); err == nil {
+			t.Errorf("Reason %q names a refusal code: codes travel in Refusal", answer.Reason)
+		}
+	}
+}
+
 func TestEveryMessageExampleValidatesAgainstSchema(t *testing.T) {
 	compiler := compiledSchema(t)
 	for definition, examples := range messageExamples() {
