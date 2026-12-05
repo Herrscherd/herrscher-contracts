@@ -76,10 +76,15 @@ type ConnectorSetting struct {
 // provider requires one. That secret is public by design (Google documents
 // installed application secrets as not confidential), so it ships in the
 // plugin's source and is never treated as a secret of the operator.
+// ClientIDSetting instead names a setting of the kind that holds the client
+// ID of the instance, which the operator provides: the setting must be
+// declared, required and not secret. It is set in place of ClientID, never
+// with it.
 type OAuthEndpoint struct {
 	AuthURL            string
 	TokenURL           string
 	ClientID           string
+	ClientIDSetting    string
 	PublicClientSecret string
 	Scopes             []string
 }

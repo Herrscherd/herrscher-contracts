@@ -203,8 +203,23 @@ func (k *ConnectorKind) validate() error {
 	return nil
 }
 
+func (k *ConnectorKind) clientIDMatches() bool {
+	if k.OAuth.ClientIDSetting == "" {
+		return k.OAuth.ClientID != ""
+	}
+	if k.OAuth.ClientID != "" {
+		return false
+	}
+	for index := range k.Settings {
+		if k.Settings[index].Key == k.OAuth.ClientIDSetting {
+			return k.Settings[index].Required && !k.Settings[index].Secret
+		}
+	}
+	return false
+}
+
 func (k *ConnectorKind) signInMatches(secrets int) bool {
-	endpointSet := k.OAuth.AuthURL != "" || k.OAuth.TokenURL != "" || k.OAuth.ClientID != "" || k.OAuth.PublicClientSecret != "" || len(k.OAuth.Scopes) > 0
+	endpointSet := k.OAuth.AuthURL != "" || k.OAuth.TokenURL != "" || k.OAuth.ClientID != "" || k.OAuth.ClientIDSetting != "" || k.OAuth.PublicClientSecret != "" || len(k.OAuth.Scopes) > 0
 	interactiveSet := k.Interactive != nil
 	switch k.SignIn {
 	case SignInNone:
@@ -212,7 +227,7 @@ func (k *ConnectorKind) signInMatches(secrets int) bool {
 	case SignInKeys:
 		return secrets > 0 && !endpointSet && !interactiveSet
 	case SignInOAuth:
-		return httpsURL(k.OAuth.AuthURL) && httpsURL(k.OAuth.TokenURL) && k.OAuth.ClientID != "" && !interactiveSet
+		return httpsURL(k.OAuth.AuthURL) && httpsURL(k.OAuth.TokenURL) && k.clientIDMatches() && !interactiveSet
 	case SignInInteractive:
 		return !endpointSet && interactiveSet
 	}
