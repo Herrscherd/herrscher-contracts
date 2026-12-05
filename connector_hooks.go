@@ -16,7 +16,9 @@ type ConnectorHooks struct {
 	Holds func(ctx context.Context, dir string, instance ConnectorName) (bool, error)
 	// Forget removes what the connector keeps of the instance, such as a
 	// vendor configuration its sign in wrote. The host calls it when the
-	// operator removes the instance, before it forgets the instance itself.
+	// operator removes the instance, before it forgets the instance itself. The
+	// implementation must honour ctx, which the host bounds: one that ignores it
+	// holds the removal until it returns.
 	Forget func(ctx context.Context, config ConnectorConfig) error
 	// Tool checks the external command the connector drives, for the health of
 	// the host.
