@@ -79,13 +79,16 @@ type ConnectorSetting struct {
 // ClientIDSetting instead names a setting of the kind that holds the client
 // ID of the instance, which the operator provides: the setting must be
 // declared, required and not secret. It is set in place of ClientID, never
-// with it.
+// with it. RevocationURL, when set, is the https endpoint where the provider
+// revokes a token (RFC 7009): the host calls it when the operator removes the
+// instance, before it erases the tokens it holds.
 type OAuthEndpoint struct {
 	AuthURL            string
 	TokenURL           string
 	ClientID           string
 	ClientIDSetting    string
 	PublicClientSecret string
+	RevocationURL      string
 	Scopes             []string
 }
 

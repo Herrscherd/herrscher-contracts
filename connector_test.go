@@ -175,6 +175,13 @@ func TestValidateMatchesEachSignInWithItsSettings(t *testing.T) {
 	secret := []ConnectorSetting{{Key: "token", Help: "h", Secret: true}}
 	plain := []ConnectorSetting{{Key: "region", Help: "h"}}
 	endpoint := OAuthEndpoint{AuthURL: "https://auth.example/a", TokenURL: "https://auth.example/t", ClientID: "id"}
+	withRevocation := endpoint
+	withRevocation.RevocationURL = "https://auth.example/revoke"
+	revocationOver := func(raw string) OAuthEndpoint {
+		revoked := endpoint
+		revoked.RevocationURL = raw
+		return revoked
+	}
 	clientSetting := OAuthEndpoint{AuthURL: endpoint.AuthURL, TokenURL: endpoint.TokenURL, ClientIDSetting: "client_id"}
 	withBoth := clientSetting
 	withBoth.ClientID = "id"
@@ -194,6 +201,10 @@ func TestValidateMatchesEachSignInWithItsSettings(t *testing.T) {
 		{"keys with a secret", ConnectorKind{SignIn: SignInKeys, Settings: secret}, true},
 		{"keys without secret", ConnectorKind{SignIn: SignInKeys, Settings: plain}, false},
 		{"oauth with its endpoint", ConnectorKind{SignIn: SignInOAuth, OAuth: endpoint}, true},
+		{"oauth with a revocation endpoint", ConnectorKind{SignIn: SignInOAuth, OAuth: withRevocation}, true},
+		{"oauth with a revocation endpoint over http", ConnectorKind{SignIn: SignInOAuth, OAuth: revocationOver("http://auth.example/revoke")}, false},
+		{"oauth with a revocation endpoint without host", ConnectorKind{SignIn: SignInOAuth, OAuth: revocationOver("https:///revoke")}, false},
+		{"revocation endpoint without oauth", ConnectorKind{SignIn: SignInKeys, Settings: secret, OAuth: OAuthEndpoint{RevocationURL: "https://auth.example/revoke"}}, false},
 		{"oauth over http", ConnectorKind{SignIn: SignInOAuth, OAuth: OAuthEndpoint{AuthURL: "http://a.example", TokenURL: endpoint.TokenURL, ClientID: "id"}}, false},
 		{"oauth without client", ConnectorKind{SignIn: SignInOAuth, OAuth: OAuthEndpoint{AuthURL: endpoint.AuthURL, TokenURL: endpoint.TokenURL}}, false},
 		{"oauth with a client id setting", ConnectorKind{SignIn: SignInOAuth, Settings: requiredClient, OAuth: clientSetting}, true},
