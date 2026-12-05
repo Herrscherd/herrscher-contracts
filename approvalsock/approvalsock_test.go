@@ -5,6 +5,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"io"
 	"io/fs"
 	"net"
@@ -313,7 +314,7 @@ func TestAskRejectsAnswerWithAnotherID(t *testing.T) {
 
 func TestAskRejectsAnswerWithoutID(t *testing.T) {
 	t.Parallel()
-	path := fakeServer(t, `{"Decision":"allow","protocol":1}`+"\n")
+	path := fakeServer(t, fmt.Sprintf(`{"Decision":"allow","protocol":%d}`+"\n", protocol.Version))
 	answer, err := approvalsock.Ask(t.Context(), path, contracts.ApprovalRequest{ID: "14"})
 	if !errors.Is(err, approvalsock.ErrAnswerMismatch) {
 		t.Fatalf("Ask = %+v, error %v; want ErrAnswerMismatch for an answer without ID", answer, err)
@@ -393,8 +394,8 @@ func TestAskReportsAnAnswerClosedWithoutSentinel(t *testing.T) {
 func TestAskRefusesUnknownDecision(t *testing.T) {
 	t.Parallel()
 	for name, reply := range map[string]string{
-		"maybe":   `{"ID":"11","Decision":"maybe","protocol":1}`,
-		"missing": `{"ID":"11","protocol":1}`,
+		"maybe":   fmt.Sprintf(`{"ID":"11","Decision":"maybe","protocol":%d}`, protocol.Version),
+		"missing": fmt.Sprintf(`{"ID":"11","protocol":%d}`, protocol.Version),
 	} {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()
