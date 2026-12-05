@@ -53,8 +53,8 @@ func TestWireNameListsAreAllMarshaled(t *testing.T) {
 		filled   any
 	}{
 		{name: "Event", file: "event.go", typeName: "Event", filled: richEvent()},
-		{name: "ApprovalRequest", file: "approval.go", typeName: "ApprovalRequest", filled: ApprovalRequest{ID: "1", Tool: "bash", Subject: "ls"}},
-		{name: "ApprovalAnswer", file: "approval.go", typeName: "ApprovalAnswer", filled: ApprovalAnswer{ID: "1", Decision: DecisionDeny, Reason: "no", Refusal: RefusalTooMany}},
+		{name: "ApprovalRequest", file: "approval.go", typeName: "ApprovalRequest", filled: ApprovalRequest{ID: "1", Tool: "bash", Subject: "ls", Protocol: 1}},
+		{name: "ApprovalAnswer", file: "approval.go", typeName: "ApprovalAnswer", filled: ApprovalAnswer{ID: "1", Decision: DecisionDeny, Reason: "no", Refusal: RefusalTooMany, Protocol: 1}},
 		{name: "noticeWire", file: "notice_json.go", typeName: "noticeWire", filled: noticeWire{Code: 1, Args: []Arg{Text("name", "lead")}}},
 		{name: "noticeWireIn", file: "notice_json.go", typeName: "noticeWireIn", filled: noticeWireIn{Code: 1, Args: json.RawMessage("[]")}},
 	}

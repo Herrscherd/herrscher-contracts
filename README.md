@@ -804,7 +804,10 @@ The model is deliberately closed:
   not be reached: an open directory, an absent socket, a foreign peer, an
   oversized request, a deadline, an unreadable answer, an unknown decision, a
   mismatched ID, a request with no ID. The caller turns every error into a
-  denial. An asker that cannot reach the daemon returns a denial too, never an
+  denial. Before it closes a connection it cannot serve, the daemon writes an
+  answer whose `Refusal` names the cause (`invalid`, `too_large`, `deadline`,
+  `stream_closed`, `unclassified`, or `too_many` beyond its bound), and `Ask`
+  returns that answer with no error: its `Allowed()` is false. An asker that cannot reach the daemon returns a denial too, never an
   allowance. `Ask` waits as long as its context allows, so the caller sets the
   deadline. Its close error is reported once, and a deadline is never mistaken
   for a failure to close.

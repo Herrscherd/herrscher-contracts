@@ -20,13 +20,6 @@ type shapeModelArg struct {
 	Value json.RawMessage `json:"value"`
 }
 
-type notice030 struct {
-	Code Code     `json:"Code"`
-	Args []arg030 `json:"Args"`
-}
-
-type arg030 struct{}
-
 func sameNotice(got, want Notice) bool {
 	if got.Code != want.Code || len(got.Args) != len(want.Args) {
 		return false
@@ -175,25 +168,13 @@ func TestNoticeJSONRoundTripRendersTheSameText(t *testing.T) {
 	}
 }
 
-func TestNoticeJSONReadsTheV030Form(t *testing.T) {
-	var got Notice
-	if err := json.Unmarshal([]byte(`{"Code":47,"Args":null}`), &got); err != nil {
-		t.Fatalf("unmarshal v0.30 notice without arguments: %v", err)
-	}
-	if got.Code != CodeTurnInterrupted || got.Args != nil {
-		t.Fatalf("v0.30 notice without arguments decoded to %+v", got)
-	}
-
-	var withArg Notice
-	if err := json.Unmarshal([]byte(`{"Code":1,"Args":[{}]}`), &withArg); err != nil {
-		t.Fatalf("unmarshal v0.30 notice with an empty argument: %v", err)
-	}
-	if withArg.Code != CodeSessionNotFound || len(withArg.Args) != 1 {
-		t.Fatalf("v0.30 notice with an empty argument decoded to %+v", withArg)
-	}
-	_, err := NewRenderer().Render(i18n.English, withArg)
-	if !errors.Is(err, ErrNoticeArgs) {
-		t.Fatalf("rendering the v0.30 empty argument: err = %v, want ErrNoticeArgs", err)
+func TestNoticeJSONRefusesTheCapitalisedForm(t *testing.T) {
+	for _, raw := range []string{`{"Code":47,"Args":null}`, `{"code":1,"Args":[]}`} {
+		var got Notice
+		err := json.Unmarshal([]byte(raw), &got)
+		if !errors.Is(err, ErrNoticeArgs) {
+			t.Fatalf("unmarshal %s: err = %v, want ErrNoticeArgs", raw, err)
+		}
 	}
 }
 
@@ -393,28 +374,6 @@ func TestNoticeJSONMatchesTheCompactwireShapeModel(t *testing.T) {
 		}
 		if !sameNotice(decoded, notice) {
 			t.Fatalf("contracts decodes the shape model %s to %+v, want %+v", want, decoded, notice)
-		}
-	}
-}
-
-func TestNoticeJSONIsReadByTheV030Decoder(t *testing.T) {
-	notices := []Notice{
-		{Code: CodeTurnInterrupted},
-		{Code: CodeSessionNotFound, Args: []Arg{Text("Name", "lead")}},
-		{Code: CodeSessionLimit, Args: []Arg{Count(3)}},
-		{Code: CodeChannelKindUnder, Args: []Arg{Ref("Channel", "chan-9"), Text("Kind", "thread")}},
-	}
-	for _, notice := range notices {
-		raw, err := json.Marshal(notice)
-		if err != nil {
-			t.Fatalf("marshal %+v: %v", notice, err)
-		}
-		var old notice030
-		if err := json.Unmarshal(raw, &old); err != nil {
-			t.Fatalf("v0.30 decoder reads %s: %v", raw, err)
-		}
-		if old.Code != notice.Code || len(old.Args) != len(notice.Args) {
-			t.Fatalf("v0.30 decoder reads %s as code %d with %d arguments, want code %d with %d", raw, old.Code, len(old.Args), notice.Code, len(notice.Args))
 		}
 	}
 }

@@ -18,6 +18,7 @@ import (
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher-contracts/approvalsock"
+	"github.com/Herrscherd/herrscher-contracts/protocol"
 )
 
 func allowAll(_ context.Context, req contracts.ApprovalRequest) contracts.ApprovalAnswer {
@@ -86,7 +87,7 @@ func sendRequest(t *testing.T, path, id string) net.Conn {
 	if err != nil {
 		t.Fatalf("dial: %v", err)
 	}
-	encoded, err := json.Marshal(contracts.ApprovalRequest{ID: id, Tool: "Bash", Subject: "ls"})
+	encoded, err := json.Marshal(contracts.ApprovalRequest{ID: id, Tool: "Bash", Subject: "ls", Protocol: protocol.Version})
 	if err != nil {
 		t.Fatalf("marshal: %v", err)
 	}
@@ -103,7 +104,7 @@ func probeRequest(t *testing.T, path, id string) (net.Conn, error) {
 	if err != nil {
 		t.Fatalf("dial: %v", err)
 	}
-	encoded, err := json.Marshal(contracts.ApprovalRequest{ID: id, Tool: "Bash", Subject: "ls"})
+	encoded, err := json.Marshal(contracts.ApprovalRequest{ID: id, Tool: "Bash", Subject: "ls", Protocol: protocol.Version})
 	if err != nil {
 		t.Fatalf("marshal: %v", err)
 	}
@@ -189,31 +190,6 @@ func TestAskTimesOutWhenNoAnswerComes(t *testing.T) {
 	}
 }
 
-func TestServeDropsMalformedRequestWithoutAsking(t *testing.T) {
-	t.Parallel()
-	var asked atomic.Bool
-	path := startServer(t, func(ctx context.Context, req contracts.ApprovalRequest) contracts.ApprovalAnswer {
-		asked.Store(true)
-		return allowAll(ctx, req)
-	})
-	var dialer net.Dialer
-	connection, err := dialer.DialContext(t.Context(), "unix", path)
-	if err != nil {
-		t.Fatalf("dial: %v", err)
-	}
-	if _, writeErr := connection.Write([]byte("not json\n")); writeErr != nil {
-		t.Fatalf("write: %v", writeErr)
-	}
-	reply, err := io.ReadAll(connection)
-	closeConnection(t, connection)
-	if err != nil || len(reply) != 0 {
-		t.Fatalf("reply = %q, err = %v; want no reply and a closed connection", reply, err)
-	}
-	if asked.Load() {
-		t.Fatal("asker was called for a malformed request")
-	}
-}
-
 func TestServeReportsMalformedRequest(t *testing.T) {
 	t.Parallel()
 	reports := make(chan error, 8)
@@ -239,36 +215,14 @@ func TestServeReportsMalformedRequest(t *testing.T) {
 	})
 }
 
-func TestServeDropsSilentConnectionAfterDeadline(t *testing.T) {
-	t.Parallel()
-	var asked atomic.Bool
-	path := startServer(t, func(ctx context.Context, req contracts.ApprovalRequest) contracts.ApprovalAnswer {
-		asked.Store(true)
-		return allowAll(ctx, req)
-	})
-	var dialer net.Dialer
-	connection, err := dialer.DialContext(t.Context(), "unix", path)
-	if err != nil {
-		t.Fatalf("dial: %v", err)
-	}
-	reply, err := io.ReadAll(connection)
-	closeConnection(t, connection)
-	if err != nil || len(reply) != 0 {
-		t.Fatalf("reply = %q, err = %v; want the server to drop the silent connection", reply, err)
-	}
-	if asked.Load() {
-		t.Fatal("asker was called for a silent connection")
-	}
-}
-
 func requestLineOfLength(t *testing.T, length int) []byte {
 	t.Helper()
-	empty, err := json.Marshal(contracts.ApprovalRequest{ID: "10", Tool: "Bash"})
+	empty, err := json.Marshal(contracts.ApprovalRequest{ID: "10", Tool: "Bash", Protocol: protocol.Version})
 	if err != nil {
 		t.Fatalf("marshal: %v", err)
 	}
 	subject := strings.Repeat("x", length-len(empty))
-	line, err := json.Marshal(contracts.ApprovalRequest{ID: "10", Tool: "Bash", Subject: subject})
+	line, err := json.Marshal(contracts.ApprovalRequest{ID: "10", Tool: "Bash", Subject: subject, Protocol: protocol.Version})
 	if err != nil {
 		t.Fatalf("marshal: %v", err)
 	}
@@ -328,14 +282,7 @@ func TestServeRefusesLineOverMaximumSize(t *testing.T) {
 	if _, writeErr := connection.Write(requestLineOfLength(t, 65536)); writeErr != nil {
 		t.Fatalf("write: %v", writeErr)
 	}
-	reply, err := io.ReadAll(connection)
-	closeConnection(t, connection)
-	if err != nil && !errors.Is(err, syscall.ECONNRESET) {
-		t.Fatalf("read reply: %v", err)
-	}
-	if len(reply) != 0 {
-		t.Fatalf("reply = %q, want no reply to a 65536-byte line", reply)
-	}
+	requireRefusal(t, connection, contracts.RefusalTooLarge)
 	if asked.Load() {
 		t.Fatal("asker was called for a 65536-byte line")
 	}
@@ -366,7 +313,7 @@ func TestAskRejectsAnswerWithAnotherID(t *testing.T) {
 
 func TestAskRejectsAnswerWithoutID(t *testing.T) {
 	t.Parallel()
-	path := fakeServer(t, `{"Decision":"allow"}`+"\n")
+	path := fakeServer(t, `{"Decision":"allow","protocol":1}`+"\n")
 	answer, err := approvalsock.Ask(t.Context(), path, contracts.ApprovalRequest{ID: "14"})
 	if !errors.Is(err, approvalsock.ErrAnswerMismatch) {
 		t.Fatalf("Ask = %+v, error %v; want ErrAnswerMismatch for an answer without ID", answer, err)
@@ -446,8 +393,8 @@ func TestAskReportsAnAnswerClosedWithoutSentinel(t *testing.T) {
 func TestAskRefusesUnknownDecision(t *testing.T) {
 	t.Parallel()
 	for name, reply := range map[string]string{
-		"maybe":   `{"ID":"11","Decision":"maybe"}`,
-		"missing": `{"ID":"11"}`,
+		"maybe":   `{"ID":"11","Decision":"maybe","protocol":1}`,
+		"missing": `{"ID":"11","protocol":1}`,
 	} {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()
@@ -718,9 +665,9 @@ func TestServeRefusesConnectionsBeyondTheBound(t *testing.T) {
 	waitUntil(t, func() bool { return active.Load() == approvalsock.MaxConcurrentConnections })
 	extraCtx, cancelExtra := context.WithTimeout(t.Context(), 5*time.Second)
 	defer cancelExtra()
-	_, err := approvalsock.Ask(extraCtx, path, contracts.ApprovalRequest{ID: "extra"})
-	if err == nil {
-		t.Fatal("Ask was answered beyond the connection bound")
+	answer, err := approvalsock.Ask(extraCtx, path, contracts.ApprovalRequest{ID: "extra"})
+	if err != nil || answer.Refusal != contracts.RefusalTooMany || answer.Allowed() {
+		t.Fatalf("Ask beyond the connection bound = %+v, error %v; want the refusal too_many", answer, err)
 	}
 	awaitReport(t, reports, func(err error) bool {
 		connectionErr, ok := errors.AsType[*approvalsock.ConnectionError](err)

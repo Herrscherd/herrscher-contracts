@@ -206,12 +206,12 @@ func requireRefusedWhileFull(t *testing.T, path string) {
 	t.Helper()
 	ctx, cancel := context.WithTimeout(t.Context(), 5*time.Second)
 	defer cancel()
-	_, err := approvalsock.Ask(ctx, path, contracts.ApprovalRequest{ID: "barrier", Tool: "Bash", Subject: "ls"})
-	if err == nil {
-		t.Fatal("a request beyond the slots was answered while every slot was held")
-	}
+	answer, err := approvalsock.Ask(ctx, path, contracts.ApprovalRequest{ID: "barrier", Tool: "Bash", Subject: "ls"})
 	if errors.Is(err, context.DeadlineExceeded) {
 		t.Fatal("accept loop stalled behind a blocked report")
+	}
+	if err != nil || answer.Refusal != contracts.RefusalTooMany {
+		t.Fatalf("a request beyond the slots was not refused with too_many while every slot was held: %+v, %v", answer, err)
 	}
 }
 

@@ -8,6 +8,7 @@ import (
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher-contracts/echotest"
+	"github.com/Herrscherd/herrscher-contracts/protocol"
 )
 
 func TestRoundTripRefusesAnAnswerForAnotherRequestWithoutEcho(t *testing.T) {
@@ -25,7 +26,7 @@ func TestRoundTripRefusesAnAnswerForAnotherRequestWithoutEcho(t *testing.T) {
 			t.Errorf("read request: %v", err)
 			return
 		}
-		answer := contracts.ApprovalAnswer{ID: echotest.Probe, Decision: contracts.DecisionAllow}
+		answer := contracts.ApprovalAnswer{ID: echotest.Probe, Decision: contracts.DecisionAllow, Protocol: protocol.Version}
 		if err := json.NewEncoder(server).Encode(answer); err != nil {
 			t.Errorf("encode answer: %v", err)
 		}

@@ -1,0 +1,1138 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/Herrscherd/herrscher-contracts/schema/protocol.schema.json",
+  "$defs": {
+    "ApprovalAnswer": {
+      "properties": {
+        "ID": {
+          "type": "string"
+        },
+        "Decision": {
+          "$ref": "#/$defs/ApprovalDecision"
+        },
+        "Reason": {
+          "type": "string"
+        },
+        "Refusal": {
+          "$ref": "#/$defs/ApprovalRefusal"
+        },
+        "protocol": {
+          "type": "integer",
+          "const": 1
+        }
+      },
+      "additionalProperties": false,
+      "type": "object",
+      "required": [
+        "ID",
+        "Decision",
+        "Reason",
+        "protocol"
+      ]
+    },
+    "ApprovalDecision": {
+      "type": "string",
+      "enum": [
+        "allow",
+        "deny"
+      ]
+    },
+    "ApprovalRefusal": {
+      "type": "string",
+      "enum": [
+        "invalid",
+        "too_large",
+        "too_many",
+        "no_asker",
+        "cancelled",
+        "deadline",
+        "stream_closed",
+        "send_failed",
+        "unclassified"
+      ]
+    },
+    "ApprovalRequest": {
+      "properties": {
+        "ID": {
+          "type": "string"
+        },
+        "Tool": {
+          "type": "string"
+        },
+        "Subject": {
+          "type": "string"
+        },
+        "protocol": {
+          "type": "integer",
+          "const": 1
+        }
+      },
+      "additionalProperties": false,
+      "type": "object",
+      "required": [
+        "ID",
+        "Tool",
+        "Subject",
+        "protocol"
+      ]
+    },
+    "CommandRequest": {
+      "properties": {
+        "argv": {
+          "items": {
+            "type": "string"
+          },
+          "type": "array",
+          "minItems": 1
+        },
+        "token": {
+          "type": "string"
+        },
+        "lang": {
+          "type": "string"
+        }
+      },
+      "additionalProperties": false,
+      "type": "object",
+      "required": [
+        "argv"
+      ]
+    },
+    "CommandResponse": {
+      "properties": {
+        "protocol": {
+          "type": "integer",
+          "const": 1
+        },
+        "ok": {
+          "type": "string"
+        },
+        "err": {
+          "type": "string"
+        },
+        "code": {
+          "type": "string",
+          "enum": [
+            "malformed_request",
+            "command_failed",
+            "unknown"
+          ]
+        },
+        "notice": {
+          "type": "string"
+        },
+        "output": {
+          "type": "string"
+        }
+      },
+      "additionalProperties": false,
+      "type": "object",
+      "required": [
+        "protocol"
+      ]
+    },
+    "CompactTrigger": {
+      "type": "string",
+      "enum": [
+        "manual",
+        "automatic"
+      ]
+    },
+    "CompactionDone": {
+      "properties": {
+        "trigger": {
+          "$ref": "#/$defs/CompactTrigger"
+        },
+        "notice": {
+          "$ref": "#/$defs/Notice"
+        }
+      },
+      "additionalProperties": false,
+      "type": "object",
+      "required": [
+        "trigger"
+      ]
+    },
+    "CompactionFailure": {
+      "properties": {
+        "trigger": {
+          "$ref": "#/$defs/CompactTrigger"
+        },
+        "notice": {
+          "$ref": "#/$defs/Notice"
+        },
+        "reason": {
+          "type": "string",
+          "enum": [
+            "bridge_gone",
+            "no_compactor_factory",
+            "nil_compactor",
+            "no_compactor_plugin",
+            "no_history_port",
+            "history_timeout",
+            "compaction_timeout",
+            "turn_queue_full",
+            "turn_queue_full_after_send",
+            "demux_stopped",
+            "history_too_large",
+            "too_many_edits",
+            "unknown"
+          ]
+        }
+      },
+      "additionalProperties": false,
+      "type": "object",
+      "required": [
+        "trigger"
+      ]
+    },
+    "CoordinationEvent": {
+      "properties": {
+        "kind": {
+          "type": "string"
+        },
+        "source_session": {
+          "type": "string"
+        },
+        "parent_session": {
+          "type": "string"
+        },
+        "target_session": {
+          "type": "string"
+        },
+        "agent": {
+          "type": "string"
+        },
+        "summary": {
+          "type": "string"
+        }
+      },
+      "additionalProperties": false,
+      "type": "object",
+      "required": [
+        "kind",
+        "source_session"
+      ]
+    },
+    "EventCursor": {
+      "properties": {
+        "session": {
+          "type": "string",
+          "minLength": 1
+        },
+        "since": {
+          "type": "integer"
+        }
+      },
+      "additionalProperties": false,
+      "type": "object",
+      "required": [
+        "session"
+      ]
+    },
+    "EventFrame": {
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "t": {
+                "type": "string",
+                "enum": [
+                  "closed"
+                ]
+              }
+            },
+            "required": [
+              "t"
+            ]
+          },
+          "then": {
+            "properties": {
+              "value": {
+                "type": "string",
+                "enum": [
+                  "renamed"
+                ]
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "t": {
+                "type": "string",
+                "enum": [
+                  "backend_notice"
+                ]
+              }
+            },
+            "required": [
+              "t"
+            ]
+          },
+          "then": {
+            "properties": {
+              "value": {
+                "type": "string",
+                "pattern": "^[0-9]+$"
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "t": {
+                "type": "string",
+                "enum": [
+                  "menu"
+                ]
+              }
+            },
+            "required": [
+              "t"
+            ]
+          },
+          "then": {
+            "properties": {
+              "value": {
+                "type": "string",
+                "pattern": "^\\s*\\{",
+                "contentMediaType": "application/json",
+                "contentSchema": {
+                  "$ref": "#/$defs/MenuPayload"
+                }
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "t": {
+                "type": "string",
+                "enum": [
+                  "approval"
+                ]
+              }
+            },
+            "required": [
+              "t"
+            ]
+          },
+          "then": {
+            "properties": {
+              "value": {
+                "type": "string",
+                "minLength": 1
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "t": {
+                "type": "string",
+                "enum": [
+                  "approval_risk"
+                ]
+              }
+            },
+            "required": [
+              "t"
+            ]
+          },
+          "then": {
+            "properties": {
+              "value": {
+                "type": "string",
+                "minLength": 1
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "t": {
+                "type": "string",
+                "enum": [
+                  "approval_subject"
+                ]
+              }
+            },
+            "required": [
+              "t"
+            ]
+          },
+          "then": {
+            "properties": {
+              "value": {
+                "type": "string",
+                "minLength": 1
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "t": {
+                "type": "string",
+                "enum": [
+                  "approval_answered"
+                ]
+              }
+            },
+            "required": [
+              "t"
+            ]
+          },
+          "then": {
+            "properties": {
+              "value": {
+                "type": "string",
+                "minLength": 1
+              },
+              "text": {
+                "type": "string",
+                "enum": [
+                  "allow",
+                  "deny",
+                  "expired",
+                  "ended"
+                ]
+              }
+            },
+            "required": [
+              "text"
+            ]
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "t": {
+                "type": "string",
+                "enum": [
+                  "compaction_started"
+                ]
+              }
+            },
+            "required": [
+              "t"
+            ]
+          },
+          "then": {
+            "properties": {
+              "value": {
+                "type": "string",
+                "enum": [
+                  "manual",
+                  "automatic"
+                ]
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "t": {
+                "type": "string",
+                "enum": [
+                  "compaction_done"
+                ]
+              }
+            },
+            "required": [
+              "t"
+            ]
+          },
+          "then": {
+            "properties": {
+              "value": {
+                "type": "string",
+                "pattern": "^\\s*\\{",
+                "contentMediaType": "application/json",
+                "contentSchema": {
+                  "$ref": "#/$defs/CompactionDone"
+                }
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "t": {
+                "type": "string",
+                "enum": [
+                  "compaction_failed"
+                ]
+              }
+            },
+            "required": [
+              "t"
+            ]
+          },
+          "then": {
+            "properties": {
+              "value": {
+                "type": "string",
+                "pattern": "^\\s*\\{",
+                "contentMediaType": "application/json",
+                "contentSchema": {
+                  "$ref": "#/$defs/CompactionFailure"
+                }
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "t": {
+                "type": "string",
+                "enum": [
+                  "outbound_files"
+                ]
+              }
+            },
+            "required": [
+              "t"
+            ]
+          },
+          "then": {
+            "properties": {
+              "value": {
+                "type": "string",
+                "pattern": "^\\s*\\{",
+                "contentMediaType": "application/json",
+                "contentSchema": {
+                  "$ref": "#/$defs/OutboundFrame"
+                }
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "t": {
+                "type": "string",
+                "enum": [
+                  "gap"
+                ]
+              }
+            },
+            "required": [
+              "t"
+            ]
+          },
+          "then": {
+            "properties": {
+              "value": {
+                "type": "string",
+                "enum": [
+                  "expired",
+                  "dropped"
+                ]
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "t": {
+                "type": "string",
+                "enum": [
+                  "caught_up"
+                ]
+              }
+            },
+            "required": [
+              "t"
+            ]
+          },
+          "then": {
+            "properties": {
+              "value": {
+                "type": "string",
+                "enum": [
+                  "idle",
+                  "running",
+                  "empty"
+                ]
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "t": {
+                "type": "string",
+                "enum": [
+                  "error"
+                ]
+              }
+            },
+            "required": [
+              "t"
+            ]
+          },
+          "then": {
+            "properties": {
+              "value": {
+                "type": "string",
+                "enum": [
+                  "malformed_cursor"
+                ]
+              }
+            }
+          }
+        }
+      ],
+      "properties": {
+        "t": {
+          "type": "string",
+          "enum": [
+            "chunk",
+            "thinking",
+            "status",
+            "tool_done",
+            "todos",
+            "subagent",
+            "reset",
+            "reply",
+            "abandoned",
+            "closed",
+            "notice",
+            "backend_notice",
+            "input",
+            "human",
+            "paused",
+            "interrupt",
+            "pick",
+            "language",
+            "menu",
+            "approval",
+            "approval_risk",
+            "approval_subject",
+            "approval_answered",
+            "compaction_started",
+            "compaction_done",
+            "compaction_failed",
+            "outbound_files",
+            "gap",
+            "caught_up",
+            "error"
+          ]
+        },
+        "who": {
+          "type": "string"
+        },
+        "text": {
+          "type": "string"
+        },
+        "value": {
+          "type": "string"
+        },
+        "done": {
+          "type": "boolean"
+        },
+        "outcome": {
+          "$ref": "#/$defs/TurnOutcome"
+        },
+        "cost": {
+          "type": "number"
+        },
+        "tokens": {
+          "type": "integer"
+        },
+        "tokens_in": {
+          "type": "integer"
+        },
+        "cache_read": {
+          "type": "integer"
+        },
+        "cache_create": {
+          "type": "integer"
+        },
+        "models": {
+          "items": {
+            "$ref": "#/$defs/ModelUsage"
+          },
+          "type": "array"
+        },
+        "injected": {
+          "items": {
+            "$ref": "#/$defs/InjectedPart"
+          },
+          "type": "array"
+        },
+        "resume": {
+          "type": "string"
+        },
+        "project": {
+          "type": "string"
+        },
+        "attachments": {
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "session_incarnation": {
+          "type": "string"
+        },
+        "turn_id": {
+          "type": "string"
+        },
+        "agent": {
+          "type": "string"
+        },
+        "coordination": {
+          "$ref": "#/$defs/CoordinationEvent"
+        },
+        "todos": {
+          "items": {
+            "$ref": "#/$defs/TodoItem"
+          },
+          "type": "array"
+        },
+        "subagent": {
+          "$ref": "#/$defs/Subagent"
+        },
+        "tool_call": {
+          "$ref": "#/$defs/ToolCall"
+        },
+        "protocol": {
+          "type": "integer",
+          "const": 1
+        },
+        "session": {
+          "type": "string"
+        },
+        "seq": {
+          "type": "integer"
+        }
+      },
+      "additionalProperties": false,
+      "type": "object",
+      "required": [
+        "t",
+        "protocol",
+        "session"
+      ]
+    },
+    "HubApprovalAnswer": {
+      "$ref": "#/$defs/ApprovalAnswer"
+    },
+    "HubApprovalAsk": {
+      "$ref": "#/$defs/ApprovalRequest"
+    },
+    "InjectedPart": {
+      "properties": {
+        "part": {
+          "type": "string"
+        },
+        "tokens": {
+          "type": "integer"
+        }
+      },
+      "additionalProperties": false,
+      "type": "object",
+      "required": [
+        "part",
+        "tokens"
+      ]
+    },
+    "MenuOption": {
+      "properties": {
+        "label": {
+          "type": "string"
+        },
+        "value": {
+          "type": "string"
+        }
+      },
+      "additionalProperties": false,
+      "type": "object",
+      "required": [
+        "label",
+        "value"
+      ]
+    },
+    "MenuPayload": {
+      "properties": {
+        "prompt": {
+          "type": "string"
+        },
+        "options": {
+          "items": {
+            "$ref": "#/$defs/MenuOption"
+          },
+          "type": "array"
+        }
+      },
+      "additionalProperties": false,
+      "type": "object",
+      "required": [
+        "prompt",
+        "options"
+      ]
+    },
+    "ModelUsage": {
+      "properties": {
+        "model": {
+          "type": "string"
+        },
+        "in": {
+          "type": "integer"
+        },
+        "out": {
+          "type": "integer"
+        },
+        "cache_read": {
+          "type": "integer"
+        },
+        "cache_create": {
+          "type": "integer"
+        },
+        "cost": {
+          "type": "number"
+        }
+      },
+      "additionalProperties": false,
+      "type": "object",
+      "required": [
+        "model"
+      ]
+    },
+    "Notice": {
+      "properties": {
+        "code": {
+          "type": "integer",
+          "maximum": 65535,
+          "minimum": 0
+        },
+        "args": {
+          "items": {
+            "properties": {
+              "name": {
+                "type": "string",
+                "maxLength": 256,
+                "description": "At most 256 bytes of UTF-8. A JSON Schema validator counts characters, so only the Go code enforces the byte limit."
+              },
+              "kind": {
+                "type": "integer",
+                "maximum": 255,
+                "minimum": 1
+              },
+              "value": true
+            },
+            "additionalProperties": false,
+            "type": "object",
+            "required": [
+              "name",
+              "kind",
+              "value"
+            ]
+          },
+          "type": "array",
+          "maxItems": 16
+        }
+      },
+      "additionalProperties": false,
+      "type": "object",
+      "required": [
+        "code",
+        "args"
+      ]
+    },
+    "OutboundFile": {
+      "properties": {
+        "name": {
+          "type": "string"
+        },
+        "content_type": {
+          "type": "string"
+        }
+      },
+      "additionalProperties": false,
+      "type": "object",
+      "required": [
+        "name"
+      ]
+    },
+    "OutboundFrame": {
+      "properties": {
+        "files": {
+          "items": {
+            "$ref": "#/$defs/OutboundFile"
+          },
+          "type": "array"
+        },
+        "refused": {
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        }
+      },
+      "additionalProperties": false,
+      "type": "object"
+    },
+    "PullRequestState": {
+      "type": "string",
+      "enum": [
+        "open",
+        "closed",
+        "merged"
+      ]
+    },
+    "SessionInfo": {
+      "properties": {
+        "Name": {
+          "type": "string"
+        },
+        "Incarnation": {
+          "type": "string"
+        },
+        "ChannelID": {
+          "type": "string"
+        },
+        "Type": {
+          "type": "string"
+        },
+        "Gateways": {
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "Vendor": {
+          "type": "string"
+        },
+        "Model": {
+          "type": "string"
+        },
+        "Effort": {
+          "type": "string"
+        },
+        "Project": {
+          "type": "string"
+        },
+        "Dir": {
+          "type": "string"
+        },
+        "Archived": {
+          "type": "boolean"
+        },
+        "Resumable": {
+          "type": "boolean"
+        },
+        "LastTs": {
+          "type": "string"
+        },
+        "ContextTokens": {
+          "type": "integer"
+        },
+        "AutoCompactPercent": {
+          "type": "integer"
+        },
+        "ContextWindow": {
+          "type": "integer"
+        },
+        "Language": {
+          "type": "integer"
+        },
+        "PullRequest": {
+          "$ref": "#/$defs/SessionPullRequest"
+        }
+      },
+      "additionalProperties": false,
+      "type": "object",
+      "required": [
+        "Name",
+        "Incarnation",
+        "ChannelID",
+        "Type",
+        "Gateways",
+        "Vendor",
+        "Model",
+        "Effort",
+        "Project",
+        "Dir",
+        "Archived",
+        "Resumable",
+        "LastTs",
+        "ContextTokens",
+        "AutoCompactPercent",
+        "ContextWindow",
+        "Language"
+      ]
+    },
+    "SessionList": {
+      "items": {
+        "$ref": "#/$defs/SessionInfo"
+      },
+      "type": "array"
+    },
+    "SessionPullRequest": {
+      "properties": {
+        "Number": {
+          "type": "integer"
+        },
+        "State": {
+          "$ref": "#/$defs/PullRequestState"
+        },
+        "Draft": {
+          "type": "boolean"
+        },
+        "URL": {
+          "type": "string"
+        }
+      },
+      "additionalProperties": false,
+      "type": "object",
+      "required": [
+        "Number",
+        "State",
+        "Draft",
+        "URL"
+      ]
+    },
+    "Subagent": {
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "name": {
+          "type": "string"
+        },
+        "kind": {
+          "type": "string"
+        },
+        "state": {
+          "type": "string"
+        }
+      },
+      "additionalProperties": false,
+      "type": "object",
+      "required": [
+        "id",
+        "state"
+      ]
+    },
+    "TodoItem": {
+      "properties": {
+        "text": {
+          "type": "string"
+        },
+        "state": {
+          "type": "string"
+        }
+      },
+      "additionalProperties": false,
+      "type": "object",
+      "required": [
+        "text",
+        "state"
+      ]
+    },
+    "ToolCall": {
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "tool": {
+          "type": "string"
+        },
+        "detail": {
+          "type": "string"
+        },
+        "state": {
+          "$ref": "#/$defs/ToolCallState"
+        },
+        "at": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "error": {
+          "type": "string"
+        },
+        "output_bytes": {
+          "type": "integer"
+        }
+      },
+      "additionalProperties": false,
+      "type": "object",
+      "required": [
+        "id",
+        "tool",
+        "state"
+      ]
+    },
+    "ToolCallState": {
+      "type": "string",
+      "enum": [
+        "started",
+        "succeeded",
+        "failed"
+      ]
+    },
+    "TurnOutcome": {
+      "type": "string",
+      "enum": [
+        "failed",
+        "interrupted"
+      ]
+    }
+  },
+  "title": "herrscher protocol",
+  "x-messages": [
+    {
+      "direction": "client to daemon, command socket, one line",
+      "name": "CommandRequest"
+    },
+    {
+      "direction": "daemon to client, command socket, one line",
+      "name": "CommandResponse"
+    },
+    {
+      "direction": "daemon to client, the ok field of a command given session list --json",
+      "name": "SessionList"
+    },
+    {
+      "direction": "client to daemon, events socket, optional first line",
+      "name": "EventCursor"
+    },
+    {
+      "direction": "daemon to client, events socket, one line per event",
+      "name": "EventFrame"
+    },
+    {
+      "direction": "client to daemon, approval socket",
+      "name": "ApprovalRequest"
+    },
+    {
+      "direction": "daemon to client, approval socket",
+      "name": "ApprovalAnswer"
+    },
+    {
+      "direction": "bridge to daemon, hub message approval_ask, the value of the message",
+      "name": "HubApprovalAsk"
+    },
+    {
+      "direction": "daemon to bridge, hub message approval_answer, the value of the message",
+      "name": "HubApprovalAnswer"
+    }
+  ],
+  "x-protocol-version": 1
+}
