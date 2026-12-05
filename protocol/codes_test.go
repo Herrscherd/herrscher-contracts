@@ -11,7 +11,7 @@ import (
 func TestCommandResponseReadsAnUnknownCodeAsUnknownAndKeepsItsText(t *testing.T) {
 	for _, code := range []string{"malformed_cursor", "boom", ""} {
 		var response protocol.CommandResponse
-		if err := json.Unmarshal([]byte(`{"protocol":1,"err":"x","code":"`+code+`"}`), &response); err != nil {
+		if err := json.Unmarshal([]byte(`{"protocol":2,"err":"x","code":"`+code+`"}`), &response); err != nil {
 			t.Fatalf("code %q: decode: %v", code, err)
 		}
 		if response.Code != protocol.ErrorUnknown {
@@ -39,7 +39,7 @@ func TestParseApprovalOutcomeReadsOnlyTheClosedSet(t *testing.T) {
 func TestCommandResponseReadsItsOwnCodes(t *testing.T) {
 	for _, code := range protocol.CommandErrorCodes() {
 		var response protocol.CommandResponse
-		if err := json.Unmarshal([]byte(`{"protocol":1,"err":"x","code":"`+string(code)+`"}`), &response); err != nil {
+		if err := json.Unmarshal([]byte(`{"protocol":2,"err":"x","code":"`+string(code)+`"}`), &response); err != nil {
 			t.Errorf("code %q: decode: %v", code, err)
 		}
 		if response.Code != code {
