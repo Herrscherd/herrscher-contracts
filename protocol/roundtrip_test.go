@@ -57,7 +57,11 @@ func wireValue(t *testing.T, payload any) any {
 }
 
 func TestHubApprovalAnswerExampleCarriesARefusalNotACode(t *testing.T) {
-	for _, example := range messageExamples()["HubApprovalAnswer"] {
+	examples := messageExamples()["HubApprovalAnswer"]
+	if len(examples) == 0 {
+		t.Fatal("no HubApprovalAnswer example: the refusal shape is unguarded")
+	}
+	for _, example := range examples {
 		answer, ok := example.(contracts.ApprovalAnswer)
 		if !ok {
 			t.Fatalf("example %T, want contracts.ApprovalAnswer", example)
