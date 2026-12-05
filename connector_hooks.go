@@ -22,7 +22,7 @@ type ConnectorHooks struct {
 	// Tool checks the external command the connector drives, for the health of
 	// the host.
 	Tool func(ctx context.Context, dir string) (ConnectorTool, error)
-	// Sync is the connector's own work on an instance while the daemon runs, with no agent, called every SyncEvery with the config and secrets of each instance.
+	// Sync is the connector's own work on an instance while the daemon runs, with no agent, called every SyncEvery with the config and secrets of each instance, and it must honour ctx because the host only bounds the wait for it when the daemon stops.
 	Sync func(ctx context.Context, config ConnectorConfig, secrets ConnectorSecrets) error
 	// SyncEvery is the period of Sync, zero when the host never calls it.
 	SyncEvery time.Duration
