@@ -512,7 +512,7 @@ func TestRunHandsThePluginOnlyWhatTheOperationDeclares(t *testing.T) {
 	}})
 	call := keyedCall(t, 8)
 	call.Paths["to"] = ScopedPath{clean: "home/.ssh/id_ed25519"}
-	call.Values = map[string]string{"class": "cold", "to": "/home/shan/.ssh/id_ed25519", "key": "other"}
+	call.Values = map[string]string{"class": "cold", "to": "/home/user/.ssh/id_ed25519", "key": "other"}
 	call.Sources = map[string]io.Reader{"from": strings.NewReader("data"), "extra": strings.NewReader("x")}
 	call.SourceSizes = map[string]int64{"from": 4, "extra": 1}
 	if _, err := buildTest(t, connector, nil).Run(context.Background(), "put", call); err != nil {
