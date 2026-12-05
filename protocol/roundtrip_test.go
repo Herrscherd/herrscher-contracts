@@ -250,7 +250,7 @@ func messageExamples() map[string][]any {
 		},
 		"HubApprovalAsk": {contracts.ApprovalRequest{ID: "ap1", Tool: "Bash", Subject: "rm -rf build", Protocol: protocol.Version}},
 		"HubApprovalAnswer": {
-			contracts.ApprovalAnswer{ID: "ap1", Decision: contracts.DecisionDeny, Reason: "approval.protocol_mismatch", Protocol: protocol.Version},
+			contracts.ApprovalAnswer{ID: "ap1", Decision: contracts.DecisionDeny, Reason: "the daemon refused the approval as malformed or of another protocol version", Refusal: contracts.RefusalInvalid, Protocol: protocol.Version},
 		},
 		"CompactionDone":    {protocol.CompactionDone{Trigger: contracts.TriggerManual}},
 		"CompactionFailure": {protocol.CompactionFailure{Trigger: contracts.TriggerAutomatic, Reason: protocol.CompactReasonHistoryTimeout}},
