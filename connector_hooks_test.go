@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"strings"
 	"testing"
+	"time"
 )
 
 func TestBuildNeverLendsASignInOnlySecret(t *testing.T) {
@@ -134,5 +135,30 @@ func TestRunHandsTheMetaToTheHostEncodedWithinTheCap(t *testing.T) {
 	large := testConnector(map[string]OperationSpec{"get": spec}, map[string]runFunc{"get": meta(strings.Repeat("x", 32))})
 	if _, err := buildTest(t, large, nil).Run(context.Background(), "get", keyedCall(t, 0)); !errors.Is(err, ErrConnectorTooLarge) {
 		t.Fatalf("Run with meta past the cap = %v, want ErrConnectorTooLarge", err)
+	}
+}
+
+func TestSyncRunsOnlyWhenTheConnectorDeclaresIt(t *testing.T) {
+	ctx := context.Background()
+	config := ConnectorConfig{Instance: testInstance(t), Dir: "dir"}
+	if got := standardConnector().SyncEvery(); got != 0 {
+		t.Fatalf("SyncEvery without a hook = %v, want 0", got)
+	}
+	if err := standardConnector().Sync(ctx, config, nil); err != nil {
+		t.Fatalf("Sync without a hook = %v", err)
+	}
+	var ran ConnectorConfig
+	synced := standardConnector().WithHooks(ConnectorHooks{
+		Sync: func(_ context.Context, config ConnectorConfig, _ ConnectorSecrets) error {
+			ran = config
+			return nil
+		},
+		SyncEvery: time.Minute,
+	})
+	if got := synced.SyncEvery(); got != time.Minute {
+		t.Fatalf("SyncEvery = %v, want 1m", got)
+	}
+	if err := synced.Sync(ctx, config, nil); err != nil || ran.Dir != "dir" {
+		t.Fatalf("Sync = %v with config %+v, want the hooked call with dir", err, ran)
 	}
 }
