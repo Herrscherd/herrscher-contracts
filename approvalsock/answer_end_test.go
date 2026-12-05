@@ -61,7 +61,7 @@ func TestServeRefusesARequestOfAnotherProtocolWithoutAsking(t *testing.T) {
 	t.Parallel()
 	for name, line := range map[string]string{
 		"absent version": `{"ID":"v1","Tool":"Bash","Subject":"ls"}` + "\n",
-		"other version":  `{"ID":"v2","Tool":"Bash","Subject":"ls","protocol":2}` + "\n",
+		"other version":  fmt.Sprintf(`{"ID":"v2","Tool":"Bash","Subject":"ls","protocol":%d}`+"\n", protocol.Version+1),
 	} {
 		var asked atomic.Bool
 		path := startServer(t, func(ctx context.Context, req contracts.ApprovalRequest) contracts.ApprovalAnswer {
@@ -118,7 +118,7 @@ func TestAskSendsItsProtocolVersion(t *testing.T) {
 
 func TestAskRefusesAnAnswerOfAnotherProtocol(t *testing.T) {
 	t.Parallel()
-	path := fakeServer(t, `{"ID":"7","Decision":"allow","protocol":2}`+"\n")
+	path := fakeServer(t, fmt.Sprintf(`{"ID":"7","Decision":"allow","protocol":%d}`+"\n", protocol.Version+1))
 	answer, err := approvalsock.Ask(t.Context(), path, contracts.ApprovalRequest{ID: "7"})
 	if !errors.Is(err, approvalsock.ErrProtocolMismatch) {
 		t.Fatalf("Ask = %+v, error %v; want ErrProtocolMismatch", answer, err)

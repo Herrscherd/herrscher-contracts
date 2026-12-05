@@ -5,6 +5,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"io"
 	"net"
 	"sync/atomic"
@@ -14,6 +15,7 @@ import (
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher-contracts/approvalsock"
+	"github.com/Herrscherd/herrscher-contracts/protocol"
 )
 
 func requireRefusal(t *testing.T, connection net.Conn, want contracts.ApprovalRefusal) {
@@ -111,7 +113,7 @@ func TestServeAnswersClientThatClosesBeforeLineWithStreamClosed(t *testing.T) {
 
 func TestAskReturnsTheRefusalTheDaemonWrote(t *testing.T) {
 	t.Parallel()
-	path := fakeServer(t, `{"ID":"","Decision":"deny","Reason":"","Refusal":"too_many","protocol":1}`+"\n")
+	path := fakeServer(t, fmt.Sprintf(`{"ID":"","Decision":"deny","Reason":"","Refusal":"too_many","protocol":%d}`+"\n", protocol.Version))
 	answer, err := approvalsock.Ask(t.Context(), path, contracts.ApprovalRequest{ID: "21"})
 	if err != nil {
 		t.Fatalf("Ask error = %v, want the refusal as an answer", err)
