@@ -18,7 +18,7 @@
         },
         "protocol": {
           "type": "integer",
-          "const": 1
+          "const": 2
         }
       },
       "additionalProperties": false,
@@ -64,7 +64,7 @@
         },
         "protocol": {
           "type": "integer",
-          "const": 1
+          "const": 2
         }
       },
       "additionalProperties": false,
@@ -102,7 +102,7 @@
       "properties": {
         "protocol": {
           "type": "integer",
-          "const": 1
+          "const": 2
         },
         "ok": {
           "type": "string"
@@ -713,7 +713,7 @@
         },
         "protocol": {
           "type": "integer",
-          "const": 1
+          "const": 2
         },
         "session": {
           "type": "string"
@@ -1134,5 +1134,5 @@
       "name": "HubApprovalAnswer"
     }
   ],
-  "x-protocol-version": 1
+  "x-protocol-version": 2
 }

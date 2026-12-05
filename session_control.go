@@ -190,7 +190,7 @@ type SessionInfo struct {
 	// back to the operator's default language.
 	Language i18n.Language `json:"Language"`
 	// PullRequest is the pull request the session opened. Its zero value means the
-	// session has none, and an older daemon sends none.
+	// session has none, and the key is then omitted from the wire.
 	PullRequest SessionPullRequest `json:"PullRequest,omitzero"`
 }
 

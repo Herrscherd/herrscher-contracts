@@ -11,7 +11,7 @@ import (
 )
 
 // Version is the version of the protocol. The daemon writes it in every command response and every event frame, and a client refuses a daemon whose version it does not speak.
-const Version = 1
+const Version = 2
 
 // CommandRequest is the one line a client writes on the command socket: the argv of the verb, the caller token when there is one, and the language of the caller.
 type CommandRequest struct {

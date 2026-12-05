@@ -287,14 +287,15 @@ stage then runs only on a manual compaction. The host checks the value with
 (`ErrStageTriggerPercentOutOfRange`), without running the stage at that value.
 
 `SessionInfo.ContextWindow` is the context window size, in tokens, that the host
-resolved for the session's vendor. Zero means the host did not resolve it, as an
-older daemon does, and a frontend falls back to its own size.
+resolved for the session's vendor. The key is always written and the schema
+requires it. Zero means the host did not resolve it, and a frontend falls back to
+its own size.
 
 `SessionInfo.PullRequest` is the pull request the session opened: its `Number`,
 `State` (a `PullRequestState`, which marshals to `"open"`, `"closed"` or
 `"merged"`), `Draft` and `URL`. A session with no pull request has the zero value,
-which is omitted from the wire (`omitzero`), so a message from a daemon older than
-this field decodes to no pull request. Encoded on its own, the zero value is `null`,
+which is omitted from the wire (`omitzero`) and decodes back to the zero value, so
+the schema does not require the key. Encoded on its own, the zero value is `null`,
 and decoding `null` gives the zero value back. Any other value must have a `Number`
 above zero and a known `State`, and the same rule applies when encoding and when
 decoding: a value that breaks it fails with `ErrInvalidSessionPullRequest`. A field
