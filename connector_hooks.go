@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"time"
 )
 
 // ConnectorHooks are what a connector does outside its operations, each
@@ -23,6 +24,10 @@ type ConnectorHooks struct {
 	// Tool checks the external command the connector drives, for the health of
 	// the host.
 	Tool func(ctx context.Context, dir string) (ConnectorTool, error)
+	// Sync is the connector's own work on an instance while the daemon runs, with no agent, called every SyncEvery with the config and secrets of each instance, and it must honour ctx because the host only bounds the wait for it when the daemon stops.
+	Sync func(ctx context.Context, config ConnectorConfig, secrets ConnectorSecrets) error
+	// SyncEvery is the period of Sync, zero when the host never calls it.
+	SyncEvery time.Duration
 }
 
 // ConnectorTool is what [ConnectorHooks.Tool] found: the command it runs, its
@@ -116,4 +121,22 @@ type ConnectorScope struct {
 	Path  string `json:"Path"`
 	Name  string `json:"Name"`
 	IsDir bool   `json:"IsDir"`
+}
+
+// SyncEvery is the period at which the host calls [Connector.Sync], zero when
+// the connector syncs nothing.
+func (c *Connector) SyncEvery() time.Duration {
+	if c.hooks.Sync == nil {
+		return 0
+	}
+	return c.hooks.SyncEvery
+}
+
+// Sync does the connector's own work on the instance of config, and does
+// nothing when it has none.
+func (c *Connector) Sync(ctx context.Context, config ConnectorConfig, secrets ConnectorSecrets) error {
+	if c.hooks.Sync == nil {
+		return nil
+	}
+	return c.hooks.Sync(ctx, config, secrets)
 }

@@ -69,17 +69,13 @@ type ConnectorSetting struct {
 	SignInOnly bool
 }
 
-// OAuthEndpoint is what the host needs to run the browser sign in of a
-// [SignInOAuth] kind. Both URLs are https. The client registration belongs to
-// the plugin: ClientID is the plugin's own application, and
-// PublicClientSecret is the secret of an installed application when the
-// provider requires one. That secret is public by design (Google documents
-// installed application secrets as not confidential), so it ships in the
-// plugin's source and is never treated as a secret of the operator.
+// OAuthEndpoint is what the host needs to run the browser sign in of a [SignInOAuth] kind.
 type OAuthEndpoint struct {
-	AuthURL            string
-	TokenURL           string
-	ClientID           string
+	AuthURL  string
+	TokenURL string
+	ClientID string
+	// ClientIDSetting names the required, non-secret setting that holds the instance's client ID, set in place of ClientID.
+	ClientIDSetting    string
 	PublicClientSecret string
 	Scopes             []string
 }
