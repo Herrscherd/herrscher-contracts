@@ -66,6 +66,10 @@ func TestAnUnknownCapabilityIsRefusedAsUnknown(t *testing.T) {
 	if errors.Is(err, ErrUnmetCapability) {
 		t.Fatalf("Validate() = %v, an unknown capability is not an unmet one", err)
 	}
+	var declErr *ConnectorDeclarationError
+	if !errors.As(err, &declErr) {
+		t.Fatalf("Validate() = %v, want a *ConnectorDeclarationError", err)
+	}
 }
 
 func TestWithCapabilitiesAddsToTheDeclared(t *testing.T) {

@@ -27,9 +27,10 @@ func ReservedSettings() []string {
 // or function, an effect or a role outside its closed set, an operation
 // without exactly one required target, a write without a required scoped path,
 // a read with a local source, a sink without a stream, a size cap that does
-// not match the streams and sources declared or that passes its ceiling, and
-// a kind whose sign in does not match its settings. The host calls it when it
-// registers the plugin and refuses a connector that fails it.
+// not match the streams and sources declared or that passes its ceiling, a
+// kind whose sign in does not match its settings, and a capability the host
+// does not know or whose operation lacks the shape it needs. The host calls it
+// when it registers the plugin and refuses a connector that fails it.
 func (c *Connector) Validate() error {
 	if !validConnectorWord(c.family) {
 		return &ConnectorDeclarationError{Err: ErrInvalidConnectorWord}

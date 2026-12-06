@@ -54,7 +54,7 @@ func (c *Connector) validateCapability(capability Capability) error {
 	case CapabilityAgenda:
 		return c.requireEffect(AgendaOperation, EffectRead)
 	default:
-		return fmt.Errorf("%w: %q", ErrUnknownCapability, string(capability))
+		return &ConnectorDeclarationError{Err: fmt.Errorf("%w: %q", ErrUnknownCapability, string(capability))}
 	}
 }
 
