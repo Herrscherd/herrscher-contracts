@@ -1,19 +1,15 @@
 package contracts
 
-import "slices"
+import "strings"
 
-// Resource is what a verb touches: a connection, a folder, a mailbox, a
-// repository, a project, or nothing at all.
+// Resource is what a verb touches: a connection, a folder or a mailbox.
 type Resource string
 
 // Resources lists the kinds of thing a verb may touch.
 const (
-	ResourceNone       Resource = "aucune"
 	ResourceConnection Resource = "connexion"
 	ResourceFolder     Resource = "dossier"
 	ResourceMailbox    Resource = "boîte"
-	ResourceRepo       Resource = "dépôt"
-	ResourceProject    Resource = "projet"
 )
 
 // Level is how far a verb reaches into the resource it touches.
@@ -21,15 +17,10 @@ type Level string
 
 // Levels lists how far a verb may reach into its resource.
 const (
-	LevelRead   Level = "lire"
-	LevelWrite  Level = "écrire"
-	LevelDraft  Level = "brouillon"
-	LevelSend   Level = "envoyer"
-	LevelPush   Level = "pousser"
-	LevelOpenPR Level = "ouvrir une PR"
-	LevelUse    Level = "utiliser"
-	LevelSpeak  Level = "parler"
-	LevelRun    Level = "lancer"
+	LevelRead  Level = "lire"
+	LevelWrite Level = "écrire"
+	LevelDraft Level = "brouillon"
+	LevelSend  Level = "envoyer"
 )
 
 // Access is the declaration of one verb: the resource it touches and the level it reaches.
@@ -38,36 +29,33 @@ type Access struct {
 	Level    Level
 }
 
+const declaredVerbs = "calendar calendars|calendar create|calendar events|calendar free|calendar invite|channel post|channel read|drive ls|drive read|drive write|mail draft|mail labels|mail ls|mail read|mail send|message delete|message edit|message react|message reply|message unreact"
+
 // AccessOf returns the declared access of a verb, written as its words
 // separated by spaces, and whether the verb is declared at all.
 func AccessOf(verb string) (Access, bool) {
-	access, ok := accessTable()[verb]
-	return access, ok
+	switch verb {
+	case "drive ls", "drive read":
+		return Access{ResourceFolder, LevelRead}, true
+	case "drive write":
+		return Access{ResourceFolder, LevelWrite}, true
+	case "mail ls", "mail labels", "mail read":
+		return Access{ResourceMailbox, LevelRead}, true
+	case "mail draft":
+		return Access{ResourceMailbox, LevelDraft}, true
+	case "mail send":
+		return Access{ResourceMailbox, LevelSend}, true
+	case "calendar calendars", "calendar events", "calendar free", "channel read":
+		return Access{ResourceConnection, LevelRead}, true
+	case "calendar create", "message react", "message unreact", "message edit", "message delete":
+		return Access{ResourceConnection, LevelWrite}, true
+	case "calendar invite", "channel post", "message reply":
+		return Access{ResourceConnection, LevelSend}, true
+	}
+	return Access{}, false
 }
 
 // Verbs lists the declared verbs of the table, sorted.
 func Verbs() []string {
-	table := accessTable()
-	verbs := make([]string, 0, len(table))
-	for verb := range table {
-		verbs = append(verbs, verb)
-	}
-	slices.Sort(verbs)
-	return verbs
-}
-
-func accessTable() map[string]Access {
-	return map[string]Access{
-		"drive read":     {ResourceFolder, LevelRead},
-		"drive write":    {ResourceFolder, LevelWrite},
-		"mail read":      {ResourceMailbox, LevelRead},
-		"mail draft":     {ResourceMailbox, LevelDraft},
-		"mail send":      {ResourceMailbox, LevelSend},
-		"github read":    {ResourceRepo, LevelRead},
-		"github push":    {ResourceRepo, LevelPush},
-		"github pr open": {ResourceRepo, LevelOpenPR},
-		"claude use":     {ResourceConnection, LevelUse},
-		"identity speak": {ResourceConnection, LevelSpeak},
-		"executor run":   {ResourceProject, LevelRun},
-	}
+	return strings.Split(declaredVerbs, "|")
 }
