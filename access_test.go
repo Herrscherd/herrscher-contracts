@@ -6,34 +6,40 @@ import (
 	"testing"
 )
 
-var expectedFamilies = map[string]struct {
+type familyAccess struct {
 	resource Resource
 	levels   []Level
-}{
-	"drive":    {ResourceFolder, []Level{LevelRead, LevelWrite}},
-	"mail":     {ResourceMailbox, []Level{LevelRead, LevelDraft, LevelSend}},
-	"github":   {ResourceRepo, []Level{LevelRead, LevelPush, LevelOpenPR}},
-	"claude":   {ResourceConnection, []Level{LevelUse}},
-	"identity": {ResourceConnection, []Level{LevelSpeak}},
-	"executor": {ResourceProject, []Level{LevelRun}},
 }
 
-var verbOfLevel = map[Level]string{
-	LevelRead:   "read",
-	LevelWrite:  "write",
-	LevelDraft:  "draft",
-	LevelSend:   "send",
-	LevelPush:   "push",
-	LevelOpenPR: "pr open",
-	LevelUse:    "use",
-	LevelSpeak:  "speak",
-	LevelRun:    "run",
+func expectedFamilies() map[string]familyAccess {
+	return map[string]familyAccess{
+		"drive":    {ResourceFolder, []Level{LevelRead, LevelWrite}},
+		"mail":     {ResourceMailbox, []Level{LevelRead, LevelDraft, LevelSend}},
+		"github":   {ResourceRepo, []Level{LevelRead, LevelPush, LevelOpenPR}},
+		"claude":   {ResourceConnection, []Level{LevelUse}},
+		"identity": {ResourceConnection, []Level{LevelSpeak}},
+		"executor": {ResourceProject, []Level{LevelRun}},
+	}
+}
+
+func verbOfLevel(level Level) string {
+	return map[Level]string{
+		LevelRead:   "read",
+		LevelWrite:  "write",
+		LevelDraft:  "draft",
+		LevelSend:   "send",
+		LevelPush:   "push",
+		LevelOpenPR: "pr open",
+		LevelUse:    "use",
+		LevelSpeak:  "speak",
+		LevelRun:    "run",
+	}[level]
 }
 
 func TestEveryFamilyLevelIsDeclared(t *testing.T) {
-	for family, want := range expectedFamilies {
+	for family, want := range expectedFamilies() {
 		for _, level := range want.levels {
-			verb := family + " " + verbOfLevel[level]
+			verb := family + " " + verbOfLevel(level)
 			got, ok := AccessOf(verb)
 			if !ok {
 				t.Errorf("verb %q is not declared in the table", verb)
@@ -47,9 +53,10 @@ func TestEveryFamilyLevelIsDeclared(t *testing.T) {
 }
 
 func TestEveryDeclaredVerbBelongsToAFamilyLevel(t *testing.T) {
+	families := expectedFamilies()
 	for _, verb := range Verbs() {
 		family, _, _ := strings.Cut(verb, " ")
-		want, ok := expectedFamilies[family]
+		want, ok := families[family]
 		if !ok {
 			t.Errorf("verb %q belongs to no known family", verb)
 			continue
@@ -75,7 +82,7 @@ func TestVerbsAreSortedAndComplete(t *testing.T) {
 		t.Errorf("Verbs() is not sorted: %v", verbs)
 	}
 	count := 0
-	for _, family := range expectedFamilies {
+	for _, family := range expectedFamilies() {
 		count += len(family.levels)
 	}
 	if len(verbs) != count {
