@@ -30,7 +30,8 @@ func TestACapabilityNeedsItsOperationShape(t *testing.T) {
 		{"propose on a write put", writeSpec(), CapabilityPropose, true},
 		{"agenda on a read events", events, CapabilityAgenda, false},
 		{"agenda on a read get", readSpec(), CapabilityAgenda, true},
-		{"unknown capability", events, Capability("fly"), true},
+		{"propose on a read create", readCreate(), CapabilityPropose, true},
+		{"agenda on a write events", writeEvents(), CapabilityAgenda, true},
 	}
 	for _, tc := range cases {
 		connector := NewConnector(testFamily, []ConnectorKind{keysKind()}, newTestBucket, NewOperation(tc.operation, streaming(""))).WithCapabilities(tc.declared)
@@ -41,5 +42,35 @@ func TestACapabilityNeedsItsOperationShape(t *testing.T) {
 		if !tc.wantErr && err != nil {
 			t.Errorf("%s: Validate() = %v, want nil", tc.name, err)
 		}
+	}
+}
+
+func readCreate() OperationSpec {
+	create := readSpec()
+	create.Name = createOperation
+	return create
+}
+
+func writeEvents() OperationSpec {
+	events := writeSpec()
+	events.Name = AgendaOperation
+	return events
+}
+
+func TestAnUnknownCapabilityIsRefusedAsUnknown(t *testing.T) {
+	connector := NewConnector(testFamily, []ConnectorKind{keysKind()}, newTestBucket, NewOperation(readSpec(), streaming(""))).WithCapabilities(Capability("fly"))
+	err := connector.Validate()
+	if !errors.Is(err, ErrUnknownCapability) {
+		t.Fatalf("Validate() = %v, want ErrUnknownCapability", err)
+	}
+	if errors.Is(err, ErrUnmetCapability) {
+		t.Fatalf("Validate() = %v, an unknown capability is not an unmet one", err)
+	}
+}
+
+func TestWithCapabilitiesAddsToTheDeclared(t *testing.T) {
+	connector := standardConnector().WithCapabilities(CapabilityPropose).WithCapabilities(CapabilityAgenda)
+	if !connector.Declares(CapabilityPropose) || !connector.Declares(CapabilityAgenda) {
+		t.Fatal("chained WithCapabilities dropped a capability declared before")
 	}
 }

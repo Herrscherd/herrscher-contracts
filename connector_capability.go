@@ -2,39 +2,34 @@ package contracts
 
 import (
 	"errors"
+	"fmt"
 	"slices"
 )
 
-// Capability is a role a connector declares with [Connector.WithCapabilities],
-// which the host then gives to the connector's operations. A connector that
-// declares none gets none of them.
+// Capability is a role a connector declares with [Connector.WithCapabilities] for the host to give its operations.
 type Capability string
 
 const (
-	// CapabilityPropose lets an agent propose the create operation of the
-	// connector: the host keeps the proposal until the operator keeps or
-	// ignores it. The create operation must have effect [EffectWrite].
+	// CapabilityPropose lets an agent propose the create operation, which needs effect [EffectWrite].
 	CapabilityPropose Capability = "propose"
-	// CapabilityAgenda declares the read operation named [AgendaOperation] as
-	// the events of a calendar: the host checks a slot against it before a
-	// proposal is made and reads the agenda from it. That operation must have
-	// effect [EffectRead].
+	// CapabilityAgenda declares the read operation [AgendaOperation] as the events of a calendar, which needs effect [EffectRead].
 	CapabilityAgenda Capability = "agenda"
 )
 
-// AgendaOperation is the name of the read operation that returns the events
-// of a connector declaring [CapabilityAgenda].
+// AgendaOperation is the name of the read operation that returns the events of a connector declaring [CapabilityAgenda].
 const AgendaOperation = "events"
 
 const createOperation = "create"
 
-// ErrUnmetCapability reports a capability declared on a connector whose
-// operations do not have the shape it needs.
+// ErrUnmetCapability reports a capability declared on a connector whose operations do not have the shape it needs.
 var ErrUnmetCapability = errors.New("capability needs an operation of another effect")
 
-// WithCapabilities declares the capabilities of the connector and returns it.
+// ErrUnknownCapability reports a capability that no connector can declare.
+var ErrUnknownCapability = errors.New("capability is not one the host knows")
+
+// WithCapabilities adds capabilities to those the connector already declares and returns it.
 func (c *Connector) WithCapabilities(capabilities ...Capability) *Connector {
-	c.capabilities = slices.Clone(capabilities)
+	c.capabilities = slices.Concat(c.capabilities, capabilities)
 	return c
 }
 
@@ -59,7 +54,7 @@ func (c *Connector) validateCapability(capability Capability) error {
 	case CapabilityAgenda:
 		return c.requireEffect(AgendaOperation, EffectRead)
 	default:
-		return &ConnectorDeclarationError{Operation: string(capability), Err: ErrUnmetCapability}
+		return fmt.Errorf("%w: %q", ErrUnknownCapability, string(capability))
 	}
 }
 
