@@ -55,15 +55,15 @@ func (c *Connector) validateCapabilities() error {
 func (c *Connector) validateCapability(capability Capability) error {
 	switch capability {
 	case CapabilityPropose:
-		return c.requireEffect(createOperation, EffectWrite, capability)
+		return c.requireEffect(createOperation, EffectWrite)
 	case CapabilityAgenda:
-		return c.requireEffect(AgendaOperation, EffectRead, capability)
+		return c.requireEffect(AgendaOperation, EffectRead)
 	default:
 		return &ConnectorDeclarationError{Operation: string(capability), Err: ErrUnmetCapability}
 	}
 }
 
-func (c *Connector) requireEffect(operation string, effect Effect, capability Capability) error {
+func (c *Connector) requireEffect(operation string, effect Effect) error {
 	spec, ok := c.Operation(operation)
 	if !ok || spec.Effect != effect {
 		return &ConnectorDeclarationError{Operation: operation, Err: ErrUnmetCapability}
