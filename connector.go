@@ -314,13 +314,14 @@ type boundOperation func(ctx context.Context, call OperationCall) (OperationOutp
 // in with keys, a read "get" that streams, a write "put" from a local source,
 // and an admin "purge".
 type Connector struct {
-	family     string
-	kinds      []ConnectorKind
-	operations []OperationSpec
-	texts      map[string]TextRenderer
-	unbound    []string
-	hooks      ConnectorHooks
-	build      func(ctx context.Context, config ConnectorConfig, secrets ConnectorSecrets) (map[string]boundOperation, io.Closer, error)
+	family       string
+	kinds        []ConnectorKind
+	operations   []OperationSpec
+	texts        map[string]TextRenderer
+	unbound      []string
+	hooks        ConnectorHooks
+	capabilities []Capability
+	build        func(ctx context.Context, config ConnectorConfig, secrets ConnectorSecrets) (map[string]boundOperation, io.Closer, error)
 }
 
 // NewConnector declares a connector of the given family. It does not check the
