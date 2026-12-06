@@ -83,9 +83,10 @@ type ConnectorSetting struct {
 // revokes a token (RFC 7009): the host calls it when the operator removes the
 // instance, before it erases the tokens it holds.
 type OAuthEndpoint struct {
-	AuthURL            string
-	TokenURL           string
-	ClientID           string
+	AuthURL  string
+	TokenURL string
+	ClientID string
+	// ClientIDSetting names the required, non-secret setting that holds the instance's client ID, set in place of ClientID.
 	ClientIDSetting    string
 	PublicClientSecret string
 	RevocationURL      string

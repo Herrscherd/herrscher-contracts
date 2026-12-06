@@ -17,12 +17,14 @@ type ConnectorHooks struct {
 	Holds func(ctx context.Context, dir string, instance ConnectorName) (bool, error)
 	// Forget removes what the connector keeps of the instance, such as a
 	// vendor configuration its sign in wrote. The host calls it when the
-	// operator removes the instance, before it forgets the instance itself.
+	// operator removes the instance, before it forgets the instance itself. The
+	// implementation must honour ctx, which the host bounds: one that ignores it
+	// holds the removal until it returns.
 	Forget func(ctx context.Context, config ConnectorConfig) error
 	// Tool checks the external command the connector drives, for the health of
 	// the host.
 	Tool func(ctx context.Context, dir string) (ConnectorTool, error)
-	// Sync is the connector's own work on an instance while the daemon runs, with no agent, called every SyncEvery with the config and secrets of each instance.
+	// Sync is the connector's own work on an instance while the daemon runs, with no agent, called every SyncEvery with the config and secrets of each instance, and it must honour ctx because the host only bounds the wait for it when the daemon stops.
 	Sync func(ctx context.Context, config ConnectorConfig, secrets ConnectorSecrets) error
 	// SyncEvery is the period of Sync, zero when the host never calls it.
 	SyncEvery time.Duration
