@@ -57,7 +57,7 @@ func (c *Connector) Validate() error {
 			return &ConnectorDeclarationError{Operation: spec.Name, Param: param, Err: err}
 		}
 	}
-	return nil
+	return c.validateCapabilities()
 }
 
 // ValidateFamily checks the family of a connector the host is about to
