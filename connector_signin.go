@@ -69,7 +69,19 @@ type ConnectorSetting struct {
 	SignInOnly bool
 }
 
-// OAuthEndpoint is what the host needs to run the browser sign in of a [SignInOAuth] kind.
+// OAuthEndpoint is what the host needs to run the browser sign in of a
+// [SignInOAuth] kind. Both URLs are https. The client registration belongs to
+// the plugin: ClientID is the plugin's own application, and
+// PublicClientSecret is the secret of an installed application when the
+// provider requires one. That secret is public by design (Google documents
+// installed application secrets as not confidential), so it ships in the
+// plugin's source and is never treated as a secret of the operator.
+// ClientIDSetting instead names a setting of the kind that holds the client
+// ID of the instance, which the operator provides: the setting must be
+// declared, required and not secret. It is set in place of ClientID, never
+// with it. RevocationURL, when set, is the https endpoint where the provider
+// revokes a token (RFC 7009): the host calls it when the operator removes the
+// instance, before it erases the tokens it holds.
 type OAuthEndpoint struct {
 	AuthURL  string
 	TokenURL string
@@ -77,6 +89,7 @@ type OAuthEndpoint struct {
 	// ClientIDSetting names the required, non-secret setting that holds the instance's client ID, set in place of ClientID.
 	ClientIDSetting    string
 	PublicClientSecret string
+	RevocationURL      string
 	Scopes             []string
 }
 
