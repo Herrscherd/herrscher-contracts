@@ -26,6 +26,12 @@ const (
 	// bypass session's included. A failed write counts as having reached the
 	// service unless its error wraps [ErrConnectorUnsent].
 	EffectWrite
+	// EffectSend delivers something from the service to someone outside it, such
+	// as a message. A session runs it at once under send access to the instance,
+	// with no approval put to the operator per call: the grant is the approval.
+	// A failed send counts as having reached the service unless its error wraps
+	// [ErrConnectorUnsent].
+	EffectSend
 	// EffectAdmin changes the service beyond its content, such as deleting a
 	// bucket. Only the operator runs it: it is never put to the operator on a
 	// session's behalf, whatever the session's role.
@@ -40,6 +46,8 @@ func (e Effect) String() string {
 		return "read"
 	case EffectWrite:
 		return "write"
+	case EffectSend:
+		return "send"
 	case EffectAdmin:
 		return "admin"
 	}

@@ -63,7 +63,7 @@ var (
 	// with no factory.
 	ErrMissingRun = errors.New("no function")
 	// ErrUnknownEffect reports an effect outside the closed set.
-	ErrUnknownEffect = errors.New("effect is none of read, write and admin")
+	ErrUnknownEffect = errors.New("effect is none of read, write, send and admin")
 	// ErrUnknownParamRole reports a parameter role outside the closed set.
 	ErrUnknownParamRole = errors.New("parameter role is none of target, scoped_path, local_source, local_sink and value")
 	// ErrReservedOperation reports an operation named like a verb the host
