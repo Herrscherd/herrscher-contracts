@@ -244,5 +244,30 @@
     "id": "session.resume_lost",
     "description": "Notice: the earlier conversation could not be resumed, a new session runs the turn",
     "other": "the earlier conversation could not be resumed, so this reply comes from a new session without its context"
+  },
+  {
+    "id": "project.not_found",
+    "description": "Project command: no project carries the name",
+    "other": "no project named {{.Name}}"
+  },
+  {
+    "id": "project.exists",
+    "description": "Project command: a project already carries the name",
+    "other": "a project named {{.Name}} already exists"
+  },
+  {
+    "id": "repo.not_in_project",
+    "description": "Session project change: the repository is not part of the target project, with the command that adds it",
+    "other": "the repository {{.Repo}} does not belong to the project {{.Project}}, add it with `project repo add {{.Project}} {{.Repo}}`"
+  },
+  {
+    "id": "repo.ambiguous",
+    "description": "Session create: the project has several repositories and none was chosen",
+    "other": "the project {{.Project}} has several repositories ({{.Repos}}), choose one with --repo"
+  },
+  {
+    "id": "repo.not_found",
+    "description": "Project command: no repository carries the name in the workspace",
+    "other": "no repository named {{.Name}} in the workspace"
   }
 ]

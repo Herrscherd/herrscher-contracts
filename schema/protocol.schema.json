@@ -928,6 +928,9 @@
         "Project": {
           "type": "string"
         },
+        "Repo": {
+          "type": "string"
+        },
         "Dir": {
           "type": "string"
         },
