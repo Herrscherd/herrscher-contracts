@@ -32,17 +32,33 @@ func TestEveryDeclaredVerbBelongsToItsFamilyResource(t *testing.T) {
 	}
 }
 
-func TestDeclaredCouplesArePinned(t *testing.T) {
-	cases := map[string]Access{
-		"drive ls":        {ResourceFolder, LevelRead},
-		"drive write":     {ResourceFolder, LevelWrite},
-		"mail draft":      {ResourceMailbox, LevelDraft},
-		"mail send":       {ResourceMailbox, LevelSend},
-		"calendar invite": {ResourceConnection, LevelSend},
-		"channel post":    {ResourceConnection, LevelSend},
-		"message delete":  {ResourceConnection, LevelWrite},
+func TestEveryDeclaredVerbIsPinnedToItsResourceAndLevel(t *testing.T) {
+	pinned := map[string]Access{
+		"calendar calendars": {ResourceConnection, LevelRead},
+		"calendar create":    {ResourceConnection, LevelWrite},
+		"calendar events":    {ResourceConnection, LevelRead},
+		"calendar free":      {ResourceConnection, LevelRead},
+		"calendar invite":    {ResourceConnection, LevelAdmin},
+		"channel post":       {ResourceConnection, LevelSend},
+		"channel read":       {ResourceConnection, LevelRead},
+		"drive ls":           {ResourceFolder, LevelRead},
+		"drive read":         {ResourceFolder, LevelRead},
+		"drive write":        {ResourceFolder, LevelWrite},
+		"mail draft":         {ResourceMailbox, LevelAdmin},
+		"mail labels":        {ResourceMailbox, LevelRead},
+		"mail ls":            {ResourceMailbox, LevelRead},
+		"mail read":          {ResourceMailbox, LevelRead},
+		"mail send":          {ResourceMailbox, LevelAdmin},
+		"message delete":     {ResourceConnection, LevelWrite},
+		"message edit":       {ResourceConnection, LevelWrite},
+		"message react":      {ResourceConnection, LevelWrite},
+		"message reply":      {ResourceConnection, LevelSend},
+		"message unreact":    {ResourceConnection, LevelWrite},
 	}
-	for verb, want := range cases {
+	if len(pinned) != len(Verbs()) {
+		t.Fatalf("the pin table holds %d verbs, Verbs() lists %d", len(pinned), len(Verbs()))
+	}
+	for verb, want := range pinned {
 		got, ok := AccessOf(verb)
 		if !ok || got != want {
 			t.Errorf("AccessOf(%q) = %+v, %v, want %+v", verb, got, ok, want)

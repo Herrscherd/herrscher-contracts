@@ -19,8 +19,8 @@ type Level string
 const (
 	LevelRead  Level = "lire"
 	LevelWrite Level = "écrire"
-	LevelDraft Level = "brouillon"
 	LevelSend  Level = "envoyer"
+	LevelAdmin Level = "administrer"
 )
 
 // Access is the declaration of one verb: the resource it touches and the level it reaches.
@@ -41,15 +41,15 @@ func AccessOf(verb string) (Access, bool) {
 		return Access{ResourceFolder, LevelWrite}, true
 	case "mail ls", "mail labels", "mail read":
 		return Access{ResourceMailbox, LevelRead}, true
-	case "mail draft":
-		return Access{ResourceMailbox, LevelDraft}, true
-	case "mail send":
-		return Access{ResourceMailbox, LevelSend}, true
+	case "mail draft", "mail send":
+		return Access{ResourceMailbox, LevelAdmin}, true
 	case "calendar calendars", "calendar events", "calendar free", "channel read":
 		return Access{ResourceConnection, LevelRead}, true
 	case "calendar create", "message react", "message unreact", "message edit", "message delete":
 		return Access{ResourceConnection, LevelWrite}, true
-	case "calendar invite", "channel post", "message reply":
+	case "calendar invite":
+		return Access{ResourceConnection, LevelAdmin}, true
+	case "channel post", "message reply":
 		return Access{ResourceConnection, LevelSend}, true
 	}
 	return Access{}, false
