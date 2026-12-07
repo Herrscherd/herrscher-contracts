@@ -18,9 +18,9 @@ type Effect int
 const (
 	// EffectRead changes nothing.
 	EffectRead Effect = iota + 1
-	// EffectWrite changes the service.
+	// EffectWrite changes the service. A failed write counts as having reached it unless its error wraps [ErrConnectorUnsent].
 	EffectWrite
-	// EffectSend delivers something to someone outside the service, run at once under the send grant.
+	// EffectSend delivers something to someone outside the service, run at once under the send grant. A failed send counts as having reached the service unless its error wraps [ErrConnectorUnsent].
 	EffectSend
 	// EffectAdmin changes the service beyond its content, such as deleting a bucket.
 	EffectAdmin

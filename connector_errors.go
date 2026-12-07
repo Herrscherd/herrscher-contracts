@@ -9,7 +9,7 @@ var (
 	ErrConnectorUnauthorized = errors.New("the connector's service refused the credential")
 	// ErrConnectorForbidden reports that the credential lacks a permission the call needs.
 	ErrConnectorForbidden = errors.New("the connector's credential lacks a permission this call needs")
-	// ErrConnectorUnsent reports a write that failed before anything left the machine.
+	// ErrConnectorUnsent reports a write or send that failed before anything left the machine: any other failed write or send counts as having reached the service.
 	ErrConnectorUnsent = errors.New("the write failed before anything reached the service")
 	// ErrConnectorTooLarge reports a stream or a local source past its cap, data whose JSON encoding is past MaxDataBytes, or a call whose cap lies outside 1 to the operation's MaxBytes.
 	ErrConnectorTooLarge = errors.New("larger than the cap of this operation")
