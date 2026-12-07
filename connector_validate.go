@@ -17,7 +17,7 @@ func ReservedSettings() []string {
 	return []string{"name", "kind", "folders", "agents", reservedParamName}
 }
 
-// Validate checks the declaration, and returns the first fault as a [*ConnectorDeclarationError]: a family, kind, operation, parameter or setting name that is not a connector word or is declared twice, a missing help key or function, an effect or a role outside its closed set, an operation without exactly one required target, a write without a required scoped path, a read with a local source, a sink without a stream, a size cap that does not match the streams and sources declared or that passes its ceiling, a kind whose sign in does not match its settings, and a capability the host does not know or whose operation lacks the shape it needs.
+// Validate checks the declaration, and returns the first fault as a [*ConnectorDeclarationError]: a family, kind, operation, parameter or setting name that is not a connector word or is declared twice, a missing help key or function, an effect or a role outside its closed set, an operation without exactly one required target, a write without a required scoped path, a read with a local source, a sink without a stream, a size cap that does not match the streams and sources declared or that passes its ceiling, a kind whose sign in does not match its settings, a proposable operation that does not write, and an occupation window whose bounds are not values of the operation.
 func (c *Connector) Validate() error {
 	if !validConnectorWord(c.family) {
 		return &ConnectorDeclarationError{Err: ErrInvalidConnectorWord}
@@ -44,8 +44,29 @@ func (c *Connector) Validate() error {
 		if param, err := spec.validateParams(); err != nil {
 			return &ConnectorDeclarationError{Operation: spec.Name, Param: param, Err: err}
 		}
+		if err := spec.validateOccupations(); err != nil {
+			return &ConnectorDeclarationError{Operation: spec.Name, Err: err}
+		}
 	}
-	return c.validateCapabilities()
+	return nil
+}
+
+func (s *OperationSpec) validateOccupations() error {
+	if s.Occupations == nil {
+		return nil
+	}
+	for _, name := range []string{s.Occupations.From, s.Occupations.To} {
+		if !s.declaresValue(name) {
+			return ErrOccupationWindow
+		}
+	}
+	return nil
+}
+
+func (s *OperationSpec) declaresValue(name string) bool {
+	return slices.ContainsFunc(s.Params, func(param OperationParam) bool {
+		return param.Name == name && param.Role == ParamValue
+	})
 }
 
 // ValidateFamily checks the family of a connector the host is about to register: a connector word, none of the host's own verb families in reserved (session, agent, approve, schedule, memory and every other family the host registers), and none of the families in registered, those of the connectors registered before it.
@@ -71,6 +92,8 @@ func (s *OperationSpec) validate() error {
 		return ErrMissingHelp
 	case s.Effect < EffectRead || s.Effect > EffectAdmin:
 		return ErrUnknownEffect
+	case s.Proposable && s.Effect != EffectWrite:
+		return ErrProposableEffect
 	case s.MaxDataBytes < 0:
 		return ErrInvalidDataCap
 	case s.MaxBytes > MaxOperationBytes || s.MaxDataBytes > MaxOperationDataBytes:

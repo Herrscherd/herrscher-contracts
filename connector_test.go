@@ -145,6 +145,9 @@ func TestValidateNamesEachFaultAndWhereItIs(t *testing.T) {
 		{"read sending a local file", withSpec(func(s *OperationSpec) { s.Effect = EffectRead }), "", ErrReadWithLocalSource},
 		{"cap above its ceiling", withSpec(func(s *OperationSpec) { s.MaxBytes = MaxOperationBytes + 1 }), "", ErrSizeCapTooLarge},
 		{"data cap above its ceiling", withSpec(func(s *OperationSpec) { s.MaxDataBytes = MaxOperationDataBytes + 1 }), "", ErrSizeCapTooLarge},
+		{"proposable read", withSpec(func(s *OperationSpec) { s.Proposable = true; s.Effect = EffectRead }), "", ErrProposableEffect},
+		{"occupation bound that is a local source", withSpec(func(s *OperationSpec) { s.Occupations = &OccupationWindow{From: "from", To: "class"} }), "", ErrOccupationWindow},
+		{"occupation bound not declared", withSpec(func(s *OperationSpec) { s.Occupations = &OccupationWindow{From: "class", To: "until"} }), "", ErrOccupationWindow},
 	}
 	for _, tc := range cases {
 		err := testConnector(tc.specs, map[string]runFunc{"get": streaming(""), "put": streaming("")}).Validate()
@@ -152,6 +155,19 @@ func TestValidateNamesEachFaultAndWhereItIs(t *testing.T) {
 		if !errors.Is(err, tc.want) || !located || declaration.Param != tc.param {
 			t.Errorf("%s: Validate = %v, want %v on param %q", tc.name, err, tc.want, tc.param)
 		}
+	}
+}
+
+func TestValidateAcceptsAProposableWriteWithAnOccupationWindow(t *testing.T) {
+	spec := writeSpec()
+	spec.Proposable = true
+	spec.Params = append(spec.Params,
+		OperationParam{Name: "start", Help: "h", Role: ParamValue},
+		OperationParam{Name: "end", Help: "h", Role: ParamValue},
+	)
+	spec.Occupations = &OccupationWindow{From: "start", To: "end"}
+	if err := testConnector(map[string]OperationSpec{"put": spec}, map[string]runFunc{"put": streaming("")}).Validate(); err != nil {
+		t.Fatalf("a proposable write with an occupation window: Validate = %v", err)
 	}
 }
 
