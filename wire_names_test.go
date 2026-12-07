@@ -226,32 +226,34 @@ func assertJSONRoundTrip(t *testing.T, value any, wantJSON string, decode func([
 	}
 }
 
-func TestSessionInfoBaseIsOmittedWhenUnset(t *testing.T) {
-	encoded, err := json.Marshal(SessionInfo{Name: "s1"})
+func wireFieldsOf(t *testing.T, value any) map[string]any {
+	t.Helper()
+	encoded, err := json.Marshal(value)
 	if err != nil {
 		t.Fatalf("marshal: %v", err)
 	}
 	var fields map[string]any
 	if err := json.Unmarshal(encoded, &fields); err != nil {
-		t.Fatalf("unmarshal: %v", err)
+		t.Fatalf("unmarshal %s: %v", encoded, err)
 	}
-	if _, present := fields["Base"]; present {
-		t.Fatalf("wire JSON = %s, want no Base key", encoded)
+	return fields
+}
+
+func TestSessionInfoBaseIsOmittedWhenUnset(t *testing.T) {
+	if _, present := wireFieldsOf(t, SessionInfo{Name: "s1"})["Base"]; present {
+		t.Fatal("wire JSON has a Base key for a session without a base, want it omitted")
 	}
 }
 
 func TestSessionInfoBaseRoundTripsWhenSet(t *testing.T) {
 	const want = "origin/master"
-	encoded, err := json.Marshal(SessionInfo{Name: "s1", Base: want})
+	info := SessionInfo{Name: "s1", Base: want}
+	if got := wireFieldsOf(t, info)["Base"]; got != want {
+		t.Fatalf("wire Base = %v, want %q", got, want)
+	}
+	encoded, err := json.Marshal(info)
 	if err != nil {
 		t.Fatalf("marshal: %v", err)
-	}
-	var fields map[string]any
-	if err := json.Unmarshal(encoded, &fields); err != nil {
-		t.Fatalf("unmarshal: %v", err)
-	}
-	if fields["Base"] != want {
-		t.Fatalf("wire JSON = %s, want Base %q", encoded, want)
 	}
 	var back SessionInfo
 	if err := json.Unmarshal(encoded, &back); err != nil {
@@ -262,7 +264,7 @@ func TestSessionInfoBaseRoundTripsWhenSet(t *testing.T) {
 	}
 }
 
-func TestSessionInfoWithoutBaseDecodesToEmptyAndStaysAbsent(t *testing.T) {
+func TestSessionInfoWithoutBaseDecodesToEmpty(t *testing.T) {
 	const oldJSON = `{"Name":"s1","Vendor":"claude","ContextWindow":400000}`
 	var got SessionInfo
 	if err := json.Unmarshal([]byte(oldJSON), &got); err != nil {
@@ -270,16 +272,5 @@ func TestSessionInfoWithoutBaseDecodesToEmptyAndStaysAbsent(t *testing.T) {
 	}
 	if got.Base != "" {
 		t.Fatalf("Base = %q from a payload without the field, want the zero value", got.Base)
-	}
-	again, err := json.Marshal(got)
-	if err != nil {
-		t.Fatalf("marshal: %v", err)
-	}
-	var fields map[string]any
-	if err := json.Unmarshal(again, &fields); err != nil {
-		t.Fatalf("unmarshal: %v", err)
-	}
-	if _, present := fields["Base"]; present {
-		t.Fatalf("re-marshalled old payload = %s, want no Base key", again)
 	}
 }
