@@ -412,6 +412,10 @@ func (i *ConnectorInstance) checkedCall(spec *OperationSpec, call OperationCall)
 			return OperationCall{}, fmt.Errorf("%s: %w", param.Name, ErrMissingParam)
 		}
 	}
+	if spec.Occupations != nil {
+		checked.Occupations = call.Occupations
+		checked.OccupationsCapped = call.OccupationsCapped
+	}
 	return checked, nil
 }
 
