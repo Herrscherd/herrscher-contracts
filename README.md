@@ -114,7 +114,7 @@ it is absent.
 | `TurnOutcome`, `TurnFailed`, `TurnInterrupted`, `ParseTurnOutcome`, `ErrUnknownTurnOutcome` | `turn_outcome.go` | how a turn ended when it did not complete (`failed` or `interrupted`), carried by `Event.Outcome` on the terminal reply. The empty outcome is a completed turn. Any other text is refused, and the refusal never repeats it |
 | `ErrInvalidApproval` | `approval.go` | the refusal of an `ApprovalRequest` or `ApprovalAnswer` field of the wrong JSON type, named by its wire name, and of an `ApprovalAnswer` whose `Decision` names no decision |
 | `HealthState`, `WorstHealth`, `ProbeAccess`, `ProbeReport`, `HealthProber` | `health.go` | the outcome of a health check (`ok`, `degraded`, `down`, `off`), the account it checks, and the plugin level function that runs it |
-| `LimitWindow`, `Limit`, `LimitReader`, `ErrLimitsUnavailable`, `ModelUsage` | `limits.go` | the vendor usage limits of an account (`five-hour`, `weekly`, `monthly`), the plugin level function that reads them, and the usage of one model within a turn |
+| `LimitWindow`, `Limit`, `LimitReport`, `LimitReader`, `ErrLimitsUnavailable`, `ModelUsage` | `limits.go` | the vendor usage limits of an account (`five-hour`, `weekly`, `monthly`), the plan the vendor names, the plugin level function that reads them, and the usage of one model within a turn |
 | `ContextPart`, `ContextMemory`, `ContextSkills`, `ContextDelegation`, `ContextCapabilities`, `ContextIdentity`, `InjectedPart` | `context_part.go` | the blocks the host writes into the context of every turn and the estimated size of each, carried by `Event.Injected` on the terminal reply |
 | `ModelReadable` | `attachment_readable.go` | whether the host hands an inbound `Attachment` to a model (an image, a text file, a PDF, JSON, XML, TOML or YAML), read from its type or, without one, its extension. A gateway that stages files itself checks it before downloading |
 | `OutboundFile`, `ValidateOutboundFile`, `ErrInvalidOutboundFile` | `backend.go` | a file a backend rendered to disk (`Path` inside the turn's `Prompt.Outbox`, `Name`, `ContentType`), and the check the host runs before a gateway gets it |
@@ -440,10 +440,14 @@ or not logged in: it never fails a check on its own. `WorstHealth` ranks the
 states `down`, then `degraded`, then `ok`, then `off`, and returns `off` for an
 empty list.
 
-A `LimitReader` returns each window the vendor reports for the account, scoped
-to the whole account (`Scope` empty) or to a sub-scope the vendor names, such
-as a model family. `ResetsAt` and `Span` are zero when the vendor gives none.
-It never spends a turn to read them: a vendor that exposes none returns `ErrLimitsUnavailable`.
+A `LimitReader` returns a `LimitReport`: the `Plan` the vendor names for the
+account, as the vendor writes it (such as `Max 20×` or `Plus`, empty when
+unknown), and its `Limits`, each window the vendor reports, scoped to the whole
+account (`Scope` empty) or to a sub-scope the vendor names, such as a model
+family. `ResetsAt` and `Span` are zero when the vendor gives none. A report may
+carry a plan and no limit: the vendor names the plan but exposes no quota. It
+never spends a turn to read them: a vendor that exposes none returns
+`ErrLimitsUnavailable`.
 
 `Event.Models` and `BackendEvent.Models` split the usage of a turn by model,
 each a `ModelUsage`, so a ledger can tell the main model from the one that ran
