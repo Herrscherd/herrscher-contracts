@@ -3,6 +3,7 @@ package contracts
 import (
 	"encoding/json"
 	"errors"
+	"fmt"
 	"testing"
 )
 
@@ -105,5 +106,22 @@ func TestEventWithoutModelUsageKeepsItsWire(t *testing.T) {
 	}
 	if string(raw) != `{"t":"reply","done":true}` {
 		t.Fatalf("wire JSON = %s, want no models key", raw)
+	}
+}
+
+func TestLimitsUnauthorizedIsItsOwnSentinel(t *testing.T) {
+	refused := fmt.Errorf("%w: %w: 401", ErrLimitsUnavailable, ErrLimitsUnauthorized)
+	if !errors.Is(refused, ErrLimitsUnauthorized) {
+		t.Fatal("a refused credential must match ErrLimitsUnauthorized through wrapping")
+	}
+	if !errors.Is(refused, ErrLimitsUnavailable) {
+		t.Fatal("a refused credential must still match ErrLimitsUnavailable")
+	}
+	unavailable := fmt.Errorf("%w: 500", ErrLimitsUnavailable)
+	if errors.Is(unavailable, ErrLimitsUnauthorized) {
+		t.Fatal("a 5xx or network failure must not match ErrLimitsUnauthorized")
+	}
+	if errors.Is(ErrLimitsUnauthorized, ErrLimitsUnavailable) {
+		t.Fatal("ErrLimitsUnauthorized must not be ErrLimitsUnavailable")
 	}
 }
