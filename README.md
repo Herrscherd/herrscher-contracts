@@ -447,9 +447,11 @@ account (`Scope` empty) or to a sub-scope the vendor names, such as a model
 family. `ResetsAt` and `Span` are zero when the vendor gives none. It never
 spends a turn to read them. A vendor that names a plan but exposes no quota
 returns a report with that `Plan`, no `Limits` and a nil error.
-`ErrLimitsUnavailable` is returned when nothing could be read for the account:
-no usable credential, a vendor that names neither a plan nor a limit, or a read
-that failed.
+`ErrLimitsUnavailable` means nothing could be read for the account: no usable
+credential (missing, or past its expiry date), or a vendor that names neither a
+plan nor a limit. A reader may also wrap a failed read in it; any other error is
+a failed read. `ErrLimitsUnauthorized` means the vendor refused the credential
+it was sent.
 
 `Event.Models` and `BackendEvent.Models` split the usage of a turn by model,
 each a `ModelUsage`, so a ledger can tell the main model from the one that ran
