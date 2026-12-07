@@ -570,6 +570,31 @@ func TestRenderNoticeInEachLanguage(t *testing.T) {
 			"impossible de lire la permission sur acme/widgets : timeout",
 		},
 		{
+			Notice{Code: CodeProjectNotFound, Args: []Arg{Text("Name", "neublox")}},
+			"no project named neublox",
+			"aucun projet nommé neublox",
+		},
+		{
+			Notice{Code: CodeProjectExists, Args: []Arg{Text("Name", "neublox")}},
+			"a project named neublox already exists",
+			"un projet nommé neublox existe déjà",
+		},
+		{
+			Notice{Code: CodeRepoNotInProject, Args: []Arg{Text("Repo", "api"), Text("Project", "neublox")}},
+			"the repository api does not belong to the project neublox, add it with `project repo add neublox api`",
+			"le dépôt api n'appartient pas au projet neublox, ajoute-le avec `project repo add neublox api`",
+		},
+		{
+			Notice{Code: CodeRepoAmbiguous, Args: []Arg{Text("Project", "neublox"), Text("Repos", "api, web")}},
+			"the project neublox has several repositories (api, web), choose one with --repo",
+			"le projet neublox a plusieurs dépôts (api, web), choisis-en un avec --repo",
+		},
+		{
+			Notice{Code: CodeRepoNotFound, Args: []Arg{Text("Name", "api")}},
+			"no repository named api in the workspace",
+			"aucun dépôt nommé api dans l'espace de travail",
+		},
+		{
 			Notice{Code: CodeUnknownApprovalMode, Args: []Arg{Text("Mode", "yolo")}},
 			"unknown approval mode yolo: ask, accept-edits, plan, auto, bypass or strict",
 			"mode d'approbation inconnu yolo : ask, accept-edits, plan, auto, bypass ou strict",
@@ -756,6 +781,11 @@ func TestCodeValuesAreFrozen(t *testing.T) {
 		CodeTurnInterrupted:            47,
 		CodeResumeLost:                 48,
 		CodeHealthRepoAccessUnreadable: 49,
+		CodeProjectNotFound:            50,
+		CodeProjectExists:              51,
+		CodeRepoNotInProject:           52,
+		CodeRepoAmbiguous:              53,
+		CodeRepoNotFound:               54,
 	}
 	if len(frozen) != len(Codes()) {
 		t.Fatalf("%d codes frozen, %d listed: every code needs its frozen value", len(frozen), len(Codes()))

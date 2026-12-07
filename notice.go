@@ -110,6 +110,16 @@ const (
 	CodeResumeLost
 	// CodeHealthRepoAccessUnreadable reports that the permission on the repository Repo could not be read.
 	CodeHealthRepoAccessUnreadable
+	// CodeProjectNotFound reports that no project is named Name.
+	CodeProjectNotFound
+	// CodeProjectExists reports that a project named Name already exists.
+	CodeProjectExists
+	// CodeRepoNotInProject reports that the repository Repo does not belong to the project Project.
+	CodeRepoNotInProject
+	// CodeRepoAmbiguous reports that the project Project has several repositories, so Repos must be chosen one of them.
+	CodeRepoAmbiguous
+	// CodeRepoNotFound reports that no repository is named Name in the workspace.
+	CodeRepoNotFound
 )
 
 // Codes returns every code, in declaration order.
@@ -129,6 +139,7 @@ func Codes() []Code {
 		CodeHealthUnreachable, CodeHealthEnvMissing, CodeHealthRemedyRun, CodeHealthRemedyEnvRestart,
 		CodeAccountFallback, CodeAccountNoQuota, CodeTurnInterrupted, CodeResumeLost,
 		CodeHealthRepoAccessUnreadable,
+		CodeProjectNotFound, CodeProjectExists, CodeRepoNotInProject, CodeRepoAmbiguous, CodeRepoNotFound,
 	}
 }
 
@@ -233,6 +244,16 @@ func (c Code) Key() string {
 		return "session.resume_lost"
 	case CodeHealthRepoAccessUnreadable:
 		return "health.repo_access_unreadable"
+	case CodeProjectNotFound:
+		return "project.not_found"
+	case CodeProjectExists:
+		return "project.exists"
+	case CodeRepoNotInProject:
+		return "repo.not_in_project"
+	case CodeRepoAmbiguous:
+		return "repo.ambiguous"
+	case CodeRepoNotFound:
+		return "repo.not_found"
 	}
 	return "code." + strconv.FormatUint(uint64(c), 10)
 }
@@ -287,6 +308,12 @@ func (c Code) params() (map[string]ArgKind, bool) {
 		return map[string]ArgKind{wireReason: ArgText}, true
 	case CodeHealthRepoAccessUnreadable:
 		return map[string]ArgKind{"Repo": ArgText, wireReason: ArgText}, true
+	case CodeProjectNotFound, CodeProjectExists, CodeRepoNotFound:
+		return map[string]ArgKind{nameParam: ArgText}, true
+	case CodeRepoNotInProject:
+		return map[string]ArgKind{"Repo": ArgText, "Project": ArgText}, true
+	case CodeRepoAmbiguous:
+		return map[string]ArgKind{"Project": ArgText, "Repos": ArgText}, true
 	case CodeHealthRemedyRun:
 		return map[string]ArgKind{"Command": ArgText}, true
 	case CodeAccountFallback:
