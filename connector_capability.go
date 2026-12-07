@@ -19,6 +19,9 @@ const (
 // AgendaOperation is the name of the read operation that returns the events of a connector declaring [CapabilityAgenda].
 const AgendaOperation = "events"
 
+// FreeOperation is the name of the read operation that returns the free slots of a connector declaring [CapabilityAgenda].
+const FreeOperation = "free"
+
 const createOperation = "create"
 
 // ErrUnmetCapability reports a capability declared on a connector whose operations do not have the shape it needs.
@@ -52,7 +55,13 @@ func (c *Connector) validateCapability(capability Capability) error {
 	case CapabilityPropose:
 		return c.requireEffect(createOperation, EffectWrite)
 	case CapabilityAgenda:
-		return c.requireEffect(AgendaOperation, EffectRead)
+		if err := c.requireEffect(AgendaOperation, EffectRead); err != nil {
+			return err
+		}
+		if _, ok := c.Operation(FreeOperation); ok {
+			return c.requireEffect(FreeOperation, EffectRead)
+		}
+		return nil
 	default:
 		return &ConnectorDeclarationError{Err: fmt.Errorf("%w: %q", ErrUnknownCapability, string(capability))}
 	}

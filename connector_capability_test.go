@@ -45,6 +45,23 @@ func TestACapabilityNeedsItsOperationShape(t *testing.T) {
 	}
 }
 
+func TestAFreeOperationDeclaredWithAgendaMustBeARead(t *testing.T) {
+	events := readSpec()
+	events.Name = AgendaOperation
+	free := writeSpec()
+	free.Name = FreeOperation
+	connector := NewConnector(testFamily, []ConnectorKind{keysKind()}, newTestBucket, NewOperation(events, streaming("")), NewOperation(free, streaming(""))).WithCapabilities(CapabilityAgenda)
+	if err := connector.Validate(); !errors.Is(err, ErrUnmetCapability) {
+		t.Fatalf("Validate() with a write %q = %v, want ErrUnmetCapability", FreeOperation, err)
+	}
+	free = readSpec()
+	free.Name = FreeOperation
+	connector = NewConnector(testFamily, []ConnectorKind{keysKind()}, newTestBucket, NewOperation(events, streaming("")), NewOperation(free, streaming(""))).WithCapabilities(CapabilityAgenda)
+	if err := connector.Validate(); err != nil {
+		t.Fatalf("Validate() with a read %q = %v, want nil", FreeOperation, err)
+	}
+}
+
 func readCreate() OperationSpec {
 	create := readSpec()
 	create.Name = createOperation
