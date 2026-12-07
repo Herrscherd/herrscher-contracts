@@ -244,5 +244,30 @@
     "id": "session.resume_lost",
     "description": "Notice: the earlier conversation could not be resumed, a new session runs the turn",
     "other": "l'historique précédent n'a pas pu être repris, cette réponse vient d'une session neuve sans son contexte"
+  },
+  {
+    "id": "project.not_found",
+    "description": "Project command: no project carries the name",
+    "other": "aucun projet nommé {{.Name}}"
+  },
+  {
+    "id": "project.exists",
+    "description": "Project command: a project already carries the name",
+    "other": "un projet nommé {{.Name}} existe déjà"
+  },
+  {
+    "id": "repo.not_in_project",
+    "description": "Session project change: the repository is not part of the target project, with the command that adds it",
+    "other": "le dépôt {{.Repo}} n'appartient pas au projet {{.Project}}, ajoute-le avec `project repo add {{.Project}} {{.Repo}}`"
+  },
+  {
+    "id": "repo.ambiguous",
+    "description": "Session create: the project has several repositories and none was chosen",
+    "other": "le projet {{.Project}} a plusieurs dépôts ({{.Repos}}), choisis-en un avec --repo"
+  },
+  {
+    "id": "repo.not_found",
+    "description": "Project command: no repository carries the name in the workspace",
+    "other": "aucun dépôt nommé {{.Name}} dans l'espace de travail"
   }
 ]

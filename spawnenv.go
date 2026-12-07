@@ -16,6 +16,8 @@ const (
 	EnvOpenAIBaseURL = "OPENAI_BASE_URL"
 	// EnvNeubloxToken is the gateway credential for codex.
 	EnvNeubloxToken = "NEUBLOX_TOKEN"
+	// EnvMCPConfig is the path of one session's MCP config file, handed to the claude CLI as --mcp-config.
+	EnvMCPConfig = "HERRSCHER_MCP_CONFIG"
 )
 
 // MergeEnv overlays extra onto base, in the "K=V" format of os.Environ().

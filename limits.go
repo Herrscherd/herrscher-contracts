@@ -86,13 +86,19 @@ type Limit struct {
 	Span        time.Duration
 }
 
-// LimitReader reads the usage limits of one account without a live instance of the backend and without spending a turn.
-type LimitReader func(ctx context.Context, access ProbeAccess) ([]Limit, error)
+// LimitReport is what a [LimitReader] returns for one account: the plan the vendor names and the limits it reports.
+type LimitReport struct {
+	Plan   string
+	Limits []Limit
+}
 
-// ErrLimitsUnavailable is returned by a [LimitReader] whose vendor exposes no limits for the account.
+// LimitReader reads the plan and the usage limits of one account without a live instance of the backend and without spending a turn.
+type LimitReader func(ctx context.Context, access ProbeAccess) (LimitReport, error)
+
+// ErrLimitsUnavailable is returned by a [LimitReader] when the account has no usable credential or its vendor names neither a plan nor a limit; a reader may also wrap a failed read in it.
 var ErrLimitsUnavailable = errors.New("limits unavailable")
 
-// ErrLimitsUnauthorized is returned by a [LimitReader] whose vendor refused the credential: it has expired or was revoked. A caller matches it with errors.Is.
+// ErrLimitsUnauthorized is returned by a [LimitReader] whose vendor refused the credential it was sent, revoked or expired on the vendor side. A caller matches it with errors.Is.
 var ErrLimitsUnauthorized = errors.New("limits credential refused")
 
 // ModelUsage is the usage of one model within a turn, so a ledger can split a turn whose backend ran several models.

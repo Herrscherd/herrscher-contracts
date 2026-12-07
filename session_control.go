@@ -43,6 +43,7 @@ type CreateSession struct {
 	Name             string
 	ChannelID        string
 	Project          string
+	Repo             string
 	Clone            string
 	Cmd              string
 	Backend          string
@@ -75,7 +76,9 @@ type SessionInfo struct {
 	Model              string             `json:"Model"`
 	Effort             string             `json:"Effort"`
 	Project            string             `json:"Project"`
+	Repo               string             `json:"Repo,omitempty"`
 	Dir                string             `json:"Dir"`
+	Base               string             `json:"Base,omitempty"`
 	Archived           bool               `json:"Archived"`
 	Resumable          bool               `json:"Resumable"`
 	LastTs             string             `json:"LastTs"`
