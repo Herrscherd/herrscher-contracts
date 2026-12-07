@@ -17,7 +17,7 @@ func ReservedSettings() []string {
 	return []string{"name", "kind", "folders", "agents", reservedParamName}
 }
 
-// Validate checks the declaration, and returns the first fault as a [*ConnectorDeclarationError]: a family, kind, operation, parameter or setting name that is not a connector word or is declared twice, a missing help key or function, an effect or a role outside its closed set, an operation without exactly one required target, a write without a required scoped path, a read with a local source, a sink without a stream, a size cap that does not match the streams and sources declared or that passes its ceiling, a kind whose sign in does not match its settings, a proposable operation that does not write, and an occupation window whose bounds are not values of the operation.
+// Validate checks the declaration and returns the first fault as a [*ConnectorDeclarationError].
 func (c *Connector) Validate() error {
 	if !validConnectorWord(c.family) {
 		return &ConnectorDeclarationError{Err: ErrInvalidConnectorWord}
