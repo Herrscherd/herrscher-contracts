@@ -225,3 +225,52 @@ func assertJSONRoundTrip(t *testing.T, value any, wantJSON string, decode func([
 		t.Fatalf("round trip changed the wire JSON:\n got %s\nwant %s", again, wantJSON)
 	}
 }
+
+func wireFieldsOf(t *testing.T, value any) map[string]any {
+	t.Helper()
+	encoded, err := json.Marshal(value)
+	if err != nil {
+		t.Fatalf("marshal: %v", err)
+	}
+	var fields map[string]any
+	if err := json.Unmarshal(encoded, &fields); err != nil {
+		t.Fatalf("unmarshal %s: %v", encoded, err)
+	}
+	return fields
+}
+
+func TestSessionInfoBaseIsOmittedWhenUnset(t *testing.T) {
+	if _, present := wireFieldsOf(t, SessionInfo{Name: "s1"})["Base"]; present {
+		t.Fatal("wire JSON has a Base key for a session without a base, want it omitted")
+	}
+}
+
+func TestSessionInfoBaseRoundTripsWhenSet(t *testing.T) {
+	const want = "origin/master"
+	info := SessionInfo{Name: "s1", Base: want}
+	if got := wireFieldsOf(t, info)["Base"]; got != want {
+		t.Fatalf("wire Base = %v, want %q", got, want)
+	}
+	encoded, err := json.Marshal(info)
+	if err != nil {
+		t.Fatalf("marshal: %v", err)
+	}
+	var back SessionInfo
+	if err := json.Unmarshal(encoded, &back); err != nil {
+		t.Fatalf("unmarshal %s: %v", encoded, err)
+	}
+	if back.Base != want {
+		t.Fatalf("Base = %q, want %q", back.Base, want)
+	}
+}
+
+func TestSessionInfoWithoutBaseDecodesToEmpty(t *testing.T) {
+	const oldJSON = `{"Name":"s1","Vendor":"claude","ContextWindow":400000}`
+	var got SessionInfo
+	if err := json.Unmarshal([]byte(oldJSON), &got); err != nil {
+		t.Fatalf("unmarshal old format: %v", err)
+	}
+	if got.Base != "" {
+		t.Fatalf("Base = %q from a payload without the field, want the zero value", got.Base)
+	}
+}

@@ -30,3 +30,12 @@ func TestSessionListAcceptsAZeroContextWindow(t *testing.T) {
 		t.Fatalf("a session with ContextWindow 0 refused: %v", err)
 	}
 }
+
+func TestSessionListAcceptsABase(t *testing.T) {
+	compiler := compiledSchema(t)
+	info := sessionInfoExample()
+	info.Base = "origin/master"
+	if err := validatorFor(t, compiler, "SessionList").Validate(wireValue(t, protocol.SessionList{info})); err != nil {
+		t.Fatalf("a session with Base refused: %v", err)
+	}
+}

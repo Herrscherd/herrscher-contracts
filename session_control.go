@@ -76,6 +76,7 @@ type SessionInfo struct {
 	Effort             string             `json:"Effort"`
 	Project            string             `json:"Project"`
 	Dir                string             `json:"Dir"`
+	Base               string             `json:"Base,omitempty"`
 	Archived           bool               `json:"Archived"`
 	Resumable          bool               `json:"Resumable"`
 	LastTs             string             `json:"LastTs"`
