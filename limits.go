@@ -86,10 +86,16 @@ type Limit struct {
 	Span        time.Duration
 }
 
-// LimitReader reads the usage limits of one account without a live instance of the backend and without spending a turn.
-type LimitReader func(ctx context.Context, access ProbeAccess) ([]Limit, error)
+// LimitReport is what a [LimitReader] returns for one account: the plan the vendor names and the limits it reports.
+type LimitReport struct {
+	Plan   string
+	Limits []Limit
+}
 
-// ErrLimitsUnavailable is returned by a [LimitReader] whose vendor exposes no limits for the account.
+// LimitReader reads the plan and the usage limits of one account without a live instance of the backend and without spending a turn.
+type LimitReader func(ctx context.Context, access ProbeAccess) (LimitReport, error)
+
+// ErrLimitsUnavailable is returned by a [LimitReader] whose vendor names no plan and exposes no limits for the account.
 var ErrLimitsUnavailable = errors.New("limits unavailable")
 
 // ErrLimitsUnauthorized is returned by a [LimitReader] whose vendor refused the credential: it has expired or was revoked. A caller matches it with errors.Is.
