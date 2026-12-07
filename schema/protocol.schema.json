@@ -931,6 +931,9 @@
         "Dir": {
           "type": "string"
         },
+        "Base": {
+          "type": "string"
+        },
         "Archived": {
           "type": "boolean"
         },

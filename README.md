@@ -308,6 +308,11 @@ refuses an unknown state, so `json.Marshal` fails for the whole `SessionInfo` li
 only fill valid values, the states listed above with a positive `Number`: the host
 guarantees it never fills an invalid one.
 
+`SessionInfo.Base` is the branch the session was created from, as the host recorded
+it at creation. A session whose base the host did not record has the empty string,
+which is omitted from the wire (`omitempty`), so the schema does not require the key.
+A consumer that meets the empty value falls back to its own estimate of the base.
+
 ## Model routing
 
 A backend declares the models it knows how to run in `Manifest.Models`
