@@ -8,10 +8,7 @@ import (
 	"strconv"
 )
 
-// Code names one message a human reads: the host emits the code and its
-// arguments, and each gateway or front end renders the text in the language it
-// serves. The zero value is not a code, and a value outside the list is refused
-// by Renderer.Render.
+// Code names one message a human reads: the host emits the code and its arguments, and each gateway or front end renders the text in the language it serves.
 type Code uint16
 
 const (
@@ -25,26 +22,19 @@ const (
 	CodeSessionCreated
 	// CodeSessionClosed reports that the session Name was closed.
 	CodeSessionClosed
-	// CodeUnexpected reports a failure that has no code of its own. Detail holds
-	// its technical text, which is shown as is and never translated.
+	// CodeUnexpected reports a failure that has no code of its own.
 	CodeUnexpected
-	// CodeSettingInvalid reports that the setting Setting holds the value Value,
-	// which it does not accept.
+	// CodeSettingInvalid reports that the setting Setting holds the value Value, which it does not accept.
 	CodeSettingInvalid
 	// CodeSettingMissing reports that the settings named in Settings must be set.
-	// Settings is a text the caller composes, for instance the names joined with
-	// ", ", and it is shown as it is.
 	CodeSettingMissing
-	// CodeNodeMerged reports that a node is folded into an umbrella and must be
-	// detached before it can be restored.
+	// CodeNodeMerged reports that a node is folded into an umbrella and must be detached before it can be restored.
 	CodeNodeMerged
-	// CodeCompactUnavailable reports that a context compaction cannot run. Reason
-	// holds the technical reason, given as a text argument.
+	// CodeCompactUnavailable reports that a context compaction cannot run.
 	CodeCompactUnavailable
 	// CodeCompacted reports that the context of the session was compacted.
 	CodeCompacted
-	// CodeAddressPlaintextRefused reports that a plaintext connection to Address
-	// was refused, because Address is not a loopback address and TLS is not set.
+	// CodeAddressPlaintextRefused reports that a plaintext connection to Address was refused, because Address is not a loopback address and TLS is not set.
 	CodeAddressPlaintextRefused
 	// CodeCompactTimeoutInvalid reports that the compaction timeout is not a positive duration.
 	CodeCompactTimeoutInvalid
@@ -78,9 +68,9 @@ const (
 	CodeAgentNotFound
 	// CodeUnsupportedHomeType reports that the home channel kind Type cannot host sessions.
 	CodeUnsupportedHomeType
-	// CodeEntityNotFound reports that no Kind named Name exists. Kind is shown as it is.
+	// CodeEntityNotFound reports that no Kind named Name exists.
 	CodeEntityNotFound
-	// CodeEntityUnknown reports that Name is not a known Kind. Kind is shown as it is.
+	// CodeEntityUnknown reports that Name is not a known Kind.
 	CodeEntityUnknown
 	// CodeScheduleNotFound reports that no schedule is named Name.
 	CodeScheduleNotFound
@@ -88,8 +78,7 @@ const (
 	CodeChannelKindUnder
 	// CodeChannelKindHome reports that the channel Channel has the kind Kind, which cannot be the home.
 	CodeChannelKindHome
-	// CodeInvalidValueHint reports that the value Value is malformed or out of range for the field Field,
-	// and that Hint says why. Hint is a text the caller composes, and it is shown as it is.
+	// CodeInvalidValueHint reports that the value Value is malformed or out of range for the field Field, and that Hint says why.
 	CodeInvalidValueHint
 	// CodeSessionCloseDirty reports that the session Name was not closed, because its worktree holds uncommitted changes.
 	CodeSessionCloseDirty
@@ -103,7 +92,7 @@ const (
 	CodeHealthRateLimited
 	// CodeHealthCredentialsRefused reports that the service refused the credentials it was given.
 	CodeHealthCredentialsRefused
-	// CodeHealthUnreachable reports that the service could not be reached. Reason holds the technical reason, shown as it is.
+	// CodeHealthUnreachable reports that the service could not be reached.
 	CodeHealthUnreachable
 	// CodeHealthEnvMissing reports that the environment variable Name is not set.
 	CodeHealthEnvMissing
@@ -111,7 +100,7 @@ const (
 	CodeHealthRemedyRun
 	// CodeHealthRemedyEnvRestart tells the operator to add the variable Name to the service environment and restart the service.
 	CodeHealthRemedyEnvRestart
-	// CodeAccountFallback reports that a new session starts on To instead of From, whose quota is spent. From and To are account names.
+	// CodeAccountFallback reports that a new session starts on To instead of From, whose quota is spent.
 	CodeAccountFallback
 	// CodeAccountNoQuota reports that no account of Vendor has quota left, so the session keeps Account.
 	CodeAccountNoQuota
@@ -119,13 +108,11 @@ const (
 	CodeTurnInterrupted
 	// CodeResumeLost reports that the earlier conversation of the session could not be resumed, so the turn runs on a new session without its context.
 	CodeResumeLost
-	// CodeHealthRepoAccessUnreadable reports that the permission on the repository Repo could not be read. Reason holds the technical reason, shown as it is.
+	// CodeHealthRepoAccessUnreadable reports that the permission on the repository Repo could not be read.
 	CodeHealthRepoAccessUnreadable
 )
 
-// Codes returns every code, in declaration order. Key and params switch over the
-// same constants: a constant added to one of them must be added here too, and
-// the test suite checks that no named constant is missing from this list.
+// Codes returns every code, in declaration order.
 func Codes() []Code {
 	return []Code{
 		CodeSessionNotFound, CodeSessionExists, CodeUnknownAgent, CodeSessionCreated, CodeSessionClosed, CodeUnexpected,
@@ -145,8 +132,7 @@ func Codes() []Code {
 	}
 }
 
-// Key returns the catalog key of the code. An out-of-set value returns its raw
-// number, which no catalog defines, so the mistake is visible.
+// Key returns the catalog key of the code.
 func (c Code) Key() string {
 	switch c {
 	case CodeSessionNotFound:
@@ -311,15 +297,13 @@ func (c Code) params() (map[string]ArgKind, bool) {
 	return nil, false
 }
 
-// Notice is a message for a human: a code and the arguments its text needs. Its
-// arguments come from Text, Count or Ref, and a decoded one can be malformed:
-// Renderer is the safety net that refuses what its code cannot show.
+// Notice is a message for a human: a code and the arguments its text needs.
 type Notice struct {
 	Code Code  `json:"Code"`
 	Args []Arg `json:"Args"`
 }
 
-// ArgKind is the closed set of argument kinds. The zero value is not a kind.
+// ArgKind is the closed set of argument kinds.
 type ArgKind uint8
 
 const (
@@ -327,8 +311,7 @@ const (
 	ArgText ArgKind = iota + 1
 	// ArgCount is an integer that also selects the plural form of the text.
 	ArgCount
-	// ArgRef is the identifier of a platform object, such as a channel. A gateway
-	// renders it as a mention; the plain text form shows the identifier.
+	// ArgRef is the identifier of a platform object, such as a channel.
 	ArgRef
 )
 
@@ -339,8 +322,7 @@ const (
 	valueParam = "Value"
 )
 
-// Arg is one named argument of a Notice. Its zero value is malformed, and a
-// Notice that carries it is refused by Renderer.Render.
+// Arg is one named argument of a Notice.
 type Arg struct {
 	name  string
 	kind  ArgKind
@@ -386,16 +368,13 @@ func (a Arg) param() (any, bool) {
 	return nil, false
 }
 
-// NoticeError is an error that reaches a human. It gives the notice that stands
-// for it, and Error keeps its English text for logs and debugging.
+// NoticeError is an error that reaches a human.
 type NoticeError interface {
 	error
 	Notice() Notice
 }
 
-// NoticeOf returns the notice an error stands for: the notice of the first
-// NoticeError in its chain, or CodeUnexpected carrying the error text when there
-// is none. The error must not be nil.
+// NoticeOf returns the notice an error stands for: the notice of the first NoticeError in its chain, or CodeUnexpected carrying the error text when there is none.
 func NoticeOf(err error) Notice {
 	if noticed, ok := errors.AsType[NoticeError](err); ok {
 		return noticed.Notice()
@@ -406,13 +385,9 @@ func NoticeOf(err error) Notice {
 var (
 	// ErrUnknownCode reports a notice whose code is outside the list of Codes.
 	ErrUnknownCode = errors.New("unknown notice code")
-	// ErrNoticeArgs reports a notice whose arguments do not match the parameters
-	// its code declares: a malformed Arg, a name given twice, a missing or
-	// unexpected name, or a kind other than the one the parameter declares.
+	// ErrNoticeArgs reports a notice whose arguments do not match the parameters its code declares: a malformed Arg, a name given twice, a missing or unexpected name, or a kind other than the one the parameter declares.
 	ErrNoticeArgs = errors.New("notice arguments do not match the code")
-	// ErrMissingMessage reports a code whose key the shared catalog does not define
-	// in English, the language every message falls back to, so no text could be
-	// shown to a human in any language.
+	// ErrMissingMessage reports a code whose key the shared catalog does not define in English, the language every message falls back to, so no text could be shown to a human in any language.
 	ErrMissingMessage = errors.New("no English message for the code")
 )
 

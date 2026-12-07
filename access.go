@@ -31,8 +31,7 @@ type Access struct {
 
 const declaredVerbs = "calendar calendars|calendar create|calendar events|calendar free|calendar invite|channel post|channel read|drive ls|drive read|drive write|mail draft|mail labels|mail ls|mail read|mail send|message delete|message edit|message react|message reply|message unreact"
 
-// AccessOf returns the declared access of a verb, written as its words
-// separated by spaces, and whether the verb is declared at all.
+// AccessOf returns the declared access of a verb, written as its words separated by spaces, and whether the verb is declared at all.
 func AccessOf(verb string) (Access, bool) {
 	switch verb {
 	case "drive ls", "drive read":

@@ -3,16 +3,11 @@ package contracts
 const maxForgeLoginBytes = 39
 
 // ForgeLogin is the login of an account on a forge, the name a mention carries.
-// Its field is unexported, so a value is built only by [ParseForgeLogin]; the
-// zero value names no account, which is the filter a listing leaves off.
 type ForgeLogin struct {
 	text string
 }
 
-// ParseForgeLogin checks text against the rules of a forge login: 1 to 39 bytes
-// of ASCII letters, digits, hyphens, underscores and dots, not starting with a
-// hyphen or a dot. It returns an error matching [ErrInvalidForgeLogin]
-// otherwise; the error does not repeat the text.
+// ParseForgeLogin checks text against the rules of a forge login: 1 to 39 bytes of ASCII letters, digits, hyphens, underscores and dots, not starting with a hyphen or a dot.
 func ParseForgeLogin(text string) (ForgeLogin, error) {
 	if !validForgeLogin(text) {
 		return ForgeLogin{}, ErrInvalidForgeLogin

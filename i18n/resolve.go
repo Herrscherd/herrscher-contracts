@@ -1,8 +1,6 @@
 package i18n
 
-// Resolve returns the first candidate that is a supported language, and English
-// when none is. A zero candidate is an undefined source, so a host passes every
-// source it has, most specific first.
+// Resolve returns the first candidate that is a supported language, and English when none is.
 func Resolve(candidates ...Language) Language {
 	for _, candidate := range candidates {
 		if candidate.supported() {
@@ -12,12 +10,7 @@ func Resolve(candidates ...Language) Language {
 	return English
 }
 
-// FromEnv reads the language of the client's locale from LC_ALL, LC_MESSAGES and
-// LANG, as POSIX does: the first of them that is set and not empty decides. It
-// reports false when none is set, and when the one that decides names a language
-// that is not supported, without looking at the variables after it. getenv is
-// injected, so the caller decides where the environment comes from: os.Getenv in a
-// client binary.
+// FromEnv reads the language of the client's locale from LC_ALL, LC_MESSAGES and LANG, as POSIX does: the first of them that is set and not empty decides.
 func FromEnv(getenv func(name string) string) (Language, bool) {
 	for _, name := range []string{"LC_ALL", "LC_MESSAGES", "LANG"} {
 		value := getenv(name)

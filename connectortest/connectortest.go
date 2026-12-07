@@ -1,9 +1,4 @@
-// Package connectortest holds the checks a connector plugin's tests run
-// against its [contracts.Connector]. It is test support: import it from
-// _test.go files only. Like forgetest, it departs from the rule that every
-// goroutine is joined by its owner: a call that outlives its deadline and
-// ignores its context cannot be stopped from Go, so the check reports it and
-// leaves its goroutine running rather than block the whole test binary.
+// Package connectortest holds the checks a connector plugin's tests run against its [contracts.Connector].
 package connectortest
 
 import (
@@ -32,18 +27,13 @@ type reporter interface {
 	Errorf(format string, args ...any)
 }
 
-// Invocation is one call a check runs: the name of the operation and the call
-// the host would hand it.
+// Invocation is one call a check runs: the name of the operation and the call the host would hand it.
 type Invocation struct {
 	Operation string
 	Call      contracts.OperationCall
 }
 
-// CheckConnectorDeclarations fails the test unless connector passes
-// [contracts.Connector.Validate]: unique names, known effects and roles,
-// exactly one required target per operation, a required scoped path for every
-// write, a size cap exactly where a stream or a local source needs one, and a
-// sign in that matches the settings of each kind.
+// CheckConnectorDeclarations fails the test unless connector passes [contracts.Connector.Validate]: unique names, known effects and roles, exactly one required target per operation, a required scoped path for every write, a size cap exactly where a stream or a local source needs one, and a sign in that matches the settings of each kind.
 func CheckConnectorDeclarations(tb testing.TB, connector *contracts.Connector) {
 	tb.Helper()
 	checkConnectorDeclarations(tb, connector)
@@ -56,21 +46,7 @@ func checkConnectorDeclarations(report reporter, connector *contracts.Connector)
 	}
 }
 
-// CheckConnectorKeepsSecrets builds an instance of connector from config with
-// a distinct canary for every secret its kind declares, runs invocations in
-// order on it, and fails the test when a canary, or a secret the plugin wrote
-// back through Replace, appears as is, in base64 or in hex in the data, the
-// stream or the error of any call. It also fails when the build fails, when
-// invocations is empty, when the kind declares no secret, and when neither the
-// build nor any call read a declared secret, since the check would then prove
-// nothing. A replaced secret is what later calls read. A call may fail: only
-// what it returns is checked. Each call gets ten seconds. Every canary is
-// searched for as is, in hex and in the four base64 alphabets at the three
-// byte alignments, so a secret inside a longer encoded value such as an HTTP
-// Basic header is found. Every secret the plugin writes back stays searched
-// for after a later rotation, but only when it is 16 bytes or longer, since a
-// shorter one matches ordinary text. An encoded form shorter than 4
-// characters is never searched for.
+// CheckConnectorKeepsSecrets builds an instance of connector from config with a distinct canary for every secret its kind declares, runs invocations in order on it, and fails the test when a canary, or a secret the plugin wrote back through Replace, appears as is, in base64 or in hex in the data, the stream or the error of any call.
 func CheckConnectorKeepsSecrets(tb testing.TB, connector *contracts.Connector, config contracts.ConnectorConfig, invocations ...Invocation) {
 	tb.Helper()
 	checkConnectorKeepsSecrets(tb, connector, config, invocations, callTimeout)
@@ -221,15 +197,7 @@ func base64Within(encoding *base64.Encoding, offset int, value string) string {
 	return encoded[first:last]
 }
 
-// CheckConnectorStreamUnblocks calls run, the function a plugin binds to a
-// streaming operation, directly on instance with call, so the stream it
-// returns is the plugin's own and not the host's bound. It starts a Read on
-// that stream, waits until the reading goroutine has entered Read and then 50
-// milliseconds more so the Read is under way, then cancels the context of the
-// call and closes the stream, and fails the test unless both the Close and
-// the Read return within ten seconds. The host relies on this to stop a
-// stream: a plugin whose Close leaves a Read blocked, or waits for it, fails
-// it. It fails as well when run returns an error or no stream.
+// CheckConnectorStreamUnblocks calls run, the function a plugin binds to a streaming operation, directly on instance with call, so the stream it returns is the plugin's own and not the host's bound.
 func CheckConnectorStreamUnblocks[Instance any](tb testing.TB, run func(ctx context.Context, instance Instance, call contracts.OperationCall) (contracts.OperationOutput, error), instance Instance, call contracts.OperationCall) {
 	tb.Helper()
 	checkConnectorStreamUnblocks(tb, run, instance, call, callTimeout)
@@ -316,10 +284,7 @@ const readChunk = 32 << 10
 
 const readSettle = 50 * time.Millisecond
 
-// CheckConnectorHonoursCancel runs invocation on instance with a context
-// already cancelled and fails the test unless Run returns, and the stream it
-// may return ends, within ten seconds. A call refused with the context's error
-// passes.
+// CheckConnectorHonoursCancel runs invocation on instance with a context already cancelled and fails the test unless Run returns, and the stream it may return ends, within ten seconds.
 func CheckConnectorHonoursCancel(tb testing.TB, instance *contracts.ConnectorInstance, invocation Invocation) {
 	tb.Helper()
 	checkConnectorHonoursCancel(tb, instance, invocation, callTimeout)
@@ -349,11 +314,7 @@ func ignoreCancel(err error) error {
 	return err
 }
 
-// CheckConnectorError runs invocation on instance and fails the test unless it
-// returns, within ten seconds, an error matching want. want must be one of the
-// failures a host tells apart: [contracts.ErrConnectorNotFound],
-// [contracts.ErrConnectorUnauthorized], [contracts.ErrConnectorForbidden],
-// [contracts.ErrConnectorUnsent] or [contracts.ErrConnectorTooLarge].
+// CheckConnectorError runs invocation on instance and fails the test unless it returns, within ten seconds, an error matching want.
 func CheckConnectorError(tb testing.TB, instance *contracts.ConnectorInstance, invocation Invocation, want error) {
 	tb.Helper()
 	checkConnectorError(tb, instance, invocation, want, callTimeout)

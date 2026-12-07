@@ -8,8 +8,7 @@ import (
 	"time"
 )
 
-// IssueSort is the field an issue listing is ordered by. It is a closed set
-// whose zero value, [IssueSortDefault], leaves the order to the forge.
+// IssueSort is the field an issue listing is ordered by.
 type IssueSort int
 
 const (
@@ -22,8 +21,7 @@ const (
 	issueSortEnd
 )
 
-// String renders the sort as its short name. A value that names no sort prints
-// its raw number.
+// String renders the sort as its short name.
 func (s IssueSort) String() string {
 	switch s {
 	case IssueSortDefault:
@@ -37,8 +35,7 @@ func (s IssueSort) String() string {
 	return fmt.Sprintf("IssueSort(%d)", int(s))
 }
 
-// SortDirection is the way an issue listing is ordered. It is a closed set whose
-// zero value, [SortDirectionDefault], leaves the direction to the forge.
+// SortDirection is the way an issue listing is ordered.
 type SortDirection int
 
 const (
@@ -51,8 +48,7 @@ const (
 	sortDirectionEnd
 )
 
-// String renders the direction as its short name. A value that names no
-// direction prints its raw number.
+// String renders the direction as its short name.
 func (d SortDirection) String() string {
 	switch d {
 	case SortDirectionDefault:
@@ -66,9 +62,7 @@ func (d SortDirection) String() string {
 	return fmt.Sprintf("SortDirection(%d)", int(d))
 }
 
-// Validate returns an error matching [ErrInvalidIssueQuery] when the state, the
-// sort or the direction is outside its closed set. A plugin calls it before it
-// calls the forge.
+// Validate returns an error matching [ErrInvalidIssueQuery] when the state, the sort or the direction is outside its closed set.
 func (q IssueQuery) Validate() error {
 	if !inClosedSet(int(q.State), int(IssueStateUnknown), int(issueStateEnd)) {
 		return fmt.Errorf("state %d: %w", int(q.State), ErrInvalidIssueQuery)
@@ -88,11 +82,7 @@ func inClosedSet(value, first, end int) bool {
 
 const issueListingSeparator = "/"
 
-// IssueListingRevision builds the [Revision] of an issue listing read for repo,
-// query and page, from the etag the forge reported for that read. The revision
-// is valid only for the same repository, the same query and the same page: see
-// [IssueListingETag]. An empty etag gives the zero Revision, which names no
-// revision, so the listing is read in full.
+// IssueListingRevision builds the [Revision] of an issue listing read for repo, query and page, from the etag the forge reported for that read.
 func IssueListingRevision(repo ForgeRepoRef, query IssueQuery, page PageRequest, etag string) Revision {
 	if etag == "" {
 		return Revision("")
@@ -100,9 +90,7 @@ func IssueListingRevision(repo ForgeRepoRef, query IssueQuery, page PageRequest,
 	return Revision(issueListingFingerprint(repo, query, page) + issueListingSeparator + etag)
 }
 
-// IssueListingETag returns the etag of since and true when since was built by
-// [IssueListingRevision] for the same repository, query and page. Otherwise it
-// returns false, and the plugin reads the listing in full.
+// IssueListingETag returns the etag of since and true when since was built by [IssueListingRevision] for the same repository, query and page.
 func IssueListingETag(since Revision, repo ForgeRepoRef, query IssueQuery, page PageRequest) (string, bool) {
 	fingerprint, etag, found := strings.Cut(string(since), issueListingSeparator)
 	if !found || fingerprint != issueListingFingerprint(repo, query, page) {

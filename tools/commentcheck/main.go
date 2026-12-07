@@ -1,23 +1,4 @@
 // Command commentcheck refuses every Go comment that is not the doc comment of an exported identifier.
-//
-// It walks the directories it is given and reports each stray comment as
-// file:line:column. Allowed are the package doc, the docs of exported
-// package level identifiers, the known //go: directives in their exact form
-// outside function bodies, the Output comment that closes a runnable example
-// in a test file, and every comment of a generated file that a
-// //go:generate directive of its directory names as its output.
-//
-// Usage:
-//
-//	commentcheck <dir>...
-//
-// Exit codes:
-//
-//	0   no stray comment
-//	1   at least one stray comment was found and listed on stdout
-//	2   the command line is wrong
-//	66  a directory or a file cannot be read or parsed
-//	74  the report or the diagnostic cannot be written
 package main
 
 import (

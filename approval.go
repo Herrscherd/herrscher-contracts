@@ -7,10 +7,7 @@ import (
 	"slices"
 )
 
-// ApprovalDecision is the verdict on one tool approval request. The closed set is
-// DecisionAllow and DecisionDeny. [ParseApprovalDecision] refuses any other text,
-// so an unknown verdict never crosses the boundary, and [ApprovalAnswer.Allowed]
-// still denies it if one is built in memory.
+// ApprovalDecision is the verdict on one tool approval request.
 type ApprovalDecision string
 
 const (
@@ -20,12 +17,10 @@ const (
 	DecisionDeny ApprovalDecision = "deny"
 )
 
-// ErrInvalidDecision is returned for text, or a value, that names no approval
-// decision. Match it with errors.Is.
+// ErrInvalidDecision is returned for text, or a value, that names no approval decision.
 var ErrInvalidDecision = errors.New("unknown approval decision")
 
-// ParseApprovalDecision reads a decision from its text form. Any other text, the
-// empty string included, returns an error matching [ErrInvalidDecision].
+// ParseApprovalDecision reads a decision from its text form.
 func ParseApprovalDecision(text string) (ApprovalDecision, error) {
 	if decision, ok := knownDecision(text); ok {
 		return decision, nil
@@ -41,8 +36,7 @@ func knownDecision(text string) (ApprovalDecision, bool) {
 	return "", false
 }
 
-// MarshalText writes the text form of the decision. A value that names no decision
-// returns an error matching [ErrInvalidDecision].
+// MarshalText writes the text form of the decision.
 func (d ApprovalDecision) MarshalText() ([]byte, error) {
 	if _, err := ParseApprovalDecision(string(d)); err != nil {
 		return nil, err
@@ -50,8 +44,7 @@ func (d ApprovalDecision) MarshalText() ([]byte, error) {
 	return []byte(d), nil
 }
 
-// UnmarshalText reads the text form of a decision. A refused text is not
-// quoted, so decoding never echoes a received value.
+// UnmarshalText reads the text form of a decision.
 func (d *ApprovalDecision) UnmarshalText(text []byte) error {
 	decision, ok := knownDecision(string(text))
 	if !ok {
@@ -61,11 +54,7 @@ func (d *ApprovalDecision) UnmarshalText(text []byte) error {
 	return nil
 }
 
-// ApprovalRefusal names why the transport refused an approval itself, without an
-// asker's verdict. The known codes are the constants below, and [ParseApprovalRefusal]
-// reads only those. [RefusedAnswer] builds no answer with any other code. Reading is
-// tolerant: [ApprovalRefusal.UnmarshalText] keeps any code a newer version sends, and
-// [ApprovalRefusal.Known] tells whether this version can translate it.
+// ApprovalRefusal names why the transport refused an approval itself, without an asker's verdict.
 type ApprovalRefusal string
 
 const (
@@ -89,19 +78,13 @@ const (
 	RefusalUnclassified ApprovalRefusal = "unclassified"
 )
 
-// ErrInvalidRefusal is returned for text that names no approval refusal: through
-// [ParseApprovalRefusal] any text but a known code, and through [RefusedAnswer] an
-// empty or unknown code. Match it with errors.Is.
+// ErrInvalidRefusal is returned for text that names no approval refusal: through [ParseApprovalRefusal] any text but a known code, and through [RefusedAnswer] an empty or unknown code.
 var ErrInvalidRefusal = errors.New("unknown approval refusal")
 
-// ErrRefusedAllow is returned when an answer carries a Refusal but its decision is
-// DecisionAllow. Match it with errors.Is.
+// ErrRefusedAllow is returned when an answer carries a Refusal but its decision is DecisionAllow.
 var ErrRefusedAllow = errors.New("approval answer allows a refused tool")
 
-// ErrInvalidApproval is returned when a field of an approval request or answer
-// has the wrong JSON type, or when an answer's Decision names no decision. The
-// message names the wire field, such as ID or Decision, and never the Go type
-// or the value. Match it with errors.Is.
+// ErrInvalidApproval is returned when a field of an approval request or answer has the wrong JSON type, or when an answer's Decision names no decision.
 var ErrInvalidApproval = errors.New("invalid approval")
 
 // ApprovalRefusals lists the refusal codes this version defines, in declaration order.
@@ -113,8 +96,7 @@ func ApprovalRefusals() []ApprovalRefusal {
 	}
 }
 
-// ParseApprovalRefusal reads a known refusal code from its text form. Any other text,
-// the empty string included, returns an error matching [ErrInvalidRefusal].
+// ParseApprovalRefusal reads a known refusal code from its text form.
 func ParseApprovalRefusal(text string) (ApprovalRefusal, error) {
 	refusal := ApprovalRefusal(text)
 	if slices.Contains(ApprovalRefusals(), refusal) {
@@ -123,46 +105,32 @@ func ParseApprovalRefusal(text string) (ApprovalRefusal, error) {
 	return "", ErrInvalidRefusal
 }
 
-// Known reports whether the refusal is one of the codes this version defines. A
-// reader that finds an unknown code still treats the answer as refused.
+// Known reports whether the refusal is one of the codes this version defines.
 func (r ApprovalRefusal) Known() bool {
 	_, err := ParseApprovalRefusal(string(r))
 	return err == nil
 }
 
-// MarshalText writes the refusal as its code, known or not, so an answer relayed from
-// a newer version keeps its code.
+// MarshalText writes the refusal as its code, known or not, so an answer relayed from a newer version keeps its code.
 func (r ApprovalRefusal) MarshalText() ([]byte, error) {
 	return []byte(r), nil
 }
 
-// UnmarshalText reads the refusal as its code, known or not. The empty text is no
-// refusal.
+// UnmarshalText reads the refusal as its code, known or not.
 func (r *ApprovalRefusal) UnmarshalText(text []byte) error {
 	*r = ApprovalRefusal(text)
 	return nil
 }
 
-// ApprovalRequest asks the daemon whether a tool may run during a turn. Tool names
-// the tool and Subject what it would act on, as the backend reports them. ID
-// correlates the request with its answer within one stream. It is not a secret.
-// The request carries no session and no token: the daemon knows its own sessions,
-// and no credential leaves the machine that runs it.
+// ApprovalRequest asks the daemon whether a tool may run during a turn.
 type ApprovalRequest struct {
-	ID      string `json:"ID"`
-	Tool    string `json:"Tool"`
-	Subject string `json:"Subject"`
-	// Protocol is the version of the approval socket the request speaks. Ask writes it
-	// on every request, and the socket refuses a request whose version it does not know.
-	Protocol int `json:"protocol,omitempty"`
+	ID       string `json:"ID"`
+	Tool     string `json:"Tool"`
+	Subject  string `json:"Subject"`
+	Protocol int    `json:"protocol,omitempty"`
 }
 
-// UnmarshalJSON reads the request. A null leaves it unchanged. A field of the
-// wrong JSON type is refused with [ErrInvalidApproval], whose message names the
-// wire field and never the Go type or the value. A document that is not valid
-// JSON returns its *json.SyntaxError unchanged. It does not inherit the
-// caller's json.Decoder settings, so DisallowUnknownFields does not reject
-// unknown keys in a request.
+// UnmarshalJSON reads the request.
 func (r *ApprovalRequest) UnmarshalJSON(data []byte) error {
 	if string(data) == jsonNull {
 		return nil
@@ -196,21 +164,12 @@ type approvalAnswerText struct {
 type ApprovalAnswer struct {
 	ID       string           `json:"ID"`
 	Decision ApprovalDecision `json:"Decision"`
-	// Reason is free text the daemon supplies for the human. The contracts never translate it.
-	Reason string `json:"Reason"`
-	// Refusal is set only when the transport refused the approval itself. It is empty
-	// when an asker or the daemon decided. A non-empty Refusal must come with
-	// DecisionDeny: [ApprovalAnswer.MarshalJSON] refuses to write any other decision.
-	Refusal ApprovalRefusal `json:"Refusal,omitempty"`
-	// Protocol is the version of the approval socket the answer speaks. The socket
-	// writes it on every answer and a client refuses an answer whose version it does
-	// not know.
-	Protocol int `json:"protocol,omitempty"`
+	Reason   string           `json:"Reason"`
+	Refusal  ApprovalRefusal  `json:"Refusal,omitempty"`
+	Protocol int              `json:"protocol,omitempty"`
 }
 
-// RefusedAnswer builds the answer to the request with requestID when the transport refused
-// it: Decision is DecisionDeny and Refusal names the cause. It returns an error
-// matching [ErrInvalidRefusal] when refusal is empty or not a known code.
+// RefusedAnswer builds the answer to the request with requestID when the transport refused it: Decision is DecisionDeny and Refusal names the cause.
 func RefusedAnswer(requestID string, refusal ApprovalRefusal) (ApprovalAnswer, error) {
 	if _, err := ParseApprovalRefusal(string(refusal)); err != nil {
 		return ApprovalAnswer{}, err
@@ -218,10 +177,7 @@ func RefusedAnswer(requestID string, refusal ApprovalRefusal) (ApprovalAnswer, e
 	return ApprovalAnswer{ID: requestID, Decision: DecisionDeny, Refusal: refusal}, nil
 }
 
-// MarshalJSON writes the answer. A Refusal must come with DecisionDeny: an allow with a
-// Refusal returns ErrRefusedAllow, and an empty or unknown decision with a Refusal returns
-// ErrInvalidDecision. A reader from before v0.35.0 ignores Refusal and decides on Decision
-// alone, so it reads no allowance from an answer this module writes.
+// MarshalJSON writes the answer.
 func (a ApprovalAnswer) MarshalJSON() ([]byte, error) {
 	type wire ApprovalAnswer
 	out := wire(a)
@@ -231,15 +187,7 @@ func (a ApprovalAnswer) MarshalJSON() ([]byte, error) {
 	return json.Marshal(out)
 }
 
-// UnmarshalJSON reads the answer. A null leaves it unchanged. A Refusal is read
-// as DecisionDeny, so an allow, or a Decision missing from the JSON, becomes a
-// denial. A Decision that is an empty string or unknown fails to decode with
-// both [ErrInvalidApproval] and [ErrInvalidDecision]; its message names
-// Decision and never the text received. A Decision of null reads as missing. A
-// field of the wrong JSON type is refused with [ErrInvalidApproval], whose
-// message names the wire field and never the Go type or the value. It does not
-// inherit the caller's json.Decoder settings, so DisallowUnknownFields does not
-// reject unknown keys.
+// UnmarshalJSON reads the answer.
 func (a *ApprovalAnswer) UnmarshalJSON(data []byte) error {
 	if string(data) == jsonNull {
 		return nil
@@ -263,9 +211,7 @@ func (a *ApprovalAnswer) UnmarshalJSON(data []byte) error {
 	return nil
 }
 
-// Allowed reports whether the answer lets the tool run. Only DecisionAllow with an
-// empty Refusal does, so an empty, unknown, malformed or refused decision fails
-// closed, and so does any answer that carries a refusal, known or not.
+// Allowed reports whether the answer lets the tool run.
 func (a ApprovalAnswer) Allowed() bool {
 	return a.Decision == DecisionAllow && a.Refusal == ""
 }

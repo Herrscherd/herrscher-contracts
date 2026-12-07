@@ -47,10 +47,7 @@ func newRanker(text string, now time.Time) ranker {
 	return ranker{terms: terms, now: now}
 }
 
-// Score exposes the lexical relevance score of n against text for out-of-package
-// rankers (e.g. the Obsidian Search implementation). now drives recency decay;
-// pass a zero Time to disable it. The bool reports whether any query term matched
-// Title or Body, letting callers exclude non-matches.
+// Score exposes the lexical relevance score of n against text for out-of-package rankers (e.g.
 func Score(text string, now time.Time, n Node) (float64, bool) {
 	return newRanker(text, now).score(n)
 }

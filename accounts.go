@@ -2,7 +2,7 @@ package contracts
 
 import "errors"
 
-// Vendor names the vendor CLI a backend runs. It equals the Manifest.Kind of the backend plugin.
+// Vendor names the vendor CLI a backend runs.
 const (
 	VendorClaude = "claude"
 	VendorCodex  = "codex"
@@ -33,7 +33,7 @@ var (
 	ErrProfileHomeEmpty = errors.New("account profile directory is empty")
 )
 
-// ProfileName is a validated account profile name. Build one with ParseProfileName.
+// ProfileName is a validated account profile name.
 type ProfileName string
 
 // ParseProfileName validates a profile name, wrapping [ErrProfileName] when it is refused.

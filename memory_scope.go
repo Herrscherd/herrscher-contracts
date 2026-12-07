@@ -8,12 +8,7 @@ import (
 	"unicode"
 )
 
-// MemoryScope expresses the P1 sharing policy *over the existing graph*. Not a
-// new port. A game's durable memory hangs under the shared Project node (every
-// agent of the game recalls it); an agent's learned skills hang under its own
-// Agent node (private to that agent). A scope names both roots for one agent
-// working on one project. An empty Agent means "no private scope": private
-// writes fall back to shared and scoped recall returns only the shared view.
+// MemoryScope expresses the P1 sharing policy *over the existing graph*.
 type MemoryScope struct {
 	Project string
 	Agent   string
@@ -25,20 +20,13 @@ const (
 	RelAppliesTo = "applies-to"
 )
 
-// ProjectKey / AgentKey are the single source of truth for scope-root Keys, so
-// the orchestrator (which derives a MemoryScope) and the provisioners (which
-// create the root nodes) can never drift apart. Scheme: flat, English, no /index.
+// ProjectKey / AgentKey are the single source of truth for scope-root Keys, so the orchestrator (which derives a MemoryScope) and the provisioners (which create the root nodes) can never drift apart.
 func ProjectKey(name string) string { return "projects/" + normalizeScopeName(name) }
 
-// AgentKey returns the scope root key of the agent called name, under the agents/
-// prefix, normalized the same way as ProjectKey.
+// AgentKey returns the scope root key of the agent called name, under the agents/ prefix, normalized the same way as ProjectKey.
 func AgentKey(name string) string { return "agents/" + normalizeScopeName(name) }
 
-// NormalizeScope returns the name segment that ProjectKey and AgentKey put in
-// their keys: the words of name in lower case, joined by hyphens, or "scope" when
-// no word remains. A host that derives a scope name from elsewhere, such as a
-// directory or a prompt, uses it so that its name matches the keys exactly, and
-// both sides always agree on whether two spellings name the same project.
+// NormalizeScope returns the name segment that ProjectKey and AgentKey put in their keys: the words of name in lower case, joined by hyphens, or "scope" when no word remains.
 func NormalizeScope(name string) string { return normalizeScopeName(name) }
 
 func normalizeScopeName(name string) string {
@@ -62,9 +50,7 @@ func normalizeScopeName(name string) string {
 	return normalized.String()
 }
 
-// RecordShared upserts n and links it under the project root, making it visible
-// to every agent of the game. Use for project memory (decisions, conventions,
-// the Studio tree map, …).
+// RecordShared upserts n and links it under the project root, making it visible to every agent of the game.
 func RecordShared(ctx context.Context, memory Memory, scope MemoryScope, node Node) error {
 	if err := memory.Record(ctx, node); err != nil {
 		return err
@@ -72,9 +58,7 @@ func RecordShared(ctx context.Context, memory Memory, scope MemoryScope, node No
 	return memory.Links(ctx, scope.Project, node.Key, RelContains)
 }
 
-// RecordPrivate upserts n and links it under the agent root, keeping it private
-// to this agent. Use for learned skills. With no Agent in scope it falls back to
-// shared so a fact is never dropped on the floor.
+// RecordPrivate upserts n and links it under the agent root, keeping it private to this agent.
 func RecordPrivate(ctx context.Context, memory Memory, scope MemoryScope, node Node) error {
 	if err := memory.Record(ctx, node); err != nil {
 		return err
@@ -86,10 +70,7 @@ func RecordPrivate(ctx context.Context, memory Memory, scope MemoryScope, node N
 	return memory.Links(ctx, root, node.Key, RelContains)
 }
 
-// RecallScoped returns what an agent should see at the start of a turn: the
-// shared project subgraph merged with the agent's private subgraph, de-duplicated
-// by Key. depth bounds link-following from each root. With no Agent in scope it
-// returns the shared subgraph alone.
+// RecallScoped returns what an agent should see at the start of a turn: the shared project subgraph merged with the agent's private subgraph, de-duplicated by Key.
 func RecallScoped(ctx context.Context, memory Memory, scope MemoryScope, depth int) (Subgraph, error) {
 	shared, err := memory.Recall(ctx, scope.Project, depth)
 	if err != nil {
@@ -107,13 +88,7 @@ func RecallScoped(ctx context.Context, memory Memory, scope MemoryScope, depth i
 
 const relevantDepth = 3
 
-// RecallRelevant returns up to limit nodes of the scoped subgraph, ranked by
-// relevance to text, instead of the whole merged subgraph, so that only a bounded
-// number of nodes is primed into a prompt. Nodes with no textual match are
-// excluded. Among the matches, term frequency, title hits, recency measured at
-// now, kind and graph proximity to a scope root order the result, highest first.
-// Fewer than limit nodes are returned when fewer match; a limit of zero or less
-// returns every match.
+// RecallRelevant returns up to limit nodes of the scoped subgraph, ranked by relevance to text, instead of the whole merged subgraph, so that only a bounded number of nodes is primed into a prompt.
 func RecallRelevant(ctx context.Context, memory Memory, scope MemoryScope, text string, limit int, now time.Time) ([]Node, error) {
 	subgraph, err := RecallScoped(ctx, memory, scope, relevantDepth)
 	if err != nil {

@@ -7,8 +7,7 @@ import (
 	"strings"
 )
 
-// Language is a supported human language. Its zero value is not a language: no
-// parser returns it, it is not supported, and String renders it as Language(0).
+// Language is a supported human language.
 type Language uint8
 
 const (
@@ -30,8 +29,7 @@ func Languages() []Language {
 	return []Language{English, French}
 }
 
-// String returns the BCP 47 tag of a supported language, and Language(n) for the
-// raw value n of any other.
+// String returns the BCP 47 tag of a supported language, and Language(n) for the raw value n of any other.
 func (l Language) String() string {
 	if l.supported() {
 		return l.bcp47()
@@ -53,10 +51,7 @@ func (l Language) supported() bool {
 	return slices.Contains(Languages(), l)
 }
 
-// ParseLanguage reads a language from a BCP 47 tag or from a POSIX locale such as
-// fr_FR.UTF-8, in any letter case. The C and POSIX locales are English. It returns
-// ErrNoLanguage for an empty text, and an error wrapping ErrUnsupportedLanguage
-// for a language that is not supported.
+// ParseLanguage reads a language from a BCP 47 tag or from a POSIX locale such as fr_FR.UTF-8, in any letter case.
 func ParseLanguage(text string) (Language, error) {
 	if text == "" {
 		return 0, ErrNoLanguage

@@ -7,22 +7,17 @@ import (
 	"time"
 )
 
-// HealthState is the outcome of one health check. It is a closed set whose zero
-// value is not a state: [ParseHealthState] never returns it, and the zero value
-// does not marshal. From the most to the least severe the states are
-// [HealthDown], [HealthDegraded], [HealthOK] and [HealthOff].
+// HealthState is the outcome of one health check.
 type HealthState int
 
 const (
 	// HealthOK is a service that answered as expected.
 	HealthOK HealthState = iota + 1
-	// HealthDegraded is a service that answers, but slowly, partially or under a
-	// rate limit.
+	// HealthDegraded is a service that answers, but slowly, partially or under a rate limit.
 	HealthDegraded
 	// HealthDown is a service that does not answer, or refuses its credentials.
 	HealthDown
-	// HealthOff is a service that is not set up or not logged in. It never fails a
-	// health check on its own.
+	// HealthOff is a service that is not set up or not logged in.
 	HealthOff
 )
 
@@ -31,8 +26,7 @@ func HealthStates() []HealthState {
 	return []HealthState{HealthOK, HealthDegraded, HealthDown, HealthOff}
 }
 
-// String renders the state as its text form, the one [ParseHealthState] reads
-// back. A value that names no state prints its raw number.
+// String renders the state as its text form, the one [ParseHealthState] reads back.
 func (s HealthState) String() string {
 	switch s {
 	case HealthOK:
@@ -47,13 +41,10 @@ func (s HealthState) String() string {
 	return fmt.Sprintf("HealthState(%d)", int(s))
 }
 
-// ErrUnknownHealthState is returned for text, or a value, that names no health
-// state. Match it with errors.Is.
+// ErrUnknownHealthState is returned for text, or a value, that names no health state.
 var ErrUnknownHealthState = errors.New("unknown health state")
 
 // ParseHealthState reads a state from the text form [HealthState.String] writes.
-// Any other text, the empty string included, returns an error matching
-// [ErrUnknownHealthState].
 func ParseHealthState(text string) (HealthState, error) {
 	for _, state := range HealthStates() {
 		if state.String() == text {
@@ -63,9 +54,7 @@ func ParseHealthState(text string) (HealthState, error) {
 	return 0, ErrUnknownHealthState
 }
 
-// MarshalText writes the text form of the state. A value that names no state
-// returns an error matching [ErrUnknownHealthState], so it never reaches the
-// wire.
+// MarshalText writes the text form of the state.
 func (s HealthState) MarshalText() ([]byte, error) {
 	if !s.isKnown() {
 		return nil, fmt.Errorf("%w: %d", ErrUnknownHealthState, int(s))
@@ -83,9 +72,7 @@ func (s *HealthState) UnmarshalText(text []byte) error {
 	return nil
 }
 
-// WorstHealth returns the most severe of states. It returns [HealthOff] when
-// states is empty or names no known state, so an aggregate of nothing fails
-// nothing. A value that names no state is ignored.
+// WorstHealth returns the most severe of states.
 func WorstHealth(states ...HealthState) HealthState {
 	worst := HealthOff
 	for _, state := range states {
@@ -126,36 +113,21 @@ func (s HealthState) severity() int {
 	return 0
 }
 
-// ProbeAccess is what the host hands a [HealthProber] or a [LimitReader]: the
-// account to check and how far to go.
+// ProbeAccess is what the host hands a [HealthProber] or a [LimitReader]: the account to check and how far to go.
 type ProbeAccess struct {
-	// Getenv reads the environment of the account probed: the profile environment
-	// merged over the host environment.
-	Getenv func(string) string
-	// Account is the profile probed, empty for the vendor's native account.
+	Getenv  func(string) string
 	Account ProfileName
-	// Config holds the plugin's own settings, as its factory would receive them,
-	// so a probe reads a token or a key the way the live plugin does.
-	Config PluginConfig
-	// Deep asks for a real, minimal round trip instead of a cheap check.
-	Deep bool
+	Config  PluginConfig
+	Deep    bool
 }
 
-// ProbeReport is what one health check found. Its zero value has no State and is
-// not a report.
+// ProbeReport is what one health check found.
 type ProbeReport struct {
-	State HealthState
-	// Latency is the time the check took, zero when it was not measured.
+	State   HealthState
 	Latency time.Duration
-	// Detail is one line for the operator, a code and its arguments the client
-	// renders. The CodeHealth codes cover the usual findings.
-	Detail Notice
-	// Remedy is what the operator can do about the state, the zero Notice when
-	// there is nothing to do.
-	Remedy Notice
+	Detail  Notice
+	Remedy  Notice
 }
 
-// HealthProber checks one service of a plugin for one account, without a live
-// instance of the plugin. It stops when ctx is done, and reports a failure in
-// its [ProbeReport] rather than as an error.
+// HealthProber checks one service of a plugin for one account, without a live instance of the plugin.
 type HealthProber func(ctx context.Context, access ProbeAccess) ProbeReport

@@ -11,12 +11,7 @@ import (
 
 const outsideClosedSet = 99
 
-// CheckConditionalIssuesRefusesInvalidInput calls IssuesSince of lister on repo
-// with a query outside its closed sets and with a page limit outside its range,
-// and fails the test unless the first returns an error matching
-// [contracts.ErrInvalidIssueQuery] and the second one matching
-// [contracts.ErrInvalidPageLimit]. A plugin's own test proves that no request
-// left, since only it sees its transport.
+// CheckConditionalIssuesRefusesInvalidInput calls IssuesSince of lister on repo with a query outside its closed sets and with a page limit outside its range, and fails the test unless the first returns an error matching [contracts.ErrInvalidIssueQuery] and the second one matching [contracts.ErrInvalidPageLimit].
 func CheckConditionalIssuesRefusesInvalidInput(tb testing.TB, lister contracts.ConditionalIssues, repo contracts.ForgeRepoRef) {
 	tb.Helper()
 	checkConditionalIssuesRefusesInvalidInput(tb, lister, repo, callTimeout)
@@ -46,12 +41,7 @@ func checkConditionalIssuesRefusesInvalidInput(report reporter, lister contracts
 	}
 }
 
-// CheckConditionalIssuesBindsRevisions reads the first page of one query of
-// lister on repo, then passes its revision back as since on a different query
-// and on a different page of the same query. It fails the test unless neither
-// read returns [contracts.ErrForgeNotModified], which would mean the plugin
-// takes a revision for a read it does not identify. A plugin's own test proves
-// that an unchanged listing of the same read is reported as not modified.
+// CheckConditionalIssuesBindsRevisions reads the first page of one query of lister on repo, then passes its revision back as since on a different query and on a different page of the same query.
 func CheckConditionalIssuesBindsRevisions(tb testing.TB, lister contracts.ConditionalIssues, repo contracts.ForgeRepoRef) {
 	tb.Helper()
 	checkConditionalIssuesBindsRevisions(tb, lister, repo, callTimeout)

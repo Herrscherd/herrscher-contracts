@@ -8,19 +8,7 @@ import (
 	"github.com/Herrscherd/herrscher-contracts/i18n"
 )
 
-// Degrade wraps a Gateway and falls back to a simpler action for each action the
-// plugin does not announce. The manager always calls the rich method; degradation
-// lives here, never in the domain.
-//
-// The wrapper keeps OperatorPoster: it hands a post for the operator to the
-// wrapped gateway when that gateway has the port, and otherwise posts nothing
-// and returns ErrNoOperatorPost, never falling back to another port. Its
-// Unwrap method returns the wrapped gateway, for OperatorPosterOf.
-//
-// A gateway without NoticeSink receives a notice as plain text: Degrade renders it
-// and posts the text through the gateway's Post as it is, without escaping its Text
-// arguments. Escaping depends on the markup of the platform, which Degrade does not
-// know, so the gateway's Post must neutralise the text it receives.
+// Degrade wraps a Gateway and falls back to a simpler action for each action the plugin does not announce.
 func Degrade(gateway Gateway) Gateway {
 	wrapped := degrading{g: gateway, renderer: NewRenderer()}
 	if isEventSink(gateway) {

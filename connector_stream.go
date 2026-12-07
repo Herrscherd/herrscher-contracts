@@ -6,14 +6,7 @@ import (
 	"sync"
 )
 
-// BoundStream returns stream bounded to maxBytes and to ctx. It yields at most
-// maxBytes bytes, then fails with [ErrConnectorTooLarge] when stream holds
-// more. Once ctx is done it closes stream, which unblocks a Read in progress
-// on any stream whose Close does, and every later Read fails with the
-// context's error. Close closes stream once, whoever asks first. A plugin uses
-// it to honour [OperationCall.MaxBytes] at the source, and
-// [ConnectorInstance.Run] applies it to every declared stream whatever the
-// plugin did.
+// BoundStream returns stream bounded to maxBytes and to ctx.
 func BoundStream(ctx context.Context, stream io.ReadCloser, maxBytes int64) io.ReadCloser {
 	bounded := &boundedStream{capped: cappedReader{reader: stream, left: maxBytes}, stream: stream, cause: ctx.Err}
 	bounded.stopWatch = context.AfterFunc(ctx, bounded.closeOnce)
