@@ -92,6 +92,9 @@ type LimitReader func(ctx context.Context, access ProbeAccess) ([]Limit, error)
 // ErrLimitsUnavailable is returned by a [LimitReader] whose vendor exposes no limits for the account.
 var ErrLimitsUnavailable = errors.New("limits unavailable")
 
+// ErrLimitsUnauthorized is returned by a [LimitReader] whose vendor refused the credential: it has expired or was revoked. A caller matches it with errors.Is.
+var ErrLimitsUnauthorized = errors.New("limits credential refused")
+
 // ModelUsage is the usage of one model within a turn, so a ledger can split a turn whose backend ran several models.
 type ModelUsage struct {
 	Model       string  `json:"model"`
