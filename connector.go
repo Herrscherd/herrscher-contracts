@@ -12,70 +12,52 @@ import (
 	"strings"
 )
 
-// Effect is what an operation does to the service behind an instance, and so
-// how the host lets a session run it. It is a closed set whose zero value is
-// not an effect.
+// Effect is what an operation does to the service behind an instance, and so how the host lets a session run it.
 type Effect int
 
 const (
-	// EffectRead changes nothing. A session runs it at once under read access
-	// to the instance, and the host gives it a self tool.
+	// EffectRead changes nothing.
 	EffectRead Effect = iota + 1
-	// EffectWrite changes the service. A session needs write access to the
-	// instance and the host puts every call to the operator, a steward's and a
-	// bypass session's included. A failed write counts as having reached the
-	// service unless its error wraps [ErrConnectorUnsent].
+	// EffectWrite changes the service. A failed write counts as having reached it unless its error wraps [ErrConnectorUnsent].
 	EffectWrite
-	// EffectAdmin changes the service beyond its content, such as deleting a
-	// bucket. Only the operator runs it: it is never put to the operator on a
-	// session's behalf, whatever the session's role.
+	// EffectSend delivers something to someone outside the service, run at once under the send grant. A failed send counts as having reached the service unless its error wraps [ErrConnectorUnsent].
+	EffectSend
+	// EffectAdmin changes the service beyond its content, such as deleting a bucket.
 	EffectAdmin
 )
 
-// String renders the effect as its short name. A value that names no effect
-// prints its raw number.
+// String renders the effect as its short name.
 func (e Effect) String() string {
 	switch e {
 	case EffectRead:
 		return "read"
 	case EffectWrite:
 		return "write"
+	case EffectSend:
+		return "send"
 	case EffectAdmin:
 		return "admin"
 	}
 	return fmt.Sprintf("Effect(%d)", int(e))
 }
 
-// ParamRole is what a parameter of an operation names, which tells the host
-// how to check it before the plugin sees it. It is a closed set whose zero
-// value is not a role. A secret is never a parameter: it reaches the plugin
-// through [ConnectorSecrets] alone.
+// ParamRole is what a parameter of an operation names, which tells the host how to check it before the plugin sees it.
 type ParamRole int
 
 const (
-	// ParamTarget names the instance the operation runs on. The host parses it
-	// with [ParseConnectorName], checks the caller's access to it, and hands it
-	// over as [OperationCall.Target].
+	// ParamTarget names the instance the operation runs on.
 	ParamTarget ParamRole = iota + 1
-	// ParamScopedPath is a path inside the instance. The host parses it with
-	// [ParseScopedPath] and refuses it outside the scopes the instance exposes.
-	// A required one may not be the root.
+	// ParamScopedPath is a path inside the instance.
 	ParamScopedPath
-	// ParamLocalSource is a file of the caller's worktree that the operation
-	// sends. The host opens it safely, as a regular file and within the
-	// call's MaxBytes, and hands the plugin an [io.Reader], never a path. A
-	// read never declares one: sending a file is a write.
+	// ParamLocalSource is a file of the caller's worktree that the operation sends.
 	ParamLocalSource
-	// ParamLocalSink is a file of the caller's worktree that receives the
-	// stream an operation returns. The host writes it; the plugin never sees
-	// it. Without it, the host returns the stream inline.
+	// ParamLocalSink is a file of the caller's worktree that receives the stream an operation returns.
 	ParamLocalSink
 	// ParamValue is any other value, handed over as text.
 	ParamValue
 )
 
-// String renders the role as its short name. A value that names no role prints
-// its raw number.
+// String renders the role as its short name.
 func (r ParamRole) String() string {
 	switch r {
 	case ParamTarget:
@@ -94,38 +76,20 @@ func (r ParamRole) String() string {
 
 // OperationParam is one declared parameter of an operation.
 type OperationParam struct {
-	// Name is the parameter's name, as a connector word.
-	Name string
-	// Help is the catalog key of its help text.
-	Help string
-	// Role is what it names.
-	Role ParamRole
-	// Required makes a call without it a refusal. A target is always required.
+	Name     string
+	Help     string
+	Role     ParamRole
 	Required bool
 }
 
-// OperationSpec is the declaration of an operation: everything the host needs
-// to give it a verb, a self tool, an access check, an approval, a journal entry
-// and a size cap, without building an instance.
+// OperationSpec is the declaration of an operation: everything the host needs to give it a verb, a self tool, an access check, an approval, a journal entry and a size cap, without building an instance.
 type OperationSpec struct {
-	// Name is the second word of the verb, after the family, as a connector
-	// word.
-	Name string
-	// Help is the catalog key of its help text.
-	Help string
-	// Effect is what it does to the service.
-	Effect Effect
-	// Params are its parameters, in the order the approval subject lists them
-	// within each role.
-	Params []OperationParam
-	// Stream declares that the operation returns [OperationOutput.Stream].
-	Stream bool
-	// MaxBytes caps the stream it returns and every local source it reads,
-	// at most [MaxOperationBytes]. It is required when Stream is set or a
-	// [ParamLocalSource] is declared.
-	MaxBytes int64
-	// MaxDataBytes caps the JSON encoding of the data it returns, at most
-	// [MaxOperationDataBytes]. Zero means [DefaultMaxDataBytes].
+	Name         string
+	Help         string
+	Effect       Effect
+	Params       []OperationParam
+	Stream       bool
+	MaxBytes     int64
 	MaxDataBytes int64
 }
 
@@ -135,8 +99,7 @@ const MaxOperationBytes = 1 << 30
 // MaxOperationDataBytes is the ceiling of an operation's MaxDataBytes: 16 MiB.
 const MaxOperationDataBytes = 16 << 20
 
-// DefaultMaxDataBytes is the cap of the JSON encoding of an operation's data
-// when its MaxDataBytes is zero: 1 MiB.
+// DefaultMaxDataBytes is the cap of the JSON encoding of an operation's data when its MaxDataBytes is zero: 1 MiB.
 const DefaultMaxDataBytes = 1 << 20
 
 const (
@@ -152,8 +115,7 @@ func (s *OperationSpec) dataCap() int64 {
 	return DefaultMaxDataBytes
 }
 
-// Operation is an [OperationSpec] bound to the one function that runs it on an
-// instance of type C. Build one with [NewOperation].
+// Operation is an [OperationSpec] bound to the one function that runs it on an instance of type C.
 type Operation[C any] struct {
 	spec OperationSpec
 	run  func(ctx context.Context, instance C, call OperationCall) (OperationOutput, error)
@@ -165,11 +127,7 @@ func NewOperation[C any](spec OperationSpec, run func(ctx context.Context, insta
 	return Operation[C]{spec: spec, run: run}
 }
 
-// ConnectorConfig is what a connector receives to build an instance: its name,
-// its kind, its non-secret settings and Dir, the directory the host keeps for
-// the connector's own files, the same for every instance of the family and
-// readable by the operator alone, empty when the host gives none. Secrets come
-// through [ConnectorSecrets] alone.
+// ConnectorConfig is what a connector receives to build an instance: its name, its kind, its non-secret settings and Dir, the directory the host keeps for the connector's own files, the same for every instance of the family and readable by the operator alone, empty when the host gives none.
 type ConnectorConfig struct {
 	Instance ConnectorName
 	Kind     string
@@ -177,20 +135,10 @@ type ConnectorConfig struct {
 	Dir      string
 }
 
-// ConnectorFactory builds the instance of type C that the operations of a
-// connector run on.
+// ConnectorFactory builds the instance of type C that the operations of a connector run on.
 type ConnectorFactory[C any] func(ctx context.Context, config ConnectorConfig, secrets ConnectorSecrets) (C, error)
 
-// OperationCall is one call of an operation as the host hands it to the
-// plugin, every parameter already checked: the target the caller may reach,
-// paths inside the instance's scopes, and local sources opened and capped.
-// Paths and Values are keyed by parameter name; an absent path is the root.
-// SourceSizes holds the size of each local source the host opened, by
-// parameter name, so a plugin can announce it to the service. MaxBytes is the
-// cap of this call's stream and of each of its local sources, at most the
-// operation's own: the host lowers it for a stream it returns inline.
-// [ConnectorInstance.Run] keeps only the paths, values and sources the
-// operation declares.
+// OperationCall is one call of an operation as the host hands it to the plugin, every parameter already checked: the target the caller may reach, paths inside the instance's scopes, and local sources opened and capped.
 type OperationCall struct {
 	Target      ConnectorName
 	Paths       map[string]ScopedPath
@@ -209,8 +157,7 @@ func (c OperationCall) Value(name string) (string, bool) {
 	return value, ok
 }
 
-// SourceSize returns the size of the local source named name, and false when
-// the host gave none.
+// SourceSize returns the size of the local source named name, and false when the host gave none.
 func (c OperationCall) SourceSize(name string) (int64, bool) {
 	size, ok := c.SourceSizes[name]
 	return size, ok
@@ -222,13 +169,7 @@ func (c OperationCall) Source(name string) (io.Reader, bool) {
 	return source, ok
 }
 
-// OperationOutput is what an operation returns. Data is structured and holds
-// no secret; [ConnectorInstance.Run] encodes it to JSON once and hands the
-// host a [json.RawMessage], refused past the operation's MaxDataBytes. Meta is
-// encoded the same way, within the same cap, and reaches the operation's
-// [TextRenderer] alone, never the JSON the host prints, such as a listing cut
-// short. Stream
-// is set only by an operation that declares Stream; the host closes it.
+// OperationOutput is what an operation returns.
 type OperationOutput struct {
 	Data   any
 	Meta   any
@@ -237,82 +178,7 @@ type OperationOutput struct {
 
 type boundOperation func(ctx context.Context, call OperationCall) (OperationOutput, error)
 
-// Connector is the port of [CategoryConnector]: an external capability an
-// agent reads from or acts on, such as a drive, a bucket, a calendar, a
-// mailbox or a database. Build one with [NewConnector] and set it as
-// [Plugin.Connector].
-//
-// # The port
-//
-// A plugin declares a family, the kinds it reaches with their sign in, a
-// [ConnectorFactory] that builds an instance from its [ConnectorConfig] and the
-// [ConnectorSecrets] the host lends it, and its operations. An operation is an
-// [OperationSpec] (a name, a help key, typed parameters, an [Effect], a size
-// cap) bound to one function by [NewOperation]. Nothing else: the plugin has no
-// verb, no tool, no access, no approval, no journal and no file handling of its
-// own.
-//
-// # What the host does with each declaration
-//
-//   - Family and operation: the verb "<family> <operation>" on the command line
-//     and the daemon, and the self tool "<family>_<operation>" for an
-//     [EffectRead] operation.
-//   - Kind: the operator adds an instance with "<family> add <name> --kind k",
-//     runs its [SignIn] in the terminal, stores the secrets, and lists the
-//     instance without its secret settings.
-//   - [ParamTarget]: the instance, and the access the caller's agent holds on it
-//     (none, read or write), granted by the operator alone and never by a
-//     session.
-//   - [Effect]: read runs under read access; write needs write access and asks
-//     the operator every time; admin is the operator's alone and never asked on
-//     a session's behalf.
-//   - [ParamScopedPath]: parsed by [ParseScopedPath], refused outside the scopes
-//     the instance exposes, before any question is asked. When a read that
-//     declares a scoped path is called with every one absent or at the root,
-//     on an instance that exposes scopes, the host answers the list of those
-//     scopes itself and the plugin is never called. A read that declares no
-//     scoped path always runs.
-//   - [ParamLocalSource] and [ParamLocalSink]: opened by the host inside the
-//     session's worktree through an os.Root, with no link, no FIFO, no control
-//     path and no .git, within MaxBytes, staged and renamed for a sink.
-//   - The approval subject: [Connector.Subject], the same whatever form the
-//     caller typed.
-//   - The journal: every call, with the session's incarnation, the target, the
-//     paths, the bytes and the outcome, written before the result is returned,
-//     within the quota of the session's delegation tree. A failed write counts
-//     as having reached the service unless its error wraps
-//     [ErrConnectorUnsent].
-//   - The family: [ValidateFamily] at registration, so a connector never
-//     shadows another nor a verb family of the host.
-//   - [ConnectorHooks]: Holds before an add, Forget on a removal, Tool for
-//     the health of the host, each on [ConnectorConfig.Dir], the directory
-//     the host keeps for the connector's own files.
-//   - [Operation.WithText]: the text a human reads in place of the JSON data.
-//
-// # Drives
-//
-// The drive family maps onto it one verb at a time. drive ls is a read with a
-// target and an optional scoped path, returning entries as Data; at the root of
-// an instance that exposes folders, the host answers the list of folders
-// itself and never calls the plugin. drive read is
-// a read with a target, a required scoped path and a sink, declaring Stream and
-// a 64 MiB cap; the host returns 1 MiB of text inline when no sink is named.
-// drive write is a write with a target, a required scoped path and a source,
-// capped at 64 MiB. The kinds gdrive, dropbox and onedrive sign in
-// interactively and are [ConnectorKind.Linked], so a session may ask for one;
-// proton signs in interactively with [ConnectorSetting.SignInOnly] secrets;
-// s3 and r2 with keys. drive list, grant, remove, log, usage and
-// prune stay in the host, since they act on the catalogue and the journal, not
-// on the service.
-//
-// # Another connector
-//
-// A calendar is a family "calendar" with a kind "google" signed in with OAuth,
-// a read "events" taking a target and a value "from", and a write "invite"
-// taking a target, a scoped path naming the calendar and values for the time
-// and the guest. An s3 connector is a family "bucket" with a kind "s3" signed
-// in with keys, a read "get" that streams, a write "put" from a local source,
-// and an admin "purge".
+// Connector is the port of [CategoryConnector]: an external capability an agent reads from or acts on, such as a drive, a bucket, a calendar, a mailbox or a database.
 type Connector struct {
 	family       string
 	kinds        []ConnectorKind
@@ -324,10 +190,7 @@ type Connector struct {
 	build        func(ctx context.Context, config ConnectorConfig, secrets ConnectorSecrets) (map[string]boundOperation, io.Closer, error)
 }
 
-// NewConnector declares a connector of the given family. It does not check the
-// declaration: the host calls [Connector.Validate] when it registers the
-// plugin, and the plugin's tests run the connectortest checks. When C
-// implements [io.Closer], the host closes an instance it no longer uses.
+// NewConnector declares a connector of the given family.
 func NewConnector[C any](family string, kinds []ConnectorKind, build ConnectorFactory[C], operations ...Operation[C]) *Connector {
 	specs := make([]OperationSpec, 0, len(operations))
 	texts := make(map[string]TextRenderer)
@@ -375,8 +238,7 @@ func (c *Connector) Kinds() []ConnectorKind { return slices.Clone(c.kinds) }
 // Operations returns a copy of the declarations of its operations.
 func (c *Connector) Operations() []OperationSpec { return slices.Clone(c.operations) }
 
-// Operation returns the declaration of the operation named name, and false
-// when the connector declares none.
+// Operation returns the declaration of the operation named name, and false when the connector declares none.
 func (c *Connector) Operation(name string) (OperationSpec, bool) {
 	index := slices.IndexFunc(c.operations, func(spec OperationSpec) bool { return spec.Name == name })
 	if index < 0 {
@@ -393,12 +255,7 @@ func (c *Connector) kind(name string) (ConnectorKind, bool) {
 	return c.kinds[index], true
 }
 
-// Build builds an instance from config, lending it secrets. A declaration
-// that [Connector.Validate] refuses is never built and returns its error. The
-// instance sees only the secrets its kind declares: any other key returns an
-// error matching [ErrUndeclaredSecret] without reaching secrets. A config with
-// a zero Instance returns [ErrInvalidConnectorWord], and one whose Kind the
-// connector does not declare returns [ErrUnknownConnectorKind].
+// Build builds an instance from config, lending it secrets.
 func (c *Connector) Build(ctx context.Context, config ConnectorConfig, secrets ConnectorSecrets) (*ConnectorInstance, error) {
 	if err := c.Validate(); err != nil {
 		return nil, err
@@ -417,18 +274,7 @@ func (c *Connector) Build(ctx context.Context, config ConnectorConfig, secrets C
 	return &ConnectorInstance{name: config.Instance, specs: c.operations, operations: bound, closer: closer}, nil
 }
 
-// Subject is the canonical approval subject of a call, as words: the family,
-// the operation, the target, every scoped path in declared order (empty when
-// absent), then every other parameter given, in declared order, as "--name"
-// and its value. A [ParamValue] of 120 runes or more, or one that holds
-// "…sha256:", reads as its first 120 runes, then "…sha256:" and the first 16
-// hex digits of the SHA-256 of the whole value. A value shown whole holds no
-// "…sha256:", so no literal reads as the digest form of another value. args
-// holds the values by parameter name, whatever form the caller typed them in;
-// the target and the paths are parsed, so two spellings of one call give one
-// subject. An operation the connector does not declare returns
-// [ErrUnknownOperation], and a target or a path that does not parse returns
-// its parse error.
+// Subject is the canonical approval subject of a call, as words: the family, the operation, the target, every scoped path in declared order (empty when absent), then every other parameter given, in declared order, as "--name" and its value.
 func (c *Connector) Subject(operation string, args map[string]string) ([]string, error) {
 	spec, declared := c.Operation(operation)
 	if !declared {
@@ -485,8 +331,7 @@ func canonicalWord(role ParamRole, raw string) (string, error) {
 	return path.String(), err
 }
 
-// ConnectorInstance is a built instance of a connector, which the host runs
-// operations on. It is safe for concurrent calls when the plugin's instance is.
+// ConnectorInstance is a built instance of a connector, which the host runs operations on.
 type ConnectorInstance struct {
 	name       ConnectorName
 	specs      []OperationSpec
@@ -497,23 +342,7 @@ type ConnectorInstance struct {
 // Name is the instance's name.
 func (i *ConnectorInstance) Name() ConnectorName { return i.name }
 
-// Run runs the operation named operation on a call checked against its
-// declaration. It refuses an operation the connector does not declare with
-// [ErrUnknownOperation], a call whose target is not this instance with
-// [ErrWrongInstance], a call without a required parameter, or with a required
-// scoped path at the root, with [ErrMissingParam] (the host checks a required
-// sink, which Run never sees), and a MaxBytes outside 1 to the operation's
-// cap, on an operation that has one, with [ErrConnectorTooLarge]. It hands
-// the plugin only the values, paths and sources the operation declares, each
-// source capped at the call's MaxBytes.
-//
-// It returns the data encoded once as a [json.RawMessage], refused with
-// [ErrConnectorTooLarge] past MaxDataBytes. A stream the operation returns
-// without declaring Stream is closed and refused with [ErrUndeclaredStream]; a
-// declared one is bounded to the call's MaxBytes and ends with
-// [ErrConnectorTooLarge] past it, and with the context's error once ctx is
-// done. Whenever it returns an error, the output is empty and any stream the
-// plugin returned is closed.
+// Run runs the operation named operation on a call checked against its declaration.
 func (i *ConnectorInstance) Run(ctx context.Context, operation string, call OperationCall) (OperationOutput, error) {
 	index := slices.IndexFunc(i.specs, func(spec OperationSpec) bool { return spec.Name == operation })
 	run, bound := i.operations[operation]

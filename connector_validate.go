@@ -7,30 +7,17 @@ import (
 
 const reservedParamName = "json"
 
-// ReservedOperations are the operation names the host keeps for the verbs it
-// gives every family itself: an operation never takes one, so it never
-// shadows them.
+// ReservedOperations are the operation names the host keeps for the verbs it gives every family itself: an operation never takes one, so it never shadows them.
 func ReservedOperations() []string {
 	return []string{"list", "log", "grant", "remove", "add", "usage", "prune"}
 }
 
-// ReservedSettings are the setting keys the host keeps for the flags of the
-// add verb of every family: a setting never takes one, so it never shadows
-// them.
+// ReservedSettings are the setting keys the host keeps for the flags of the add verb of every family: a setting never takes one, so it never shadows them.
 func ReservedSettings() []string {
 	return []string{"name", "kind", "folders", "agents", reservedParamName}
 }
 
-// Validate checks the declaration, and returns the first fault as a
-// [*ConnectorDeclarationError]: a family, kind, operation, parameter or setting
-// name that is not a connector word or is declared twice, a missing help key
-// or function, an effect or a role outside its closed set, an operation
-// without exactly one required target, a write without a required scoped path,
-// a read with a local source, a sink without a stream, a size cap that does
-// not match the streams and sources declared or that passes its ceiling, a
-// kind whose sign in does not match its settings, and a capability the host
-// does not know or whose operation lacks the shape it needs. The host calls it
-// when it registers the plugin and refuses a connector that fails it.
+// Validate checks the declaration, and returns the first fault as a [*ConnectorDeclarationError]: a family, kind, operation, parameter or setting name that is not a connector word or is declared twice, a missing help key or function, an effect or a role outside its closed set, an operation without exactly one required target, a write without a required scoped path, a read with a local source, a sink without a stream, a size cap that does not match the streams and sources declared or that passes its ceiling, a kind whose sign in does not match its settings, and a capability the host does not know or whose operation lacks the shape it needs.
 func (c *Connector) Validate() error {
 	if !validConnectorWord(c.family) {
 		return &ConnectorDeclarationError{Err: ErrInvalidConnectorWord}
@@ -61,14 +48,7 @@ func (c *Connector) Validate() error {
 	return c.validateCapabilities()
 }
 
-// ValidateFamily checks the family of a connector the host is about to
-// register: a connector word, none of the host's own verb families in
-// reserved (session, agent, approve, schedule, memory and every other family
-// the host registers), and none of the families in registered, those of the
-// connectors registered before it. It returns an error matching
-// [ErrInvalidConnectorWord], [ErrReservedFamily] or [ErrFamilyTaken]. The host
-// refuses a plugin that fails it, so a second connector never shadows the
-// first nor a verb of the host.
+// ValidateFamily checks the family of a connector the host is about to register: a connector word, none of the host's own verb families in reserved (session, agent, approve, schedule, memory and every other family the host registers), and none of the families in registered, those of the connectors registered before it.
 func ValidateFamily(family string, reserved, registered []string) error {
 	switch {
 	case !validConnectorWord(family):

@@ -13,8 +13,7 @@ import (
 // ErrDuplicateKey is returned when a message key is defined twice across the sources.
 var ErrDuplicateKey = errors.New("message key defined twice")
 
-// Read parses every catalogue file of the sources and groups the messages by language,
-// as languageOf names them. A key defined twice in one language is refused with ErrDuplicateKey.
+// Read parses every catalogue file of the sources and groups the messages by language, as languageOf names them.
 func Read[L comparable](sources []fs.FS, languageOf func(name string) (L, error)) (map[L]map[string]*goi18n.Message, error) {
 	byLanguage := make(map[L]map[string]*goi18n.Message)
 	for _, source := range sources {

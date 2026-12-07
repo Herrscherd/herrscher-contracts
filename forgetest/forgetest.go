@@ -1,9 +1,4 @@
-// Package forgetest holds the checks a forge plugin's tests run against its
-// implementation of [contracts.Forge]. It is test support: import it from
-// _test.go files only. It departs from the rule that every goroutine is joined
-// by its owner: a call that outlives its deadline and ignores its context
-// cannot be stopped from Go, so the check reports it and leaves its goroutine
-// running rather than block the whole test binary.
+// Package forgetest holds the checks a forge plugin's tests run against its implementation of [contracts.Forge].
 package forgetest
 
 import (
@@ -35,17 +30,7 @@ type foreignCall struct {
 	run  func(ctx context.Context) error
 }
 
-// CheckRefusesForeignHost calls every method of forge that takes a repository,
-// a pull request, a job, a thread or an issue, and the listing of a
-// ConditionalIssues when forge implements it, each with a reference on the
-// foreign host, and fails the test for each call that does not return an error
-// matching [contracts.ErrForgeWrongHost]. foreign must name a repository on a
-// host other than the one forge serves. Each call gets ten seconds: a call
-// still running then is reported as a failure and left running, whether or not
-// it watches its context. The check proves only the refusal: a forge that
-// refuses every call passes it, so the plugin's own tests prove the calls on
-// its own host. When forge also implements [contracts.IssueWriter] or
-// [contracts.RequiredChecksSource], their methods are called too.
+// CheckRefusesForeignHost calls every method of forge that takes a repository, a pull request, a job, a thread or an issue, and the listing of a ConditionalIssues when forge implements it, each with a reference on the foreign host, and fails the test for each call that does not return an error matching [contracts.ErrForgeWrongHost].
 func CheckRefusesForeignHost(tb testing.TB, forge contracts.Forge, foreign contracts.ForgeRepoRef) {
 	tb.Helper()
 	checkRefusesForeignHost(tb, forge, foreign, callTimeout)
@@ -95,14 +80,7 @@ func withDeadline[Value any](parent context.Context, timeout time.Duration, run 
 	}
 }
 
-// CheckListsRepositories lists the repositories of forge one at a time, and
-// fails the test unless the listing refuses a limit below 0 or above
-// [contracts.MaxPageLimit] with [contracts.ErrInvalidPageLimit], returns the
-// error of a valid page as a failure, ends with an empty Next, and holds only
-// repositories on host, the forge host the plugin serves. A listing that never
-// ends fails the check after a bounded number of pages. Each page gets ten
-// seconds, and the whole walk gets two minutes: a walk still running then fails
-// the check with a message that names the budget.
+// CheckListsRepositories lists the repositories of forge one at a time, and fails the test unless the listing refuses a limit below 0 or above [contracts.MaxPageLimit] with [contracts.ErrInvalidPageLimit], returns the error of a valid page as a failure, ends with an empty Next, and holds only repositories on host, the forge host the plugin serves.
 func CheckListsRepositories(tb testing.TB, forge contracts.Forge, host contracts.ForgeHost) {
 	tb.Helper()
 	checkListsRepositories(tb, forge, host, callTimeout, listingTimeout)
@@ -283,11 +261,7 @@ func foreignCalls(forge contracts.Forge, foreign contracts.ForgeRepoRef, refs fo
 	return calls
 }
 
-// CheckIssueWriterRefusesEmptyText calls the writes of writer with an empty
-// title and an empty comment on repo, a repository on the host it serves, and
-// fails the test unless they return [contracts.ErrEmptyIssueTitle] and
-// [contracts.ErrEmptyComment]. The forge plugin's own test proves that no
-// request left, since only it sees its transport.
+// CheckIssueWriterRefusesEmptyText calls the writes of writer with an empty title and an empty comment on repo, a repository on the host it serves, and fails the test unless they return [contracts.ErrEmptyIssueTitle] and [contracts.ErrEmptyComment].
 func CheckIssueWriterRefusesEmptyText(tb testing.TB, writer contracts.IssueWriter, repo contracts.ForgeRepoRef) {
 	tb.Helper()
 	checkIssueWriterRefusesEmptyText(tb, writer, repo, callTimeout)

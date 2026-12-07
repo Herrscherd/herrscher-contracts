@@ -28,9 +28,7 @@ func newSharedCatalog() (*i18n.Catalog, error) {
 	return i18n.NewCatalog(nil, sources)
 }
 
-// Renderer turns a Notice into text through the shared catalog. Its zero value
-// is not usable: build it with NewRenderer. The catalog is built on the first
-// render, and a failure to build it is returned by every render.
+// Renderer turns a Notice into text through the shared catalog.
 type Renderer struct {
 	catalog func() (*i18n.Catalog, error)
 }
@@ -40,11 +38,7 @@ func NewRenderer() *Renderer {
 	return &Renderer{catalog: sync.OnceValues(newSharedCatalog)}
 }
 
-// Render returns the text of notice in lang. It refuses a notice whose code is
-// unknown, or whose arguments do not match the parameters of its code, with
-// ErrUnknownCode or ErrNoticeArgs. It refuses a code whose key has no English
-// message with ErrMissingMessage. A key missing in lang renders in English, as the
-// catalog does.
+// Render returns the text of notice in lang.
 func (r *Renderer) Render(lang i18n.Language, notice Notice) (string, error) {
 	params, err := notice.params()
 	if err != nil {

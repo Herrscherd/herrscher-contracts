@@ -64,7 +64,7 @@ const (
 	ClosedRenamed   = "renamed"
 )
 
-// EventErrorCode is the stable name of a failure on the events socket, the value of an error event. The set grows only by addition, and reading a code refuses any other text.
+// EventErrorCode is the stable name of a failure on the events socket, the value of an error event.
 type EventErrorCode string
 
 // ErrorMalformedCursor is the value of an error event that answers a cursor line the daemon cannot read.
@@ -75,17 +75,17 @@ func EventErrorCodes() []EventErrorCode {
 	return []EventErrorCode{ErrorMalformedCursor}
 }
 
-// ParseEventErrorCode reads a code of the events socket from its text form. Any other text, the empty string included, returns an error matching [ErrInvalidErrorCode].
+// ParseEventErrorCode reads a code of the events socket from its text form.
 func ParseEventErrorCode(text string) (EventErrorCode, error) {
 	return parseSocketCode(text, "events", EventErrorCodes())
 }
 
-// MarshalText writes the code. A value that names no code of the events socket returns an error matching [ErrInvalidErrorCode].
+// MarshalText writes the code.
 func (c EventErrorCode) MarshalText() ([]byte, error) {
 	return marshalSocketCode(c, ParseEventErrorCode)
 }
 
-// UnmarshalText reads the code. Text that names no code of the events socket returns an error matching [ErrInvalidErrorCode], which never echoes the text received.
+// UnmarshalText reads the code.
 func (c *EventErrorCode) UnmarshalText(text []byte) error {
 	code, err := ParseEventErrorCode(string(text))
 	if err != nil {
@@ -98,7 +98,7 @@ func (c *EventErrorCode) UnmarshalText(text []byte) error {
 // CompactErrorNoCompactor is the value of a compact_error event from a backend that implements no compaction.
 const CompactErrorNoCompactor = "no_compactor"
 
-// The reasons a compaction failed that carry no notice code. They travel in CompactionFailure.Reason.
+// The reasons a compaction failed that carry no notice code.
 const (
 	CompactReasonBridgeGone             = "bridge_gone"
 	CompactReasonNoCompactorFactory     = "no_compactor_factory"
@@ -156,7 +156,7 @@ type CompactionFailure struct {
 	Reason  string                   `json:"reason,omitempty"`
 }
 
-// UnmarshalJSON reads the failure. A reason is read into the closed set of [CompactReasons]: a reason this version does not define, the empty one included, is read as [CompactReasonUnknown], so a newer daemon's failure still shows as a failure. A failure with no reason keeps an empty Reason.
+// UnmarshalJSON reads the failure.
 func (f *CompactionFailure) UnmarshalJSON(data []byte) error {
 	type wire CompactionFailure
 	var decoded struct {
@@ -194,7 +194,7 @@ type HistoryOutcome struct {
 	CharsAfter  int `json:"chars_after"`
 }
 
-// OutboundFile names one file a turn produced for a gateway to send. The daemon never sends its path.
+// OutboundFile names one file a turn produced for a gateway to send.
 type OutboundFile struct {
 	Name        string `json:"name"`
 	ContentType string `json:"content_type,omitempty"`
@@ -241,10 +241,10 @@ func ApprovalOutcomes() []string {
 	return []string{ApprovalOutcomeAllow, ApprovalOutcomeDeny, ApprovalOutcomeExpired, ApprovalOutcomeEnded}
 }
 
-// ErrInvalidApprovalOutcome is returned for text that names no approval outcome. Match it with errors.Is.
+// ErrInvalidApprovalOutcome is returned for text that names no approval outcome.
 var ErrInvalidApprovalOutcome = errors.New("unknown approval outcome")
 
-// ParseApprovalOutcome reads the text of an approval_answered event as one of [ApprovalOutcomes]. Any other text, the empty string included, returns an error matching [ErrInvalidApprovalOutcome].
+// ParseApprovalOutcome reads the text of an approval_answered event as one of [ApprovalOutcomes].
 func ParseApprovalOutcome(text string) (string, error) {
 	if slices.Contains(ApprovalOutcomes(), text) {
 		return text, nil
@@ -282,7 +282,7 @@ func EventTypes() []string {
 	}
 }
 
-// BridgeEventTypes lists the event types that travel between the daemon and its bridge and never reach the events socket: the history and compaction exchanges a session answers from inside the daemon, and the approval asks the bridge relays to the approval socket. In declaration order.
+// BridgeEventTypes lists the event types that travel between the daemon and its bridge and never reach the events socket: the history and compaction exchanges a session answers from inside the daemon, and the approval asks the bridge relays to the approval socket.
 func BridgeEventTypes() []string {
 	return []string{
 		EventCompactNow, EventCompact, EventCompactProgress, EventCompactResult, EventCompactError,

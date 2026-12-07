@@ -6,9 +6,7 @@ import (
 	"time"
 )
 
-// CompactOutcome says how a compaction stage ended. It is a closed set whose zero
-// value is not an outcome: [ParseCompactOutcome] never returns it, and the zero
-// value does not marshal.
+// CompactOutcome says how a compaction stage ended.
 type CompactOutcome int
 
 const (
@@ -29,8 +27,7 @@ func CompactOutcomes() []CompactOutcome {
 	return []CompactOutcome{CompactDone, CompactShort, CompactFailed, CompactDryRun, CompactSkipped}
 }
 
-// String renders the outcome as its text form, the one [ParseCompactOutcome] reads
-// back. A value that names no outcome prints its raw number.
+// String renders the outcome as its text form, the one [ParseCompactOutcome] reads back.
 func (o CompactOutcome) String() string {
 	switch o {
 	case CompactDone:
@@ -57,12 +54,9 @@ func (o CompactOutcome) isKnown() bool {
 }
 
 // ErrUnknownCompactOutcome is returned for text, or a value, that names no outcome.
-// Match it with errors.Is.
 var ErrUnknownCompactOutcome = errors.New("unknown compaction outcome")
 
-// ParseCompactOutcome reads an outcome from the text form [CompactOutcome.String]
-// writes. Any other text, the empty string included, returns an error matching
-// [ErrUnknownCompactOutcome].
+// ParseCompactOutcome reads an outcome from the text form [CompactOutcome.String] writes.
 func ParseCompactOutcome(text string) (CompactOutcome, error) {
 	for _, outcome := range CompactOutcomes() {
 		if outcome.String() == text {
@@ -72,8 +66,7 @@ func ParseCompactOutcome(text string) (CompactOutcome, error) {
 	return 0, ErrUnknownCompactOutcome
 }
 
-// MarshalText writes the text form of the outcome. A value that names no outcome
-// returns an error matching [ErrUnknownCompactOutcome].
+// MarshalText writes the text form of the outcome.
 func (o CompactOutcome) MarshalText() ([]byte, error) {
 	if !o.isKnown() {
 		return nil, fmt.Errorf("%w: %d", ErrUnknownCompactOutcome, int(o))
@@ -91,56 +84,29 @@ func (o *CompactOutcome) UnmarshalText(text []byte) error {
 	return nil
 }
 
-// CompactStats is what a stage measured while it ran, for the usage report. Stage is
-// the name the stage is configured under, which [RunCompactStack] fills when the
-// stage left it empty. The counts are of tool calls unless another unit is named, and
-// TokensRemoved is an estimate.
+// CompactStats is what a stage measured while it ran, for the usage report.
 type CompactStats struct {
-	// Stage names the stage, filled by RunCompactStack when left empty.
-	Stage string `json:"Stage"`
-	// Outcome is how the stage ended. It must be set: the zero value is not an
-	// outcome and refuses to marshal, which fails the whole usage report.
-	Outcome CompactOutcome `json:"Outcome"`
-	// Calls is the number of tool calls the stage examined.
-	Calls int `json:"Calls"`
-	// Kept is the number of calls left verbatim.
-	Kept int `json:"Kept"`
-	// Truncated is the number of results cut down to their head and tail.
-	Truncated int `json:"Truncated"`
-	// Pruned is the number of calls reduced to a trace of themselves.
-	Pruned int `json:"Pruned"`
-	// Pinned is the number of calls the stage left untouched on purpose.
-	Pinned int `json:"Pinned"`
-	// CharsBefore and CharsAfter are the runes of the tool inputs and results of the
-	// history, before and after the stage.
-	CharsBefore int `json:"CharsBefore"`
-	CharsAfter  int `json:"CharsAfter"`
-	// TokensRemoved is the estimated number of tokens the stage freed.
-	TokensRemoved int `json:"TokensRemoved"`
-	// Requests is the number of model requests the stage made, and RequestTokens the
-	// tokens it sent in them.
-	Requests      int `json:"Requests"`
-	RequestTokens int `json:"RequestTokens"`
-	// StateTokens is the estimated size, in tokens, of the state the stage sent to its
-	// judging model, zero when it sent none. It is omitted from the JSON when zero.
-	StateTokens int `json:"StateTokens,omitempty"`
-	// StateReduction is the short text the stage gives to the reduction it applied to
-	// that state, such as "texts abridged", empty when it applied none. It is omitted
-	// from the JSON when empty.
-	StateReduction string `json:"StateReduction,omitempty"`
-	// Duration is the time the stage took.
-	Duration time.Duration `json:"Duration"`
+	Stage          string         `json:"Stage"`
+	Outcome        CompactOutcome `json:"Outcome"`
+	Calls          int            `json:"Calls"`
+	Kept           int            `json:"Kept"`
+	Truncated      int            `json:"Truncated"`
+	Pruned         int            `json:"Pruned"`
+	Pinned         int            `json:"Pinned"`
+	CharsBefore    int            `json:"CharsBefore"`
+	CharsAfter     int            `json:"CharsAfter"`
+	TokensRemoved  int            `json:"TokensRemoved"`
+	Requests       int            `json:"Requests"`
+	RequestTokens  int            `json:"RequestTokens"`
+	StateTokens    int            `json:"StateTokens,omitempty"`
+	StateReduction string         `json:"StateReduction,omitempty"`
+	Duration       time.Duration  `json:"Duration"`
 }
 
-// ErrNegativeCompactCount is returned by [CompactStats.Validate] when one of the
-// counts of the stats is negative. Match it with errors.Is.
+// ErrNegativeCompactCount is returned by [CompactStats.Validate] when one of the counts of the stats is negative.
 var ErrNegativeCompactCount = errors.New("negative compaction count")
 
-// Validate checks the stats before the host writes them. An Outcome that names no
-// outcome returns an error matching [ErrUnknownCompactOutcome], and a negative count
-// (calls, characters, tokens, requests or Duration) returns an error matching
-// [ErrNegativeCompactCount] that names the field. JSON encoding does not validate
-// the values.
+// Validate checks the stats before the host writes them.
 func (s CompactStats) Validate() error {
 	if !s.Outcome.isKnown() {
 		return fmt.Errorf("%w: %d", ErrUnknownCompactOutcome, int(s.Outcome))

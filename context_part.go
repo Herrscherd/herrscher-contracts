@@ -1,9 +1,6 @@
 package contracts
 
-// ContextPart names a block the host writes into the context of every turn,
-// beside the prompt of the vendor it drives. A reader that meets a part it does
-// not know shows it under its wire name: the list grows with the host, and a
-// size estimate is never a reason to refuse an event.
+// ContextPart names a block the host writes into the context of every turn, beside the prompt of the vendor it drives.
 type ContextPart string
 
 // The blocks the host injects into a turn.
@@ -17,9 +14,7 @@ const (
 	ContextSelfTools ContextPart = "self_tools"
 )
 
-// InjectedPart is the estimated size of one block the host injected into a
-// turn. Tokens is an estimate made by the host from the text it wrote, not a
-// count reported by the vendor.
+// InjectedPart is the estimated size of one block the host injected into a turn.
 type InjectedPart struct {
 	Part   ContextPart `json:"part"`
 	Tokens int         `json:"tokens"`

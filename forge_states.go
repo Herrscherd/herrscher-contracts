@@ -11,9 +11,7 @@ const (
 	failedName  = "failed"
 )
 
-// TokenSource says where a forge token came from. It is a closed set whose zero
-// value is not a source: [NewForgeToken] refuses it, and it renders as
-// "unknown".
+// TokenSource says where a forge token came from.
 type TokenSource int
 
 const (
@@ -23,13 +21,11 @@ const (
 	TokenSourceApp
 	// TokenSourceEnv is a token read from the environment of the host.
 	TokenSourceEnv
-	// TokenSourceCLI is a token borrowed from the login of the forge's own
-	// command line tool.
+	// TokenSourceCLI is a token borrowed from the login of the forge's own command line tool.
 	TokenSourceCLI
 )
 
-// String renders the source as its short name. A value that names no source,
-// the zero value included, renders as "unknown".
+// String renders the source as its short name.
 func (s TokenSource) String() string {
 	switch s {
 	case TokenSourceSaved:
@@ -52,9 +48,7 @@ func (s TokenSource) known() bool {
 	return false
 }
 
-// PullRequestState is where a pull request stands. It is a closed set whose
-// zero value is not a state. A forge that reports a merged request as closed is
-// read as [PullRequestMerged] by the plugin.
+// PullRequestState is where a pull request stands.
 type PullRequestState int
 
 const (
@@ -66,8 +60,7 @@ const (
 	PullRequestMerged
 )
 
-// String renders the state as its short name. A value that names no state
-// prints its raw number.
+// String renders the state as its short name.
 func (s PullRequestState) String() string {
 	switch s {
 	case PullRequestOpen:
@@ -85,13 +78,10 @@ func PullRequestStates() []PullRequestState {
 	return []PullRequestState{PullRequestOpen, PullRequestClosed, PullRequestMerged}
 }
 
-// ErrUnknownPullRequestState is returned for text, or a value, that names no pull
-// request state. Match it with errors.Is.
+// ErrUnknownPullRequestState is returned for text, or a value, that names no pull request state.
 var ErrUnknownPullRequestState = errors.New("unknown pull request state")
 
-// ParsePullRequestState reads a state from the text form [PullRequestState.String]
-// writes. Any other text, the empty string included, returns an error matching
-// [ErrUnknownPullRequestState].
+// ParsePullRequestState reads a state from the text form [PullRequestState.String] writes.
 func ParsePullRequestState(text string) (PullRequestState, error) {
 	for _, state := range PullRequestStates() {
 		if state.String() == text {
@@ -101,9 +91,7 @@ func ParsePullRequestState(text string) (PullRequestState, error) {
 	return 0, ErrUnknownPullRequestState
 }
 
-// MarshalText writes the text form of the state. A value that names no state
-// returns an error matching [ErrUnknownPullRequestState], so it never reaches the
-// wire.
+// MarshalText writes the text form of the state.
 func (s PullRequestState) MarshalText() ([]byte, error) {
 	if !s.isKnown() {
 		return nil, fmt.Errorf("%w: %d", ErrUnknownPullRequestState, int(s))
@@ -121,8 +109,7 @@ func (s *PullRequestState) UnmarshalText(text []byte) error {
 	return nil
 }
 
-// PullRequestEventKind is the kind of change a [PullRequestSignal] reports. It is
-// a closed set whose zero value is not a kind.
+// PullRequestEventKind is the kind of change a [PullRequestSignal] reports.
 type PullRequestEventKind int
 
 const (
@@ -132,16 +119,13 @@ const (
 	PullRequestNewCommit
 	// PullRequestStateChanged is a pull request opened, closed, reopened or merged.
 	PullRequestStateChanged
-	// PullRequestMergeConflict is a pull request whose branch came to conflict
-	// with its base.
+	// PullRequestMergeConflict is a pull request whose branch came to conflict with its base.
 	PullRequestMergeConflict
-	// PullRequestChecksChanged is a check of the pull request that started or
-	// completed.
+	// PullRequestChecksChanged is a check of the pull request that started or completed.
 	PullRequestChecksChanged
 )
 
-// String renders the kind as its short name. A value that names no kind prints
-// its raw number.
+// String renders the kind as its short name.
 func (k PullRequestEventKind) String() string {
 	switch k {
 	case PullRequestReviewSubmitted:
@@ -158,13 +142,10 @@ func (k PullRequestEventKind) String() string {
 	return fmt.Sprintf("PullRequestEventKind(%d)", int(k))
 }
 
-// ErrUnknownPullRequestEventKind is returned for text that names no pull request
-// event kind. Match it with errors.Is.
+// ErrUnknownPullRequestEventKind is returned for text that names no pull request event kind.
 var ErrUnknownPullRequestEventKind = errors.New("unknown pull request event kind")
 
-// ParsePullRequestEventKind reads a kind from the text form
-// [PullRequestEventKind.String] writes. Any other text, the empty string included,
-// returns an error matching [ErrUnknownPullRequestEventKind].
+// ParsePullRequestEventKind reads a kind from the text form [PullRequestEventKind.String] writes.
 func ParsePullRequestEventKind(text string) (PullRequestEventKind, error) {
 	for _, kind := range pullRequestEventKinds() {
 		if kind.String() == text {
@@ -193,13 +174,11 @@ func (s PullRequestState) isKnown() bool {
 	return false
 }
 
-// MergeMethod is how a pull request reaches its base branch. It is a closed set
-// whose zero value is not a method.
+// MergeMethod is how a pull request reaches its base branch.
 type MergeMethod int
 
 const (
-	// MergeMethodMerge records a merge commit that keeps every commit of the
-	// branch.
+	// MergeMethodMerge records a merge commit that keeps every commit of the branch.
 	MergeMethodMerge MergeMethod = iota + 1
 	// MergeMethodSquash folds the branch into one commit on the base branch.
 	MergeMethodSquash
@@ -207,8 +186,7 @@ const (
 	MergeMethodRebase
 )
 
-// String renders the method as its short name. A value that names no method
-// prints its raw number.
+// String renders the method as its short name.
 func (m MergeMethod) String() string {
 	switch m {
 	case MergeMethodMerge:
@@ -221,22 +199,17 @@ func (m MergeMethod) String() string {
 	return fmt.Sprintf("MergeMethod(%d)", int(m))
 }
 
-// MergeState is what the forge says about merging a pull request now. It is a
-// closed set whose zero value, [MergeStateUnknown], is the state while the
-// forge still computes it.
+// MergeState is what the forge says about merging a pull request now.
 type MergeState int
 
 const (
-	// MergeStateUnknown is a pull request whose merge state the forge has not
-	// computed yet.
+	// MergeStateUnknown is a pull request whose merge state the forge has not computed yet.
 	MergeStateUnknown MergeState = iota
 	// MergeStateClean is a pull request that can be merged now.
 	MergeStateClean
-	// MergeStateConflicting is a pull request whose branch conflicts with its
-	// base.
+	// MergeStateConflicting is a pull request whose branch conflicts with its base.
 	MergeStateConflicting
-	// MergeStateBlocked is a pull request that waits for required checks or
-	// reviews.
+	// MergeStateBlocked is a pull request that waits for required checks or reviews.
 	MergeStateBlocked
 	// MergeStateBehind is a pull request whose base has moved past its branch.
 	MergeStateBehind
@@ -244,8 +217,7 @@ const (
 	MergeStateDraft
 )
 
-// String renders the state as its short name. A value that names no state
-// prints its raw number.
+// String renders the state as its short name.
 func (s MergeState) String() string {
 	switch s {
 	case MergeStateUnknown:
@@ -264,9 +236,7 @@ func (s MergeState) String() string {
 	return fmt.Sprintf("MergeState(%d)", int(s))
 }
 
-// AuthorAssociation is how an account stands toward a repository. It is a
-// closed set whose zero value, [AssociationNone], means the forge says nothing
-// about it.
+// AuthorAssociation is how an account stands toward a repository.
 type AuthorAssociation int
 
 const (
@@ -274,8 +244,7 @@ const (
 	AssociationNone AuthorAssociation = iota
 	// AssociationOwner is the owner of the repository.
 	AssociationOwner
-	// AssociationMember is a member of the organization that owns the
-	// repository.
+	// AssociationMember is a member of the organization that owns the repository.
 	AssociationMember
 	// AssociationCollaborator is an account invited to the repository.
 	AssociationCollaborator
@@ -287,8 +256,7 @@ const (
 	AssociationOther
 )
 
-// String renders the association as its short name. A value that names no
-// association prints its raw number.
+// String renders the association as its short name.
 func (a AuthorAssociation) String() string {
 	switch a {
 	case AssociationNone:
@@ -309,10 +277,7 @@ func (a AuthorAssociation) String() string {
 	return fmt.Sprintf("AuthorAssociation(%d)", int(a))
 }
 
-// IssueState is whether an issue is open. It is a closed set whose zero value,
-// [IssueStateUnknown], means the forge did not say, and consumers treat it as
-// not open. A listing reads the zero value as [IssueOpen] (see
-// [IssueQuery.Listed]).
+// IssueState is whether an issue is open.
 type IssueState int
 
 const (
@@ -325,8 +290,7 @@ const (
 	issueStateEnd
 )
 
-// String renders the state as its short name. A value that names no state
-// prints its raw number.
+// String renders the state as its short name.
 func (s IssueState) String() string {
 	switch s {
 	case IssueStateUnknown:
@@ -340,9 +304,7 @@ func (s IssueState) String() string {
 	return fmt.Sprintf("IssueState(%d)", int(s))
 }
 
-// RepoPermission is the rights an account holds on one repository, from none to
-// admin. It is a closed set whose zero value, [PermissionNone], is no right at
-// all.
+// RepoPermission is the rights an account holds on one repository, from none to admin.
 type RepoPermission int
 
 const (
@@ -350,20 +312,17 @@ const (
 	PermissionNone RepoPermission = iota
 	// PermissionRead is an account that can read the repository.
 	PermissionRead
-	// PermissionTriage is an account that can manage issues and pull requests
-	// without writing code.
+	// PermissionTriage is an account that can manage issues and pull requests without writing code.
 	PermissionTriage
 	// PermissionWrite is an account that can push to the repository.
 	PermissionWrite
-	// PermissionMaintain is an account that can manage the repository without
-	// owning it.
+	// PermissionMaintain is an account that can manage the repository without owning it.
 	PermissionMaintain
 	// PermissionAdmin is an account that holds every right on the repository.
 	PermissionAdmin
 )
 
-// String renders the permission as its short name. A value that names no
-// permission prints its raw number.
+// String renders the permission as its short name.
 func (p RepoPermission) String() string {
 	switch p {
 	case PermissionNone:

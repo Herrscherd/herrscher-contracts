@@ -1,8 +1,6 @@
 package contracts
 
-// Result is what a command hands back: a Notice for the human who asked, or typed
-// data for a caller that renders it itself, such as the --json flag or a gateway
-// that lists sessions. The zero value carries neither.
+// Result is what a command hands back: a Notice for the human who asked, or typed data for a caller that renders it itself, such as the --json flag or a gateway that lists sessions.
 type Result struct {
 	notice *Notice
 	data   any
@@ -14,13 +12,11 @@ func NoticeResult(notice Notice) Result {
 }
 
 // DataResult returns a result that carries data for the caller to render.
-// DataResult(nil) equals the zero Result: it carries neither a notice nor data.
 func DataResult(data any) Result {
 	return Result{data: data}
 }
 
-// Notice returns the notice of the result, and false when it carries data or
-// nothing.
+// Notice returns the notice of the result, and false when it carries data or nothing.
 func (r Result) Notice() (Notice, bool) {
 	if r.notice == nil {
 		return Notice{}, false

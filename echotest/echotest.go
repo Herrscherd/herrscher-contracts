@@ -1,5 +1,4 @@
-// Package echotest holds the checks that a refusal does not echo the input it
-// refuses. It is test support: import it from _test.go files only.
+// Package echotest holds the checks that a refusal does not echo the input it refuses.
 package echotest
 
 import (
@@ -8,14 +7,12 @@ import (
 	"testing"
 )
 
-// Probe is the input a test feeds to a parser, and the value its refusal must
-// not echo.
+// Probe is the input a test feeds to a parser, and the value its refusal must not echo.
 const Probe = "zq8Vk2wXr7Lm"
 
 const fragmentBytes = 4
 
-// RequireRefusalWithoutEcho fails the test unless err matches sentinel and its
-// message contains no fragment of secret.
+// RequireRefusalWithoutEcho fails the test unless err matches sentinel and its message contains no fragment of secret.
 func RequireRefusalWithoutEcho(tb testing.TB, err, sentinel error, secret string) {
 	tb.Helper()
 	if !errors.Is(err, sentinel) {
@@ -24,8 +21,7 @@ func RequireRefusalWithoutEcho(tb testing.TB, err, sentinel error, secret string
 	RequireNoSecretFragment(tb, err.Error(), secret)
 }
 
-// RequireBareSentinel fails the test unless err is sentinel with no text added
-// to its message.
+// RequireBareSentinel fails the test unless err is sentinel with no text added to its message.
 func RequireBareSentinel(tb testing.TB, err, sentinel error) {
 	tb.Helper()
 	if err == nil || !errors.Is(err, sentinel) || err.Error() != sentinel.Error() {
@@ -33,8 +29,7 @@ func RequireBareSentinel(tb testing.TB, err, sentinel error) {
 	}
 }
 
-// RequireNoSecretFragment fails the test if msg contains any run of
-// four consecutive bytes of secret.
+// RequireNoSecretFragment fails the test if msg contains any run of four consecutive bytes of secret.
 func RequireNoSecretFragment(tb testing.TB, msg, secret string) {
 	tb.Helper()
 	for start := 0; start+fragmentBytes <= len(secret); start++ {

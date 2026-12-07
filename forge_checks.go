@@ -5,10 +5,7 @@ import (
 	"fmt"
 )
 
-// ChecksState is the summary of the checks on a pull request's head commit. It is
-// a closed set whose zero value, [ChecksUnknown], is the state while the forge has
-// not reported the checks. A failed check outranks an action-required one, which
-// outranks a pending one.
+// ChecksState is the summary of the checks on a pull request's head commit.
 type ChecksState int
 
 const (
@@ -16,20 +13,17 @@ const (
 	ChecksUnknown ChecksState = iota
 	// ChecksNone is a pull request whose head commit has no check.
 	ChecksNone
-	// ChecksPending is a pull request with a check that has not completed and no
-	// failed or action-required check.
+	// ChecksPending is a pull request with a check that has not completed and no failed or action-required check.
 	ChecksPending
 	// ChecksPassed is a pull request whose checks all completed successfully.
 	ChecksPassed
 	// ChecksFailed is a pull request with a completed check that failed.
 	ChecksFailed
-	// ChecksActionRequired is a pull request with a check that waits for a person
-	// to act, and no failed check.
+	// ChecksActionRequired is a pull request with a check that waits for a person to act, and no failed check.
 	ChecksActionRequired
 )
 
-// String renders the state as its short name. A value that names no state prints
-// its raw number.
+// String renders the state as its short name.
 func (s ChecksState) String() string {
 	switch s {
 	case ChecksUnknown:
@@ -48,13 +42,10 @@ func (s ChecksState) String() string {
 	return fmt.Sprintf("ChecksState(%d)", int(s))
 }
 
-// ErrUnknownChecksState is returned for text that names no checks state. Match it
-// with errors.Is.
+// ErrUnknownChecksState is returned for text that names no checks state.
 var ErrUnknownChecksState = errors.New("unknown checks state")
 
 // ParseChecksState reads a state from the text form [ChecksState.String] writes.
-// Any other text, the empty string included, returns an error matching
-// [ErrUnknownChecksState].
 func ParseChecksState(text string) (ChecksState, error) {
 	for _, state := range checksStates() {
 		if state.String() == text {
@@ -68,8 +59,7 @@ func checksStates() []ChecksState {
 	return []ChecksState{ChecksUnknown, ChecksNone, ChecksPending, ChecksPassed, ChecksFailed, ChecksActionRequired}
 }
 
-// CheckStatus is how far a check has run. It is a closed set whose zero value
-// is not a status.
+// CheckStatus is how far a check has run.
 type CheckStatus int
 
 const (
@@ -81,8 +71,7 @@ const (
 	CheckCompleted
 )
 
-// String renders the status as its short name. A value that names no status
-// prints its raw number.
+// String renders the status as its short name.
 func (s CheckStatus) String() string {
 	switch s {
 	case CheckQueued:
@@ -95,10 +84,7 @@ func (s CheckStatus) String() string {
 	return fmt.Sprintf("CheckStatus(%d)", int(s))
 }
 
-// CheckConclusion is how a completed check ended. Its zero value,
-// [ConclusionNone], is the deliberate "no conclusion yet" of a check that has
-// not completed. A completed check whose conclusion the plugin cannot map is
-// [ConclusionOther], so a completed check never reads as [ConclusionNone].
+// CheckConclusion is how a completed check ended.
 type CheckConclusion int
 
 const (
@@ -116,16 +102,13 @@ const (
 	ConclusionSkipped
 	// ConclusionTimedOut is a check that ran past its time limit.
 	ConclusionTimedOut
-	// ConclusionActionRequired is a check that needs a person to act before it
-	// can pass.
+	// ConclusionActionRequired is a check that needs a person to act before it can pass.
 	ConclusionActionRequired
-	// ConclusionOther is a completed check whose conclusion the plugin cannot
-	// map.
+	// ConclusionOther is a completed check whose conclusion the plugin cannot map.
 	ConclusionOther
 )
 
-// String renders the conclusion as its short name. A value that names no
-// conclusion prints its raw number.
+// String renders the conclusion as its short name.
 func (c CheckConclusion) String() string {
 	switch c {
 	case ConclusionNone:
@@ -150,23 +133,7 @@ func (c CheckConclusion) String() string {
 	return fmt.Sprintf("CheckConclusion(%d)", int(c))
 }
 
-// SummarizeChecks reads the checks of a pull request's head commit as one
-// [ChecksState]. Every check counts, so a re-run that repeats a failed check
-// still counts that failure. [SummarizeRequiredChecks] differs on re-runs: it
-// reads only the latest attempt of each check, as described there. A check that
-// has not completed is pending. A completed check takes the state of its
-// conclusion:
-//   - success, neutral, skipped: passed;
-//   - action_required: action required, a person must act before the check
-//     can finish;
-//   - failure, cancelled, timed_out, other, and any conclusion the table does
-//     not name, including [ConclusionNone] on a completed check: failed, so an
-//     unmapped outcome never reads as passed.
-//
-// A failed check outranks an action-required one, which outranks a pending one,
-// and a pending check outranks passed. With no check at all the state is
-// [ChecksNone]. SummarizeChecks never returns [ChecksUnknown]: that state stays
-// the state of a forge that reported nothing.
+// SummarizeChecks reads the checks of a pull request's head commit as one [ChecksState].
 func SummarizeChecks(checks []Check) ChecksState {
 	if len(checks) == 0 {
 		return ChecksNone
@@ -174,41 +141,13 @@ func SummarizeChecks(checks []Check) ChecksState {
 	return rankChecks(checks)
 }
 
-// RequiredChecksSummary is the state of a pull request's checks against the
-// checks its branch requires. Cause is nil when the requirements were read. When
-// the inputs are invalid, SummarizeRequiredChecks returns an empty summary with
-// a nil Cause and a non-nil error instead. When Cause is set, the requirements
-// could not be read: if it wraps
-// [ErrRequiredChecksUnknown], State is pending, or failed or action required when
-// a check already says so, and a host bounds its wait for the requirements and
-// shows Cause. Any other Cause leaves State [ChecksUnknown], which a host must
-// not read as a state.
+// RequiredChecksSummary is the state of a pull request's checks against the checks its branch requires.
 type RequiredChecksSummary struct {
 	State ChecksState
 	Cause error
 }
 
-// SummarizeRequiredChecks reads the checks of a pull request's head commit
-// against the checks its branch requires, as [RequiredChecksSource] returns
-// them, with the error of that read as requiredErr. The returned error is
-// reserved for invalid input, see [RequiredChecksSummary]. Each run of a check
-// is read through its latest attempt, as [Check] describes; when two runs have
-// the same attempt, the more severe one is read. Only the checks that a
-// requirement matches count, so a failing check that the branch does not require
-// does not decide the state. A required check that no check matches is pending:
-// it has not been created yet, so it has not passed. A requirement with an AppID
-// matches only a check that the same app reported. With no requirement the state
-// is that of every check, each run read as above.
-//
-// This differs from [SummarizeChecks] on a re-run. SummarizeChecks counts every
-// run as published, so a failed run stays a failure after its re-run passes.
-// SummarizeRequiredChecks reads only the latest attempt, since a re-run replaces
-// the run it repeats, and that is the reading a host needs to merge.
-//
-// A requirement with an empty name is an invalid input: the error matches
-// [ErrEmptyRequiredCheckName] and the summary is empty. Otherwise, an error
-// read from the requirements is returned in the summary's Cause, see
-// [RequiredChecksSummary].
+// SummarizeRequiredChecks reads the checks of a pull request's head commit against the checks its branch requires, as [RequiredChecksSource] returns them, with the error of that read as requiredErr.
 func SummarizeRequiredChecks(checks []Check, required []RequiredCheck, requiredErr error) (RequiredChecksSummary, error) {
 	for _, requirement := range required {
 		if requirement.name == "" {

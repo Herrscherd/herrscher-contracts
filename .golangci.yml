@@ -115,6 +115,9 @@ linters:
         - fieldalignment
     nakedret:
       max-func-lines: 0
+    misspell:
+      ignore-rules:
+        - administrer
     revive:
       enable-all-rules: false
       rules:

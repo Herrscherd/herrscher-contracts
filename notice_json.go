@@ -63,11 +63,6 @@ func (n Notice) MarshalJSON() ([]byte, error) {
 }
 
 // UnmarshalJSON reads the form MarshalJSON writes; null leaves the notice unchanged.
-// A field named in another case, such as the capitalised form of the earlier
-// protocol, is refused with [ErrNoticeArgs], since encoding/json would otherwise
-// match it to the wire field. A wrong shape, a wrong JSON type or a number out of
-// range is refused with [ErrNoticeArgs], and an argument list or a value over its
-// limit with [ErrNoticeLimit].
 func (n *Notice) UnmarshalJSON(data []byte) error {
 	if string(data) == jsonNull {
 		return nil
@@ -103,10 +98,7 @@ func (a Arg) MarshalJSON() ([]byte, error) {
 	return json.Marshal(argWire{Name: a.name, Kind: uint8(a.kind), Value: value})
 }
 
-// UnmarshalJSON reads an argument. A null argument or a malformed shape is
-// refused with [ErrNoticeArgs], and a wrong JSON type or a number out of range
-// is named args, never the Go type or the value. A name or a value over its
-// limit is refused with [ErrNoticeLimit].
+// UnmarshalJSON reads an argument.
 func (a *Arg) UnmarshalJSON(data []byte) error {
 	if string(data) == jsonNull {
 		return fmt.Errorf("notice argument is null: %w", ErrNoticeArgs)

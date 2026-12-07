@@ -6,8 +6,7 @@ type TodoItem struct {
 	State string `json:"state"`
 }
 
-// Subagent is a child agent working for a session. Name and Kind are optional labels,
-// and State is its current state.
+// Subagent is a child agent working for a session.
 type Subagent struct {
 	ID    string `json:"id"`
 	Name  string `json:"name,omitempty"`

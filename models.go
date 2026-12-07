@@ -29,11 +29,7 @@ func hasControlChar(s string) bool {
 	return strings.ContainsFunc(s, unicode.IsControl)
 }
 
-// Route says who serves a model. It is the only notion of "provider" the
-// system carries, and it is binary: either the vendor CLI talks to its own
-// service with the login present on the machine, or it talks to the Neublox
-// gateway, which routes to the real upstream server-side. herrscher therefore
-// never needs to know about Z.ai, Alibaba, or DeepSeek.
+// Route says who serves a model.
 type Route string
 
 const (
@@ -43,14 +39,11 @@ const (
 	RouteGateway Route = "gateway"
 )
 
-// RoutePolicy bounds the routes a host is willing to serve. The app's public
-// build sets PolicyGatewayOnly: a native model is not hidden there, it is
-// absent from the catalog, so it cannot be selected, persisted, or resumed.
+// RoutePolicy bounds the routes a host is willing to serve.
 type RoutePolicy string
 
 const (
-	// PolicyAll is the zero value: a host that configures nothing behaves as
-	// it did before this change. The internal build stays on this value.
+	// PolicyAll is the zero value: a host that configures nothing behaves as it did before this change.
 	PolicyAll RoutePolicy = ""
 	// PolicyGatewayOnly exposes only models served by the gateway.
 	PolicyGatewayOnly RoutePolicy = "gateway-only"
@@ -64,25 +57,13 @@ func (p RoutePolicy) Allows(route Route) bool {
 	return true
 }
 
-// ModelSpec is a model a backend declares it knows how to run. It lives in the
-// Manifest. So it is readable without instantiating a backend, which the app
-// needs in order to populate its selector before a session exists.
+// ModelSpec is a model a backend declares it knows how to run.
 type ModelSpec struct {
-	// ID is the stable identifier persisted in session state. It, not Label
-	// or Arg, is what lets a resume recover the route.
-	ID string
-	// Label is what the user sees. No notion of vendor, provider, or
-	// protocol should appear in it.
-	Label string
-	// Arg is the value passed to --model on the CLI. It often differs from
-	// the ID (cursor encodes effort into it, the gateway renames it).
-	Arg string
-	// Efforts lists the accepted levels. Empty means no separate effort axis.
-	Efforts []string
-	Route   Route
-	// InputPrice is the price shown in USD per million input tokens. For a
-	// gateway route this is OUR price, not the upstream's. 0 = unknown, and
-	// the cost is then displayed in tokens alone.
+	ID              string
+	Label           string
+	Arg             string
+	Efforts         []string
+	Route           Route
 	InputPrice      float64
 	OutputPrice     float64
 	CacheReadPrice  float64
@@ -91,13 +72,7 @@ type ModelSpec struct {
 	Hidden          bool
 }
 
-// ValidateModels checks the integrity of a backend's catalog. kind names the
-// backend in error messages. Called by the host at startup: an inconsistent
-// catalog must kill the daemon with a clear message, not silently produce a
-// wrong selector. It returns the first failing model as an error wrapping
-// [ErrModelEmptyID], [ErrModelDuplicateID], [ErrModelEmptyLabel],
-// [ErrModelEmptyArg], [ErrModelControlChar], [ErrModelUnknownRoute],
-// [ErrModelNegative] or [ErrModelNotFinite], to match with errors.Is.
+// ValidateModels checks the integrity of a backend's catalog.
 func ValidateModels(kind string, models []ModelSpec) error {
 	seen := make(map[string]int, len(models))
 	for index := range models {
@@ -195,10 +170,7 @@ func validateModelRoute(kind string, index int, spec *ModelSpec) error {
 	return nil
 }
 
-// FilterModels is the resolution view: it keeps the models the policy allows,
-// Hidden ones included, so a session or agent recorded with a hidden model
-// still finds its route by ID. The result is always non-nil so callers can
-// serialize it to JSON without producing `null`.
+// FilterModels is the resolution view: it keeps the models the policy allows, Hidden ones included, so a session or agent recorded with a hidden model still finds its route by ID.
 func FilterModels(models []ModelSpec, policy RoutePolicy) []ModelSpec {
 	out := make([]ModelSpec, 0, len(models))
 	for index := range models {
@@ -209,9 +181,7 @@ func FilterModels(models []ModelSpec, policy RoutePolicy) []ModelSpec {
 	return out
 }
 
-// SelectableModels is the selector view: the models the policy allows, minus
-// the Hidden ones. It never resolves an ID; use FilterModels for that. The
-// result is always non-nil.
+// SelectableModels is the selector view: the models the policy allows, minus the Hidden ones.
 func SelectableModels(models []ModelSpec, policy RoutePolicy) []ModelSpec {
 	allowed := FilterModels(models, policy)
 	out := make([]ModelSpec, 0, len(allowed))
@@ -223,35 +193,19 @@ func SelectableModels(models []ModelSpec, policy RoutePolicy) []ModelSpec {
 	return out
 }
 
-// GatewayCreds is the (base URL, token) pair a gateway route requires. Its
-// fields are unexported, so no package outside this one can construct a
-// half-filled value. NewGatewayCreds is the only path to one.
-//
-// The reason is legal, not aesthetic. A base URL with no token sends traffic
-// to the gateway while billing it against the user's own claude.ai
-// subscription. The shape Anthropic explicitly forbids third-party
-// developers from producing. Making that state unrepresentable is better than
-// testing for it after the fact.
-//
-// The zero value stays constructible outside the package
-// (`contracts.GatewayCreds{}`) but it is empty on BOTH sides, so it is never a
-// half-pair.
+// GatewayCreds is the (base URL, token) pair a gateway route requires.
 type GatewayCreds struct {
 	baseURL string
 	token   string
 }
 
-// BaseURL is the gateway URL. Empty only for the zero value.
+// BaseURL is the gateway URL.
 func (c GatewayCreds) BaseURL() string { return c.baseURL }
 
-// Token is the authentication token. Empty only for the zero value.
+// Token is the authentication token.
 func (c GatewayCreds) Token() string { return c.token }
 
-// NewGatewayCreds builds a complete pair, or fails. It returns [ErrCredsMissing]
-// when both values are blank, [ErrCredsTokenNoURL] when only the token is set,
-// [ErrCredsURLNoToken] when only the base URL is set, and
-// [ErrCredsURLControlChar] or [ErrCredsTokenControl] when a value contains a
-// control character.
+// NewGatewayCreds builds a complete pair, or fails.
 func NewGatewayCreds(baseURL, token string) (GatewayCreds, error) {
 	baseURL, token = strings.TrimSpace(baseURL), strings.TrimSpace(token)
 	switch {

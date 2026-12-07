@@ -14,27 +14,18 @@ const (
 )
 
 var (
-	// ErrInvalidConnectorWord reports a connector instance, family, kind,
-	// operation, parameter or setting name outside [a-z0-9][a-z0-9_-]{0,31}.
-	// The refusal does not repeat the text.
+	// ErrInvalidConnectorWord reports a connector instance, family, kind, operation, parameter or setting name outside [a-z0-9][a-z0-9_-]{0,31}.
 	ErrInvalidConnectorWord = errors.New("a connector name is 1 to 32 lowercase letters, digits, - or _, starting with a letter or a digit")
-	// ErrInvalidScopedPath reports a path inside a connector instance that is
-	// absolute, too long, not UTF-8, or that holds a backslash, an empty, . or
-	// .. segment, a control character or an invisible or format character. The
-	// refusal names the rule broken and does not repeat the text.
+	// ErrInvalidScopedPath reports a path inside a connector instance that is absolute, too long, not UTF-8, or that holds a backslash, an empty, .
 	ErrInvalidScopedPath = errors.New("not a path inside a connector instance")
 )
 
-// ConnectorName is a checked connector instance name, such as the name an
-// operator gives a drive. Build one with [ParseConnectorName]. The zero value
-// names no instance.
+// ConnectorName is a checked connector instance name, such as the name an operator gives a drive.
 type ConnectorName struct {
 	value string
 }
 
-// ParseConnectorName checks an instance name: 1 to 32 lowercase letters,
-// digits, - or _, starting with a letter or a digit. Any other text returns an
-// error matching [ErrInvalidConnectorWord].
+// ParseConnectorName checks an instance name: 1 to 32 lowercase letters, digits, - or _, starting with a letter or a digit.
 func ParseConnectorName(raw string) (ConnectorName, error) {
 	if !validConnectorWord(raw) {
 		return ConnectorName{}, ErrInvalidConnectorWord
@@ -61,22 +52,12 @@ func validConnectorWord(raw string) bool {
 	return true
 }
 
-// ScopedPath is a checked path inside a connector instance: relative, slash
-// separated, UTF-8, at most 1024 bytes, with no empty, . or .. segment, no
-// backslash, no control character and no invisible or format character. Its
-// bytes are kept as given, since a service such as S3 names its objects by
-// their exact bytes: two canonically equivalent spellings, such as a
-// precomposed é and an e followed by a combining accent, stay two paths, and
-// so do two paths that only look alike, such as a Latin a and a Cyrillic а.
-// Build one with [ParseScopedPath]. The zero value is the root of the
-// instance.
+// ScopedPath is a checked path inside a connector instance: relative, slash separated, UTF-8, at most 1024 bytes, with no empty, .
 type ScopedPath struct {
 	clean string
 }
 
-// ParseScopedPath checks a path inside a connector instance and drops a
-// trailing slash, keeping every other byte as given. A refused path returns an
-// error matching [ErrInvalidScopedPath] that names the rule it breaks.
+// ParseScopedPath checks a path inside a connector instance and drops a trailing slash, keeping every other byte as given.
 func ParseScopedPath(raw string) (ScopedPath, error) {
 	if reason := scopedPathFault(raw); reason != "" {
 		return ScopedPath{}, fmt.Errorf("%w: %s", ErrInvalidScopedPath, reason)
@@ -128,8 +109,7 @@ func (p ScopedPath) String() string { return p.clean }
 // IsRoot reports whether the path is the root of the instance.
 func (p ScopedPath) IsRoot() bool { return p.clean == "" }
 
-// Within reports whether p is scope or sits under it. Every path is within the
-// root. A sibling that only shares a prefix is not: a/bc is not within a/b.
+// Within reports whether p is scope or sits under it.
 func (p ScopedPath) Within(scope ScopedPath) bool {
 	return scope.IsRoot() || p.clean == scope.clean || strings.HasPrefix(p.clean, scope.clean+"/")
 }

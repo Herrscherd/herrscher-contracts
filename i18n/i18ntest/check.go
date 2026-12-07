@@ -15,8 +15,7 @@ import (
 	"github.com/Herrscherd/herrscher-contracts/i18n/internal/catalogfile"
 )
 
-// TB is the part of testing.TB that Check uses. A test passes its *testing.T, and
-// a test of this package passes a recorder.
+// TB is the part of testing.TB that Check uses.
 type TB interface {
 	Helper()
 	Errorf(format string, args ...any)
@@ -32,13 +31,7 @@ const (
 
 type fieldSets map[i18n.Language]map[string]map[string]struct{}
 
-// Check runs the catalog guards over sources, the file systems given to
-// i18n.NewCatalog. Every key of English must be defined in each supported language,
-// with the plural forms that language needs when the English message is plural.
-// Every language must use the same {{.Name}} fields as English, and a message
-// holds nothing but such fields. Every key a language defines must also exist in
-// English, so an orphan key is refused. Each violation is reported with Errorf,
-// and a source that cannot be read stops the test with Fatalf.
+// Check runs the catalog guards over sources, the file systems given to i18n.NewCatalog.
 func Check(reporter TB, sources ...fs.FS) {
 	reporter.Helper()
 	messages, err := catalogfile.Read(sources, languageOfFile)
@@ -53,12 +46,7 @@ func Check(reporter TB, sources ...fs.FS) {
 	checkOrphans(reporter, messages)
 }
 
-// CheckDeclared guards the match between the messages of sources and the
-// parameters a code declares for each of them. declared maps every message key to
-// the names of its {{.Name}} fields. Each declared key must exist in every
-// supported language and use exactly its declared fields, and a key the sources
-// define without a declaration is refused. Each violation is reported with Errorf,
-// and a source that cannot be read stops the test with Fatalf.
+// CheckDeclared guards the match between the messages of sources and the parameters a code declares for each of them.
 func CheckDeclared(reporter TB, declared map[string][]string, sources ...fs.FS) {
 	reporter.Helper()
 	messages, err := catalogfile.Read(sources, languageOfFile)

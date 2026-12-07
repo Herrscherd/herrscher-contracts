@@ -1,7 +1,6 @@
 package contracts
 
-// Conversation is an opaque address into a chat platform. Comparable so it can
-// key a map (Conversation -> SessionID).
+// Conversation is an opaque address into a chat platform.
 type Conversation struct {
 	Gateway string
 	ID      string
@@ -14,15 +13,13 @@ type (
 	MessageID string
 )
 
-// Choice is one option of a select menu. Label is what the user reads, and Value is
-// what the plugin receives back when the option is picked.
+// Choice is one option of a select menu.
 type Choice struct {
 	Label string
 	Value string
 }
 
 // Attachment is a file sent with a message, located by its URL on the platform.
-// Size is the size the platform reports.
 type Attachment struct {
 	Filename    string
 	URL         string

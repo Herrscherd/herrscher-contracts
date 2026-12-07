@@ -128,6 +128,7 @@ func TestValidateNamesEachFaultAndWhereItIs(t *testing.T) {
 		{"operation named like a host verb", withSpec(func(s *OperationSpec) { s.Name = "grant" }), "", ErrReservedOperation},
 		{"operation help", withSpec(func(s *OperationSpec) { s.Help = "" }), "", ErrMissingHelp},
 		{"zero effect", withSpec(func(s *OperationSpec) { s.Effect = 0 }), "", ErrUnknownEffect},
+		{"effect beyond the set", withSpec(func(s *OperationSpec) { s.Effect = EffectAdmin + 1 }), "", ErrUnknownEffect},
 		{"no target", withSpec(func(s *OperationSpec) { s.Params = s.Params[:3] }), "", ErrTargetCount},
 		{"two targets", withSpec(func(s *OperationSpec) { s.Params = append(s.Params, targetParam()) }), "", ErrTargetCount},
 		{"optional target", withSpec(func(s *OperationSpec) { s.Params[3].Required = false }), "", ErrTargetCount},
@@ -151,6 +152,19 @@ func TestValidateNamesEachFaultAndWhereItIs(t *testing.T) {
 		if !errors.Is(err, tc.want) || !located || declaration.Param != tc.param {
 			t.Errorf("%s: Validate = %v, want %v on param %q", tc.name, err, tc.want, tc.param)
 		}
+	}
+}
+
+func TestASendNeedsNoScopedPath(t *testing.T) {
+	spec := OperationSpec{
+		Name: "put", Help: "h", Effect: EffectSend,
+		Params: []OperationParam{{Name: "class", Help: "h", Role: ParamValue}, targetParam()},
+	}
+	if EffectSend.String() != "send" {
+		t.Errorf("EffectSend renders as %q, want send", EffectSend.String())
+	}
+	if err := testConnector(map[string]OperationSpec{"put": spec}, map[string]runFunc{"put": streaming("")}).Validate(); err != nil {
+		t.Fatalf("a send without a scoped path: Validate = %v", err)
 	}
 }
 

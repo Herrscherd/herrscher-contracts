@@ -22,8 +22,7 @@ import (
 // ErrDuplicateKey is returned by NewCatalog when a key is defined twice across the sources.
 var ErrDuplicateKey = catalogfile.ErrDuplicateKey
 
-// ErrParamType is returned by Message when a param is not a scalar: a nil value, a pointer,
-// a slice, a map, a struct or a func would be rendered as text such as "<nil>" or "[]".
+// ErrParamType is returned by Message when a param is not a scalar: a nil value, a pointer, a slice, a map, a struct or a func would be rendered as text such as "<nil>" or "[]".
 var ErrParamType = errors.New("param type not supported")
 
 const (
@@ -31,8 +30,7 @@ const (
 	maxRemembered = 1024
 )
 
-// Catalog renders messages in the supported languages. Its zero value is not
-// usable: build it with NewCatalog. Once built, it is safe for concurrent use.
+// Catalog renders messages in the supported languages.
 type Catalog struct {
 	localizers map[Language]*goi18n.Localizer
 	logger     *slog.Logger
@@ -46,16 +44,7 @@ type warning struct {
 	absent bool
 }
 
-// NewCatalog builds a catalog from the sources of a catalog, each a file system
-// whose root holds one go-i18n JSON file per language, named by its BCP 47 tag
-// (en.json, fr.json). It refuses a file named after an unsupported language, a
-// key that a language defines twice across the sources (ErrDuplicateKey), and a
-// message whose template does not parse, which includes any call to a template
-// function. The logger receives one warning per key and language that falls
-// back or is missing, for at most 1024 of them; past that, each further missing
-// key is logged every time it is asked for. A nil logger uses slog.Default. Its
-// sources must be compiled into the binary, since its errors name the key, the
-// language and the file name they refuse.
+// NewCatalog builds a catalog from the sources of a catalog, each a file system whose root holds one go-i18n JSON file per language, named by its BCP 47 tag (en.json, fr.json).
 func NewCatalog(logger *slog.Logger, sources ...fs.FS) (*Catalog, error) {
 	byLanguage, err := catalogfile.Read(sources, languageOfFile)
 	if err != nil {
@@ -103,27 +92,13 @@ func parseMessage(message *goi18n.Message) error {
 	return nil
 }
 
-// Has reports whether key is defined in English, the language every message falls
-// back to. A key that Has reports false has no English text, so Message returns the
-// key itself in every language.
+// Has reports whether key is defined in English, the language every message falls back to.
 func (c *Catalog) Has(key string) bool {
 	_, err := c.render(English, key, nil)
 	return !isMissing(err)
 }
 
-// Message renders the text of key in lang. Each params entry fills the {{.Name}}
-// field of that name. A field with no entry in params is an error. Every entry of
-// params must be a scalar, of exactly these types: a string, a bool, an integer or a
-// float. A named type such as Language is refused, so the caller passes its underlying
-// value. Any other value is refused with ErrParamType, even when the message does not
-// use that field. The Count entry also selects the CLDR plural form: it takes a string,
-// a signed integer, or an unsigned integer up to math.MaxInt64. Any other type, a float
-// included, is refused with ErrParamType.
-// A key missing in lang renders in English and logs a warning once per key and
-// language. A key missing in every language returns the key itself and logs a
-// warning once. It returns an error for an unsupported language, or for a message
-// that cannot be rendered with params. Rendering does not check that a message
-// holds only plain fields: Check does, in the test suite.
+// Message renders the text of key in lang.
 func (c *Catalog) Message(lang Language, key string, params map[string]any) (string, error) {
 	if err := refuseNonScalarParams(params); err != nil {
 		return "", err
