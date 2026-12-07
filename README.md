@@ -444,10 +444,11 @@ A `LimitReader` returns a `LimitReport`: the `Plan` the vendor names for the
 account, as the vendor writes it (such as `Max 20×` or `Plus`, empty when
 unknown), and its `Limits`, each window the vendor reports, scoped to the whole
 account (`Scope` empty) or to a sub-scope the vendor names, such as a model
-family. `ResetsAt` and `Span` are zero when the vendor gives none. A report may
-carry a plan and no limit: the vendor names the plan but exposes no quota. It
-never spends a turn to read them: a vendor that exposes none returns
-`ErrLimitsUnavailable`.
+family. `ResetsAt` and `Span` are zero when the vendor gives none. It never
+spends a turn to read them. A vendor that names a plan but exposes no quota
+returns a report with that `Plan`, no `Limits` and a nil error.
+`ErrLimitsUnavailable` is returned only when the vendor names neither a plan
+nor a limit for the account.
 
 `Event.Models` and `BackendEvent.Models` split the usage of a turn by model,
 each a `ModelUsage`, so a ledger can tell the main model from the one that ran
