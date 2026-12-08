@@ -215,8 +215,14 @@ func TestAcknowledgeReachesOnlyAConnectorThatDeclaresIt(t *testing.T) {
 	if len(acked) != 2 || acked[0] != "r1" || acked[1] != "r2" {
 		t.Fatalf("acknowledged %v, want the two identifiers", acked)
 	}
-	acked = nil
-	if err := acking.Acknowledge(ctx, config, nil, nil); err != nil || acked != nil {
-		t.Fatalf("Acknowledge of nothing called the hook with %v, %v", acked, err)
+	called := false
+	counting := standardConnector().WithHooks(ConnectorHooks{
+		Acknowledge: func(context.Context, ConnectorConfig, ConnectorSecrets, []string) error {
+			called = true
+			return nil
+		},
+	})
+	if err := counting.Acknowledge(ctx, config, nil, nil); err != nil || called {
+		t.Fatalf("Acknowledge of nothing called the hook = %v, err %v, want no call", called, err)
 	}
 }

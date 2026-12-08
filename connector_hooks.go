@@ -19,7 +19,7 @@ type ConnectorHooks struct {
 	Acknowledge func(ctx context.Context, config ConnectorConfig, secrets ConnectorSecrets, ids []string) error
 }
 
-// OperatorNotice is a message the host posts to the operator on behalf of a connector: Key is a catalog key of the connector, Params fill its placeholders, and the host renders it in the language of each operator. ID names the notice for [ConnectorHooks.Acknowledge]: the host acknowledges it once it has posted it, and until then the connector returns it again.
+// OperatorNotice is a message the host posts to the operator on behalf of a connector: Key is a catalog key of the connector, Params fill its placeholders, and the host renders it in the language of each operator. ID names the notice for [ConnectorHooks.Acknowledge] and is required: the host refuses a notice without one. The host acknowledges each notice it has posted, and until then the connector returns the notice again.
 type OperatorNotice struct {
 	ID     string         `json:"id,omitempty"`
 	Key    string         `json:"key"`
