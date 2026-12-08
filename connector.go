@@ -203,7 +203,7 @@ type OperationOutput struct {
 
 type boundOperation func(ctx context.Context, call OperationCall) (OperationOutput, error)
 
-// Connector is the port of [CategoryConnector]: an external capability an agent reads from or acts on, such as a drive, a bucket, a calendar, a mailbox or a database.
+// Connector is the port a plugin declares to expose a connector family: an external capability an agent reads from or acts on, such as a drive, a bucket, a calendar, a mailbox or a database.
 type Connector struct {
 	family     string
 	kinds      []ConnectorKind
