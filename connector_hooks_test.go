@@ -188,3 +188,10 @@ func TestNotifyRunsOnlyWhenTheConnectorDeclaresIt(t *testing.T) {
 		t.Fatalf("Notify = %v, %v with config %+v, want the hooked notice with dir", notices, err, ran)
 	}
 }
+
+func TestNotifyEveryIsZeroWithoutANotifyHook(t *testing.T) {
+	period := standardConnector().WithHooks(ConnectorHooks{NotifyEvery: time.Minute})
+	if got := period.NotifyEvery(); got != 0 {
+		t.Fatalf("NotifyEvery with a period but no Notify hook = %v, want 0 so the host runs no loop", got)
+	}
+}
