@@ -166,6 +166,30 @@ const (
 	CodeSelfToolsConnectorAddRequested
 	// CodeSelfToolsRestartResumed reports that the daemon is back after a restart the operator asked for, so the session carries on with its task.
 	CodeSelfToolsRestartResumed
+	// CodeSessionBannerWorktree reports the new session's greeting with its isolated worktree.
+	CodeSessionBannerWorktree
+	// CodeSessionBannerWorktreeModel greets a new session with its isolated worktree and the model it runs.
+	CodeSessionBannerWorktreeModel
+	// CodeSessionBannerShared greets a new session that runs on the main checkout.
+	CodeSessionBannerShared
+	// CodeSessionBannerSharedModel greets a new session that runs on the main checkout and the model it runs.
+	CodeSessionBannerSharedModel
+	// CodeSessionBannerNotGit greets a new session whose directory is not a git repository.
+	CodeSessionBannerNotGit
+	// CodeSessionBannerNotGitModel greets a new session whose directory is not a git repository and the model it runs.
+	CodeSessionBannerNotGitModel
+	// CodeSessionMCPProfile tells which MCP servers the profile of the session's role loads and which it leaves out.
+	CodeSessionMCPProfile
+	// CodeSessionMCPProfileKeptNone tells that the profile of the session's role loads no MCP server and which it leaves out.
+	CodeSessionMCPProfileKeptNone
+	// CodeSessionMCPProfileDroppedNone tells which MCP servers the profile of the session's role loads and that it leaves none out.
+	CodeSessionMCPProfileDroppedNone
+	// CodeSessionMCPProfileNone tells that the profile of the session's role loads and leaves out no MCP server.
+	CodeSessionMCPProfileNone
+	// CodeSessionBaseIgnored reports that the requested base was not applied to a session that has its own worktree.
+	CodeSessionBaseIgnored
+	// CodeSessionBaseIgnoredShared reports that the requested base is ignored because the session is shared.
+	CodeSessionBaseIgnoredShared
 )
 
 // Codes returns every code, in declaration order.
@@ -192,6 +216,7 @@ func Codes() []Code {
 		CodeSelfToolsRefused, CodeSelfToolsRanAsked, CodeSelfToolsRanSteward, CodeSelfToolsRanDirect,
 		CodeSelfToolsFailedAsked, CodeSelfToolsFailedSteward, CodeSelfToolsFailedDirect, CodeSelfToolsEnvRequested,
 		CodeSelfToolsLinkUnrecorded, CodeSelfToolsLedgerUnreadable, CodeSelfToolsConnectorAddRequested, CodeSelfToolsRestartResumed,
+		CodeSessionBannerWorktree, CodeSessionBannerWorktreeModel, CodeSessionBannerShared, CodeSessionBannerSharedModel, CodeSessionBannerNotGit, CodeSessionBannerNotGitModel, CodeSessionMCPProfile, CodeSessionMCPProfileKeptNone, CodeSessionMCPProfileDroppedNone, CodeSessionMCPProfileNone, CodeSessionBaseIgnored, CodeSessionBaseIgnoredShared,
 	}
 }
 
@@ -352,6 +377,30 @@ func (c Code) Key() string {
 		return "selftools.connector_add_requested"
 	case CodeSelfToolsRestartResumed:
 		return "selftools.restart_resumed"
+	case CodeSessionBannerWorktree:
+		return "session.banner.worktree"
+	case CodeSessionBannerWorktreeModel:
+		return "session.banner.worktree_model"
+	case CodeSessionBannerShared:
+		return "session.banner.shared"
+	case CodeSessionBannerSharedModel:
+		return "session.banner.shared_model"
+	case CodeSessionBannerNotGit:
+		return "session.banner.not_git"
+	case CodeSessionBannerNotGitModel:
+		return "session.banner.not_git_model"
+	case CodeSessionMCPProfile:
+		return "session.mcp_profile"
+	case CodeSessionMCPProfileKeptNone:
+		return "session.mcp_profile.kept_none"
+	case CodeSessionMCPProfileDroppedNone:
+		return "session.mcp_profile.dropped_none"
+	case CodeSessionMCPProfileNone:
+		return "session.mcp_profile.none"
+	case CodeSessionBaseIgnored:
+		return "session.base_ignored"
+	case CodeSessionBaseIgnoredShared:
+		return "session.base_ignored_shared"
 	}
 	return "code." + strconv.FormatUint(uint64(c), 10)
 }
@@ -405,13 +454,13 @@ func (c Code) params() (map[string]ArgKind, bool) {
 	case CodeHealthUnreachable:
 		return map[string]ArgKind{wireReason: ArgText}, true
 	case CodeHealthRepoAccessUnreadable:
-		return map[string]ArgKind{"Repo": ArgText, wireReason: ArgText}, true
+		return map[string]ArgKind{repoParam: ArgText, wireReason: ArgText}, true
 	case CodeProjectNotFound, CodeProjectExists, CodeRepoNotFound:
 		return map[string]ArgKind{nameParam: ArgText}, true
 	case CodeRepoNotInProject:
-		return map[string]ArgKind{"Repo": ArgText, "Project": ArgText}, true
+		return map[string]ArgKind{repoParam: ArgText, projectParam: ArgText}, true
 	case CodeRepoAmbiguous:
-		return map[string]ArgKind{"Project": ArgText, "Repos": ArgText}, true
+		return map[string]ArgKind{projectParam: ArgText, "Repos": ArgText}, true
 	case CodeHealthRemedyRun:
 		return map[string]ArgKind{commandParam: ArgText}, true
 	case CodeAccountFallback:
@@ -464,6 +513,30 @@ func (c Code) params() (map[string]ArgKind, bool) {
 		return map[string]ArgKind{"Family": ArgText, "Instance": ArgText, "Kind": ArgText, commandParam: ArgText}, true
 	case CodeSelfToolsRestartResumed:
 		return nil, true
+	case CodeSessionBannerWorktree:
+		return map[string]ArgKind{nameParam: ArgText, projectParam: ArgText, repoParam: ArgText, worktreePathParam: ArgText, branchParam: ArgText, commandParam: ArgText}, true
+	case CodeSessionBannerWorktreeModel:
+		return map[string]ArgKind{nameParam: ArgText, projectParam: ArgText, repoParam: ArgText, worktreePathParam: ArgText, branchParam: ArgText, commandParam: ArgText, modelParam: ArgText}, true
+	case CodeSessionBannerShared:
+		return map[string]ArgKind{nameParam: ArgText, projectParam: ArgText, repoParam: ArgText, commandParam: ArgText}, true
+	case CodeSessionBannerSharedModel:
+		return map[string]ArgKind{nameParam: ArgText, projectParam: ArgText, repoParam: ArgText, commandParam: ArgText, modelParam: ArgText}, true
+	case CodeSessionBannerNotGit:
+		return map[string]ArgKind{nameParam: ArgText, projectParam: ArgText, repoParam: ArgText, commandParam: ArgText}, true
+	case CodeSessionBannerNotGitModel:
+		return map[string]ArgKind{nameParam: ArgText, projectParam: ArgText, repoParam: ArgText, commandParam: ArgText, modelParam: ArgText}, true
+	case CodeSessionMCPProfile:
+		return map[string]ArgKind{roleParam: ArgText, keptParam: ArgText, droppedParam: ArgText}, true
+	case CodeSessionMCPProfileKeptNone:
+		return map[string]ArgKind{roleParam: ArgText, droppedParam: ArgText}, true
+	case CodeSessionMCPProfileDroppedNone:
+		return map[string]ArgKind{roleParam: ArgText, keptParam: ArgText}, true
+	case CodeSessionMCPProfileNone:
+		return map[string]ArgKind{roleParam: ArgText}, true
+	case CodeSessionBaseIgnored:
+		return map[string]ArgKind{refParam: ArgText}, true
+	case CodeSessionBaseIgnoredShared:
+		return map[string]ArgKind{refParam: ArgText}, true
 	}
 	return nil, false
 }
@@ -489,15 +562,24 @@ const (
 const countName = "Count"
 
 const (
-	commandParam  = "Command"
-	detailParam   = "Detail"
-	familyParam   = "Family"
-	instanceParam = "Instance"
-	kindParam     = "Kind"
-	nameParam     = "Name"
-	numberParam   = "Number"
-	subjectParam  = "Subject"
-	valueParam    = "Value"
+	branchParam       = "Branch"
+	commandParam      = "Command"
+	detailParam       = "Detail"
+	droppedParam      = "Dropped"
+	familyParam       = "Family"
+	instanceParam     = "Instance"
+	keptParam         = "Kept"
+	kindParam         = "Kind"
+	modelParam        = "Model"
+	nameParam         = "Name"
+	numberParam       = "Number"
+	worktreePathParam = "Path"
+	projectParam      = "Project"
+	refParam          = "Ref"
+	repoParam         = "Repo"
+	roleParam         = "Role"
+	subjectParam      = "Subject"
+	valueParam        = "Value"
 )
 
 // Arg is one named argument of a Notice.

@@ -719,6 +719,66 @@ func TestRenderNoticeInEachLanguage(t *testing.T) {
 			"herrscher: the daemon is back after the restart you asked for. Carry on with the task you were on.",
 			"herrscher : le démon est revenu après la relance que vous avez demandée. Reprenez la tâche en cours.",
 		},
+		{
+			Notice{Code: CodeSessionBannerWorktree, Args: []Arg{Text("Name", "alpha"), Text("Project", "proj"), Text("Repo", " (\"/w/proj\")"), Text("Path", "/w/wt"), Text("Branch", "session/alpha"), Text("Command", "claude")}},
+			"🚀 Session **alpha** ready.\n• Project: **proj** (\"/w/proj\")\n• Mode: isolated worktree\n• Worktree: /w/wt\n• Branch: session/alpha\n• Command: claude",
+			"🚀 Session **alpha** prête.\n• Projet : **proj** (\"/w/proj\")\n• Mode : arbre de travail isolé\n• Arbre de travail : /w/wt\n• Branche : session/alpha\n• Commande : claude",
+		},
+		{
+			Notice{Code: CodeSessionBannerWorktreeModel, Args: []Arg{Text("Name", "alpha"), Text("Project", "proj"), Text("Repo", " (\"/w/proj\")"), Text("Path", "/w/wt"), Text("Branch", "session/alpha"), Text("Command", "claude"), Text("Model", "claude-opus-5")}},
+			"🚀 Session **alpha** ready.\n• Project: **proj** (\"/w/proj\")\n• Mode: isolated worktree\n• Worktree: /w/wt\n• Branch: session/alpha\n• Command: claude\n• Model: claude-opus-5",
+			"🚀 Session **alpha** prête.\n• Projet : **proj** (\"/w/proj\")\n• Mode : arbre de travail isolé\n• Arbre de travail : /w/wt\n• Branche : session/alpha\n• Commande : claude\n• Modèle : claude-opus-5",
+		},
+		{
+			Notice{Code: CodeSessionBannerShared, Args: []Arg{Text("Name", "alpha"), Text("Project", "(cwd)"), Text("Repo", ""), Text("Command", "claude")}},
+			"🚀 Session **alpha** ready.\n• Project: **(cwd)**\n• Mode: shared (main checkout)\n• Branch: none (runs on current branch)\n• Command: claude",
+			"🚀 Session **alpha** prête.\n• Projet : **(cwd)**\n• Mode : partagé (copie principale)\n• Branche : aucune (tourne sur la branche courante)\n• Commande : claude",
+		},
+		{
+			Notice{Code: CodeSessionBannerSharedModel, Args: []Arg{Text("Name", "alpha"), Text("Project", "(cwd)"), Text("Repo", ""), Text("Command", "claude"), Text("Model", "claude-opus-5")}},
+			"🚀 Session **alpha** ready.\n• Project: **(cwd)**\n• Mode: shared (main checkout)\n• Branch: none (runs on current branch)\n• Command: claude\n• Model: claude-opus-5",
+			"🚀 Session **alpha** prête.\n• Projet : **(cwd)**\n• Mode : partagé (copie principale)\n• Branche : aucune (tourne sur la branche courante)\n• Commande : claude\n• Modèle : claude-opus-5",
+		},
+		{
+			Notice{Code: CodeSessionBannerNotGit, Args: []Arg{Text("Name", "alpha"), Text("Project", "(cwd)"), Text("Repo", ""), Text("Command", "claude")}},
+			"🚀 Session **alpha** ready.\n• Project: **(cwd)**\n• Mode: shared (not a git repo)\n• Command: claude",
+			"🚀 Session **alpha** prête.\n• Projet : **(cwd)**\n• Mode : partagé (pas un dépôt git)\n• Commande : claude",
+		},
+		{
+			Notice{Code: CodeSessionBannerNotGitModel, Args: []Arg{Text("Name", "alpha"), Text("Project", "(cwd)"), Text("Repo", ""), Text("Command", "claude"), Text("Model", "claude-opus-5")}},
+			"🚀 Session **alpha** ready.\n• Project: **(cwd)**\n• Mode: shared (not a git repo)\n• Command: claude\n• Model: claude-opus-5",
+			"🚀 Session **alpha** prête.\n• Projet : **(cwd)**\n• Mode : partagé (pas un dépôt git)\n• Commande : claude\n• Modèle : claude-opus-5",
+		},
+		{
+			Notice{Code: CodeSessionMCPProfile, Args: []Arg{Text("Role", "worker"), Text("Kept", "notion"), Text("Dropped", "linear")}},
+			"Profile of role worker: loaded notion, left out linear.",
+			"Profil du rôle worker : chargés notion, écartés linear.",
+		},
+		{
+			Notice{Code: CodeSessionMCPProfileKeptNone, Args: []Arg{Text("Role", "worker"), Text("Dropped", "linear")}},
+			"Profile of role worker: loaded none, left out linear.",
+			"Profil du rôle worker : chargés aucun, écartés linear.",
+		},
+		{
+			Notice{Code: CodeSessionMCPProfileDroppedNone, Args: []Arg{Text("Role", "worker"), Text("Kept", "notion")}},
+			"Profile of role worker: loaded notion, left out none.",
+			"Profil du rôle worker : chargés notion, écartés aucun.",
+		},
+		{
+			Notice{Code: CodeSessionMCPProfileNone, Args: []Arg{Text("Role", "worker")}},
+			"Profile of role worker: loaded none, left out none.",
+			"Profil du rôle worker : chargés aucun, écartés aucun.",
+		},
+		{
+			Notice{Code: CodeSessionBaseIgnored, Args: []Arg{Text("Ref", "\"main\"")}},
+			"the requested base \"main\" was not applied: the session's branch or worktree already exists, or the directory is not a git repository, so no base is recorded for the session",
+			"la base demandée \"main\" n'a pas été appliquée : la branche ou le worktree de la session existe déjà, ou le dossier n'est pas un dépôt git, donc aucune base n'est enregistrée pour la session",
+		},
+		{
+			Notice{Code: CodeSessionBaseIgnoredShared, Args: []Arg{Text("Ref", "\"main\"")}},
+			"the requested base \"main\" is ignored: the session is shared and has no worktree of its own, so no base is recorded for it",
+			"la base demandée \"main\" est ignorée : la session est partagée et n'a pas de worktree propre, donc aucune base n'est enregistrée pour elle",
+		},
 	}
 	listed := make([]Code, 0, len(cases))
 	for _, tc := range cases {
@@ -924,6 +984,18 @@ func TestCodeValuesAreFrozen(t *testing.T) {
 		CodeSelfToolsLedgerUnreadable:      75,
 		CodeSelfToolsConnectorAddRequested: 76,
 		CodeSelfToolsRestartResumed:        77,
+		CodeSessionBannerWorktree:          78,
+		CodeSessionBannerWorktreeModel:     79,
+		CodeSessionBannerShared:            80,
+		CodeSessionBannerSharedModel:       81,
+		CodeSessionBannerNotGit:            82,
+		CodeSessionBannerNotGitModel:       83,
+		CodeSessionMCPProfile:              84,
+		CodeSessionMCPProfileKeptNone:      85,
+		CodeSessionMCPProfileDroppedNone:   86,
+		CodeSessionMCPProfileNone:          87,
+		CodeSessionBaseIgnored:             88,
+		CodeSessionBaseIgnoredShared:       89,
 	}
 	if len(frozen) != len(Codes()) {
 		t.Fatalf("%d codes frozen, %d listed: every code needs its frozen value", len(frozen), len(Codes()))

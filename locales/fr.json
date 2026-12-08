@@ -384,5 +384,65 @@
     "id": "selftools.restart_resumed",
     "description": "The daemon is back after a restart the operator asked for, the session carries on with its task",
     "other": "herrscher : le démon est revenu après la relance que vous avez demandée. Reprenez la tâche en cours."
+  },
+  {
+    "id": "session.banner.worktree",
+    "description": "Notice of a new session or of its MCP profile, rendered in the channel: reports the new session's greeting with its isolated worktree",
+    "other": "🚀 Session **{{.Name}}** prête.\n• Projet : **{{.Project}}**{{.Repo}}\n• Mode : arbre de travail isolé\n• Arbre de travail : {{.Path}}\n• Branche : {{.Branch}}\n• Commande : {{.Command}}"
+  },
+  {
+    "id": "session.banner.worktree_model",
+    "description": "Notice of a new session or of its MCP profile, rendered in the channel: greets a new session with its isolated worktree and the model it runs",
+    "other": "🚀 Session **{{.Name}}** prête.\n• Projet : **{{.Project}}**{{.Repo}}\n• Mode : arbre de travail isolé\n• Arbre de travail : {{.Path}}\n• Branche : {{.Branch}}\n• Commande : {{.Command}}\n• Modèle : {{.Model}}"
+  },
+  {
+    "id": "session.banner.shared",
+    "description": "Notice of a new session or of its MCP profile, rendered in the channel: greets a new session that runs on the main checkout",
+    "other": "🚀 Session **{{.Name}}** prête.\n• Projet : **{{.Project}}**{{.Repo}}\n• Mode : partagé (copie principale)\n• Branche : aucune (tourne sur la branche courante)\n• Commande : {{.Command}}"
+  },
+  {
+    "id": "session.banner.shared_model",
+    "description": "Notice of a new session or of its MCP profile, rendered in the channel: greets a new session that runs on the main checkout and the model it runs",
+    "other": "🚀 Session **{{.Name}}** prête.\n• Projet : **{{.Project}}**{{.Repo}}\n• Mode : partagé (copie principale)\n• Branche : aucune (tourne sur la branche courante)\n• Commande : {{.Command}}\n• Modèle : {{.Model}}"
+  },
+  {
+    "id": "session.banner.not_git",
+    "description": "Notice of a new session or of its MCP profile, rendered in the channel: greets a new session whose directory is not a git repository",
+    "other": "🚀 Session **{{.Name}}** prête.\n• Projet : **{{.Project}}**{{.Repo}}\n• Mode : partagé (pas un dépôt git)\n• Commande : {{.Command}}"
+  },
+  {
+    "id": "session.banner.not_git_model",
+    "description": "Notice of a new session or of its MCP profile, rendered in the channel: greets a new session whose directory is not a git repository and the model it runs",
+    "other": "🚀 Session **{{.Name}}** prête.\n• Projet : **{{.Project}}**{{.Repo}}\n• Mode : partagé (pas un dépôt git)\n• Commande : {{.Command}}\n• Modèle : {{.Model}}"
+  },
+  {
+    "id": "session.mcp_profile",
+    "description": "Notice of a new session or of its MCP profile, rendered in the channel: tells which MCP servers the profile of the session's role loads and which it leaves out",
+    "other": "Profil du rôle {{.Role}} : chargés {{.Kept}}, écartés {{.Dropped}}."
+  },
+  {
+    "id": "session.mcp_profile.kept_none",
+    "description": "Notice of a new session or of its MCP profile, rendered in the channel: tells that the profile of the session's role loads no MCP server and which it leaves out",
+    "other": "Profil du rôle {{.Role}} : chargés aucun, écartés {{.Dropped}}."
+  },
+  {
+    "id": "session.mcp_profile.dropped_none",
+    "description": "Notice of a new session or of its MCP profile, rendered in the channel: tells which MCP servers the profile of the session's role loads and that it leaves none out",
+    "other": "Profil du rôle {{.Role}} : chargés {{.Kept}}, écartés aucun."
+  },
+  {
+    "id": "session.mcp_profile.none",
+    "description": "Notice of a new session or of its MCP profile, rendered in the channel: tells that the profile of the session's role loads and leaves out no MCP server",
+    "other": "Profil du rôle {{.Role}} : chargés aucun, écartés aucun."
+  },
+  {
+    "id": "session.base_ignored",
+    "description": "Notice of a new session or of its MCP profile, rendered in the channel: reports that the requested base was not applied to a session that has its own worktree",
+    "other": "la base demandée {{.Ref}} n'a pas été appliquée : la branche ou le worktree de la session existe déjà, ou le dossier n'est pas un dépôt git, donc aucune base n'est enregistrée pour la session"
+  },
+  {
+    "id": "session.base_ignored_shared",
+    "description": "Notice of a new session or of its MCP profile, rendered in the channel: reports that the requested base is ignored because the session is shared",
+    "other": "la base demandée {{.Ref}} est ignorée : la session est partagée et n'a pas de worktree propre, donc aucune base n'est enregistrée pour elle"
   }
 ]
