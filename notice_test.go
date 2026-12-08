@@ -779,6 +779,11 @@ func TestRenderNoticeInEachLanguage(t *testing.T) {
 			"the requested base \"main\" is ignored: the session is shared and has no worktree of its own, so no base is recorded for it",
 			"la base demandée \"main\" est ignorée : la session est partagée et n'a pas de worktree propre, donc aucune base n'est enregistrée pour elle",
 		},
+		{
+			Notice{Code: CodeSessionWorkdirGone, Args: []Arg{Text("Name", "alpha"), Text("Detail", "/work/alpha")}},
+			"session alpha is paused and its bridge did not start (/work/alpha). Close it with force:true to remove it, or restore the folder and resume it.",
+			"la session alpha est en pause et son pont n'a pas démarré (/work/alpha). Ferme-la avec force:true pour la supprimer, ou rétablis le dossier puis reprends-la.",
+		},
 	}
 	listed := make([]Code, 0, len(cases))
 	for _, tc := range cases {
@@ -996,6 +1001,7 @@ func TestCodeValuesAreFrozen(t *testing.T) {
 		CodeSessionMCPProfileNone:          87,
 		CodeSessionBaseIgnored:             88,
 		CodeSessionBaseIgnoredShared:       89,
+		CodeSessionWorkdirGone:             90,
 	}
 	if len(frozen) != len(Codes()) {
 		t.Fatalf("%d codes frozen, %d listed: every code needs its frozen value", len(frozen), len(Codes()))

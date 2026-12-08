@@ -444,5 +444,10 @@
     "id": "session.base_ignored_shared",
     "description": "Notice of a new session or of its MCP profile, rendered in the channel: reports that the requested base is ignored because the session is shared",
     "other": "la base demandée {{.Ref}} est ignorée : la session est partagée et n'a pas de worktree propre, donc aucune base n'est enregistrée pour elle"
+  },
+  {
+    "id": "session.workdir_gone",
+    "description": "Notice d'une session dont le dossier a disparu : elle est mise en pause et son pont n'est pas lancé, Name nomme la session et Detail donne le chemin manquant",
+    "other": "la session {{.Name}} est en pause et son pont n'a pas démarré ({{.Detail}}). Ferme-la avec force:true pour la supprimer, ou rétablis le dossier puis reprends-la."
   }
 ]

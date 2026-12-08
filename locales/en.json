@@ -444,5 +444,10 @@
     "id": "session.base_ignored_shared",
     "description": "Notice of a new session or of its MCP profile, rendered in the channel: reports that the requested base is ignored because the session is shared",
     "other": "the requested base {{.Ref}} is ignored: the session is shared and has no worktree of its own, so no base is recorded for it"
+  },
+  {
+    "id": "session.workdir_gone",
+    "description": "Notice of a session whose folder is gone: it is paused and its bridge is not started, Name names the session and Detail gives the path that is missing",
+    "other": "session {{.Name}} is paused and its bridge did not start ({{.Detail}}). Close it with force:true to remove it, or restore the folder and resume it."
   }
 ]

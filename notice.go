@@ -190,6 +190,8 @@ const (
 	CodeSessionBaseIgnored
 	// CodeSessionBaseIgnoredShared reports that the requested base is ignored because the session is shared.
 	CodeSessionBaseIgnoredShared
+	// CodeSessionWorkdirGone reports that the session Name is paused and its bridge did not start because its folder is gone, Detail giving the missing path.
+	CodeSessionWorkdirGone
 )
 
 // Codes returns every code, in declaration order.
@@ -216,7 +218,7 @@ func Codes() []Code {
 		CodeSelfToolsRefused, CodeSelfToolsRanAsked, CodeSelfToolsRanSteward, CodeSelfToolsRanDirect,
 		CodeSelfToolsFailedAsked, CodeSelfToolsFailedSteward, CodeSelfToolsFailedDirect, CodeSelfToolsEnvRequested,
 		CodeSelfToolsLinkUnrecorded, CodeSelfToolsLedgerUnreadable, CodeSelfToolsConnectorAddRequested, CodeSelfToolsRestartResumed,
-		CodeSessionBannerWorktree, CodeSessionBannerWorktreeModel, CodeSessionBannerShared, CodeSessionBannerSharedModel, CodeSessionBannerNotGit, CodeSessionBannerNotGitModel, CodeSessionMCPProfile, CodeSessionMCPProfileKeptNone, CodeSessionMCPProfileDroppedNone, CodeSessionMCPProfileNone, CodeSessionBaseIgnored, CodeSessionBaseIgnoredShared,
+		CodeSessionBannerWorktree, CodeSessionBannerWorktreeModel, CodeSessionBannerShared, CodeSessionBannerSharedModel, CodeSessionBannerNotGit, CodeSessionBannerNotGitModel, CodeSessionMCPProfile, CodeSessionMCPProfileKeptNone, CodeSessionMCPProfileDroppedNone, CodeSessionMCPProfileNone, CodeSessionBaseIgnored, CodeSessionBaseIgnoredShared, CodeSessionWorkdirGone,
 	}
 }
 
@@ -401,6 +403,8 @@ func (c Code) Key() string {
 		return "session.base_ignored"
 	case CodeSessionBaseIgnoredShared:
 		return "session.base_ignored_shared"
+	case CodeSessionWorkdirGone:
+		return "session.workdir_gone"
 	}
 	return "code." + strconv.FormatUint(uint64(c), 10)
 }
@@ -537,6 +541,8 @@ func (c Code) params() (map[string]ArgKind, bool) {
 		return map[string]ArgKind{refParam: ArgText}, true
 	case CodeSessionBaseIgnoredShared:
 		return map[string]ArgKind{refParam: ArgText}, true
+	case CodeSessionWorkdirGone:
+		return map[string]ArgKind{nameParam: ArgText, detailParam: ArgText}, true
 	}
 	return nil, false
 }
