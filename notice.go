@@ -120,6 +120,12 @@ const (
 	CodeRepoAmbiguous
 	// CodeRepoNotFound reports that no repository is named Name in the workspace.
 	CodeRepoNotFound
+	// CodeMCPSignInRequired reports that the turn waits until the OAuth MCP server Name is signed in again, and that Command signs it in.
+	CodeMCPSignInRequired
+	// CodeMCPSignInExpired reports that the OAuth MCP servers Names were not signed in again in time, so the turn was cancelled.
+	CodeMCPSignInExpired
+	// CodeTurnTokenCeiling reports that the turn was interrupted at the token ceiling after Spent tokens, Margin being the headroom it had left.
+	CodeTurnTokenCeiling
 )
 
 // Codes returns every code, in declaration order.
@@ -140,6 +146,7 @@ func Codes() []Code {
 		CodeAccountFallback, CodeAccountNoQuota, CodeTurnInterrupted, CodeResumeLost,
 		CodeHealthRepoAccessUnreadable,
 		CodeProjectNotFound, CodeProjectExists, CodeRepoNotInProject, CodeRepoAmbiguous, CodeRepoNotFound,
+		CodeMCPSignInRequired, CodeMCPSignInExpired, CodeTurnTokenCeiling,
 	}
 }
 
@@ -254,6 +261,12 @@ func (c Code) Key() string {
 		return "repo.ambiguous"
 	case CodeRepoNotFound:
 		return "repo.not_found"
+	case CodeMCPSignInRequired:
+		return "turn.mcp_signin_required"
+	case CodeMCPSignInExpired:
+		return "turn.mcp_signin_expired"
+	case CodeTurnTokenCeiling:
+		return "turn.token_ceiling"
 	}
 	return "code." + strconv.FormatUint(uint64(c), 10)
 }
@@ -320,6 +333,12 @@ func (c Code) params() (map[string]ArgKind, bool) {
 		return map[string]ArgKind{"From": ArgText, "To": ArgText}, true
 	case CodeAccountNoQuota:
 		return map[string]ArgKind{"Vendor": ArgText, "Account": ArgText}, true
+	case CodeMCPSignInRequired:
+		return map[string]ArgKind{nameParam: ArgText, "Command": ArgText}, true
+	case CodeMCPSignInExpired:
+		return map[string]ArgKind{"Names": ArgText}, true
+	case CodeTurnTokenCeiling:
+		return map[string]ArgKind{"Spent": ArgText, "Margin": ArgText}, true
 	}
 	return nil, false
 }

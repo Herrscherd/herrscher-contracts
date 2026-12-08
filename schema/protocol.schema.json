@@ -639,6 +639,9 @@
         "text": {
           "type": "string"
         },
+        "notice": {
+          "$ref": "#/$defs/Notice"
+        },
         "value": {
           "type": "string"
         },

@@ -3,6 +3,7 @@ package contracts
 import (
 	"encoding/json"
 	"errors"
+	"fmt"
 )
 
 // CoordinationEvent reports a handoff between sessions: one session delegates work to another, or reports its result back to its parent.
@@ -20,6 +21,7 @@ type Event struct {
 	T                  string             `json:"t"`
 	Who                string             `json:"who,omitempty"`
 	Text               string             `json:"text,omitempty"`
+	Notice             *Notice            `json:"notice,omitempty"`
 	Value              string             `json:"value,omitempty"`
 	Done               bool               `json:"done,omitempty"`
 	Outcome            TurnOutcome        `json:"outcome,omitempty"`
@@ -54,6 +56,9 @@ func DecodeEvent(data []byte) (Event, error) {
 		if errors.Is(err, ErrUnknownTurnOutcome) {
 			return Event{}, unknownWireOutcome(ErrInvalidEvent, "outcome")
 		}
+		if errors.Is(err, ErrNoticeArgs) {
+			return Event{}, fmt.Errorf("%w: %w", ErrInvalidEvent, err)
+		}
 		return Event{}, nameWrongJSONType(err, ErrInvalidEvent, "event", eventWireFields())
 	}
 	return Event(decoded), nil
@@ -61,7 +66,7 @@ func DecodeEvent(data []byte) (Event, error) {
 
 func eventWireFields() []string {
 	return []string{
-		"t", "who", "text", "value", "done", "outcome", "cost", "tokens", "tokens_in",
+		"t", "who", "text", "notice", "value", "done", "outcome", "cost", "tokens", "tokens_in",
 		"cache_read", "cache_create", "models", "injected", "resume", "project",
 		"attachments", "session_incarnation", "turn_id", "agent",
 		"coordination", "todos", "subagent", "tool_call",
