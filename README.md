@@ -1196,6 +1196,9 @@ key and its arguments, never an empty message. The table lists every code.
 | `connector.sign_in_oauth` | `CodeConnectorSignInOAuth` | `Family`, `Instance`, `Kind`, `Link` | CodeConnectorSignInOAuth reports that a session asked to connect the instance Instance of the connector family Family, of kind Kind, and that the operator must sign in at Link through the provider's OAuth page. |
 | `connector.sign_in_link_stays` | `CodeConnectorSignInLinkStays` | `Family`, `Instance` | CodeConnectorSignInLinkStays reports that the sign in of the instance Instance of the family Family ended, but the message that carried its link could not be removed. |
 | `connector.reconnect` | `CodeConnectorReconnect` | `Family`, `Instance`, `Kind` | CodeConnectorReconnect reports that the provider refused to renew the access of the instance Instance of the family Family, of kind Kind, which must be signed in again. |
+| `connector.notice` | `CodeConnectorNotice` | `Text` | CodeConnectorNotice relays the text a connector wrote for the operator, at most 1000 characters. |
+| `selftools.connector_withdraw_stuck` | `CodeSelfToolsConnectorWithdrawStuck` | `Family`, `Instance` | CodeSelfToolsConnectorWithdrawStuck reports that the reminder of the instance Instance of the connector family Family could not be withdrawn after several refusals in a row. |
+| `selftools.ledger_post_undrawn` | `CodeSelfToolsLedgerPostUndrawn` | `Family` | CodeSelfToolsLedgerPostUndrawn reports that a post for the operator of the connector family Family could not be withdrawn after repeated refusals and is no longer tracked. |
 
 Log lines, CLI syntax and flags, protocol markers and the prompts sent to agents
 are not translated. They stay in English.

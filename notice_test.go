@@ -814,6 +814,21 @@ func TestRenderNoticeInEachLanguage(t *testing.T) {
 			"session alpha is paused and its bridge did not start (/work/alpha). Close it with force:true to remove it, or restore the folder and resume it.",
 			"la session alpha est en pause et son pont n'a pas démarré (/work/alpha). Fermez-la avec force:true pour la supprimer, ou rétablissez le dossier puis reprenez-la.",
 		},
+		{
+			Notice{Code: CodeConnectorNotice, Args: []Arg{Text("Text", "le jeton a expiré")}},
+			"le jeton a expiré",
+			"le jeton a expiré",
+		},
+		{
+			Notice{Code: CodeSelfToolsConnectorWithdrawStuck, Args: []Arg{Text("Family", "mail"), Text("Instance", "work")}},
+			"herrscher: the message of a reminder of the mail connector (instance work) could not be withdrawn after several attempts. It stays visible in your conversation: the reminder will not be posted again until its withdrawal succeeds, and the withdrawal is retried at each period.",
+			"herrscher : le message d'un rappel du connecteur mail (instance work) n'a pas pu être retiré après plusieurs tentatives. Il reste visible dans votre conversation : le rappel ne sera pas reposté tant que son retrait n'aura pas réussi, et le retrait est réessayé à chaque période.",
+		},
+		{
+			Notice{Code: CodeSelfToolsLedgerPostUndrawn, Args: []Arg{Text("Family", "mail")}},
+			"herrscher: a message for the operator of the mail connector could not be withdrawn after repeated refusals. The old message stays visible in your conversation and the ledger no longer tracks it. Check that conversation by hand.",
+			"herrscher : un message destiné à l'opérateur du connecteur mail n'a pas pu être retiré après des refus répétés. L'ancien message reste visible dans votre conversation et le registre ne le suit plus. Vérifiez cette conversation à la main.",
+		},
 	}
 	listed := make([]Code, 0, len(cases))
 	for _, tc := range cases {
@@ -868,6 +883,11 @@ func TestRenderRefusesMalformedNotices(t *testing.T) {
 		{"named arg of no kind", Notice{Code: CodeSessionNotFound, Args: []Arg{{name: "Name"}}}, ErrNoticeArgs},
 		{"name given twice", Notice{Code: CodeSessionNotFound, Args: []Arg{Text("Name", "a"), Text("Name", "b")}}, ErrNoticeArgs},
 		{"missing arg", Notice{Code: CodeSessionNotFound}, ErrNoticeArgs},
+		{"connector notice without text", Notice{Code: CodeConnectorNotice}, ErrNoticeArgs},
+		{"connector notice with empty text", Notice{Code: CodeConnectorNotice, Args: []Arg{Text("Text", "")}}, ErrNoticeArgs},
+		{"connector notice with text of a count", Notice{Code: CodeConnectorNotice, Args: []Arg{Count(2)}}, ErrNoticeArgs},
+		{"withdraw stuck without instance", Notice{Code: CodeSelfToolsConnectorWithdrawStuck, Args: []Arg{Text("Family", "mail")}}, ErrNoticeArgs},
+		{"ledger undrawn with a count", Notice{Code: CodeSelfToolsLedgerPostUndrawn, Args: []Arg{Count(1)}}, ErrNoticeArgs},
 		{"wrong name", Notice{Code: CodeSessionNotFound, Args: []Arg{Text("Nom", "x")}}, ErrNoticeArgs},
 		{"extra arg", Notice{Code: CodeSessionNotFound, Args: []Arg{Text("Name", "x"), Text("Other", "y")}}, ErrNoticeArgs},
 		{"count on a code without one", Notice{Code: CodeSessionNotFound, Args: []Arg{Count(2)}}, ErrNoticeArgs},
@@ -1038,6 +1058,9 @@ func TestCodeValuesAreFrozen(t *testing.T) {
 		CodeSessionBannerNoRepoSharedModel:   94,
 		CodeSessionBannerNoRepoNotGit:        95,
 		CodeSessionBannerNoRepoNotGitModel:   96,
+		CodeConnectorNotice:                  97,
+		CodeSelfToolsConnectorWithdrawStuck:  98,
+		CodeSelfToolsLedgerPostUndrawn:       99,
 	}
 	if len(frozen) != len(Codes()) {
 		t.Fatalf("%d codes frozen, %d listed: every code needs its frozen value", len(frozen), len(Codes()))
@@ -1053,5 +1076,17 @@ func TestCodeValuesAreFrozen(t *testing.T) {
 			t.Errorf("%s and %s share the frozen value %d: each code needs its own", code.Key(), other.Key(), value)
 		}
 		owner[value] = code
+	}
+}
+
+func TestConnectorNoticeTextIsBoundedInCharacters(t *testing.T) {
+	renderer := NewRenderer()
+	fits := strings.Repeat("é", maxConnectorNoticeText)
+	if got, err := renderer.Render(i18n.English, Notice{Code: CodeConnectorNotice, Args: []Arg{Text("Text", fits)}}); err != nil || got != fits {
+		t.Fatalf("text of %d characters: %v, want it rendered as it is", maxConnectorNoticeText, err)
+	}
+	tooLong := fits + "é"
+	if _, err := renderer.Render(i18n.English, Notice{Code: CodeConnectorNotice, Args: []Arg{Text("Text", tooLong)}}); !errors.Is(err, ErrNoticeArgs) {
+		t.Fatalf("text of %d characters: err = %v, want ErrNoticeArgs", maxConnectorNoticeText+1, err)
 	}
 }

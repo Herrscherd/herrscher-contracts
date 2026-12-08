@@ -479,5 +479,20 @@
     "id": "session.banner.no_repo_not_git_model",
     "description": "Notice of a new session with no project, rendered in the channel: greets a new session with no project whose directory is not a git repository and the model it runs",
     "other": "🚀 Session **{{.Name}}** ready.\n• Mode: shared (not a git repo)\n• Command: {{.Command}}\n• Model: {{.Model}}"
+  },
+  {
+    "id": "connector.notice",
+    "description": "Notice: a connector reports something for the operator, Text being the text it wrote in the operator language",
+    "other": "{{.Text}}"
+  },
+  {
+    "id": "selftools.connector_withdraw_stuck",
+    "description": "The withdrawal of a reminder of a connector instance was refused several times in a row, Family and Instance name it",
+    "other": "herrscher: the message of a reminder of the {{.Family}} connector (instance {{.Instance}}) could not be withdrawn after several attempts. It stays visible in your conversation: the reminder will not be posted again until its withdrawal succeeds, and the withdrawal is retried at each period."
+  },
+  {
+    "id": "selftools.ledger_post_undrawn",
+    "description": "A post for the operator of a connector family could not be withdrawn after repeated refusals and is no longer tracked, Family names the family",
+    "other": "herrscher: a message for the operator of the {{.Family}} connector could not be withdrawn after repeated refusals. The old message stays visible in your conversation and the ledger no longer tracks it. Check that conversation by hand."
   }
 ]

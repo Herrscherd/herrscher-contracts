@@ -479,5 +479,20 @@
     "id": "session.banner.no_repo_not_git_model",
     "description": "Notice of a new session with no project, rendered in the channel: greets a new session with no project whose directory is not a git repository and the model it runs",
     "other": "🚀 Session **{{.Name}}** prête.\n• Mode : partagé (pas un dépôt git)\n• Commande : {{.Command}}\n• Modèle : {{.Model}}"
+  },
+  {
+    "id": "connector.notice",
+    "description": "Notice : un connecteur signale quelque chose à l'opérateur, Text étant le texte qu'il a rédigé dans la langue de l'opérateur",
+    "other": "{{.Text}}"
+  },
+  {
+    "id": "selftools.connector_withdraw_stuck",
+    "description": "Le retrait d'un rappel d'une instance de connecteur a été refusé plusieurs fois de suite, Family et Instance la désignent",
+    "other": "herrscher : le message d'un rappel du connecteur {{.Family}} (instance {{.Instance}}) n'a pas pu être retiré après plusieurs tentatives. Il reste visible dans votre conversation : le rappel ne sera pas reposté tant que son retrait n'aura pas réussi, et le retrait est réessayé à chaque période."
+  },
+  {
+    "id": "selftools.ledger_post_undrawn",
+    "description": "Un message pour l'opérateur d'une famille de connecteur n'a pas pu être retiré après des refus répétés et n'est plus suivi, Family nomme la famille",
+    "other": "herrscher : un message destiné à l'opérateur du connecteur {{.Family}} n'a pas pu être retiré après des refus répétés. L'ancien message reste visible dans votre conversation et le registre ne le suit plus. Vérifiez cette conversation à la main."
   }
 ]

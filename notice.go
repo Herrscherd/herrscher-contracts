@@ -6,6 +6,7 @@ import (
 	"maps"
 	"slices"
 	"strconv"
+	"unicode/utf8"
 )
 
 // Code names one message a human reads: the host emits the code and its arguments, and each gateway or front end renders the text in the language it serves.
@@ -204,6 +205,12 @@ const (
 	CodeSessionBannerNoRepoNotGit
 	// CodeSessionBannerNoRepoNotGitModel greets a new session with no project whose directory is not a git repository and the model it runs.
 	CodeSessionBannerNoRepoNotGitModel
+	// CodeConnectorNotice relays the text a connector wrote for the operator, Text being that text in the operator language, at most 1000 characters.
+	CodeConnectorNotice
+	// CodeSelfToolsConnectorWithdrawStuck reports that the reminder of the instance Instance of the connector family Family could not be withdrawn after several refusals in a row, so it stays visible and is not posted again.
+	CodeSelfToolsConnectorWithdrawStuck
+	// CodeSelfToolsLedgerPostUndrawn reports that a post for the operator of the connector family Family could not be withdrawn after repeated refusals, and that the ledger no longer tracks it.
+	CodeSelfToolsLedgerPostUndrawn
 )
 
 // Codes returns every code, in declaration order.
@@ -232,6 +239,7 @@ func Codes() []Code {
 		CodeSelfToolsLinkUnrecorded, CodeSelfToolsLedgerUnreadable, CodeSelfToolsConnectorAddRequested, CodeSelfToolsRestartResumed,
 		CodeSessionBannerWorktree, CodeSessionBannerWorktreeModel, CodeSessionBannerShared, CodeSessionBannerSharedModel, CodeSessionBannerNotGit, CodeSessionBannerNotGitModel, CodeSessionMCPProfile, CodeSessionMCPProfileKeptNone, CodeSessionMCPProfileDroppedNone, CodeSessionMCPProfileNone, CodeSessionBaseIgnored, CodeSessionBaseIgnoredShared, CodeSessionWorkdirGone,
 		CodeSessionBannerNoRepoWorktree, CodeSessionBannerNoRepoWorktreeModel, CodeSessionBannerNoRepoShared, CodeSessionBannerNoRepoSharedModel, CodeSessionBannerNoRepoNotGit, CodeSessionBannerNoRepoNotGitModel,
+		CodeConnectorNotice, CodeSelfToolsConnectorWithdrawStuck, CodeSelfToolsLedgerPostUndrawn,
 	}
 }
 
@@ -430,6 +438,12 @@ func (c Code) Key() string {
 		return "session.banner.no_repo_not_git"
 	case CodeSessionBannerNoRepoNotGitModel:
 		return "session.banner.no_repo_not_git_model"
+	case CodeConnectorNotice:
+		return "connector.notice"
+	case CodeSelfToolsConnectorWithdrawStuck:
+		return "selftools.connector_withdraw_stuck"
+	case CodeSelfToolsLedgerPostUndrawn:
+		return "selftools.ledger_post_undrawn"
 	}
 	return "code." + strconv.FormatUint(uint64(c), 10)
 }
@@ -580,6 +594,12 @@ func (c Code) params() (map[string]ArgKind, bool) {
 		return map[string]ArgKind{nameParam: ArgText, commandParam: ArgText}, true
 	case CodeSessionBannerNoRepoNotGitModel:
 		return map[string]ArgKind{nameParam: ArgText, commandParam: ArgText, modelParam: ArgText}, true
+	case CodeConnectorNotice:
+		return map[string]ArgKind{textParam: ArgText}, true
+	case CodeSelfToolsConnectorWithdrawStuck:
+		return map[string]ArgKind{familyParam: ArgText, instanceParam: ArgText}, true
+	case CodeSelfToolsLedgerPostUndrawn:
+		return map[string]ArgKind{familyParam: ArgText}, true
 	}
 	return nil, false
 }
@@ -694,6 +714,16 @@ var (
 	ErrMissingMessage = errors.New("no English message for the code")
 )
 
+const (
+	textParam              = "Text"
+	maxConnectorNoticeText = 1000
+)
+
+func connectorNoticeTextFits(value any) bool {
+	text, ok := value.(string)
+	return ok && text != "" && utf8.RuneCountInString(text) <= maxConnectorNoticeText
+}
+
 func (n Notice) params() (map[string]any, error) {
 	declared, known := n.Code.params()
 	if !known {
@@ -713,6 +743,9 @@ func (n Notice) params() (map[string]any, error) {
 		}
 		if _, given := params[arg.name]; given {
 			return nil, fmt.Errorf("argument %q given twice: %w", arg.name, ErrNoticeArgs)
+		}
+		if n.Code == CodeConnectorNotice && !connectorNoticeTextFits(value) {
+			return nil, fmt.Errorf("code %q: text of %d characters, between 1 and %d allowed: %w", n.Code.Key(), utf8.RuneCountInString(fmt.Sprint(value)), maxConnectorNoticeText, ErrNoticeArgs)
 		}
 		params[arg.name] = value
 	}
