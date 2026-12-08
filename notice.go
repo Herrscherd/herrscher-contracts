@@ -126,6 +126,14 @@ const (
 	CodeMCPSignInExpired
 	// CodeTurnTokenCeiling reports that the turn was interrupted at the token ceiling after Spent tokens, Margin being the headroom it had left.
 	CodeTurnTokenCeiling
+	// CodeConnectorSignIn reports that a session asked to connect the instance Instance of the connector family Family, of kind Kind, and that the operator must sign in at Link; Note is the text the connector adds.
+	CodeConnectorSignIn
+	// CodeConnectorSignInOAuth reports that a session asked to connect the instance Instance of the connector family Family, of kind Kind, and that the operator must sign in at Link through the provider's OAuth page.
+	CodeConnectorSignInOAuth
+	// CodeConnectorSignInLinkStays reports that the sign in of the instance Instance of the family Family ended, but the message that carried its link could not be removed.
+	CodeConnectorSignInLinkStays
+	// CodeConnectorReconnect reports that the provider refused to renew the access of the instance Instance of the family Family, of kind Kind, which must be signed in again.
+	CodeConnectorReconnect
 )
 
 // Codes returns every code, in declaration order.
@@ -147,6 +155,7 @@ func Codes() []Code {
 		CodeHealthRepoAccessUnreadable,
 		CodeProjectNotFound, CodeProjectExists, CodeRepoNotInProject, CodeRepoAmbiguous, CodeRepoNotFound,
 		CodeMCPSignInRequired, CodeMCPSignInExpired, CodeTurnTokenCeiling,
+		CodeConnectorSignIn, CodeConnectorSignInOAuth, CodeConnectorSignInLinkStays, CodeConnectorReconnect,
 	}
 }
 
@@ -267,6 +276,14 @@ func (c Code) Key() string {
 		return "turn.mcp_signin_expired"
 	case CodeTurnTokenCeiling:
 		return "turn.token_ceiling"
+	case CodeConnectorSignIn:
+		return "connector.sign_in"
+	case CodeConnectorSignInOAuth:
+		return "connector.sign_in_oauth"
+	case CodeConnectorSignInLinkStays:
+		return "connector.sign_in_link_stays"
+	case CodeConnectorReconnect:
+		return "connector.reconnect"
 	}
 	return "code." + strconv.FormatUint(uint64(c), 10)
 }
@@ -339,6 +356,14 @@ func (c Code) params() (map[string]ArgKind, bool) {
 		return map[string]ArgKind{"Names": ArgText}, true
 	case CodeTurnTokenCeiling:
 		return map[string]ArgKind{"Spent": ArgText, "Margin": ArgText}, true
+	case CodeConnectorSignIn:
+		return map[string]ArgKind{"Family": ArgText, "Instance": ArgText, "Kind": ArgText, "Link": ArgText, "Note": ArgText}, true
+	case CodeConnectorSignInOAuth:
+		return map[string]ArgKind{"Family": ArgText, "Instance": ArgText, "Kind": ArgText, "Link": ArgText}, true
+	case CodeConnectorSignInLinkStays:
+		return map[string]ArgKind{"Family": ArgText, "Instance": ArgText}, true
+	case CodeConnectorReconnect:
+		return map[string]ArgKind{"Family": ArgText, "Instance": ArgText, "Kind": ArgText}, true
 	}
 	return nil, false
 }

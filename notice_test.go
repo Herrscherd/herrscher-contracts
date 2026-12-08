@@ -610,6 +610,26 @@ func TestRenderNoticeInEachLanguage(t *testing.T) {
 			"tour interrompu, plafond de tokens atteint (120000 tokens sur ce tour, marge 8000)",
 		},
 		{
+			Notice{Code: CodeConnectorSignIn, Args: []Arg{Text("Family", "mail"), Text("Instance", "work"), Text("Kind", "imap"), Text("Link", "https://a.test/x"), Text("Note", "Open the page.")}},
+			"herrscher: the session asks to connect imap as the mail work, and you allowed it. Open the page. Then sign in at https://a.test/x. The session never sees this link nor the token.",
+			"herrscher : la session demande de brancher imap comme mail work, et tu l'as permis. Open the page. Puis connecte-toi sur https://a.test/x. La session ne voit ni ce lien ni le jeton.",
+		},
+		{
+			Notice{Code: CodeConnectorSignInOAuth, Args: []Arg{Text("Family", "mail"), Text("Instance", "work"), Text("Kind", "gmail"), Text("Link", "https://a.test/o")}},
+			"herrscher: the session asks to connect gmail as the mail work, and you allowed it. Then sign in at https://a.test/o: open it in a browser on the daemon's machine, or forward the loopback port of the redirect to the machine you open it on. The session never sees this link nor the token.",
+			"herrscher : la session demande de brancher gmail comme mail work, et tu l'as permis. Puis connecte-toi sur https://a.test/o : ouvre-le dans un navigateur sur la machine du démon, ou transfère le port de boucle de la redirection vers la machine où tu l'ouvres. La session ne voit ni ce lien ni le jeton.",
+		},
+		{
+			Notice{Code: CodeConnectorSignInLinkStays, Args: []Arg{Text("Family", "mail"), Text("Instance", "work")}},
+			"herrscher: the sign in for the mail work has ended, but the message that carried its link for you could not be removed, even on a second try. Delete it by hand.",
+			"herrscher : la connexion du mail work est finie, mais le message qui t'en portait le lien n'a pas pu être retiré, même au second essai. Supprime-le à la main.",
+		},
+		{
+			Notice{Code: CodeConnectorReconnect, Args: []Arg{Text("Family", "mail"), Text("Instance", "work"), Text("Kind", "imap")}},
+			"herrscher: the provider refused to renew the access of the mail work, so it must be signed in again. Run `herrscher mail remove work`, then `herrscher mail add work --kind imap` in a terminal on the daemon's machine. The other instances are not affected.",
+			"herrscher : le fournisseur a refusé de renouveler l'accès du mail work, il faut donc le reconnecter. Lance `herrscher mail remove work`, puis `herrscher mail add work --kind imap` dans un terminal sur la machine du démon. Les autres instances ne sont pas touchées.",
+		},
+		{
 			Notice{Code: CodeUnknownApprovalMode, Args: []Arg{Text("Mode", "yolo")}},
 			"unknown approval mode yolo: ask, accept-edits, plan, auto, bypass or strict",
 			"mode d'approbation inconnu yolo : ask, accept-edits, plan, auto, bypass ou strict",
@@ -804,6 +824,10 @@ func TestCodeValuesAreFrozen(t *testing.T) {
 		CodeMCPSignInRequired:          55,
 		CodeMCPSignInExpired:           56,
 		CodeTurnTokenCeiling:           57,
+		CodeConnectorSignIn:            58,
+		CodeConnectorSignInOAuth:       59,
+		CodeConnectorSignInLinkStays:   60,
+		CodeConnectorReconnect:         61,
 	}
 	if len(frozen) != len(Codes()) {
 		t.Fatalf("%d codes frozen, %d listed: every code needs its frozen value", len(frozen), len(Codes()))

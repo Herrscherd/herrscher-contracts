@@ -284,5 +284,25 @@
     "id": "turn.token_ceiling",
     "description": "A turn interrupted because the token ceiling is reached, Spent and Margin give the figures",
     "other": "turn interrupted, token ceiling reached ({{.Spent}} tokens this turn, margin {{.Margin}})"
+  },
+  {
+    "id": "connector.sign_in",
+    "description": "A session asked to connect an instance and the operator must sign in at the link; Note is the connector's own text",
+    "other": "herrscher: the session asks to connect {{.Kind}} as the {{.Family}} {{.Instance}}, and you allowed it. {{.Note}} Then sign in at {{.Link}}. The session never sees this link nor the token."
+  },
+  {
+    "id": "connector.sign_in_oauth",
+    "description": "A session asked to connect an instance through an OAuth page the operator must open at the link",
+    "other": "herrscher: the session asks to connect {{.Kind}} as the {{.Family}} {{.Instance}}, and you allowed it. Then sign in at {{.Link}}: open it in a browser on the daemon's machine, or forward the loopback port of the redirect to the machine you open it on. The session never sees this link nor the token."
+  },
+  {
+    "id": "connector.sign_in_link_stays",
+    "description": "The sign in of an instance ended, but the message that carried its link could not be removed",
+    "other": "herrscher: the sign in for the {{.Family}} {{.Instance}} has ended, but the message that carried its link for you could not be removed, even on a second try. Delete it by hand."
+  },
+  {
+    "id": "connector.reconnect",
+    "description": "The provider refused to renew the access of an instance, which must be signed in again",
+    "other": "herrscher: the provider refused to renew the access of the {{.Family}} {{.Instance}}, so it must be signed in again. Run `herrscher {{.Family}} remove {{.Instance}}`, then `herrscher {{.Family}} add {{.Instance}} --kind {{.Kind}}` in a terminal on the daemon's machine. The other instances are not affected."
   }
 ]

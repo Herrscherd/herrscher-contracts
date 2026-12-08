@@ -4,17 +4,21 @@ import (
 	"context"
 	"errors"
 	"testing"
+
+	"github.com/Herrscherd/herrscher-contracts/i18n"
 )
+
+var operatorNotice = Notice{Code: CodeConnectorReconnect, Args: []Arg{Text("Family", "mail"), Text("Instance", "work"), Text("Kind", "imap")}}
 
 type operatorGateway struct {
 	recGateway
 
-	private   []string
+	private   []Notice
 	withdrawn []MessageID
 }
 
-func (g *operatorGateway) PostForOperator(_ context.Context, _ Conversation, text string) (MessageID, error) {
-	g.private = append(g.private, text)
+func (g *operatorGateway) PostNoticeForOperator(_ context.Context, _ Conversation, _ i18n.Language, notice Notice) (MessageID, error) {
+	g.private = append(g.private, notice)
 	return "p1,p2", nil
 }
 
@@ -41,9 +45,9 @@ func TestDegradeKeepsTheOperatorPortOfAGatewayThatHasIt(t *testing.T) {
 		if !ok {
 			t.Fatalf("%s: OperatorPosterOf(Degrade(g)) = false, want the port of g", tc.name)
 		}
-		id, err := poster.PostForOperator(ctx, conv, "link")
+		id, err := poster.PostNoticeForOperator(ctx, conv, i18n.English, operatorNotice)
 		if err != nil || id != "p1,p2" {
-			t.Fatalf("%s: PostForOperator = %q, %v", tc.name, id, err)
+			t.Fatalf("%s: PostNoticeForOperator = %q, %v", tc.name, id, err)
 		}
 		if err := poster.WithdrawForOperator(ctx, conv, id); err != nil {
 			t.Fatalf("%s: WithdrawForOperator: %v", tc.name, err)
@@ -65,8 +69,8 @@ func TestDegradeNeverPostsForTheOperatorThroughAnotherPort(t *testing.T) {
 	if !ok {
 		t.Fatal("the Degrade wrapper does not carry the port")
 	}
-	if _, err := poster.PostForOperator(ctx, conv, "link"); !errors.Is(err, ErrNoOperatorPost) {
-		t.Fatalf("PostForOperator = %v, want ErrNoOperatorPost", err)
+	if _, err := poster.PostNoticeForOperator(ctx, conv, i18n.English, operatorNotice); !errors.Is(err, ErrNoOperatorPost) {
+		t.Fatalf("PostNoticeForOperator = %v, want ErrNoOperatorPost", err)
 	}
 	if err := poster.WithdrawForOperator(ctx, conv, "m"); !errors.Is(err, ErrNoOperatorPost) {
 		t.Fatalf("WithdrawForOperator = %v, want ErrNoOperatorPost", err)
