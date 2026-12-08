@@ -16,10 +16,12 @@ type ConnectorHooks struct {
 	SyncEvery   time.Duration
 	Notify      func(ctx context.Context, config ConnectorConfig, secrets ConnectorSecrets) ([]OperatorNotice, error)
 	NotifyEvery time.Duration
+	Acknowledge func(ctx context.Context, config ConnectorConfig, secrets ConnectorSecrets, ids []string) error
 }
 
-// OperatorNotice is a message the host posts to the operator on behalf of a connector: Key is a catalog key of the connector, Params fill its placeholders, and the host renders it in the language of each operator.
+// OperatorNotice is a message the host posts to the operator on behalf of a connector: Key is a catalog key of the connector, Params fill its placeholders, and the host renders it in the language of each operator. ID names the notice for [ConnectorHooks.Acknowledge]: the host acknowledges it once it has posted it, and until then the connector returns it again.
 type OperatorNotice struct {
+	ID     string         `json:"id,omitempty"`
 	Key    string         `json:"key"`
 	Params map[string]any `json:"params,omitempty"`
 }
@@ -132,4 +134,12 @@ func (c *Connector) Notify(ctx context.Context, config ConnectorConfig, secrets 
 		return nil, nil
 	}
 	return c.hooks.Notify(ctx, config, secrets)
+}
+
+// Acknowledge tells the connector that the host has posted the notices of ids, so it stops returning them from [Connector.Notify]; nothing happens when the connector declares no Acknowledge hook.
+func (c *Connector) Acknowledge(ctx context.Context, config ConnectorConfig, secrets ConnectorSecrets, ids []string) error {
+	if c.hooks.Acknowledge == nil || len(ids) == 0 {
+		return nil
+	}
+	return c.hooks.Acknowledge(ctx, config, secrets, ids)
 }

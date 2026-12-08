@@ -195,3 +195,28 @@ func TestNotifyEveryIsZeroWithoutANotifyHook(t *testing.T) {
 		t.Fatalf("NotifyEvery with a period but no Notify hook = %v, want 0 so the host runs no loop", got)
 	}
 }
+
+func TestAcknowledgeReachesOnlyAConnectorThatDeclaresIt(t *testing.T) {
+	ctx := context.Background()
+	config := ConnectorConfig{Instance: testInstance(t), Dir: "dir"}
+	if err := standardConnector().Acknowledge(ctx, config, nil, []string{"r1"}); err != nil {
+		t.Fatalf("Acknowledge without a hook = %v, want nothing", err)
+	}
+	var acked []string
+	acking := standardConnector().WithHooks(ConnectorHooks{
+		Acknowledge: func(_ context.Context, _ ConnectorConfig, _ ConnectorSecrets, ids []string) error {
+			acked = ids
+			return nil
+		},
+	})
+	if err := acking.Acknowledge(ctx, config, nil, []string{"r1", "r2"}); err != nil {
+		t.Fatalf("Acknowledge = %v", err)
+	}
+	if len(acked) != 2 || acked[0] != "r1" || acked[1] != "r2" {
+		t.Fatalf("acknowledged %v, want the two identifiers", acked)
+	}
+	acked = nil
+	if err := acking.Acknowledge(ctx, config, nil, nil); err != nil || acked != nil {
+		t.Fatalf("Acknowledge of nothing called the hook with %v, %v", acked, err)
+	}
+}
