@@ -109,11 +109,11 @@ func TestGrantOneRungAboveRunsTheVerb(t *testing.T) {
 func TestGrantOfAnotherResourceNeverCovers(t *testing.T) {
 	for _, verb := range Verbs() {
 		declared, _ := AccessOf(verb)
-		for resource, ladder := range ladders {
+		for _, resource := range resourcesOf() {
 			if resource == declared.Resource {
 				continue
 			}
-			for _, level := range ladder {
+			for _, level := range ladderOf(resource) {
 				if (Access{resource, level}).Covers(declared) {
 					t.Errorf("%q on %s: a grant on %s at %s covers it", verb, declared.Resource, resource, level)
 				}
@@ -130,7 +130,7 @@ func TestGrantOfUnknownLevelCoversNothing(t *testing.T) {
 }
 
 func rungBelow(a Access) (Access, bool) {
-	ladder := ladders[a.Resource]
+	ladder := ladderOf(a.Resource)
 	idx := slices.Index(ladder, a.Level)
 	if idx <= 0 {
 		return Access{}, false
@@ -139,7 +139,7 @@ func rungBelow(a Access) (Access, bool) {
 }
 
 func rungAbove(a Access) (Access, bool) {
-	ladder := ladders[a.Resource]
+	ladder := ladderOf(a.Resource)
 	idx := slices.Index(ladder, a.Level)
 	if idx < 0 || idx >= len(ladder)-1 {
 		return Access{}, false

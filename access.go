@@ -37,12 +37,24 @@ type Access struct {
 	Level    Level
 }
 
-var ladders = map[Resource][]Level{
-	ResourceFolder:     {LevelRead, LevelWrite},
-	ResourceMailbox:    {LevelRead, LevelWrite, LevelSend},
-	ResourceConnection: {LevelRead, LevelWrite, LevelSend, LevelAdmin},
-	ResourceRepository: {LevelRead, LevelPush, LevelOpenPR},
-	ResourceProject:    {LevelLaunch},
+func ladderOf(resource Resource) []Level {
+	switch resource {
+	case ResourceFolder:
+		return []Level{LevelRead, LevelWrite}
+	case ResourceMailbox:
+		return []Level{LevelRead, LevelWrite, LevelSend}
+	case ResourceConnection:
+		return []Level{LevelRead, LevelWrite, LevelSend, LevelAdmin}
+	case ResourceRepository:
+		return []Level{LevelRead, LevelPush, LevelOpenPR}
+	case ResourceProject:
+		return []Level{LevelLaunch}
+	}
+	return nil
+}
+
+func resourcesOf() []Resource {
+	return []Resource{ResourceConnection, ResourceFolder, ResourceMailbox, ResourceRepository, ResourceProject}
 }
 
 // Covers reports whether a grant of access a is enough to run a verb declared as declared.
@@ -53,7 +65,7 @@ func (a Access) Covers(declared Access) bool {
 	if a.Resource != declared.Resource {
 		return false
 	}
-	ladder := ladders[a.Resource]
+	ladder := ladderOf(a.Resource)
 	granted := slices.Index(ladder, a.Level)
 	need := slices.Index(ladder, declared.Level)
 	return granted >= 0 && need >= 0 && granted >= need
