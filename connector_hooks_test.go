@@ -162,3 +162,29 @@ func TestSyncRunsOnlyWhenTheConnectorDeclaresIt(t *testing.T) {
 		t.Fatalf("Sync = %v with config %+v, want the hooked call with dir", err, ran)
 	}
 }
+
+func TestNotifyRunsOnlyWhenTheConnectorDeclaresIt(t *testing.T) {
+	ctx := context.Background()
+	config := ConnectorConfig{Instance: testInstance(t), Dir: "dir"}
+	if got := standardConnector().NotifyEvery(); got != 0 {
+		t.Fatalf("NotifyEvery without a hook = %v, want 0", got)
+	}
+	if notices, err := standardConnector().Notify(ctx, config, nil); err != nil || notices != nil {
+		t.Fatalf("Notify without a hook = %v, %v, want nothing", notices, err)
+	}
+	var ran ConnectorConfig
+	notifying := standardConnector().WithHooks(ConnectorHooks{
+		Notify: func(_ context.Context, config ConnectorConfig, _ ConnectorSecrets) ([]OperatorNotice, error) {
+			ran = config
+			return []OperatorNotice{{Key: "due", Params: map[string]any{"title": "call"}}}, nil
+		},
+		NotifyEvery: time.Minute,
+	})
+	if got := notifying.NotifyEvery(); got != time.Minute {
+		t.Fatalf("NotifyEvery = %v, want 1m", got)
+	}
+	notices, err := notifying.Notify(ctx, config, nil)
+	if err != nil || ran.Dir != "dir" || len(notices) != 1 || notices[0].Key != "due" || notices[0].Params["title"] != "call" {
+		t.Fatalf("Notify = %v, %v with config %+v, want the hooked notice with dir", notices, err, ran)
+	}
+}

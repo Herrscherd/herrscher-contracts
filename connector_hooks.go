@@ -9,11 +9,19 @@ import (
 
 // ConnectorHooks are what a connector does outside its operations, each optional: what it keeps of an instance in [ConnectorConfig.Dir] beside the secrets the host stores, and the external command it drives.
 type ConnectorHooks struct {
-	Holds     func(ctx context.Context, dir string, instance ConnectorName) (bool, error)
-	Forget    func(ctx context.Context, config ConnectorConfig) error
-	Tool      func(ctx context.Context, dir string) (ConnectorTool, error)
-	Sync      func(ctx context.Context, config ConnectorConfig, secrets ConnectorSecrets) error
-	SyncEvery time.Duration
+	Holds       func(ctx context.Context, dir string, instance ConnectorName) (bool, error)
+	Forget      func(ctx context.Context, config ConnectorConfig) error
+	Tool        func(ctx context.Context, dir string) (ConnectorTool, error)
+	Sync        func(ctx context.Context, config ConnectorConfig, secrets ConnectorSecrets) error
+	SyncEvery   time.Duration
+	Notify      func(ctx context.Context, config ConnectorConfig, secrets ConnectorSecrets) ([]OperatorNotice, error)
+	NotifyEvery time.Duration
+}
+
+// OperatorNotice is a message the host posts to the operator on behalf of a connector: Key is a catalog key of the connector, Params fill its placeholders, and the host renders it in the language of each operator.
+type OperatorNotice struct {
+	Key    string         `json:"key"`
+	Params map[string]any `json:"params,omitempty"`
 }
 
 // ConnectorTool is what [ConnectorHooks.Tool] found: the command it runs, its version, empty when it did not run, and Remedy, the catalog key of what the operator does when it does not run.
@@ -108,4 +116,20 @@ func (c *Connector) Sync(ctx context.Context, config ConnectorConfig, secrets Co
 		return nil
 	}
 	return c.hooks.Sync(ctx, config, secrets)
+}
+
+// NotifyEvery is the period at which the host calls [Connector.Notify], zero when the connector notifies nothing.
+func (c *Connector) NotifyEvery() time.Duration {
+	if c.hooks.Notify == nil {
+		return 0
+	}
+	return c.hooks.NotifyEvery
+}
+
+// Notify returns the notices the connector has due for the instance of config, and nothing when it has none.
+func (c *Connector) Notify(ctx context.Context, config ConnectorConfig, secrets ConnectorSecrets) ([]OperatorNotice, error) {
+	if c.hooks.Notify == nil {
+		return nil, nil
+	}
+	return c.hooks.Notify(ctx, config, secrets)
 }
