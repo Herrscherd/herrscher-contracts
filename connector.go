@@ -10,6 +10,7 @@ import (
 	"io"
 	"slices"
 	"strings"
+	"time"
 )
 
 // Effect is what an operation does to the service behind an instance, and so how the host lets a session run it.
@@ -91,6 +92,26 @@ type OperationSpec struct {
 	Stream       bool
 	MaxBytes     int64
 	MaxDataBytes int64
+	// Occupations asks the host to give the operation its own occupations over the window named by two of its values.
+	Occupations *OccupationWindow
+	// Proposable lets an agent propose a call of the operation, which the operator then keeps or ignores. It needs effect [EffectWrite].
+	Proposable bool
+}
+
+// OccupationWindow names the two values of an operation that bound the window in which the host gives its occupations.
+type OccupationWindow struct {
+	From string
+	To   string
+}
+
+// OccupationOriginSchedule is the origin of an occupation the host takes from a scheduled task.
+const OccupationOriginSchedule = "schedule"
+
+// Occupation is a moment the host keeps busy for the operator, handed to an operation that declares an [OccupationWindow]: a scheduled run, with its title and its origin.
+type Occupation struct {
+	Start  time.Time `json:"start"`
+	Title  string    `json:"title"`
+	Origin string    `json:"origin"`
 }
 
 // MaxOperationBytes is the ceiling of an operation's MaxBytes: 1 GiB.
@@ -146,6 +167,10 @@ type OperationCall struct {
 	Sources     map[string]io.Reader
 	SourceSizes map[string]int64
 	MaxBytes    int64
+	// Occupations are the host's occupations in the window of the operation, set when the operation declares one.
+	Occupations []Occupation
+	// OccupationsCapped reports that the host stopped listing its occupations before the end of the window.
+	OccupationsCapped bool
 }
 
 // Path returns the scoped path named name, the root when it is absent.
@@ -180,14 +205,13 @@ type boundOperation func(ctx context.Context, call OperationCall) (OperationOutp
 
 // Connector is the port of [CategoryConnector]: an external capability an agent reads from or acts on, such as a drive, a bucket, a calendar, a mailbox or a database.
 type Connector struct {
-	family       string
-	kinds        []ConnectorKind
-	operations   []OperationSpec
-	texts        map[string]TextRenderer
-	unbound      []string
-	hooks        ConnectorHooks
-	capabilities []Capability
-	build        func(ctx context.Context, config ConnectorConfig, secrets ConnectorSecrets) (map[string]boundOperation, io.Closer, error)
+	family     string
+	kinds      []ConnectorKind
+	operations []OperationSpec
+	texts      map[string]TextRenderer
+	unbound    []string
+	hooks      ConnectorHooks
+	build      func(ctx context.Context, config ConnectorConfig, secrets ConnectorSecrets) (map[string]boundOperation, io.Closer, error)
 }
 
 // NewConnector declares a connector of the given family.
@@ -387,6 +411,10 @@ func (i *ConnectorInstance) checkedCall(spec *OperationSpec, call OperationCall)
 		if param.Required && !given {
 			return OperationCall{}, fmt.Errorf("%s: %w", param.Name, ErrMissingParam)
 		}
+	}
+	if spec.Occupations != nil {
+		checked.Occupations = call.Occupations
+		checked.OccupationsCapped = call.OccupationsCapped
 	}
 	return checked, nil
 }
