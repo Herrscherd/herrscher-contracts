@@ -581,8 +581,8 @@ func TestRenderNoticeInEachLanguage(t *testing.T) {
 		},
 		{
 			Notice{Code: CodeRepoNotInProject, Args: []Arg{Text("Repo", "api"), Text("Project", "neublox")}},
-			"the repository api does not belong to the project neublox, add it with `project repo add neublox api`",
-			"le dépôt api n'appartient pas au projet neublox, ajoute-le avec `project repo add neublox api`",
+			"the repository api does not belong to the project neublox, add it with `project repo-add neublox api`",
+			"le dépôt api n'appartient pas au projet neublox, ajoute-le avec `project repo-add neublox api`",
 		},
 		{
 			Notice{Code: CodeRepoAmbiguous, Args: []Arg{Text("Project", "neublox"), Text("Repos", "api, web")}},
