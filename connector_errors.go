@@ -41,6 +41,10 @@ var (
 	ErrMissingHelp = errors.New("no help key")
 	// ErrMissingRun reports an operation bound to no function, or a connector with no factory.
 	ErrMissingRun = errors.New("no function")
+	// ErrProposableEffect reports a proposable operation whose effect is not a write.
+	ErrProposableEffect = errors.New("a proposable operation must have effect write")
+	// ErrOccupationWindow reports an occupation window whose from or to is not a value the operation declares.
+	ErrOccupationWindow = errors.New("an occupation window names two values the operation declares")
 	// ErrUnknownEffect reports an effect outside the closed set.
 	ErrUnknownEffect = errors.New("effect is none of read, write, send and admin")
 	// ErrUnknownParamRole reports a parameter role outside the closed set.

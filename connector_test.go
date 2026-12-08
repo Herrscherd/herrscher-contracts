@@ -8,6 +8,7 @@ import (
 	"io"
 	"strings"
 	"testing"
+	"time"
 )
 
 const testFamily = "bucket"
@@ -145,6 +146,9 @@ func TestValidateNamesEachFaultAndWhereItIs(t *testing.T) {
 		{"read sending a local file", withSpec(func(s *OperationSpec) { s.Effect = EffectRead }), "", ErrReadWithLocalSource},
 		{"cap above its ceiling", withSpec(func(s *OperationSpec) { s.MaxBytes = MaxOperationBytes + 1 }), "", ErrSizeCapTooLarge},
 		{"data cap above its ceiling", withSpec(func(s *OperationSpec) { s.MaxDataBytes = MaxOperationDataBytes + 1 }), "", ErrSizeCapTooLarge},
+		{"proposable read", withSpec(func(s *OperationSpec) { s.Proposable = true; s.Effect = EffectRead }), "", ErrProposableEffect},
+		{"occupation bound that is a local source", withSpec(func(s *OperationSpec) { s.Occupations = &OccupationWindow{From: "from", To: "class"} }), "", ErrOccupationWindow},
+		{"occupation bound not declared", withSpec(func(s *OperationSpec) { s.Occupations = &OccupationWindow{From: "class", To: "until"} }), "", ErrOccupationWindow},
 	}
 	for _, tc := range cases {
 		err := testConnector(tc.specs, map[string]runFunc{"get": streaming(""), "put": streaming("")}).Validate()
@@ -152,6 +156,19 @@ func TestValidateNamesEachFaultAndWhereItIs(t *testing.T) {
 		if !errors.Is(err, tc.want) || !located || declaration.Param != tc.param {
 			t.Errorf("%s: Validate = %v, want %v on param %q", tc.name, err, tc.want, tc.param)
 		}
+	}
+}
+
+func TestValidateAcceptsAProposableWriteWithAnOccupationWindow(t *testing.T) {
+	spec := writeSpec()
+	spec.Proposable = true
+	spec.Params = append(spec.Params,
+		OperationParam{Name: "start", Help: "h", Role: ParamValue},
+		OperationParam{Name: "end", Help: "h", Role: ParamValue},
+	)
+	spec.Occupations = &OccupationWindow{From: "start", To: "end"}
+	if err := testConnector(map[string]OperationSpec{"put": spec}, map[string]runFunc{"put": streaming("")}).Validate(); err != nil {
+		t.Fatalf("a proposable write with an occupation window: Validate = %v", err)
 	}
 }
 
@@ -566,6 +583,42 @@ func TestRunHandsThePluginOnlyWhatTheOperationDeclares(t *testing.T) {
 	}
 	if size, sized := seen.SourceSize("from"); !sized || size != 4 || len(seen.SourceSizes) != 1 {
 		t.Errorf("plugin saw source sizes %v, want only from at 4", seen.SourceSizes)
+	}
+}
+
+func TestRunHandsOccupationsOnlyToAnOperationThatDeclaresAWindow(t *testing.T) {
+	declared := writeSpec()
+	declared.Params = append(declared.Params,
+		OperationParam{Name: "start", Help: "h", Role: ParamValue},
+		OperationParam{Name: "end", Help: "h", Role: ParamValue},
+	)
+	declared.Occupations = &OccupationWindow{From: "start", To: "end"}
+	cases := map[string]struct {
+		spec     OperationSpec
+		occupied int
+		capped   bool
+	}{
+		"a declared window": {declared, 1, true},
+		"no window":         {writeSpec(), 0, false},
+	}
+	for name, tc := range cases {
+		var seen OperationCall
+		connector := testConnector(map[string]OperationSpec{"put": tc.spec}, map[string]runFunc{"put": func(_ context.Context, _ *testBucket, call OperationCall) (OperationOutput, error) {
+			seen = call
+			return OperationOutput{}, nil
+		}})
+		call := keyedCall(t, 8)
+		call.Values = map[string]string{"class": "cold", "start": "2026-12-07T09:00:00Z", "end": "2026-12-07T10:00:00Z"}
+		call.Sources = map[string]io.Reader{"from": strings.NewReader("data")}
+		call.SourceSizes = map[string]int64{"from": 4}
+		call.Occupations = []Occupation{{Start: time.Date(2026, time.December, 7, 9, 30, 0, 0, time.UTC), Title: "t", Origin: OccupationOriginSchedule}}
+		call.OccupationsCapped = true
+		if _, err := buildTest(t, connector, nil).Run(context.Background(), "put", call); err != nil {
+			t.Fatalf("%s: Run = %v", name, err)
+		}
+		if len(seen.Occupations) != tc.occupied || seen.OccupationsCapped != tc.capped {
+			t.Errorf("%s: plugin saw %d occupations capped %v, want %d capped %v", name, len(seen.Occupations), seen.OccupationsCapped, tc.occupied, tc.capped)
+		}
 	}
 }
 
