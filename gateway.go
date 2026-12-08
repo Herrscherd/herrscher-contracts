@@ -26,7 +26,7 @@ type NoticeSink interface {
 	Notify(ctx context.Context, conv Conversation, lang i18n.Language, notice Notice) (MessageID, error)
 }
 
-// OperatorPoster is the optional port of a gateway that posts a notice meant for the operator alone, such as the link of a sign in a session asked for; the gateway renders it in lang.
+// OperatorPoster is the optional port of a gateway that posts a notice meant for the operator alone, such as the link of a sign in a session asked for; the gateway renders it in lang, and a MessageID returned with an error is not a successful post, but the host can still withdraw it.
 type OperatorPoster interface {
 	PostNoticeForOperator(ctx context.Context, conv Conversation, lang i18n.Language, notice Notice) (MessageID, error)
 	WithdrawForOperator(ctx context.Context, conv Conversation, msg MessageID) error
