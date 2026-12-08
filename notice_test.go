@@ -595,6 +595,21 @@ func TestRenderNoticeInEachLanguage(t *testing.T) {
 			"aucun dépôt nommé api dans l'espace de travail",
 		},
 		{
+			Notice{Code: CodeMCPSignInRequired, Args: []Arg{Text("Name", "notion"), Text("Command", "mcp connect notion")}},
+			`turn suspended: MCP server "notion" must be signed in again; run "mcp connect notion" and the turn resumes on its own`,
+			`tour suspendu : le serveur MCP « notion » doit être reconnecté ; lancez « mcp connect notion » et le tour reprend tout seul`,
+		},
+		{
+			Notice{Code: CodeMCPSignInExpired, Args: []Arg{Text("Names", "notion, linear")}},
+			`turn cancelled: MCP server "notion, linear" was not signed in again in time`,
+			`tour annulé : le serveur MCP « notion, linear » n'a pas été reconnecté à temps`,
+		},
+		{
+			Notice{Code: CodeTurnTokenCeiling, Args: []Arg{Text("Spent", "120000"), Text("Margin", "8000")}},
+			"turn interrupted, token ceiling reached (120000 tokens this turn, margin 8000)",
+			"tour interrompu, plafond de tokens atteint (120000 tokens sur ce tour, marge 8000)",
+		},
+		{
 			Notice{Code: CodeUnknownApprovalMode, Args: []Arg{Text("Mode", "yolo")}},
 			"unknown approval mode yolo: ask, accept-edits, plan, auto, bypass or strict",
 			"mode d'approbation inconnu yolo : ask, accept-edits, plan, auto, bypass ou strict",
@@ -786,6 +801,9 @@ func TestCodeValuesAreFrozen(t *testing.T) {
 		CodeRepoNotInProject:           52,
 		CodeRepoAmbiguous:              53,
 		CodeRepoNotFound:               54,
+		CodeMCPSignInRequired:          55,
+		CodeMCPSignInExpired:           56,
+		CodeTurnTokenCeiling:           57,
 	}
 	if len(frozen) != len(Codes()) {
 		t.Fatalf("%d codes frozen, %d listed: every code needs its frozen value", len(frozen), len(Codes()))

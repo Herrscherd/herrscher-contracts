@@ -269,5 +269,20 @@
     "id": "repo.not_found",
     "description": "Project command: no repository carries the name in the workspace",
     "other": "no repository named {{.Name}} in the workspace"
+  },
+  {
+    "id": "turn.mcp_signin_required",
+    "description": "A turn suspended until an OAuth MCP server is signed in again, Name names the server and Command the command that signs it in",
+    "other": "turn suspended: MCP server \"{{.Name}}\" must be signed in again; run \"{{.Command}}\" and the turn resumes on its own"
+  },
+  {
+    "id": "turn.mcp_signin_expired",
+    "description": "A turn cancelled because OAuth MCP servers were not signed in again in time, Names lists them",
+    "other": "turn cancelled: MCP server \"{{.Names}}\" was not signed in again in time"
+  },
+  {
+    "id": "turn.token_ceiling",
+    "description": "A turn interrupted because the token ceiling is reached, Spent and Margin give the figures",
+    "other": "turn interrupted, token ceiling reached ({{.Spent}} tokens this turn, margin {{.Margin}})"
   }
 ]
