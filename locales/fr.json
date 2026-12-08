@@ -304,5 +304,85 @@
     "id": "connector.reconnect",
     "description": "Le fournisseur a refusé de renouveler l'accès d'une instance, qui doit être reconnectée",
     "other": "herrscher : le fournisseur a refusé de renouveler l'accès du {{.Family}} {{.Instance}}, il faut donc le reconnecter. Lance `herrscher {{.Family}} remove {{.Instance}}`, puis `herrscher {{.Family}} add {{.Instance}} --kind {{.Kind}}` dans un terminal sur la machine du démon. Les autres instances ne sont pas touchées."
+  },
+  {
+    "id": "session.pr_merged",
+    "description": "The pull request of a session was merged, Name and Number give the session and the pull request",
+    "other": "session {{.Name}} : la pull request #{{.Number}} a été fusionnée. Pour fermer la session et retirer son worktree et sa branche, lance : herrscher session end --name {{.Name}}"
+  },
+  {
+    "id": "session.pr_closed",
+    "description": "The pull request of a session was closed without merging, Name and Number give the session and the pull request",
+    "other": "session {{.Name}} : la pull request #{{.Number}} a été fermée sans fusion. Pour fermer la session et retirer son worktree et sa branche, lance : herrscher session end --name {{.Name}}"
+  },
+  {
+    "id": "session.prepare_failed",
+    "description": "A session did not start because its remote host could not be prepared, Name is the session and Detail the cause",
+    "other": "la session {{.Name}} n'a pas démarré : son hôte distant n'a pas pu être préparé. {{.Detail}}"
+  },
+  {
+    "id": "session.launch_failed",
+    "description": "A session did not start because its bridge could not be launched, Name is the session and Detail the cause",
+    "other": "la session {{.Name}} n'a pas démarré : son pont n'a pas pu être lancé. {{.Detail}}"
+  },
+  {
+    "id": "selftools.refused",
+    "description": "The operator refused a self tool call the session asked for, Subject is the call and Detail the reason",
+    "other": "herrscher : la session a demandé {{.Subject}}, refusé : {{.Detail}}"
+  },
+  {
+    "id": "selftools.ran_asked",
+    "description": "The session ran a self tool call the operator allowed",
+    "other": "herrscher : la session a lancé {{.Subject}}, accepté par l'opérateur"
+  },
+  {
+    "id": "selftools.ran_steward",
+    "description": "The session ran a self tool call as its steward",
+    "other": "herrscher : la session a lancé {{.Subject}} en tant que steward"
+  },
+  {
+    "id": "selftools.ran_direct",
+    "description": "The session ran a self tool call directly",
+    "other": "herrscher : la session a lancé {{.Subject}}"
+  },
+  {
+    "id": "selftools.failed_asked",
+    "description": "A self tool call the operator allowed failed, Subject is the call and Detail the cause",
+    "other": "herrscher : la session a lancé {{.Subject}}, accepté par l'opérateur, et l'appel a échoué : {{.Detail}}"
+  },
+  {
+    "id": "selftools.failed_steward",
+    "description": "A self tool call run as the steward failed, Subject is the call and Detail the cause",
+    "other": "herrscher : la session a lancé {{.Subject}} en tant que steward, et l'appel a échoué : {{.Detail}}"
+  },
+  {
+    "id": "selftools.failed_direct",
+    "description": "A self tool call run directly failed, Subject is the call and Detail the cause",
+    "other": "herrscher : la session a lancé {{.Subject}}, et l'appel a échoué : {{.Detail}}"
+  },
+  {
+    "id": "selftools.env_requested",
+    "description": "The session asks the operator to set a key in the settings file of the daemon, Key is the key and Reason the session's explanation",
+    "other": "herrscher : la session vous demande de régler {{.Key}} dans le fichier de réglages du démon. Lancez `herrscher env set --key {{.Key}} --value …` dans un terminal, puis `herrscher service restart`. {{.Reason}}"
+  },
+  {
+    "id": "selftools.link_unrecorded",
+    "description": "A sign in link was sent to the operator but its entry in the ledger of posts could not be written",
+    "other": "herrscher : le lien de connexion a été envoyé à l'opérateur, mais son entrée dans le registre des messages n'a pas pu être écrite. Il sera retiré à la fin de cette connexion, mais pas après une relance : vérifie sa conversation à la main si la connexion échoue."
+  },
+  {
+    "id": "selftools.ledger_unreadable",
+    "description": "The ledger of posts for the operator of a connector family is unreadable, so its sign in is refused, Family names the family",
+    "other": "herrscher : le registre des messages pour l'opérateur du connecteur {{.Family}} est illisible, sa connexion est donc refusée tant qu'il n'est pas vérifié. Rien n'a été réparé : vérifie ses conversations, puis supprime seulement l'entrée sans jeton."
+  },
+  {
+    "id": "selftools.connector_add_requested",
+    "description": "The session asks the operator to connect an instance of a connector family, Command connects it from a terminal on the daemon's machine",
+    "other": "herrscher : la session te demande de brancher {{.Kind}} comme {{.Family}} {{.Instance}}. Il faut un secret que toi seul tapes, alors lance ceci dans un terminal de la machine du démon :\n```\n{{.Command}}\n```"
+  },
+  {
+    "id": "selftools.restart_resumed",
+    "description": "The daemon is back after a restart the operator asked for, the session carries on with its task",
+    "other": "herrscher : le démon est revenu après la relance que vous avez demandée. Reprenez la tâche en cours."
   }
 ]

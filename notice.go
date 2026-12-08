@@ -134,6 +134,38 @@ const (
 	CodeConnectorSignInLinkStays
 	// CodeConnectorReconnect reports that the provider refused to renew the access of the instance Instance of the family Family, of kind Kind, which must be signed in again.
 	CodeConnectorReconnect
+	// CodeSessionPRMerged reports that the pull request of the session Name was merged, Number being its number.
+	CodeSessionPRMerged
+	// CodeSessionPRClosed reports that the pull request of the session Name was closed without merging, Number being its number.
+	CodeSessionPRClosed
+	// CodeSessionPrepareFailed reports that the session Name did not start because its remote host could not be prepared, Detail being the cause.
+	CodeSessionPrepareFailed
+	// CodeSessionLaunchFailed reports that the session Name did not start because its bridge could not be launched, Detail being the cause.
+	CodeSessionLaunchFailed
+	// CodeSelfToolsRefused reports that the session asked for the self tool call Subject and that the operator refused it, Detail being the reason.
+	CodeSelfToolsRefused
+	// CodeSelfToolsRanAsked reports that the session ran the self tool call Subject, allowed by the operator.
+	CodeSelfToolsRanAsked
+	// CodeSelfToolsRanSteward reports that the session ran the self tool call Subject as its steward.
+	CodeSelfToolsRanSteward
+	// CodeSelfToolsRanDirect reports that the session ran the self tool call Subject directly.
+	CodeSelfToolsRanDirect
+	// CodeSelfToolsFailedAsked reports that the session ran the self tool call Subject, allowed by the operator, and that it failed with Detail.
+	CodeSelfToolsFailedAsked
+	// CodeSelfToolsFailedSteward reports that the session ran the self tool call Subject as its steward, and that it failed with Detail.
+	CodeSelfToolsFailedSteward
+	// CodeSelfToolsFailedDirect reports that the session ran the self tool call Subject directly, and that it failed with Detail.
+	CodeSelfToolsFailedDirect
+	// CodeSelfToolsEnvRequested reports that the session asks the operator to set Key in the settings file of the daemon, Reason being the session's own explanation.
+	CodeSelfToolsEnvRequested
+	// CodeSelfToolsLinkUnrecorded reports that a sign in link was sent to the operator but its entry in the ledger of posts could not be written.
+	CodeSelfToolsLinkUnrecorded
+	// CodeSelfToolsLedgerUnreadable reports that the ledger of posts for the operator of the connector family Family is unreadable, so its sign in is refused.
+	CodeSelfToolsLedgerUnreadable
+	// CodeSelfToolsConnectorAddRequested reports that the session asks the operator to connect the instance Instance of the connector family Family, of kind Kind, and that Command connects it from a terminal.
+	CodeSelfToolsConnectorAddRequested
+	// CodeSelfToolsRestartResumed reports that the daemon is back after a restart the operator asked for, so the session carries on with its task.
+	CodeSelfToolsRestartResumed
 )
 
 // Codes returns every code, in declaration order.
@@ -156,6 +188,10 @@ func Codes() []Code {
 		CodeProjectNotFound, CodeProjectExists, CodeRepoNotInProject, CodeRepoAmbiguous, CodeRepoNotFound,
 		CodeMCPSignInRequired, CodeMCPSignInExpired, CodeTurnTokenCeiling,
 		CodeConnectorSignIn, CodeConnectorSignInOAuth, CodeConnectorSignInLinkStays, CodeConnectorReconnect,
+		CodeSessionPRMerged, CodeSessionPRClosed, CodeSessionPrepareFailed, CodeSessionLaunchFailed,
+		CodeSelfToolsRefused, CodeSelfToolsRanAsked, CodeSelfToolsRanSteward, CodeSelfToolsRanDirect,
+		CodeSelfToolsFailedAsked, CodeSelfToolsFailedSteward, CodeSelfToolsFailedDirect, CodeSelfToolsEnvRequested,
+		CodeSelfToolsLinkUnrecorded, CodeSelfToolsLedgerUnreadable, CodeSelfToolsConnectorAddRequested, CodeSelfToolsRestartResumed,
 	}
 }
 
@@ -284,6 +320,38 @@ func (c Code) Key() string {
 		return "connector.sign_in_link_stays"
 	case CodeConnectorReconnect:
 		return "connector.reconnect"
+	case CodeSessionPRMerged:
+		return "session.pr_merged"
+	case CodeSessionPRClosed:
+		return "session.pr_closed"
+	case CodeSessionPrepareFailed:
+		return "session.prepare_failed"
+	case CodeSessionLaunchFailed:
+		return "session.launch_failed"
+	case CodeSelfToolsRefused:
+		return "selftools.refused"
+	case CodeSelfToolsRanAsked:
+		return "selftools.ran_asked"
+	case CodeSelfToolsRanSteward:
+		return "selftools.ran_steward"
+	case CodeSelfToolsRanDirect:
+		return "selftools.ran_direct"
+	case CodeSelfToolsFailedAsked:
+		return "selftools.failed_asked"
+	case CodeSelfToolsFailedSteward:
+		return "selftools.failed_steward"
+	case CodeSelfToolsFailedDirect:
+		return "selftools.failed_direct"
+	case CodeSelfToolsEnvRequested:
+		return "selftools.env_requested"
+	case CodeSelfToolsLinkUnrecorded:
+		return "selftools.link_unrecorded"
+	case CodeSelfToolsLedgerUnreadable:
+		return "selftools.ledger_unreadable"
+	case CodeSelfToolsConnectorAddRequested:
+		return "selftools.connector_add_requested"
+	case CodeSelfToolsRestartResumed:
+		return "selftools.restart_resumed"
 	}
 	return "code." + strconv.FormatUint(uint64(c), 10)
 }
@@ -293,7 +361,7 @@ func (c Code) params() (map[string]ArgKind, bool) {
 	case CodeSessionNotFound, CodeSessionExists, CodeUnknownAgent, CodeSessionCreated, CodeSessionClosed:
 		return map[string]ArgKind{nameParam: ArgText}, true
 	case CodeUnexpected:
-		return map[string]ArgKind{"Detail": ArgText}, true
+		return map[string]ArgKind{detailParam: ArgText}, true
 	case CodeSettingInvalid:
 		return map[string]ArgKind{"Setting": ArgText, valueParam: ArgText}, true
 	case CodeSettingMissing:
@@ -345,13 +413,13 @@ func (c Code) params() (map[string]ArgKind, bool) {
 	case CodeRepoAmbiguous:
 		return map[string]ArgKind{"Project": ArgText, "Repos": ArgText}, true
 	case CodeHealthRemedyRun:
-		return map[string]ArgKind{"Command": ArgText}, true
+		return map[string]ArgKind{commandParam: ArgText}, true
 	case CodeAccountFallback:
 		return map[string]ArgKind{"From": ArgText, "To": ArgText}, true
 	case CodeAccountNoQuota:
 		return map[string]ArgKind{"Vendor": ArgText, "Account": ArgText}, true
 	case CodeMCPSignInRequired:
-		return map[string]ArgKind{nameParam: ArgText, "Command": ArgText}, true
+		return map[string]ArgKind{nameParam: ArgText, commandParam: ArgText}, true
 	case CodeMCPSignInExpired:
 		return map[string]ArgKind{"Names": ArgText}, true
 	case CodeTurnTokenCeiling:
@@ -364,6 +432,38 @@ func (c Code) params() (map[string]ArgKind, bool) {
 		return map[string]ArgKind{familyParam: ArgText, instanceParam: ArgText}, true
 	case CodeConnectorReconnect:
 		return map[string]ArgKind{familyParam: ArgText, instanceParam: ArgText, kindParam: ArgText}, true
+	case CodeSessionPRMerged:
+		return map[string]ArgKind{nameParam: ArgText, numberParam: ArgText}, true
+	case CodeSessionPRClosed:
+		return map[string]ArgKind{nameParam: ArgText, numberParam: ArgText}, true
+	case CodeSessionPrepareFailed:
+		return map[string]ArgKind{nameParam: ArgText, detailParam: ArgText}, true
+	case CodeSessionLaunchFailed:
+		return map[string]ArgKind{nameParam: ArgText, detailParam: ArgText}, true
+	case CodeSelfToolsRefused:
+		return map[string]ArgKind{subjectParam: ArgText, detailParam: ArgText}, true
+	case CodeSelfToolsRanAsked:
+		return map[string]ArgKind{subjectParam: ArgText}, true
+	case CodeSelfToolsRanSteward:
+		return map[string]ArgKind{subjectParam: ArgText}, true
+	case CodeSelfToolsRanDirect:
+		return map[string]ArgKind{subjectParam: ArgText}, true
+	case CodeSelfToolsFailedAsked:
+		return map[string]ArgKind{subjectParam: ArgText, detailParam: ArgText}, true
+	case CodeSelfToolsFailedSteward:
+		return map[string]ArgKind{subjectParam: ArgText, detailParam: ArgText}, true
+	case CodeSelfToolsFailedDirect:
+		return map[string]ArgKind{subjectParam: ArgText, detailParam: ArgText}, true
+	case CodeSelfToolsEnvRequested:
+		return map[string]ArgKind{"Key": ArgText, "Reason": ArgText}, true
+	case CodeSelfToolsLinkUnrecorded:
+		return nil, true
+	case CodeSelfToolsLedgerUnreadable:
+		return map[string]ArgKind{"Family": ArgText}, true
+	case CodeSelfToolsConnectorAddRequested:
+		return map[string]ArgKind{"Family": ArgText, "Instance": ArgText, "Kind": ArgText, commandParam: ArgText}, true
+	case CodeSelfToolsRestartResumed:
+		return nil, true
 	}
 	return nil, false
 }
@@ -389,10 +489,14 @@ const (
 const countName = "Count"
 
 const (
+	commandParam  = "Command"
+	detailParam   = "Detail"
 	familyParam   = "Family"
 	instanceParam = "Instance"
 	kindParam     = "Kind"
 	nameParam     = "Name"
+	numberParam   = "Number"
+	subjectParam  = "Subject"
 	valueParam    = "Value"
 )
 
