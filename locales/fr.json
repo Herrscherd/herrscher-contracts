@@ -449,5 +449,35 @@
     "id": "session.workdir_gone",
     "description": "Notice d'une session dont le dossier a disparu : elle est mise en pause et son pont n'est pas lancé, Name nomme la session et Detail donne le chemin manquant",
     "other": "la session {{.Name}} est en pause et son pont n'a pas démarré ({{.Detail}}). Ferme-la avec force:true pour la supprimer, ou rétablis le dossier puis reprends-la."
+  },
+  {
+    "id": "session.banner.no_repo_worktree",
+    "description": "Notice of a new session with no project, rendered in the channel: greets a new session with no project, in its isolated worktree",
+    "other": "🚀 Session **{{.Name}}** prête.\n• Mode : arbre de travail isolé\n• Arbre de travail : {{.Path}}\n• Branche : {{.Branch}}\n• Commande : {{.Command}}"
+  },
+  {
+    "id": "session.banner.no_repo_worktree_model",
+    "description": "Notice of a new session with no project, rendered in the channel: greets a new session with no project, in its isolated worktree, and the model it runs",
+    "other": "🚀 Session **{{.Name}}** prête.\n• Mode : arbre de travail isolé\n• Arbre de travail : {{.Path}}\n• Branche : {{.Branch}}\n• Commande : {{.Command}}\n• Modèle : {{.Model}}"
+  },
+  {
+    "id": "session.banner.no_repo_shared",
+    "description": "Notice of a new session with no project, rendered in the channel: greets a new session with no project that runs on the main checkout",
+    "other": "🚀 Session **{{.Name}}** prête.\n• Mode : partagé (copie principale)\n• Branche : aucune (tourne sur la branche courante)\n• Commande : {{.Command}}"
+  },
+  {
+    "id": "session.banner.no_repo_shared_model",
+    "description": "Notice of a new session with no project, rendered in the channel: greets a new session with no project that runs on the main checkout and the model it runs",
+    "other": "🚀 Session **{{.Name}}** prête.\n• Mode : partagé (copie principale)\n• Branche : aucune (tourne sur la branche courante)\n• Commande : {{.Command}}\n• Modèle : {{.Model}}"
+  },
+  {
+    "id": "session.banner.no_repo_not_git",
+    "description": "Notice of a new session with no project, rendered in the channel: greets a new session with no project whose directory is not a git repository",
+    "other": "🚀 Session **{{.Name}}** prête.\n• Mode : partagé (pas un dépôt git)\n• Commande : {{.Command}}"
+  },
+  {
+    "id": "session.banner.no_repo_not_git_model",
+    "description": "Notice of a new session with no project, rendered in the channel: greets a new session with no project whose directory is not a git repository and the model it runs",
+    "other": "🚀 Session **{{.Name}}** prête.\n• Mode : partagé (pas un dépôt git)\n• Commande : {{.Command}}\n• Modèle : {{.Model}}"
   }
 ]

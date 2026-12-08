@@ -192,6 +192,18 @@ const (
 	CodeSessionBaseIgnoredShared
 	// CodeSessionWorkdirGone reports that the session Name is paused and its bridge did not start because its folder is gone, Detail giving the missing path.
 	CodeSessionWorkdirGone
+	// CodeSessionBannerNoRepoWorktree reports the greeting of a new session with no project and its isolated worktree.
+	CodeSessionBannerNoRepoWorktree
+	// CodeSessionBannerNoRepoWorktreeModel greets a new session with no project, its isolated worktree and the model it runs.
+	CodeSessionBannerNoRepoWorktreeModel
+	// CodeSessionBannerNoRepoShared greets a new session with no project that runs on the main checkout.
+	CodeSessionBannerNoRepoShared
+	// CodeSessionBannerNoRepoSharedModel greets a new session with no project that runs on the main checkout and the model it runs.
+	CodeSessionBannerNoRepoSharedModel
+	// CodeSessionBannerNoRepoNotGit greets a new session with no project whose directory is not a git repository.
+	CodeSessionBannerNoRepoNotGit
+	// CodeSessionBannerNoRepoNotGitModel greets a new session with no project whose directory is not a git repository and the model it runs.
+	CodeSessionBannerNoRepoNotGitModel
 )
 
 // Codes returns every code, in declaration order.
@@ -219,6 +231,7 @@ func Codes() []Code {
 		CodeSelfToolsFailedAsked, CodeSelfToolsFailedSteward, CodeSelfToolsFailedDirect, CodeSelfToolsEnvRequested,
 		CodeSelfToolsLinkUnrecorded, CodeSelfToolsLedgerUnreadable, CodeSelfToolsConnectorAddRequested, CodeSelfToolsRestartResumed,
 		CodeSessionBannerWorktree, CodeSessionBannerWorktreeModel, CodeSessionBannerShared, CodeSessionBannerSharedModel, CodeSessionBannerNotGit, CodeSessionBannerNotGitModel, CodeSessionMCPProfile, CodeSessionMCPProfileKeptNone, CodeSessionMCPProfileDroppedNone, CodeSessionMCPProfileNone, CodeSessionBaseIgnored, CodeSessionBaseIgnoredShared, CodeSessionWorkdirGone,
+		CodeSessionBannerNoRepoWorktree, CodeSessionBannerNoRepoWorktreeModel, CodeSessionBannerNoRepoShared, CodeSessionBannerNoRepoSharedModel, CodeSessionBannerNoRepoNotGit, CodeSessionBannerNoRepoNotGitModel,
 	}
 }
 
@@ -405,6 +418,18 @@ func (c Code) Key() string {
 		return "session.base_ignored_shared"
 	case CodeSessionWorkdirGone:
 		return "session.workdir_gone"
+	case CodeSessionBannerNoRepoWorktree:
+		return "session.banner.no_repo_worktree"
+	case CodeSessionBannerNoRepoWorktreeModel:
+		return "session.banner.no_repo_worktree_model"
+	case CodeSessionBannerNoRepoShared:
+		return "session.banner.no_repo_shared"
+	case CodeSessionBannerNoRepoSharedModel:
+		return "session.banner.no_repo_shared_model"
+	case CodeSessionBannerNoRepoNotGit:
+		return "session.banner.no_repo_not_git"
+	case CodeSessionBannerNoRepoNotGitModel:
+		return "session.banner.no_repo_not_git_model"
 	}
 	return "code." + strconv.FormatUint(uint64(c), 10)
 }
@@ -543,6 +568,18 @@ func (c Code) params() (map[string]ArgKind, bool) {
 		return map[string]ArgKind{refParam: ArgText}, true
 	case CodeSessionWorkdirGone:
 		return map[string]ArgKind{nameParam: ArgText, detailParam: ArgText}, true
+	case CodeSessionBannerNoRepoWorktree:
+		return map[string]ArgKind{nameParam: ArgText, commandParam: ArgText, worktreePathParam: ArgText, branchParam: ArgText}, true
+	case CodeSessionBannerNoRepoWorktreeModel:
+		return map[string]ArgKind{nameParam: ArgText, commandParam: ArgText, worktreePathParam: ArgText, branchParam: ArgText, modelParam: ArgText}, true
+	case CodeSessionBannerNoRepoShared:
+		return map[string]ArgKind{nameParam: ArgText, commandParam: ArgText}, true
+	case CodeSessionBannerNoRepoSharedModel:
+		return map[string]ArgKind{nameParam: ArgText, commandParam: ArgText, modelParam: ArgText}, true
+	case CodeSessionBannerNoRepoNotGit:
+		return map[string]ArgKind{nameParam: ArgText, commandParam: ArgText}, true
+	case CodeSessionBannerNoRepoNotGitModel:
+		return map[string]ArgKind{nameParam: ArgText, commandParam: ArgText, modelParam: ArgText}, true
 	}
 	return nil, false
 }
