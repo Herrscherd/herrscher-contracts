@@ -258,7 +258,7 @@
   {
     "id": "repo.not_in_project",
     "description": "Session project change: the repository is not part of the target project, with the command that adds it",
-    "other": "the repository {{.Repo}} does not belong to the project {{.Project}}, add it with `project repo add {{.Project}} {{.Repo}}`"
+    "other": "the repository {{.Repo}} does not belong to the project {{.Project}}, add it with `project repo-add {{.Project}} {{.Repo}}`"
   },
   {
     "id": "repo.ambiguous",
