@@ -26,7 +26,7 @@ type NoticeSink interface {
 	Notify(ctx context.Context, conv Conversation, lang i18n.Language, notice Notice) (MessageID, error)
 }
 
-// OperatorPoster is the optional port of a gateway that posts a text meant for the operator alone, such as the link of a sign in a session asked for.
+// OperatorPoster is the optional port of a gateway that posts a text meant for the operator alone, such as the link of a sign in a session asked for; a MessageID returned with an error is not a successful post, but the host can still withdraw it.
 type OperatorPoster interface {
 	PostForOperator(ctx context.Context, conv Conversation, text string) (MessageID, error)
 	WithdrawForOperator(ctx context.Context, conv Conversation, msg MessageID) error
@@ -34,6 +34,9 @@ type OperatorPoster interface {
 
 // ErrNoOperatorPost reports a post for the operator asked of a gateway that cannot keep it out of a session.
 var ErrNoOperatorPost = errors.New("this gateway cannot post a message that no session reads")
+
+// ErrMessageAbsent reports that WithdrawForOperator found its message already gone, so the withdrawal has succeeded.
+var ErrMessageAbsent = errors.New("the message to withdraw is already absent")
 
 // OperatorPosterOf returns the operator port of gateway, looking through any wrapper that names the gateway it wraps with an Unwrap method, as [Degrade] does.
 func OperatorPosterOf(gateway Gateway) (OperatorPoster, bool) {

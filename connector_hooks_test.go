@@ -162,3 +162,67 @@ func TestSyncRunsOnlyWhenTheConnectorDeclaresIt(t *testing.T) {
 		t.Fatalf("Sync = %v with config %+v, want the hooked call with dir", err, ran)
 	}
 }
+
+func TestNotifyRunsOnlyWhenTheConnectorDeclaresIt(t *testing.T) {
+	ctx := context.Background()
+	config := ConnectorConfig{Instance: testInstance(t), Dir: "dir"}
+	if got := standardConnector().NotifyEvery(); got != 0 {
+		t.Fatalf("NotifyEvery without a hook = %v, want 0", got)
+	}
+	if notices, err := standardConnector().Notify(ctx, config, nil); err != nil || notices != nil {
+		t.Fatalf("Notify without a hook = %v, %v, want nothing", notices, err)
+	}
+	var ran ConnectorConfig
+	notifying := standardConnector().WithHooks(ConnectorHooks{
+		Notify: func(_ context.Context, config ConnectorConfig, _ ConnectorSecrets) ([]OperatorNotice, error) {
+			ran = config
+			return []OperatorNotice{{Key: "due", Params: map[string]any{"title": "call"}}}, nil
+		},
+		NotifyEvery: time.Minute,
+	})
+	if got := notifying.NotifyEvery(); got != time.Minute {
+		t.Fatalf("NotifyEvery = %v, want 1m", got)
+	}
+	notices, err := notifying.Notify(ctx, config, nil)
+	if err != nil || ran.Dir != "dir" || len(notices) != 1 || notices[0].Key != "due" || notices[0].Params["title"] != "call" {
+		t.Fatalf("Notify = %v, %v with config %+v, want the hooked notice with dir", notices, err, ran)
+	}
+}
+
+func TestNotifyEveryIsZeroWithoutANotifyHook(t *testing.T) {
+	period := standardConnector().WithHooks(ConnectorHooks{NotifyEvery: time.Minute})
+	if got := period.NotifyEvery(); got != 0 {
+		t.Fatalf("NotifyEvery with a period but no Notify hook = %v, want 0 so the host runs no loop", got)
+	}
+}
+
+func TestAcknowledgeReachesOnlyAConnectorThatDeclaresIt(t *testing.T) {
+	ctx := context.Background()
+	config := ConnectorConfig{Instance: testInstance(t), Dir: "dir"}
+	if err := standardConnector().Acknowledge(ctx, config, nil, []string{"r1"}); err != nil {
+		t.Fatalf("Acknowledge without a hook = %v, want nothing", err)
+	}
+	var acked []string
+	acking := standardConnector().WithHooks(ConnectorHooks{
+		Acknowledge: func(_ context.Context, _ ConnectorConfig, _ ConnectorSecrets, ids []string) error {
+			acked = ids
+			return nil
+		},
+	})
+	if err := acking.Acknowledge(ctx, config, nil, []string{"r1", "r2"}); err != nil {
+		t.Fatalf("Acknowledge = %v", err)
+	}
+	if len(acked) != 2 || acked[0] != "r1" || acked[1] != "r2" {
+		t.Fatalf("acknowledged %v, want the two identifiers", acked)
+	}
+	called := false
+	counting := standardConnector().WithHooks(ConnectorHooks{
+		Acknowledge: func(context.Context, ConnectorConfig, ConnectorSecrets, []string) error {
+			called = true
+			return nil
+		},
+	})
+	if err := counting.Acknowledge(ctx, config, nil, nil); err != nil || called {
+		t.Fatalf("Acknowledge of nothing called the hook = %v, err %v, want no call", called, err)
+	}
+}
