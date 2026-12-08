@@ -14,8 +14,8 @@ func TestBuildNeverLendsASignInOnlySecret(t *testing.T) {
 	interactive := ConnectorKind{Name: "s3", Help: "h", SignIn: SignInInteractive, Settings: []ConnectorSetting{
 		{Key: "password", Help: "h", Secret: true, SignInOnly: true},
 		{Key: "session", Help: "h", Secret: true},
-	}, Interactive: func(context.Context, SignInRun) (map[string]ConnectorSecret, error) {
-		return make(map[string]ConnectorSecret), nil
+	}, Interactive: func(context.Context, SignInRun) (ConnectorGrant, error) {
+		return ConnectorGrant{}, nil
 	}}
 	connector := NewConnector(testFamily, []ConnectorKind{interactive}, newTestBucket, NewOperation(readSpec(), streaming("")))
 	source := &recordingSecrets{}

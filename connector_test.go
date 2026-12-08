@@ -219,8 +219,8 @@ func TestValidateMatchesEachSignInWithItsSettings(t *testing.T) {
 	requiredClient := []ConnectorSetting{{Key: "client_id", Help: "h", Required: true}}
 	optionalClient := []ConnectorSetting{{Key: "client_id", Help: "h"}}
 	secretClient := []ConnectorSetting{{Key: "client_id", Help: "h", Required: true, Secret: true}}
-	interactive := func(context.Context, SignInRun) (map[string]ConnectorSecret, error) {
-		return make(map[string]ConnectorSecret), nil
+	interactive := func(context.Context, SignInRun) (ConnectorGrant, error) {
+		return ConnectorGrant{}, nil
 	}
 	cases := []struct {
 		name  string
