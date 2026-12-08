@@ -357,7 +357,7 @@ func TestRenderNoticeInEachLanguage(t *testing.T) {
 		{
 			Notice{Code: CodeNodeMerged},
 			"this node is folded into an umbrella; restore it with force to detach it",
-			"ce nœud est replié dans un regroupement ; pour le détacher, restaure-le en forçant l'opération",
+			"ce nœud est replié dans un regroupement ; pour le détacher, restaurez-le en forçant l'opération",
 		},
 		{
 			Notice{Code: CodeCompactNoThread},
@@ -387,32 +387,32 @@ func TestRenderNoticeInEachLanguage(t *testing.T) {
 		{
 			Notice{Code: CodeHealthRemedyRun, Args: []Arg{Text("Command", "claude login")}},
 			"run claude login",
-			"lance claude login",
+			"lancez claude login",
 		},
 		{
 			Notice{Code: CodeHealthRemedyEnvRestart, Args: []Arg{Text("Name", "TYPESAFE_API_KEY")}},
 			"add TYPESAFE_API_KEY to the service environment, then run `herrscher service restart`",
-			"ajoute TYPESAFE_API_KEY à l'environnement du service, puis lance `herrscher service restart`",
+			"ajoutez TYPESAFE_API_KEY à l'environnement du service, puis lancez `herrscher service restart`",
 		},
 		{
 			Notice{Code: CodeSessionLimit, Args: []Arg{Count(1)}},
 			"session limit reached: 1 session allowed; close one before creating another",
-			"limite de sessions atteinte : 1 session autorisée ; ferme-en une avant d'en créer une autre",
+			"limite de sessions atteinte : 1 session autorisée ; fermez-en une avant d'en créer une autre",
 		},
 		{
 			Notice{Code: CodeSessionLimit, Args: []Arg{Count(0)}},
 			"session limit reached: 0 sessions allowed; close one before creating another",
-			"limite de sessions atteinte : 0 session autorisée ; ferme-en une avant d'en créer une autre",
+			"limite de sessions atteinte : 0 session autorisée ; fermez-en une avant d'en créer une autre",
 		},
 		{
 			Notice{Code: CodeSessionLimit, Args: []Arg{Count(4)}},
 			"session limit reached: 4 sessions allowed; close one before creating another",
-			"limite de sessions atteinte : 4 sessions autorisées ; ferme-en une avant d'en créer une autre",
+			"limite de sessions atteinte : 4 sessions autorisées ; fermez-en une avant d'en créer une autre",
 		},
 		{
 			Notice{Code: CodeNoHome},
 			"no home set; run `set home` first",
-			"aucun accueil défini ; lance d'abord `set home`",
+			"aucun accueil défini ; lancez d'abord `set home`",
 		},
 		{
 			Notice{Code: CodeInvalidValue, Args: []Arg{Text("Field", "terminal_only"), Text("Value", "maybe")}},
@@ -442,7 +442,7 @@ func TestRenderNoticeInEachLanguage(t *testing.T) {
 		{
 			Notice{Code: CodeChannelKindUnder, Args: []Arg{Ref("Channel", "123"), Text("Kind", "voice")}},
 			"channel 123 is voice: under must be a category or forum (to run in an existing conversation, pass channel_id)",
-			"le salon 123 est de type voice : « under » doit être une catégorie ou un forum (pour lancer une session dans une conversation existante, passe channel_id)",
+			"le salon 123 est de type voice : « under » doit être une catégorie ou un forum (pour lancer une session dans une conversation existante, passez channel_id)",
 		},
 		{
 			Notice{Code: CodeChannelKindHome, Args: []Arg{Ref("Channel", "123"), Text("Kind", "voice")}},
@@ -462,7 +462,7 @@ func TestRenderNoticeInEachLanguage(t *testing.T) {
 		{
 			Notice{Code: CodeSessionCloseDirty, Args: []Arg{Text("Name", "x")}},
 			"session x has uncommitted changes: commit them, or close it with force:true to discard them",
-			"la session « x » a des changements non validés : valide-les, ou ferme-la avec force:true pour les abandonner",
+			"la session « x » a des changements non validés : validez-les, ou fermez-la avec force:true pour les abandonner",
 		},
 		{
 			Notice{Code: CodeCompactInstructionRefused},
@@ -507,7 +507,7 @@ func TestRenderNoticeInEachLanguage(t *testing.T) {
 		{
 			Notice{Code: CodeExplicitCmdRefused},
 			"an explicit cmd is refused under the gateway-only route policy: it bypasses the model catalog; select a model instead",
-			"une commande explicite est refusée sous la politique de route « passerelle seule » : elle contourne le catalogue de modèles ; choisis plutôt un modèle",
+			"une commande explicite est refusée sous la politique de route « passerelle seule » : elle contourne le catalogue de modèles ; choisissez plutôt un modèle",
 		},
 		{
 			Notice{Code: CodeHealthConnected},
@@ -557,7 +557,7 @@ func TestRenderNoticeInEachLanguage(t *testing.T) {
 		{
 			Notice{Code: CodeTurnInterrupted},
 			"The last message got no reply, send it again if needed.",
-			"Le dernier message est resté sans réponse, renvoie-le si besoin.",
+			"Le dernier message est resté sans réponse, renvoyez-le si besoin.",
 		},
 		{
 			Notice{Code: CodeResumeLost},
@@ -582,12 +582,12 @@ func TestRenderNoticeInEachLanguage(t *testing.T) {
 		{
 			Notice{Code: CodeRepoNotInProject, Args: []Arg{Text("Repo", "api"), Text("Project", "neublox")}},
 			"the repository api does not belong to the project neublox, add it with `project repo-add neublox api`",
-			"le dépôt api n'appartient pas au projet neublox, ajoute-le avec `project repo-add neublox api`",
+			"le dépôt api n'appartient pas au projet neublox, ajoutez-le avec `project repo-add neublox api`",
 		},
 		{
 			Notice{Code: CodeRepoAmbiguous, Args: []Arg{Text("Project", "neublox"), Text("Repos", "api, web")}},
 			"the project neublox has several repositories (api, web), choose one with --repo",
-			"le projet neublox a plusieurs dépôts (api, web), choisis-en un avec --repo",
+			"le projet neublox a plusieurs dépôts (api, web), choisissez-en un avec --repo",
 		},
 		{
 			Notice{Code: CodeRepoNotFound, Args: []Arg{Text("Name", "api")}},
@@ -612,22 +612,22 @@ func TestRenderNoticeInEachLanguage(t *testing.T) {
 		{
 			Notice{Code: CodeConnectorSignIn, Args: []Arg{Text("Family", "mail"), Text("Instance", "work"), Text("Kind", "imap"), Text("Link", "https://a.test/x")}},
 			"herrscher: the session asks to connect imap as the mail work, and you allowed it. Then sign in at https://a.test/x. The session never sees this link nor the token.",
-			"herrscher : la session demande de brancher imap comme mail work, et tu l'as permis. Puis connecte-toi sur https://a.test/x. La session ne voit ni ce lien ni le jeton.",
+			"herrscher : la session vous demande de brancher imap comme mail work, et vous l'avez permis. Puis connectez-vous sur https://a.test/x. La session ne voit ni ce lien ni le jeton.",
 		},
 		{
 			Notice{Code: CodeConnectorSignInOAuth, Args: []Arg{Text("Family", "mail"), Text("Instance", "work"), Text("Kind", "gmail"), Text("Link", "https://a.test/o")}},
 			"herrscher: the session asks to connect gmail as the mail work, and you allowed it. Then sign in at https://a.test/o: open it in a browser on the daemon's machine, or forward the loopback port of the redirect to the machine you open it on. The session never sees this link nor the token.",
-			"herrscher : la session demande de brancher gmail comme mail work, et tu l'as permis. Puis connecte-toi sur https://a.test/o : ouvre-le dans un navigateur sur la machine du démon, ou transfère le port de boucle de la redirection vers la machine où tu l'ouvres. La session ne voit ni ce lien ni le jeton.",
+			"herrscher : la session vous demande de brancher gmail comme mail work, et vous l'avez permis. Puis connectez-vous sur https://a.test/o : ouvrez-le dans un navigateur sur la machine du démon, ou transférez le port de boucle de la redirection vers la machine où vous l'ouvrez. La session ne voit ni ce lien ni le jeton.",
 		},
 		{
 			Notice{Code: CodeConnectorSignInLinkStays, Args: []Arg{Text("Family", "mail"), Text("Instance", "work")}},
 			"herrscher: the sign in for the mail work has ended, but the message that carried its link for you could not be removed, even on a second try. Delete it by hand.",
-			"herrscher : la connexion du mail work est finie, mais le message qui t'en donnait le lien n'a pas pu être retiré, même au second essai. Supprime-le à la main.",
+			"herrscher : la connexion du mail work est finie, mais le message qui vous en donnait le lien n'a pas pu être retiré, même au second essai. Supprimez-le à la main.",
 		},
 		{
 			Notice{Code: CodeConnectorReconnect, Args: []Arg{Text("Family", "mail"), Text("Instance", "work"), Text("Kind", "imap")}},
 			"herrscher: the provider refused to renew the access of the mail work, so it must be signed in again. Run `herrscher mail remove work`, then `herrscher mail add work --kind imap` in a terminal on the daemon's machine. The other instances are not affected.",
-			"herrscher : le fournisseur a refusé de renouveler l'accès du mail work, il faut donc le reconnecter. Lance `herrscher mail remove work`, puis `herrscher mail add work --kind imap` dans un terminal sur la machine du démon. Les autres instances ne sont pas touchées.",
+			"herrscher : le fournisseur a refusé de renouveler l'accès du mail work, il faut donc le reconnecter. Lancez `herrscher mail remove work`, puis `herrscher mail add work --kind imap` dans un terminal sur la machine du démon. Les autres instances ne sont pas touchées.",
 		},
 		{
 			Notice{Code: CodeUnknownApprovalMode, Args: []Arg{Text("Mode", "yolo")}},
@@ -642,12 +642,12 @@ func TestRenderNoticeInEachLanguage(t *testing.T) {
 		{
 			Notice{Code: CodeSessionPRMerged, Args: []Arg{Text("Name", "alpha"), Text("Number", "12")}},
 			"session alpha: pull request #12 was merged. To close the session and remove its worktree and branch, run: herrscher session end --name alpha",
-			"session alpha : la pull request #12 a été fusionnée. Pour fermer la session et retirer son worktree et sa branche, lance : herrscher session end --name alpha",
+			"session alpha : la pull request #12 a été fusionnée. Pour fermer la session et retirer son worktree et sa branche, lancez : herrscher session end --name alpha",
 		},
 		{
 			Notice{Code: CodeSessionPRClosed, Args: []Arg{Text("Name", "alpha"), Text("Number", "12")}},
 			"session alpha: pull request #12 was closed without merge. To close the session and remove its worktree and branch, run: herrscher session end --name alpha",
-			"session alpha : la pull request #12 a été fermée sans fusion. Pour fermer la session et retirer son worktree et sa branche, lance : herrscher session end --name alpha",
+			"session alpha : la pull request #12 a été fermée sans fusion. Pour fermer la session et retirer son worktree et sa branche, lancez : herrscher session end --name alpha",
 		},
 		{
 			Notice{Code: CodeSessionPrepareFailed, Args: []Arg{Text("Name", "alpha"), Text("Detail", "ssh timed out")}},
@@ -697,27 +697,27 @@ func TestRenderNoticeInEachLanguage(t *testing.T) {
 		{
 			Notice{Code: CodeSelfToolsEnvRequested, Args: []Arg{Text("Key", "HERRSCHER_TOKEN"), Text("Reason", "the sync needs it")}},
 			"herrscher: the session asks you to set HERRSCHER_TOKEN in the daemon's settings file. Run `herrscher env set --key HERRSCHER_TOKEN --value …` in a terminal, then `herrscher service restart`. the sync needs it",
-			"herrscher : la session te demande de régler HERRSCHER_TOKEN dans le fichier de réglages du démon. Lance `herrscher env set --key HERRSCHER_TOKEN --value …` dans un terminal, puis `herrscher service restart`. the sync needs it",
+			"herrscher : la session vous demande de régler HERRSCHER_TOKEN dans le fichier de réglages du démon. Lancez `herrscher env set --key HERRSCHER_TOKEN --value …` dans un terminal, puis `herrscher service restart`. the sync needs it",
 		},
 		{
 			Notice{Code: CodeSelfToolsLinkUnrecorded},
 			"herrscher: the sign in link was sent to the operator, but its entry in the ledger of posts could not be written. It is withdrawn when this sign in ends, but not after a restart: check its conversation by hand if the sign in fails.",
-			"herrscher : le lien de connexion a été envoyé à l'opérateur, mais son entrée dans le registre des messages n'a pas pu être écrite. Il sera retiré à la fin de cette connexion, mais pas après une relance : vérifie sa conversation à la main si la connexion échoue.",
+			"herrscher : le lien de connexion a été envoyé à l'opérateur, mais son entrée dans le registre des messages n'a pas pu être écrite. Il sera retiré à la fin de cette connexion, mais pas après une relance : vérifiez sa conversation à la main si la connexion échoue.",
 		},
 		{
 			Notice{Code: CodeSelfToolsLedgerUnreadable, Args: []Arg{Text("Family", "mail")}},
 			"herrscher: the ledger of posts for the operator of the mail connector is unreadable, so its sign in is refused until it is checked. Nothing was repaired: check its conversations, then remove only the entry without a token.",
-			"herrscher : le registre des messages pour l'opérateur du connecteur mail est illisible, sa connexion est donc refusée tant qu'il n'est pas vérifié. Rien n'a été réparé : vérifie ses conversations, puis supprime seulement l'entrée sans jeton.",
+			"herrscher : le registre des messages pour l'opérateur du connecteur mail est illisible, sa connexion est donc refusée tant qu'il n'est pas vérifié. Rien n'a été réparé : vérifiez ses conversations, puis supprimez seulement l'entrée sans jeton.",
 		},
 		{
 			Notice{Code: CodeSelfToolsConnectorAddRequested, Args: []Arg{Text("Family", "mail"), Text("Instance", "work"), Text("Kind", "imap"), Text("Command", "herrscher mail add work --kind imap")}},
 			"herrscher: the session asks you to connect imap as the mail work. It needs a secret only you type, so run this in a terminal on the daemon's machine:\n```\nherrscher mail add work --kind imap\n```",
-			"herrscher : la session te demande de brancher imap comme mail work. Il faut un secret que toi seul tapes, alors lance ceci dans un terminal de la machine du démon :\n```\nherrscher mail add work --kind imap\n```",
+			"herrscher : la session vous demande de brancher imap comme mail work. Il faut un secret que vous seul tapez, alors lancez ceci dans un terminal de la machine du démon :\n```\nherrscher mail add work --kind imap\n```",
 		},
 		{
 			Notice{Code: CodeSelfToolsRestartResumed},
 			"herrscher: the daemon is back after the restart you asked for. Carry on with the task you were on.",
-			"herrscher : le démon est revenu après la relance que tu as demandée. Reprends la tâche en cours.",
+			"herrscher : le démon est revenu après la relance que vous avez demandée. Reprenez la tâche en cours.",
 		},
 		{
 			Notice{Code: CodeSessionBannerWorktree, Args: []Arg{Text("Name", "alpha"), Text("Project", "proj"), Text("Repo", " (\"/w/proj\")"), Text("Path", "/w/wt"), Text("Branch", "session/alpha"), Text("Command", "claude")}},
@@ -812,7 +812,7 @@ func TestRenderNoticeInEachLanguage(t *testing.T) {
 		{
 			Notice{Code: CodeSessionWorkdirGone, Args: []Arg{Text("Name", "alpha"), Text("Detail", "/work/alpha")}},
 			"session alpha is paused and its bridge did not start (/work/alpha). Close it with force:true to remove it, or restore the folder and resume it.",
-			"la session alpha est en pause et son pont n'a pas démarré (/work/alpha). Ferme-la avec force:true pour la supprimer, ou rétablis le dossier puis reprends-la.",
+			"la session alpha est en pause et son pont n'a pas démarré (/work/alpha). Fermez-la avec force:true pour la supprimer, ou rétablissez le dossier puis reprenez-la.",
 		},
 	}
 	listed := make([]Code, 0, len(cases))
