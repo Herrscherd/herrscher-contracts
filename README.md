@@ -1200,6 +1200,27 @@ key and its arguments, never an empty message. The table lists every code.
 Log lines, CLI syntax and flags, protocol markers and the prompts sent to agents
 are not translated. They stay in English.
 
+### Rendering a notice in a gateway
+
+A gateway that implements `NoticeSink` receives each notice as a `Notice` and a
+language, and renders it in its own catalogue. In order:
+
+- Validate first: `NewRenderer().Render(lang, notice)` returns an error for a code it
+  does not know and for arguments that do not match the code. Refuse the notice when it
+  fails, so the gateway accepts exactly the notices the shared renderer accepts.
+- Look the text up under `<gateway>.notice.<Code.Key()>`, with one entry per code in
+  every language the gateway ships. A missing entry is an error, never the key text.
+  The gateway's tests scan `Codes()` against its catalogue, so a new code without
+  texts fails the suite.
+- The catalogue reads the arguments by their names. `Count` selects the plural form of
+  `CodeSessionLimit`.
+- Pass the language the operator chose. Language zero is refused by the renderer, so a
+  caller without a language passes `i18n.English` explicitly.
+- A `Text` or `Ref` argument sits inside a sentence: neutralise it for the syntax the
+  gateway renders (Discord escapes markdown). `Detail` is never translated.
+- `Degrade(gateway)` gives a gateway that is not a `NoticeSink` the same notices, as the
+  shared rendering posted with `Post`.
+
 ## Migration
 
 The next release is one breaking release: every change below lands together.
