@@ -8,7 +8,9 @@ import (
 	"github.com/Herrscherd/herrscher-contracts/i18n"
 )
 
-var operatorNotice = Notice{Code: CodeConnectorReconnect, Args: []Arg{Text("Family", "mail"), Text("Instance", "work"), Text("Kind", "imap")}}
+func operatorNotice() Notice {
+	return Notice{Code: CodeConnectorReconnect, Args: []Arg{Text("Family", "mail"), Text("Instance", "work"), Text("Kind", "imap")}}
+}
 
 type operatorGateway struct {
 	recGateway
@@ -45,7 +47,7 @@ func TestDegradeKeepsTheOperatorPortOfAGatewayThatHasIt(t *testing.T) {
 		if !ok {
 			t.Fatalf("%s: OperatorPosterOf(Degrade(g)) = false, want the port of g", tc.name)
 		}
-		id, err := poster.PostNoticeForOperator(ctx, conv, i18n.English, operatorNotice)
+		id, err := poster.PostNoticeForOperator(ctx, conv, i18n.English, operatorNotice())
 		if err != nil || id != "p1,p2" {
 			t.Fatalf("%s: PostNoticeForOperator = %q, %v", tc.name, id, err)
 		}
@@ -69,7 +71,7 @@ func TestDegradeNeverPostsForTheOperatorThroughAnotherPort(t *testing.T) {
 	if !ok {
 		t.Fatal("the Degrade wrapper does not carry the port")
 	}
-	if _, err := poster.PostNoticeForOperator(ctx, conv, i18n.English, operatorNotice); !errors.Is(err, ErrNoOperatorPost) {
+	if _, err := poster.PostNoticeForOperator(ctx, conv, i18n.English, operatorNotice()); !errors.Is(err, ErrNoOperatorPost) {
 		t.Fatalf("PostNoticeForOperator = %v, want ErrNoOperatorPost", err)
 	}
 	if err := poster.WithdrawForOperator(ctx, conv, "m"); !errors.Is(err, ErrNoOperatorPost) {

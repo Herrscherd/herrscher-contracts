@@ -622,7 +622,7 @@ func TestRenderNoticeInEachLanguage(t *testing.T) {
 		{
 			Notice{Code: CodeConnectorSignInLinkStays, Args: []Arg{Text("Family", "mail"), Text("Instance", "work")}},
 			"herrscher: the sign in for the mail work has ended, but the message that carried its link for you could not be removed, even on a second try. Delete it by hand.",
-			"herrscher : la connexion du mail work est finie, mais le message qui t'en portait le lien n'a pas pu être retiré, même au second essai. Supprime-le à la main.",
+			"herrscher : la connexion du mail work est finie, mais le message qui t'en donnait le lien n'a pas pu être retiré, même au second essai. Supprime-le à la main.",
 		},
 		{
 			Notice{Code: CodeConnectorReconnect, Args: []Arg{Text("Family", "mail"), Text("Instance", "work"), Text("Kind", "imap")}},

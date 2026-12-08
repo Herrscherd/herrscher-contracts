@@ -321,11 +321,11 @@ func (c Code) params() (map[string]ArgKind, bool) {
 	case CodeUnsupportedHomeType:
 		return map[string]ArgKind{"Type": ArgText}, true
 	case CodeEntityNotFound, CodeEntityUnknown:
-		return map[string]ArgKind{"Kind": ArgText, nameParam: ArgText}, true
+		return map[string]ArgKind{kindParam: ArgText, nameParam: ArgText}, true
 	case CodeScheduleNotFound:
 		return map[string]ArgKind{nameParam: ArgText}, true
 	case CodeChannelKindUnder, CodeChannelKindHome:
-		return map[string]ArgKind{"Channel": ArgRef, "Kind": ArgText}, true
+		return map[string]ArgKind{"Channel": ArgRef, kindParam: ArgText}, true
 	case CodeInvalidValueHint:
 		return map[string]ArgKind{"Field": ArgText, valueParam: ArgText, "Hint": ArgText}, true
 	case CodeSessionCloseDirty:
@@ -357,13 +357,13 @@ func (c Code) params() (map[string]ArgKind, bool) {
 	case CodeTurnTokenCeiling:
 		return map[string]ArgKind{"Spent": ArgText, "Margin": ArgText}, true
 	case CodeConnectorSignIn:
-		return map[string]ArgKind{"Family": ArgText, "Instance": ArgText, "Kind": ArgText, "Link": ArgText, "Note": ArgText}, true
+		return map[string]ArgKind{familyParam: ArgText, instanceParam: ArgText, kindParam: ArgText, "Link": ArgText, "Note": ArgText}, true
 	case CodeConnectorSignInOAuth:
-		return map[string]ArgKind{"Family": ArgText, "Instance": ArgText, "Kind": ArgText, "Link": ArgText}, true
+		return map[string]ArgKind{familyParam: ArgText, instanceParam: ArgText, kindParam: ArgText, "Link": ArgText}, true
 	case CodeConnectorSignInLinkStays:
-		return map[string]ArgKind{"Family": ArgText, "Instance": ArgText}, true
+		return map[string]ArgKind{familyParam: ArgText, instanceParam: ArgText}, true
 	case CodeConnectorReconnect:
-		return map[string]ArgKind{"Family": ArgText, "Instance": ArgText, "Kind": ArgText}, true
+		return map[string]ArgKind{familyParam: ArgText, instanceParam: ArgText, kindParam: ArgText}, true
 	}
 	return nil, false
 }
@@ -389,8 +389,11 @@ const (
 const countName = "Count"
 
 const (
-	nameParam  = "Name"
-	valueParam = "Value"
+	familyParam   = "Family"
+	instanceParam = "Instance"
+	kindParam     = "Kind"
+	nameParam     = "Name"
+	valueParam    = "Value"
 )
 
 // Arg is one named argument of a Notice.
