@@ -610,9 +610,9 @@ func TestRenderNoticeInEachLanguage(t *testing.T) {
 			"tour interrompu, plafond de tokens atteint (120000 tokens sur ce tour, marge 8000)",
 		},
 		{
-			Notice{Code: CodeConnectorSignIn, Args: []Arg{Text("Family", "mail"), Text("Instance", "work"), Text("Kind", "imap"), Text("Link", "https://a.test/x"), Text("Note", "Open the page.")}},
-			"herrscher: the session asks to connect imap as the mail work, and you allowed it. Open the page. Then sign in at https://a.test/x. The session never sees this link nor the token.",
-			"herrscher : la session demande de brancher imap comme mail work, et tu l'as permis. Open the page. Puis connecte-toi sur https://a.test/x. La session ne voit ni ce lien ni le jeton.",
+			Notice{Code: CodeConnectorSignIn, Args: []Arg{Text("Family", "mail"), Text("Instance", "work"), Text("Kind", "imap"), Text("Link", "https://a.test/x")}},
+			"herrscher: the session asks to connect imap as the mail work, and you allowed it. Then sign in at https://a.test/x. The session never sees this link nor the token.",
+			"herrscher : la session demande de brancher imap comme mail work, et tu l'as permis. Puis connecte-toi sur https://a.test/x. La session ne voit ni ce lien ni le jeton.",
 		},
 		{
 			Notice{Code: CodeConnectorSignInOAuth, Args: []Arg{Text("Family", "mail"), Text("Instance", "work"), Text("Kind", "gmail"), Text("Link", "https://a.test/o")}},
@@ -697,7 +697,7 @@ func TestRenderNoticeInEachLanguage(t *testing.T) {
 		{
 			Notice{Code: CodeSelfToolsEnvRequested, Args: []Arg{Text("Key", "HERRSCHER_TOKEN"), Text("Reason", "the sync needs it")}},
 			"herrscher: the session asks you to set HERRSCHER_TOKEN in the daemon's settings file. Run `herrscher env set --key HERRSCHER_TOKEN --value …` in a terminal, then `herrscher service restart`. the sync needs it",
-			"herrscher : la session vous demande de régler HERRSCHER_TOKEN dans le fichier de réglages du démon. Lancez `herrscher env set --key HERRSCHER_TOKEN --value …` dans un terminal, puis `herrscher service restart`. the sync needs it",
+			"herrscher : la session te demande de régler HERRSCHER_TOKEN dans le fichier de réglages du démon. Lance `herrscher env set --key HERRSCHER_TOKEN --value …` dans un terminal, puis `herrscher service restart`. the sync needs it",
 		},
 		{
 			Notice{Code: CodeSelfToolsLinkUnrecorded},
@@ -717,7 +717,7 @@ func TestRenderNoticeInEachLanguage(t *testing.T) {
 		{
 			Notice{Code: CodeSelfToolsRestartResumed},
 			"herrscher: the daemon is back after the restart you asked for. Carry on with the task you were on.",
-			"herrscher : le démon est revenu après la relance que vous avez demandée. Reprenez la tâche en cours.",
+			"herrscher : le démon est revenu après la relance que tu as demandée. Reprends la tâche en cours.",
 		},
 		{
 			Notice{Code: CodeSessionBannerWorktree, Args: []Arg{Text("Name", "alpha"), Text("Project", "proj"), Text("Repo", " (\"/w/proj\")"), Text("Path", "/w/wt"), Text("Branch", "session/alpha"), Text("Command", "claude")}},
@@ -757,17 +757,17 @@ func TestRenderNoticeInEachLanguage(t *testing.T) {
 		{
 			Notice{Code: CodeSessionMCPProfileKeptNone, Args: []Arg{Text("Role", "worker"), Text("Dropped", "linear")}},
 			"Profile of role worker: loaded none, left out linear.",
-			"Profil du rôle worker : chargés aucun, écartés linear.",
+			"Profil du rôle worker : aucun chargé, écartés linear.",
 		},
 		{
 			Notice{Code: CodeSessionMCPProfileDroppedNone, Args: []Arg{Text("Role", "worker"), Text("Kept", "notion")}},
 			"Profile of role worker: loaded notion, left out none.",
-			"Profil du rôle worker : chargés notion, écartés aucun.",
+			"Profil du rôle worker : chargés notion, aucun écarté.",
 		},
 		{
 			Notice{Code: CodeSessionMCPProfileNone, Args: []Arg{Text("Role", "worker")}},
 			"Profile of role worker: loaded none, left out none.",
-			"Profil du rôle worker : chargés aucun, écartés aucun.",
+			"Profil du rôle worker : aucun chargé, aucun écarté.",
 		},
 		{
 			Notice{Code: CodeSessionBaseIgnored, Args: []Arg{Text("Ref", "\"main\"")}},

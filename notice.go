@@ -126,7 +126,7 @@ const (
 	CodeMCPSignInExpired
 	// CodeTurnTokenCeiling reports that the turn was interrupted at the token ceiling after Spent tokens, Margin being the headroom it had left.
 	CodeTurnTokenCeiling
-	// CodeConnectorSignIn reports that a session asked to connect the instance Instance of the connector family Family, of kind Kind, and that the operator must sign in at Link; Note is the text the connector adds.
+	// CodeConnectorSignIn reports that a session asked to connect the instance Instance of the connector family Family, of kind Kind, and that the operator must sign in at Link.
 	CodeConnectorSignIn
 	// CodeConnectorSignInOAuth reports that a session asked to connect the instance Instance of the connector family Family, of kind Kind, and that the operator must sign in at Link through the provider's OAuth page.
 	CodeConnectorSignInOAuth
@@ -478,7 +478,7 @@ func (c Code) params() (map[string]ArgKind, bool) {
 	case CodeTurnTokenCeiling:
 		return map[string]ArgKind{"Spent": ArgText, "Margin": ArgText}, true
 	case CodeConnectorSignIn:
-		return map[string]ArgKind{familyParam: ArgText, instanceParam: ArgText, kindParam: ArgText, "Link": ArgText, "Note": ArgText}, true
+		return map[string]ArgKind{familyParam: ArgText, instanceParam: ArgText, kindParam: ArgText, "Link": ArgText}, true
 	case CodeConnectorSignInOAuth:
 		return map[string]ArgKind{familyParam: ArgText, instanceParam: ArgText, kindParam: ArgText, "Link": ArgText}, true
 	case CodeConnectorSignInLinkStays:
