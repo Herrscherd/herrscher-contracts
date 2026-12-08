@@ -20,10 +20,13 @@ type ConnectorHooks struct {
 }
 
 // OperatorNotice is a message the host posts to the operator on behalf of a connector: Key is a catalog key of the connector, Params fill its placeholders, and the host renders it in the language of each operator. ID names the notice for [ConnectorHooks.Acknowledge] and is required: the host refuses a notice without one. The host acknowledges each notice it has posted, and until then the connector returns the notice again.
+//
+// With Withdraw set, the notice asks the host to withdraw the message it posted under the same ID instead of posting a new one; Key and Params are then ignored. The host acknowledges the withdrawal once the message is gone, a message already absent counting as gone, and until then the connector returns the notice again.
 type OperatorNotice struct {
-	ID     string         `json:"id,omitempty"`
-	Key    string         `json:"key"`
-	Params map[string]any `json:"params,omitempty"`
+	ID       string         `json:"id,omitempty"`
+	Key      string         `json:"key"`
+	Params   map[string]any `json:"params,omitempty"`
+	Withdraw bool           `json:"withdraw,omitempty"`
 }
 
 // ConnectorTool is what [ConnectorHooks.Tool] found: the command it runs, its version, empty when it did not run, and Remedy, the catalog key of what the operator does when it does not run.
