@@ -32,7 +32,7 @@ func TestPeerErrorsMatchTheirSentinelsAndNameTheInstance(t *testing.T) {
 
 func TestConnectorDeclaresOnlyWhatItsHookReturns(t *testing.T) {
 	declared := mustName(t, "voisin")
-	connector := NewConnector[int]("agenda", nil, nil).WithHooks(ConnectorHooks{
+	connector := NewConnector[int]("alpha", nil, nil).WithHooks(ConnectorHooks{
 		DeclarePeers: func(settings PluginConfig) ([]ConnectorName, error) {
 			if settings.Get("pairs") == "" {
 				return nil, nil
@@ -52,7 +52,7 @@ func TestConnectorDeclaresOnlyWhatItsHookReturns(t *testing.T) {
 }
 
 func TestConnectorWithoutHooksDeclaresNothingAndOffersNothing(t *testing.T) {
-	connector := NewConnector[int]("agenda", nil, nil)
+	connector := NewConnector[int]("alpha", nil, nil)
 	if peers, err := connector.DeclaredPeers(PluginConfig{}); err != nil || peers != nil {
 		t.Fatalf("a connector without DeclarePeers declares nothing, got %v, %v", peers, err)
 	}
@@ -63,7 +63,7 @@ func TestConnectorWithoutHooksDeclaresNothingAndOffersNothing(t *testing.T) {
 
 func TestDeclarationRefusalComesBackAsTheHookError(t *testing.T) {
 	refusal := errors.New("pairs is malformed")
-	connector := NewConnector[int]("agenda", nil, nil).WithHooks(ConnectorHooks{
+	connector := NewConnector[int]("alpha", nil, nil).WithHooks(ConnectorHooks{
 		DeclarePeers: func(PluginConfig) ([]ConnectorName, error) { return nil, refusal },
 	})
 	if _, err := connector.DeclaredPeers(PluginConfig{}); !errors.Is(err, refusal) {
