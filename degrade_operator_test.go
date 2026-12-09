@@ -9,7 +9,7 @@ import (
 )
 
 func operatorNotice() Notice {
-	return Notice{Code: CodeConnectorReconnect, Args: []Arg{Text("Family", "mail"), Text("Instance", "work"), Text("Kind", "imap")}}
+	return Notice{Code: CodeConnectorReconnect, Args: []Arg{Text("Family", "family-c"), Text("Instance", "instance-1"), Text("Kind", "kind-x")}}
 }
 
 type operatorGateway struct {

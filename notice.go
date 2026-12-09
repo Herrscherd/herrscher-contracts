@@ -157,16 +157,16 @@ const (
 	CodeSelfToolsFailedSteward
 	// CodeSelfToolsFailedDirect reports that the session ran the self tool call Subject directly, and that it failed with Detail.
 	CodeSelfToolsFailedDirect
-	// CodeSelfToolsEnvRequested reports that the session asks the operator to set Key in the settings file of the daemon, Reason being the session's own explanation.
-	CodeSelfToolsEnvRequested
-	// CodeSelfToolsLinkUnrecorded reports that a sign in link was sent to the operator but its entry in the ledger of posts could not be written.
-	CodeSelfToolsLinkUnrecorded
-	// CodeSelfToolsLedgerUnreadable reports that the ledger of posts for the operator of the connector family Family is unreadable, so its sign in is refused.
-	CodeSelfToolsLedgerUnreadable
-	// CodeSelfToolsConnectorAddRequested reports that the session asks the operator to connect the instance Instance of the connector family Family, of kind Kind, and that Command connects it from a terminal.
-	CodeSelfToolsConnectorAddRequested
-	// CodeSelfToolsRestartResumed reports that the daemon is back after a restart the operator asked for, so the session carries on with its task.
-	CodeSelfToolsRestartResumed
+	// CodeDaemonEnvRequested reports that the session asks the operator to set Key in the settings file of the daemon, Reason being the session's own explanation.
+	CodeDaemonEnvRequested
+	// CodeConnectorLinkUnrecorded reports that a sign in link was sent to the operator but its entry in the ledger of posts could not be written.
+	CodeConnectorLinkUnrecorded
+	// CodeOperatorLedgerUnreadable reports that the ledger of posts for the operator of the connector family Family is unreadable, so its sign in is refused.
+	CodeOperatorLedgerUnreadable
+	// CodeConnectorAddRequested reports that the session asks the operator to connect the instance Instance of the connector family Family, of kind Kind, and that Command connects it from a terminal.
+	CodeConnectorAddRequested
+	// CodeDaemonRestartResumed reports that the daemon is back after a restart the operator asked for, so the session carries on with its task.
+	CodeDaemonRestartResumed
 	// CodeSessionBannerWorktree reports the new session's greeting with its isolated worktree.
 	CodeSessionBannerWorktree
 	// CodeSessionBannerWorktreeModel greets a new session with its isolated worktree and the model it runs.
@@ -207,10 +207,10 @@ const (
 	CodeSessionBannerNoRepoNotGitModel
 	// CodeConnectorNotice relays the text a connector wrote for the operator, Text being that text in the operator language, at most 1000 characters.
 	CodeConnectorNotice
-	// CodeSelfToolsConnectorWithdrawStuck reports that the reminder of the instance Instance of the connector family Family could not be withdrawn after several refusals in a row, so it stays visible and is not posted again.
-	CodeSelfToolsConnectorWithdrawStuck
-	// CodeSelfToolsLedgerPostUndrawn reports that a post for the operator of the connector family Family could not be withdrawn after repeated refusals, and that the ledger no longer tracks it.
-	CodeSelfToolsLedgerPostUndrawn
+	// CodeConnectorWithdrawStuck reports that the reminder of the instance Instance of the connector family Family could not be withdrawn after several refusals in a row, so it stays visible and is not posted again.
+	CodeConnectorWithdrawStuck
+	// CodeOperatorPostUndrawn reports that a post for the operator of the connector family Family could not be withdrawn after repeated refusals, and that the ledger no longer tracks it.
+	CodeOperatorPostUndrawn
 )
 
 // Codes returns every code, in declaration order.
@@ -235,11 +235,11 @@ func Codes() []Code {
 		CodeConnectorSignIn, CodeConnectorSignInOAuth, CodeConnectorSignInLinkStays, CodeConnectorReconnect,
 		CodeSessionPRMerged, CodeSessionPRClosed, CodeSessionPrepareFailed, CodeSessionLaunchFailed,
 		CodeSelfToolsRefused, CodeSelfToolsRanAsked, CodeSelfToolsRanSteward, CodeSelfToolsRanDirect,
-		CodeSelfToolsFailedAsked, CodeSelfToolsFailedSteward, CodeSelfToolsFailedDirect, CodeSelfToolsEnvRequested,
-		CodeSelfToolsLinkUnrecorded, CodeSelfToolsLedgerUnreadable, CodeSelfToolsConnectorAddRequested, CodeSelfToolsRestartResumed,
+		CodeSelfToolsFailedAsked, CodeSelfToolsFailedSteward, CodeSelfToolsFailedDirect, CodeDaemonEnvRequested,
+		CodeConnectorLinkUnrecorded, CodeOperatorLedgerUnreadable, CodeConnectorAddRequested, CodeDaemonRestartResumed,
 		CodeSessionBannerWorktree, CodeSessionBannerWorktreeModel, CodeSessionBannerShared, CodeSessionBannerSharedModel, CodeSessionBannerNotGit, CodeSessionBannerNotGitModel, CodeSessionMCPProfile, CodeSessionMCPProfileKeptNone, CodeSessionMCPProfileDroppedNone, CodeSessionMCPProfileNone, CodeSessionBaseIgnored, CodeSessionBaseIgnoredShared, CodeSessionWorkdirGone,
 		CodeSessionBannerNoRepoWorktree, CodeSessionBannerNoRepoWorktreeModel, CodeSessionBannerNoRepoShared, CodeSessionBannerNoRepoSharedModel, CodeSessionBannerNoRepoNotGit, CodeSessionBannerNoRepoNotGitModel,
-		CodeConnectorNotice, CodeSelfToolsConnectorWithdrawStuck, CodeSelfToolsLedgerPostUndrawn,
+		CodeConnectorNotice, CodeConnectorWithdrawStuck, CodeOperatorPostUndrawn,
 	}
 }
 
@@ -390,16 +390,16 @@ func (c Code) Key() string {
 		return "selftools.failed_steward"
 	case CodeSelfToolsFailedDirect:
 		return "selftools.failed_direct"
-	case CodeSelfToolsEnvRequested:
-		return "selftools.env_requested"
-	case CodeSelfToolsLinkUnrecorded:
-		return "selftools.link_unrecorded"
-	case CodeSelfToolsLedgerUnreadable:
-		return "selftools.ledger_unreadable"
-	case CodeSelfToolsConnectorAddRequested:
-		return "selftools.connector_add_requested"
-	case CodeSelfToolsRestartResumed:
-		return "selftools.restart_resumed"
+	case CodeDaemonEnvRequested:
+		return "daemon.env_requested"
+	case CodeConnectorLinkUnrecorded:
+		return "connector.link_unrecorded"
+	case CodeOperatorLedgerUnreadable:
+		return "operator.ledger_unreadable"
+	case CodeConnectorAddRequested:
+		return "connector.add_requested"
+	case CodeDaemonRestartResumed:
+		return "daemon.restart_resumed"
 	case CodeSessionBannerWorktree:
 		return "session.banner.worktree"
 	case CodeSessionBannerWorktreeModel:
@@ -440,10 +440,10 @@ func (c Code) Key() string {
 		return "session.banner.no_repo_not_git_model"
 	case CodeConnectorNotice:
 		return "connector.notice"
-	case CodeSelfToolsConnectorWithdrawStuck:
-		return "selftools.connector_withdraw_stuck"
-	case CodeSelfToolsLedgerPostUndrawn:
-		return "selftools.ledger_post_undrawn"
+	case CodeConnectorWithdrawStuck:
+		return "connector.withdraw_stuck"
+	case CodeOperatorPostUndrawn:
+		return "operator.post_undrawn"
 	}
 	return "code." + strconv.FormatUint(uint64(c), 10)
 }
@@ -546,15 +546,15 @@ func (c Code) params() (map[string]ArgKind, bool) {
 		return map[string]ArgKind{subjectParam: ArgText, detailParam: ArgText}, true
 	case CodeSelfToolsFailedDirect:
 		return map[string]ArgKind{subjectParam: ArgText, detailParam: ArgText}, true
-	case CodeSelfToolsEnvRequested:
+	case CodeDaemonEnvRequested:
 		return map[string]ArgKind{"Key": ArgText, "Reason": ArgText}, true
-	case CodeSelfToolsLinkUnrecorded:
+	case CodeConnectorLinkUnrecorded:
 		return nil, true
-	case CodeSelfToolsLedgerUnreadable:
+	case CodeOperatorLedgerUnreadable:
 		return map[string]ArgKind{"Family": ArgText}, true
-	case CodeSelfToolsConnectorAddRequested:
+	case CodeConnectorAddRequested:
 		return map[string]ArgKind{"Family": ArgText, "Instance": ArgText, "Kind": ArgText, commandParam: ArgText}, true
-	case CodeSelfToolsRestartResumed:
+	case CodeDaemonRestartResumed:
 		return nil, true
 	case CodeSessionBannerWorktree:
 		return map[string]ArgKind{nameParam: ArgText, projectParam: ArgText, repoParam: ArgText, worktreePathParam: ArgText, branchParam: ArgText, commandParam: ArgText}, true
@@ -596,9 +596,9 @@ func (c Code) params() (map[string]ArgKind, bool) {
 		return map[string]ArgKind{nameParam: ArgText, commandParam: ArgText, modelParam: ArgText}, true
 	case CodeConnectorNotice:
 		return map[string]ArgKind{textParam: ArgText}, true
-	case CodeSelfToolsConnectorWithdrawStuck:
+	case CodeConnectorWithdrawStuck:
 		return map[string]ArgKind{familyParam: ArgText, instanceParam: ArgText}, true
-	case CodeSelfToolsLedgerPostUndrawn:
+	case CodeOperatorPostUndrawn:
 		return map[string]ArgKind{familyParam: ArgText}, true
 	}
 	return nil, false
