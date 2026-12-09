@@ -586,6 +586,24 @@ func TestRunHandsThePluginOnlyWhatTheOperationDeclares(t *testing.T) {
 	}
 }
 
+func TestRunHandsThePluginTheNameOfTheCallingSession(t *testing.T) {
+	var seen OperationCall
+	connector := testConnector(map[string]OperationSpec{"put": writeSpec()}, map[string]runFunc{"put": func(_ context.Context, _ *testBucket, call OperationCall) (OperationOutput, error) {
+		seen = call
+		return OperationOutput{}, nil
+	}})
+	call := keyedCall(t, 8)
+	call.Sources = map[string]io.Reader{"from": strings.NewReader("data")}
+	call.SourceSizes = map[string]int64{"from": 4}
+	call.Caller = "revue"
+	if _, err := buildTest(t, connector, nil).Run(context.Background(), "put", call); err != nil {
+		t.Fatal(err)
+	}
+	if seen.Caller != "revue" {
+		t.Errorf("plugin saw caller %q, want revue", seen.Caller)
+	}
+}
+
 func TestRunHandsOccupationsOnlyToAnOperationThatDeclaresAWindow(t *testing.T) {
 	declared := writeSpec()
 	declared.Params = append(declared.Params,

@@ -172,6 +172,8 @@ type OperationCall struct {
 	Occupations []Occupation
 	// OccupationsCapped reports that the host stopped listing its occupations before the end of the window.
 	OccupationsCapped bool
+	// Caller is the opaque name of the session that invoked the operation, empty when the operator did.
+	Caller string
 }
 
 // Path returns the scoped path named name, the root when it is absent.
@@ -402,7 +404,7 @@ func (i *ConnectorInstance) checkedCall(spec *OperationSpec, call OperationCall)
 	if spec.MaxBytes > 0 && (call.MaxBytes < 1 || call.MaxBytes > spec.MaxBytes) {
 		return OperationCall{}, ErrConnectorTooLarge
 	}
-	checked := OperationCall{Target: call.Target, MaxBytes: call.MaxBytes}
+	checked := OperationCall{Target: call.Target, MaxBytes: call.MaxBytes, Caller: call.Caller}
 	for index := range spec.Params {
 		param := &spec.Params[index]
 		given, err := takeParam(&checked, param, call)
