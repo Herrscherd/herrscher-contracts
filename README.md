@@ -11,6 +11,19 @@ plugin logic. The root package depends on the Go standard library and on the
 import contracts "github.com/Herrscherd/herrscher-contracts"
 ```
 
+## No capability types here
+
+This rule is mandatory for every change. This package declares the ports and a
+generic API to do things (register, resolve, call, notify, withdraw). It knows
+no capability type: nothing about what a drive, a mailbox, a calendar or any
+other plugin does, and no word of such a domain in its code. A plugin that
+publishes types for another plugin to use does it in a public package of its
+own module, and one plugin reaches another only through the host's generic
+resolver. A change that needs a capability type here is the sign that a
+generic mechanism is missing: add that mechanism instead. The same rule on the
+host side is in
+[herrscher's architecture](https://github.com/Herrscherd/herrscher/blob/master/docs/architecture.md).
+
 ## Ports
 
 A **required** port must be satisfied for a plugin of that category to work. An
@@ -87,7 +100,7 @@ it is absent.
 |---|---|---|
 | `Forge` | `forge.go` | the operations of one forge host: its `Manifest` and `Connection`, the repositories the account can read (`Repositories`, paged), the access a token has to a repository, pull requests (open, read, merge), checks and their job logs, review threads, and issues. Paged reads take a `PageRequest` and return a `Page`; the event stream of pull requests is the optional `PullRequestFeed` interface, found by a type assertion, so a plugin without it still satisfies `Forge`. The revision of an issue listing is the optional `ConditionalIssues` interface, whose `IssuesSince` returns an `IssueListing` and `ErrForgeNotModified` for an unchanged listing, for the same reason. The feed works in process only: the host compiles the plugin that serves a forge into its own binary, and no wire transport carries it. A method on a repository of another host returns `ErrForgeWrongHost`, which the `forgetest` package checks for every method |
 | `ForgeCredentials` | `forge.go` | `Token(ctx, host)` returns the `ForgeToken` for a `ForgeHost`, `Invalidate(ctx, host)` drops it after a 401. The host owns the secrets; a forge plugin never stores a token |
-| `ConnectorHooks`, `ConnectorTool`, `TextView`, `TextRenderer`, `ConnectorScope` | `connector_hooks.go` | what a connector does outside its operations, each optional and set by `Connector.WithHooks`: `Holds` (its own files in `ConnectorConfig.Dir` already name an instance, so the host refuses an add before asking), `Forget` (removes what it keeps of an instance when the operator removes it) and `Tool` (the command it drives, for the health of the host). `Operation.WithText` binds a `TextRenderer` (`Connector.Text` returns `ErrNoText` for an operation without one) that turns the JSON data of a call into the text a human reads, with the plugin's own catalog keys; `--json` still prints the data. `ConnectorScope` is one entry of the answer the host gives itself to a read that declares a scoped path, called at the root of an instance that exposes scopes |
+| `ConnectorHooks`, `ConnectorTool`, `TextView`, `TextRenderer`, `ConnectorScope` | `connector_hooks.go` | what a connector does outside its operations, each optional and set by `Connector.WithHooks`: `Holds` (its own files in `ConnectorConfig.Dir` already name an instance, so the host refuses an add before asking), `Forget` (removes what it keeps of an instance when the operator removes it) and `Tool` (the command it drives, for the health of the host) and `Notify` (the `OperatorNotice`s it has due, polled every `NotifyEvery`, which the host posts to the operator in each operator's language, rendered from the plugin's own catalog keys). `Operation.WithText` binds a `TextRenderer` (`Connector.Text` returns `ErrNoText` for an operation without one) that turns the JSON data of a call into the text a human reads, with the plugin's own catalog keys; `--json` still prints the data. `ConnectorScope` is one entry of the answer the host gives itself to a read that declares a scoped path, called at the root of an instance that exposes scopes |
 | `ConnectorSecrets` | `connector_secret.go` | `Secret(ctx, key)` returns a `ConnectorSecret` the host stored at sign in, only for a key the instance's kind declares secret (`ErrUndeclaredSecret` otherwise, enforced by `Connector.Build`). `Replace(ctx, key, secret)` writes back a secret the service rotated, only under a key the kind declares as a secret setting. An OAuth kind reads its access token under `ConnectorAccessToken` and never replaces it; the host keeps and refreshes the refresh token |
 | `SessionControl` | `session_control.go` | `Dispatch`, `Create` and `Close` (return a `Result`), `Sessions`, `Scrollback`, `Resume`, `Interrupt` |
 | `Coordinator` | `coordinator.go` | `Handoff`, `Delegate`, `Report`, `Merge`, `Seal`, `FanOut`, `Route` |
