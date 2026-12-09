@@ -11,6 +11,19 @@ plugin logic. The root package depends on the Go standard library and on the
 import contracts "github.com/Herrscherd/herrscher-contracts"
 ```
 
+## No capability types here
+
+This rule is mandatory for every change. This package declares the ports and a
+generic API to do things (register, resolve, call, notify, withdraw). It knows
+no capability type: nothing about what a drive, a mailbox, a calendar or any
+other plugin does, and no word of such a domain in its code. A plugin that
+publishes types for another plugin to use does it in a public package of its
+own module, and one plugin reaches another only through the host's generic
+resolver. A change that needs a capability type here is the sign that a
+generic mechanism is missing: add that mechanism instead. The same rule on the
+host side is in
+[herrscher's architecture](https://github.com/Herrscherd/herrscher/blob/master/docs/architecture.md).
+
 ## Ports
 
 A **required** port must be satisfied for a plugin of that category to work. An
@@ -45,7 +58,7 @@ it is absent.
 | `RoutedEventSink` | `event.go` | optional | `EmitTo(Conversation, Event)`, the multi-session variant, preferred over `EventSink` |
 | `Foreground` | `foreground.go` | optional | `RunForeground`: the gateway owns the main thread (a TUI). At most one |
 | `NoticeSink` | `gateway.go` | optional | `Notify(ctx, conv, lang, Notice)`: the gateway renders a notice itself, in the given language, with English as the fallback. Without it, `Degrade` renders the text |
-| `OperatorPoster` | `gateway.go` | optional | `PostForOperator(ctx, conv, text)` posts a text for the operator alone, kept out of every session's turn, channel context, quoted reply and history, and out of the gateway's own verbs and tools; the id names every part of a split post, and `WithdrawForOperator(ctx, conv, msg)` removes them all. `Degrade` keeps the port and never falls back to another one (`ErrNoOperatorPost`); `OperatorPosterOf(g)` tells whether g, wrapped or not, has it |
+| `OperatorPoster` | `gateway.go` | optional | `PostNoticeForOperator(ctx, conv, lang, notice)` posts a notice for the operator alone, rendered by the gateway in `lang`, kept out of every session's turn, channel context, quoted reply and history, and out of the gateway's own verbs and tools; the id names every part of a split post, and `WithdrawForOperator(ctx, conv, msg)` removes them all. `Degrade` keeps the port and never falls back to another one (`ErrNoOperatorPost`); `OperatorPosterOf(g)` tells whether g, wrapped or not, has it |
 | `FileSender` | `gateway.go` | optional | `SendFiles(ctx, conv, replyTo, text, files)` posts text with files attached. Without it, `Degrade` replies with a text that lists the names and paths |
 | `SessionControlReceiver` | `session_control.go` | optional | `BindSessionControl` receives the host's session-control handle |
 | `CatalogSource` | `catalog_source.go` | optional, deprecated | `Catalog() fs.FS` on a live instance; use the descriptor field `Plugin.Catalog` instead |
@@ -933,7 +946,10 @@ Messages a human reads are named by a code, not by a sentence. The host emits
   `CodeHealthEnvMissing`, `CodeHealthRemedyRun`, `CodeHealthRemedyEnvRestart` and
   `CodeHealthRepoAccessUnreadable`, and the account codes `CodeAccountFallback`
   and `CodeAccountNoQuota`, and the transcript notice codes `CodeTurnInterrupted`
-  and `CodeResumeLost`.
+  and `CodeResumeLost`, the MCP sign in and token ceiling codes `CodeMCPSignInRequired`,
+  `CodeMCPSignInExpired` and `CodeTurnTokenCeiling`, and the connector sign in codes
+  `CodeConnectorSignIn`, `CodeConnectorSignInOAuth`, `CodeConnectorSignInLinkStays` and
+  `CodeConnectorReconnect`.
   `Code.Key()` returns its catalog key (`session.not_found`, ...) through an
   exhaustive switch; a value outside the list returns its raw number, `code.N`.
   `Codes()` lists every code, and a test scans the whole `uint16` range, so a
@@ -1125,8 +1141,101 @@ Messages a human reads are named by a code, not by a sentence. The host emits
   gateway that renders `CodeUnexpected` puts its `Detail` in a code block,
   untranslated; `Degrade` keeps the plain text.
 
+Each code has one catalog key and a fixed set of arguments. A gateway that renders a
+notice reads its key and its arguments from `Notice.Code` and `Notice.Args`
+(`Arg.Name()`, `Arg.Kind()`, `Arg.Value()`), so a code it does not know still shows its
+key and its arguments, never an empty message. The table lists every code.
+
+| Key | Code | Arguments | Meaning |
+|---|---|---|---|
+| `session.not_found` | `CodeSessionNotFound` | `Name` |  |
+| `session.exists` | `CodeSessionExists` | `Name` | CodeSessionExists reports that a session named Name already exists. |
+| `agent.unknown` | `CodeUnknownAgent` | `Name` | CodeUnknownAgent reports that no agent is named Name. |
+| `session.created` | `CodeSessionCreated` | `Name` | CodeSessionCreated reports that the session Name was created and is live. |
+| `session.closed` | `CodeSessionClosed` | `Name` | CodeSessionClosed reports that the session Name was closed. |
+| `internal.unexpected` | `CodeUnexpected` | `Detail` | CodeUnexpected reports a failure that has no code of its own. |
+| `setting.invalid` | `CodeSettingInvalid` | `Setting`, `Value` | CodeSettingInvalid reports that the setting Setting holds the value Value, which it does not accept. |
+| `setting.missing` | `CodeSettingMissing` | `Settings` | CodeSettingMissing reports that the settings named in Settings must be set. |
+| `node.merged` | `CodeNodeMerged` | - | CodeNodeMerged reports that a node is folded into an umbrella and must be detached before it can be restored. |
+| `compact.unavailable` | `CodeCompactUnavailable` | `Reason` | CodeCompactUnavailable reports that a context compaction cannot run. |
+| `compaction.done` | `CodeCompacted` | - | CodeCompacted reports that the context of the session was compacted. |
+| `address.plaintext_refused` | `CodeAddressPlaintextRefused` | `Address` | CodeAddressPlaintextRefused reports that a plaintext connection to Address was refused, because Address is not a loopback address and TLS is not set. |
+| `compact.timeout_invalid` | `CodeCompactTimeoutInvalid` | - | CodeCompactTimeoutInvalid reports that the compaction timeout is not a positive duration. |
+| `compact.instruction_refused` | `CodeCompactInstructionRefused` | - | CodeCompactInstructionRefused reports that the backend cannot take an instruction for a compaction. |
+| `compact.no_thread` | `CodeCompactNoThread` | - | CodeCompactNoThread reports that no turn has run yet, so there is no context to compact. |
+| `session.limit` | `CodeSessionLimit` | `Count (count)` | CodeSessionLimit reports that no session can be created because Count sessions already run. |
+| `home.missing` | `CodeNoHome` | - | CodeNoHome reports that a session cannot be created before a home channel is set. |
+| `host.none_registered` | `CodeNoHostRegistered` | - | CodeNoHostRegistered reports that a remote host is requested but none is registered. |
+| `service.control_unavailable` | `CodeServiceControlUnavailable` | - | CodeServiceControlUnavailable reports that the host cannot control its own service. |
+| `model.required` | `CodeModelRequired` | - | CodeModelRequired reports that a session under the gateway-only route policy names no model. |
+| `cmd.explicit_refused` | `CodeExplicitCmdRefused` | - | CodeExplicitCmdRefused reports that a session names a cmd under the gateway-only route policy. |
+| `value.invalid` | `CodeInvalidValue` | `Field`, `Value` | CodeInvalidValue reports that the value Value is malformed or out of range for the field Field. |
+| `agent.shared_refused` | `CodeSharedAgent` | `Agent` | CodeSharedAgent reports that the agent Agent cannot run in a session that shares the main checkout. |
+| `approval.mode_unknown` | `CodeUnknownApprovalMode` | `Mode` | CodeUnknownApprovalMode reports that the approval mode Mode is not one the host knows. |
+| `agent.exists` | `CodeAgentExists` | `Name` | CodeAgentExists reports that an agent named Name already exists. |
+| `agent.invalid_name` | `CodeAgentInvalidName` | `Name` | CodeAgentInvalidName reports that Name is not a usable agent name. |
+| `agent.not_found` | `CodeAgentNotFound` | `Name` | CodeAgentNotFound reports that no agent is named Name. |
+| `home.type_unsupported` | `CodeUnsupportedHomeType` | `Type` | CodeUnsupportedHomeType reports that the home channel kind Type cannot host sessions. |
+| `entity.not_found` | `CodeEntityNotFound` | `Kind`, `Name` | CodeEntityNotFound reports that no Kind named Name exists. |
+| `entity.unknown` | `CodeEntityUnknown` | `Kind`, `Name` | CodeEntityUnknown reports that Name is not a known Kind. |
+| `schedule.not_found` | `CodeScheduleNotFound` | `Name` | CodeScheduleNotFound reports that no schedule is named Name. |
+| `channel.kind_under` | `CodeChannelKindUnder` | `Channel (ref)`, `Kind` | CodeChannelKindUnder reports that the channel Channel has the kind Kind, which cannot hold an under placement. |
+| `channel.kind_home` | `CodeChannelKindHome` | `Channel (ref)`, `Kind` | CodeChannelKindHome reports that the channel Channel has the kind Kind, which cannot be the home. |
+| `value.invalid_hint` | `CodeInvalidValueHint` | `Field`, `Hint`, `Value` | CodeInvalidValueHint reports that the value Value is malformed or out of range for the field Field, and that Hint says why. |
+| `session.close_dirty` | `CodeSessionCloseDirty` | `Name` | CodeSessionCloseDirty reports that the session Name was not closed, because its worktree holds uncommitted changes. |
+| `health.connected` | `CodeHealthConnected` | - | CodeHealthConnected reports that the account is logged in and answered the check. |
+| `health.signed_in_as` | `CodeHealthSignedInAs` | `Name` | CodeHealthSignedInAs reports that the service answered as the identity Name, such as a bot name. |
+| `health.not_logged_in` | `CodeHealthNotLoggedIn` | - | CodeHealthNotLoggedIn reports that the account is not logged in. |
+| `health.rate_limited` | `CodeHealthRateLimited` | - | CodeHealthRateLimited reports that the vendor answered with a rate limit. |
+| `health.credentials_refused` | `CodeHealthCredentialsRefused` | - | CodeHealthCredentialsRefused reports that the service refused the credentials it was given. |
+| `health.unreachable` | `CodeHealthUnreachable` | `Reason` | CodeHealthUnreachable reports that the service could not be reached. |
+| `health.env_missing` | `CodeHealthEnvMissing` | `Name` | CodeHealthEnvMissing reports that the environment variable Name is not set. |
+| `health.remedy_run` | `CodeHealthRemedyRun` | `Command` | CodeHealthRemedyRun tells the operator to run the command Command, shown as it is. |
+| `health.remedy_env_restart` | `CodeHealthRemedyEnvRestart` | `Name` | CodeHealthRemedyEnvRestart tells the operator to add the variable Name to the service environment and restart the service. |
+| `account.fallback` | `CodeAccountFallback` | `From`, `To` | CodeAccountFallback reports that a new session starts on To instead of From, whose quota is spent. |
+| `account.no_quota` | `CodeAccountNoQuota` | `Account`, `Vendor` | CodeAccountNoQuota reports that no account of Vendor has quota left, so the session keeps Account. |
+| `turn.interrupted` | `CodeTurnInterrupted` | - | CodeTurnInterrupted reports a session turn that ended without a reply. |
+| `session.resume_lost` | `CodeResumeLost` | - | CodeResumeLost reports that the earlier conversation of the session could not be resumed, so the turn runs on a new session without its context. |
+| `health.repo_access_unreadable` | `CodeHealthRepoAccessUnreadable` | `Reason`, `Repo` | CodeHealthRepoAccessUnreadable reports that the permission on the repository Repo could not be read. |
+| `project.not_found` | `CodeProjectNotFound` | `Name` | CodeProjectNotFound reports that no project is named Name. |
+| `project.exists` | `CodeProjectExists` | `Name` | CodeProjectExists reports that a project named Name already exists. |
+| `repo.not_in_project` | `CodeRepoNotInProject` | `Project`, `Repo` | CodeRepoNotInProject reports that the repository Repo does not belong to the project Project. |
+| `repo.ambiguous` | `CodeRepoAmbiguous` | `Project`, `Repos` | CodeRepoAmbiguous reports that the project Project has several repositories, so Repos must be chosen one of them. |
+| `repo.not_found` | `CodeRepoNotFound` | `Name` | CodeRepoNotFound reports that no repository is named Name in the workspace. |
+| `turn.mcp_signin_required` | `CodeMCPSignInRequired` | `Command`, `Name` | CodeMCPSignInRequired reports that the turn waits until the OAuth MCP server Name is signed in again, and that Command signs it in. |
+| `turn.mcp_signin_expired` | `CodeMCPSignInExpired` | `Names` | CodeMCPSignInExpired reports that the OAuth MCP servers Names were not signed in again in time, so the turn was cancelled. |
+| `turn.token_ceiling` | `CodeTurnTokenCeiling` | `Margin`, `Spent` | CodeTurnTokenCeiling reports that the turn was interrupted at the token ceiling after Spent tokens, Margin being the headroom it had left. |
+| `connector.sign_in` | `CodeConnectorSignIn` | `Family`, `Instance`, `Kind`, `Link` | CodeConnectorSignIn reports that a session asked to connect the instance Instance of the connector family Family, of kind Kind, and that the operator must sign in at Link. |
+| `connector.sign_in_oauth` | `CodeConnectorSignInOAuth` | `Family`, `Instance`, `Kind`, `Link` | CodeConnectorSignInOAuth reports that a session asked to connect the instance Instance of the connector family Family, of kind Kind, and that the operator must sign in at Link through the provider's OAuth page. |
+| `connector.sign_in_link_stays` | `CodeConnectorSignInLinkStays` | `Family`, `Instance` | CodeConnectorSignInLinkStays reports that the sign in of the instance Instance of the family Family ended, but the message that carried its link could not be removed. |
+| `connector.reconnect` | `CodeConnectorReconnect` | `Family`, `Instance`, `Kind` | CodeConnectorReconnect reports that the provider refused to renew the access of the instance Instance of the family Family, of kind Kind, which must be signed in again. |
+| `connector.notice` | `CodeConnectorNotice` | `Text` | CodeConnectorNotice relays the text a connector wrote for the operator, at most 1000 characters. |
+| `connector.withdraw_stuck` | `CodeConnectorWithdrawStuck` | `Family`, `Instance` | CodeConnectorWithdrawStuck reports that the reminder of the instance Instance of the connector family Family could not be withdrawn after several refusals in a row. |
+| `operator.post_undrawn` | `CodeOperatorPostUndrawn` | `Family` | CodeOperatorPostUndrawn reports that a post for the operator of the connector family Family could not be withdrawn after repeated refusals and is no longer tracked. |
+
 Log lines, CLI syntax and flags, protocol markers and the prompts sent to agents
 are not translated. They stay in English.
+
+### Rendering a notice in a gateway
+
+A gateway that implements `NoticeSink` receives each notice as a `Notice` and a
+language, and renders it in its own catalogue. In order:
+
+- Validate first: `NewRenderer().Render(lang, notice)` returns an error for a code it
+  does not know and for arguments that do not match the code. Refuse the notice when it
+  fails, so the gateway accepts exactly the notices the shared renderer accepts.
+- Look the text up under `<gateway>.notice.<Code.Key()>`, with one entry per code in
+  every language the gateway ships. A missing entry is an error, never the key text.
+  The gateway's tests scan `Codes()` against its catalogue, so a new code without
+  texts fails the suite.
+- The catalogue reads the arguments by their names. `Count` selects the plural form of
+  `CodeSessionLimit`.
+- Pass the language the operator chose. Language zero is refused by the renderer, so a
+  caller without a language passes `i18n.English` explicitly.
+- A `Text` or `Ref` argument sits inside a sentence: neutralise it for the syntax the
+  gateway renders (Discord escapes markdown). `Detail` is never translated.
+- `Degrade(gateway)` gives a gateway that is not a `NoticeSink` the same notices, as the
+  shared rendering posted with `Post`.
 
 ## Migration
 

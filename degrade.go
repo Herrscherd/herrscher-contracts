@@ -34,12 +34,12 @@ func (d degrading) Manifest() Manifest { return d.g.Manifest() }
 
 func (d degrading) Unwrap() Gateway { return d.g }
 
-func (d degrading) PostForOperator(ctx context.Context, conv Conversation, text string) (MessageID, error) {
+func (d degrading) PostNoticeForOperator(ctx context.Context, conv Conversation, lang i18n.Language, notice Notice) (MessageID, error) {
 	poster, ok := d.g.(OperatorPoster)
 	if !ok {
 		return "", ErrNoOperatorPost
 	}
-	return poster.PostForOperator(ctx, conv, text)
+	return poster.PostNoticeForOperator(ctx, conv, lang, notice)
 }
 
 func (d degrading) WithdrawForOperator(ctx context.Context, conv Conversation, msg MessageID) error {
