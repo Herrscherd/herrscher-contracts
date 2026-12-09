@@ -90,6 +90,8 @@ func (s *OperationSpec) validate() error {
 		return ErrReservedOperation
 	case s.Help == "":
 		return ErrMissingHelp
+	case s.Resource == "":
+		return ErrMissingResource
 	case s.Effect < EffectRead || s.Effect > EffectAdmin:
 		return ErrUnknownEffect
 	case s.Proposable && s.Effect != EffectWrite:

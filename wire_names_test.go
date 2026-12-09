@@ -152,8 +152,8 @@ func TestScrollbackLineWithoutTurnIDJSON(t *testing.T) {
 }
 
 func TestLocationJSONKeepsGoFieldNames(t *testing.T) {
-	want := Location{Obsidian: "obsidian://open?vault=herrscher", File: "/vault/n.md"}
-	const wantJSON = `{"Obsidian":"obsidian://open?vault=herrscher","File":"/vault/n.md"}`
+	want := Location{Link: "obsidian://open?vault=herrscher", File: "/vault/n.md"}
+	const wantJSON = `{"Link":"obsidian://open?vault=herrscher","File":"/vault/n.md"}`
 	assertJSONRoundTrip(t, want, wantJSON, func(raw []byte) (any, error) {
 		var got Location
 		err := json.Unmarshal(raw, &got)

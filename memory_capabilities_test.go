@@ -17,7 +17,7 @@ var (
 
 func TestLocationZeroValue(t *testing.T) {
 	var l Location
-	if l.Obsidian != "" || l.File != "" {
+	if l.Link != "" || l.File != "" {
 		t.Fatalf("zero Location should be empty, got %+v", l)
 	}
 }

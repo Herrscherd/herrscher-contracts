@@ -1,15 +1,11 @@
 package contracts
 
-import "strings"
-
-// Resource is what a verb touches: a connection, a folder or a mailbox.
+// Resource names what a verb touches. A plugin names its own: the host gives two, a connection and a folder.
 type Resource string
 
-// Resources lists the kinds of thing a verb may touch.
 const (
 	ResourceConnection Resource = "connexion"
 	ResourceFolder     Resource = "dossier"
-	ResourceMailbox    Resource = "boîte"
 )
 
 // Level is how far a verb reaches into the resource it touches.
@@ -29,34 +25,35 @@ type Access struct {
 	Level    Level
 }
 
-const declaredVerbs = "calendar calendars|calendar create|calendar events|calendar free|calendar invite|calendar remind|calendar reminders|calendar unremind|channel post|channel read|drive ls|drive read|drive write|mail draft|mail labels|mail ls|mail read|mail send|message delete|message edit|message react|message reply|message unreact"
-
-// AccessOf returns the declared access of a verb, written as its words separated by spaces, and whether the verb is declared at all.
-func AccessOf(verb string) (Access, bool) {
-	switch verb {
-	case "drive ls", "drive read":
-		return Access{ResourceFolder, LevelRead}, true
-	case "drive write":
-		return Access{ResourceFolder, LevelWrite}, true
-	case "mail ls", "mail labels", "mail read":
-		return Access{ResourceMailbox, LevelRead}, true
-	case "mail draft":
-		return Access{ResourceMailbox, LevelWrite}, true
-	case "mail send":
-		return Access{ResourceMailbox, LevelSend}, true
-	case "calendar calendars", "calendar events", "calendar free", "calendar reminders", "channel read":
-		return Access{ResourceConnection, LevelRead}, true
-	case "calendar create", "calendar remind", "message react", "message unreact", "message edit", "message delete":
-		return Access{ResourceConnection, LevelWrite}, true
-	case "calendar invite", "calendar unremind":
-		return Access{ResourceConnection, LevelAdmin}, true
-	case "channel post", "message reply":
-		return Access{ResourceConnection, LevelSend}, true
-	}
-	return Access{}, false
+// Valid reports whether the declaration names a resource and one of the four levels.
+func (a Access) Valid() bool {
+	return a.Resource != "" && a.Level.known()
 }
 
-// Verbs lists the declared verbs of the table, sorted.
-func Verbs() []string {
-	return strings.Split(declaredVerbs, "|")
+func (l Level) known() bool {
+	switch l {
+	case LevelRead, LevelWrite, LevelSend, LevelAdmin:
+		return true
+	}
+	return false
+}
+
+// Level is the level an effect reaches: a read reads, a write writes, a send sends and an admin operation administers.
+func (e Effect) Level() Level {
+	switch e {
+	case EffectRead:
+		return LevelRead
+	case EffectWrite:
+		return LevelWrite
+	case EffectSend:
+		return LevelSend
+	case EffectAdmin:
+		return LevelAdmin
+	}
+	return ""
+}
+
+// Access is the access an operation declares: the resource it names and the level its effect implies.
+func (s OperationSpec) Access() Access {
+	return Access{Resource: s.Resource, Level: s.Effect.Level()}
 }

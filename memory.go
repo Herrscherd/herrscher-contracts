@@ -84,8 +84,8 @@ type Provisioner interface {
 
 // Location holds the ways to open the note of a node.
 type Location struct {
-	Obsidian string `json:"Obsidian"`
-	File     string `json:"File"`
+	Link string `json:"Link"`
+	File string `json:"File"`
 }
 
 // Locator is an OPTIONAL capability: a file-backed memory (the obsidian vault) can locate the note of a Key and make it openable by a human.

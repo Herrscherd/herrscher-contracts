@@ -45,6 +45,8 @@ var (
 	ErrProposableEffect = errors.New("a proposable operation must have effect write")
 	// ErrOccupationWindow reports an occupation window whose from or to is not a value the operation declares.
 	ErrOccupationWindow = errors.New("an occupation window names two values the operation declares")
+	// ErrMissingResource reports an operation that names no resource it touches.
+	ErrMissingResource = errors.New("no resource")
 	// ErrUnknownEffect reports an effect outside the closed set.
 	ErrUnknownEffect = errors.New("effect is none of read, write, send and admin")
 	// ErrUnknownParamRole reports a parameter role outside the closed set.

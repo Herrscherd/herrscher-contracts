@@ -1,96 +1,57 @@
 package contracts
 
-import (
-	"slices"
-	"strings"
-	"testing"
-)
+import "testing"
 
-func familyResources() map[string]Resource {
-	return map[string]Resource{
-		"drive":    ResourceFolder,
-		"mail":     ResourceMailbox,
-		"calendar": ResourceConnection,
-		"channel":  ResourceConnection,
-		"message":  ResourceConnection,
+func TestEachEffectReachesItsOwnLevel(t *testing.T) {
+	cases := map[Effect]Level{
+		EffectRead:  LevelRead,
+		EffectWrite: LevelWrite,
+		EffectSend:  LevelSend,
+		EffectAdmin: LevelAdmin,
+	}
+	for effect, want := range cases {
+		if got := effect.Level(); got != want {
+			t.Errorf("%v.Level() = %q, want %q", effect, got, want)
+		}
+	}
+	if got := Effect(0).Level(); got != "" {
+		t.Errorf("the zero effect reaches level %q, want none", got)
 	}
 }
 
-func TestEveryDeclaredVerbBelongsToItsFamilyResource(t *testing.T) {
-	families := familyResources()
-	for _, verb := range Verbs() {
-		family, _, _ := strings.Cut(verb, " ")
-		want, ok := families[family]
-		if !ok {
-			t.Errorf("verb %q belongs to no known family", verb)
-			continue
-		}
-		access, _ := AccessOf(verb)
-		if access.Resource != want {
-			t.Errorf("verb %q declares resource %q, want %q", verb, access.Resource, want)
-		}
+func TestAnOperationAccessIsItsResourceAtItsEffectLevel(t *testing.T) {
+	spec := OperationSpec{Name: "put", Help: "h", Resource: Resource("boîte"), Effect: EffectSend}
+	want := Access{Resource: Resource("boîte"), Level: LevelSend}
+	if got := spec.Access(); got != want {
+		t.Errorf("Access() = %+v, want %+v", got, want)
 	}
 }
 
-func TestEveryDeclaredVerbIsPinnedToItsResourceAndLevel(t *testing.T) {
-	pinned := map[string]Access{
-		"calendar calendars": {ResourceConnection, LevelRead},
-		"calendar create":    {ResourceConnection, LevelWrite},
-		"calendar events":    {ResourceConnection, LevelRead},
-		"calendar free":      {ResourceConnection, LevelRead},
-		"calendar invite":    {ResourceConnection, LevelAdmin},
-		"calendar remind":    {ResourceConnection, LevelWrite},
-		"calendar reminders": {ResourceConnection, LevelRead},
-		"calendar unremind":  {ResourceConnection, LevelAdmin},
-		"channel post":       {ResourceConnection, LevelSend},
-		"channel read":       {ResourceConnection, LevelRead},
-		"drive ls":           {ResourceFolder, LevelRead},
-		"drive read":         {ResourceFolder, LevelRead},
-		"drive write":        {ResourceFolder, LevelWrite},
-		"mail draft":         {ResourceMailbox, LevelWrite},
-		"mail labels":        {ResourceMailbox, LevelRead},
-		"mail ls":            {ResourceMailbox, LevelRead},
-		"mail read":          {ResourceMailbox, LevelRead},
-		"mail send":          {ResourceMailbox, LevelSend},
-		"message delete":     {ResourceConnection, LevelWrite},
-		"message edit":       {ResourceConnection, LevelWrite},
-		"message react":      {ResourceConnection, LevelWrite},
-		"message reply":      {ResourceConnection, LevelSend},
-		"message unreact":    {ResourceConnection, LevelWrite},
+func TestAccessIsValidOnlyWithAResourceAndAKnownLevel(t *testing.T) {
+	cases := []struct {
+		name   string
+		access Access
+		want   bool
+	}{
+		{"connection read", Access{ResourceConnection, LevelRead}, true},
+		{"plugin resource admin", Access{Resource("boîte"), LevelAdmin}, true},
+		{"no resource", Access{"", LevelRead}, false},
+		{"no level", Access{ResourceFolder, ""}, false},
+		{"unknown level", Access{ResourceFolder, Level("lister")}, false},
 	}
-	if len(pinned) != len(Verbs()) {
-		t.Fatalf("the pin table holds %d verbs, Verbs() lists %d", len(pinned), len(Verbs()))
-	}
-	for verb, want := range pinned {
-		got, ok := AccessOf(verb)
-		if !ok || got != want {
-			t.Errorf("AccessOf(%q) = %+v, %v, want %+v", verb, got, ok, want)
+	for _, tc := range cases {
+		if got := tc.access.Valid(); got != tc.want {
+			t.Errorf("%s: Valid() = %v, want %v", tc.name, got, tc.want)
 		}
 	}
 }
 
-func TestUndeclaredVerbIsNotInTheTable(t *testing.T) {
-	for _, verb := range []string{"drive delete", "mail", "", "session send", "discord channel read", "github push"} {
-		if _, ok := AccessOf(verb); ok {
-			t.Errorf("AccessOf(%q) declares a verb the table does not hold", verb)
-		}
+func TestBuilderAccessIsTheDeclaredResourceAndLevel(t *testing.T) {
+	cmd := New("channel", "read").Access(ResourceConnection, LevelRead).Do(nil)
+	if cmd.Access != (Access{ResourceConnection, LevelRead}) {
+		t.Errorf("Builder.Access declared %+v", cmd.Access)
 	}
-}
-
-func TestVerbsAreSortedAndComplete(t *testing.T) {
-	verbs := Verbs()
-	if !slices.IsSorted(verbs) {
-		t.Errorf("Verbs() is not sorted: %v", verbs)
-	}
-	if len(verbs) != 23 {
-		t.Errorf("Verbs() lists %d verbs, want 23", len(verbs))
-	}
-}
-
-func TestEveryListedVerbIsDeclared(t *testing.T) {
-	for _, verb := range Verbs() {
-		if _, ok := AccessOf(verb); !ok {
-			t.Errorf("Verbs() lists %q, which AccessOf does not declare", verb)
-		}
+	if bare := New("session", "info").Do(nil); bare.Access.Valid() {
+		t.Errorf("a command that declares no access is valid: %+v", bare.Access)
 	}
 }

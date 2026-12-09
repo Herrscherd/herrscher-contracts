@@ -87,6 +87,7 @@ type OperationParam struct {
 type OperationSpec struct {
 	Name         string
 	Help         string
+	Resource     Resource
 	Effect       Effect
 	Params       []OperationParam
 	Stream       bool
