@@ -6,6 +6,7 @@ import (
 	"maps"
 	"slices"
 	"strconv"
+	"unicode/utf8"
 )
 
 // Code names one message a human reads: the host emits the code and its arguments, and each gateway or front end renders the text in the language it serves.
@@ -126,6 +127,90 @@ const (
 	CodeMCPSignInExpired
 	// CodeTurnTokenCeiling reports that the turn was interrupted at the token ceiling after Spent tokens, Margin being the headroom it had left.
 	CodeTurnTokenCeiling
+	// CodeConnectorSignIn reports that a session asked to connect the instance Instance of the connector family Family, of kind Kind, and that the operator must sign in at Link.
+	CodeConnectorSignIn
+	// CodeConnectorSignInOAuth reports that a session asked to connect the instance Instance of the connector family Family, of kind Kind, and that the operator must sign in at Link through the provider's OAuth page.
+	CodeConnectorSignInOAuth
+	// CodeConnectorSignInLinkStays reports that the sign in of the instance Instance of the family Family ended, but the message that carried its link could not be removed.
+	CodeConnectorSignInLinkStays
+	// CodeConnectorReconnect reports that the provider refused to renew the access of the instance Instance of the family Family, of kind Kind, which must be signed in again.
+	CodeConnectorReconnect
+	// CodeSessionPRMerged reports that the pull request of the session Name was merged, Number being its number.
+	CodeSessionPRMerged
+	// CodeSessionPRClosed reports that the pull request of the session Name was closed without merging, Number being its number.
+	CodeSessionPRClosed
+	// CodeSessionPrepareFailed reports that the session Name did not start because its remote host could not be prepared, Detail being the cause.
+	CodeSessionPrepareFailed
+	// CodeSessionLaunchFailed reports that the session Name did not start because its bridge could not be launched, Detail being the cause.
+	CodeSessionLaunchFailed
+	// CodeSelfToolsRefused reports that the session asked for the self tool call Subject and that the operator refused it, Detail being the reason.
+	CodeSelfToolsRefused
+	// CodeSelfToolsRanAsked reports that the session ran the self tool call Subject, allowed by the operator.
+	CodeSelfToolsRanAsked
+	// CodeSelfToolsRanSteward reports that the session ran the self tool call Subject as its steward.
+	CodeSelfToolsRanSteward
+	// CodeSelfToolsRanDirect reports that the session ran the self tool call Subject directly.
+	CodeSelfToolsRanDirect
+	// CodeSelfToolsFailedAsked reports that the session ran the self tool call Subject, allowed by the operator, and that it failed with Detail.
+	CodeSelfToolsFailedAsked
+	// CodeSelfToolsFailedSteward reports that the session ran the self tool call Subject as its steward, and that it failed with Detail.
+	CodeSelfToolsFailedSteward
+	// CodeSelfToolsFailedDirect reports that the session ran the self tool call Subject directly, and that it failed with Detail.
+	CodeSelfToolsFailedDirect
+	// CodeDaemonEnvRequested reports that the session asks the operator to set Key in the settings file of the daemon, Reason being the session's own explanation.
+	CodeDaemonEnvRequested
+	// CodeConnectorLinkUnrecorded reports that a sign in link was sent to the operator but its entry in the ledger of posts could not be written.
+	CodeConnectorLinkUnrecorded
+	// CodeOperatorLedgerUnreadable reports that the ledger of posts for the operator of the connector family Family is unreadable, so its sign in is refused.
+	CodeOperatorLedgerUnreadable
+	// CodeConnectorAddRequested reports that the session asks the operator to connect the instance Instance of the connector family Family, of kind Kind, and that Command connects it from a terminal.
+	CodeConnectorAddRequested
+	// CodeDaemonRestartResumed reports that the daemon is back after a restart the operator asked for, so the session carries on with its task.
+	CodeDaemonRestartResumed
+	// CodeSessionBannerWorktree reports the new session's greeting with its isolated worktree.
+	CodeSessionBannerWorktree
+	// CodeSessionBannerWorktreeModel greets a new session with its isolated worktree and the model it runs.
+	CodeSessionBannerWorktreeModel
+	// CodeSessionBannerShared greets a new session that runs on the main checkout.
+	CodeSessionBannerShared
+	// CodeSessionBannerSharedModel greets a new session that runs on the main checkout and the model it runs.
+	CodeSessionBannerSharedModel
+	// CodeSessionBannerNotGit greets a new session whose directory is not a git repository.
+	CodeSessionBannerNotGit
+	// CodeSessionBannerNotGitModel greets a new session whose directory is not a git repository and the model it runs.
+	CodeSessionBannerNotGitModel
+	// CodeSessionMCPProfile tells which MCP servers the profile of the session's role loads and which it leaves out.
+	CodeSessionMCPProfile
+	// CodeSessionMCPProfileKeptNone tells that the profile of the session's role loads no MCP server and which it leaves out.
+	CodeSessionMCPProfileKeptNone
+	// CodeSessionMCPProfileDroppedNone tells which MCP servers the profile of the session's role loads and that it leaves none out.
+	CodeSessionMCPProfileDroppedNone
+	// CodeSessionMCPProfileNone tells that the profile of the session's role loads and leaves out no MCP server.
+	CodeSessionMCPProfileNone
+	// CodeSessionBaseIgnored reports that the requested base was not applied to a session that has its own worktree.
+	CodeSessionBaseIgnored
+	// CodeSessionBaseIgnoredShared reports that the requested base is ignored because the session is shared.
+	CodeSessionBaseIgnoredShared
+	// CodeSessionWorkdirGone reports that the session Name is paused and its bridge did not start because its folder is gone, Detail giving the missing path.
+	CodeSessionWorkdirGone
+	// CodeSessionBannerNoRepoWorktree reports the greeting of a new session with no project and its isolated worktree.
+	CodeSessionBannerNoRepoWorktree
+	// CodeSessionBannerNoRepoWorktreeModel greets a new session with no project, its isolated worktree and the model it runs.
+	CodeSessionBannerNoRepoWorktreeModel
+	// CodeSessionBannerNoRepoShared greets a new session with no project that runs on the main checkout.
+	CodeSessionBannerNoRepoShared
+	// CodeSessionBannerNoRepoSharedModel greets a new session with no project that runs on the main checkout and the model it runs.
+	CodeSessionBannerNoRepoSharedModel
+	// CodeSessionBannerNoRepoNotGit greets a new session with no project whose directory is not a git repository.
+	CodeSessionBannerNoRepoNotGit
+	// CodeSessionBannerNoRepoNotGitModel greets a new session with no project whose directory is not a git repository and the model it runs.
+	CodeSessionBannerNoRepoNotGitModel
+	// CodeConnectorNotice relays the text a connector wrote for the operator, Text being that text in the operator language, at most 1000 characters.
+	CodeConnectorNotice
+	// CodeConnectorWithdrawStuck reports that the reminder of the instance Instance of the connector family Family could not be withdrawn after several refusals in a row, so it stays visible and is not posted again.
+	CodeConnectorWithdrawStuck
+	// CodeOperatorPostUndrawn reports that a post for the operator of the connector family Family could not be withdrawn after repeated refusals, and that the ledger no longer tracks it.
+	CodeOperatorPostUndrawn
 	// CodeMemoryRestored reports that the memory node Key was reactivated.
 	CodeMemoryRestored
 	// CodeSkillApproved reports that the skill Key is approved for sharing with the project's other agents.
@@ -153,6 +238,14 @@ func Codes() []Code {
 		CodeHealthRepoAccessUnreadable,
 		CodeProjectNotFound, CodeProjectExists, CodeRepoNotInProject, CodeRepoAmbiguous, CodeRepoNotFound,
 		CodeMCPSignInRequired, CodeMCPSignInExpired, CodeTurnTokenCeiling,
+		CodeConnectorSignIn, CodeConnectorSignInOAuth, CodeConnectorSignInLinkStays, CodeConnectorReconnect,
+		CodeSessionPRMerged, CodeSessionPRClosed, CodeSessionPrepareFailed, CodeSessionLaunchFailed,
+		CodeSelfToolsRefused, CodeSelfToolsRanAsked, CodeSelfToolsRanSteward, CodeSelfToolsRanDirect,
+		CodeSelfToolsFailedAsked, CodeSelfToolsFailedSteward, CodeSelfToolsFailedDirect, CodeDaemonEnvRequested,
+		CodeConnectorLinkUnrecorded, CodeOperatorLedgerUnreadable, CodeConnectorAddRequested, CodeDaemonRestartResumed,
+		CodeSessionBannerWorktree, CodeSessionBannerWorktreeModel, CodeSessionBannerShared, CodeSessionBannerSharedModel, CodeSessionBannerNotGit, CodeSessionBannerNotGitModel, CodeSessionMCPProfile, CodeSessionMCPProfileKeptNone, CodeSessionMCPProfileDroppedNone, CodeSessionMCPProfileNone, CodeSessionBaseIgnored, CodeSessionBaseIgnoredShared, CodeSessionWorkdirGone,
+		CodeSessionBannerNoRepoWorktree, CodeSessionBannerNoRepoWorktreeModel, CodeSessionBannerNoRepoShared, CodeSessionBannerNoRepoSharedModel, CodeSessionBannerNoRepoNotGit, CodeSessionBannerNoRepoNotGitModel,
+		CodeConnectorNotice, CodeConnectorWithdrawStuck, CodeOperatorPostUndrawn,
 		CodeMemoryRestored, CodeSkillApproved, CodeSkillRevoked,
 	}
 }
@@ -274,6 +367,90 @@ func (c Code) Key() string {
 		return "turn.mcp_signin_expired"
 	case CodeTurnTokenCeiling:
 		return "turn.token_ceiling"
+	case CodeConnectorSignIn:
+		return "connector.sign_in"
+	case CodeConnectorSignInOAuth:
+		return "connector.sign_in_oauth"
+	case CodeConnectorSignInLinkStays:
+		return "connector.sign_in_link_stays"
+	case CodeConnectorReconnect:
+		return "connector.reconnect"
+	case CodeSessionPRMerged:
+		return "session.pr_merged"
+	case CodeSessionPRClosed:
+		return "session.pr_closed"
+	case CodeSessionPrepareFailed:
+		return "session.prepare_failed"
+	case CodeSessionLaunchFailed:
+		return "session.launch_failed"
+	case CodeSelfToolsRefused:
+		return "selftools.refused"
+	case CodeSelfToolsRanAsked:
+		return "selftools.ran_asked"
+	case CodeSelfToolsRanSteward:
+		return "selftools.ran_steward"
+	case CodeSelfToolsRanDirect:
+		return "selftools.ran_direct"
+	case CodeSelfToolsFailedAsked:
+		return "selftools.failed_asked"
+	case CodeSelfToolsFailedSteward:
+		return "selftools.failed_steward"
+	case CodeSelfToolsFailedDirect:
+		return "selftools.failed_direct"
+	case CodeDaemonEnvRequested:
+		return "daemon.env_requested"
+	case CodeConnectorLinkUnrecorded:
+		return "connector.link_unrecorded"
+	case CodeOperatorLedgerUnreadable:
+		return "operator.ledger_unreadable"
+	case CodeConnectorAddRequested:
+		return "connector.add_requested"
+	case CodeDaemonRestartResumed:
+		return "daemon.restart_resumed"
+	case CodeSessionBannerWorktree:
+		return "session.banner.worktree"
+	case CodeSessionBannerWorktreeModel:
+		return "session.banner.worktree_model"
+	case CodeSessionBannerShared:
+		return "session.banner.shared"
+	case CodeSessionBannerSharedModel:
+		return "session.banner.shared_model"
+	case CodeSessionBannerNotGit:
+		return "session.banner.not_git"
+	case CodeSessionBannerNotGitModel:
+		return "session.banner.not_git_model"
+	case CodeSessionMCPProfile:
+		return "session.mcp_profile"
+	case CodeSessionMCPProfileKeptNone:
+		return "session.mcp_profile.kept_none"
+	case CodeSessionMCPProfileDroppedNone:
+		return "session.mcp_profile.dropped_none"
+	case CodeSessionMCPProfileNone:
+		return "session.mcp_profile.none"
+	case CodeSessionBaseIgnored:
+		return "session.base_ignored"
+	case CodeSessionBaseIgnoredShared:
+		return "session.base_ignored_shared"
+	case CodeSessionWorkdirGone:
+		return "session.workdir_gone"
+	case CodeSessionBannerNoRepoWorktree:
+		return "session.banner.no_repo_worktree"
+	case CodeSessionBannerNoRepoWorktreeModel:
+		return "session.banner.no_repo_worktree_model"
+	case CodeSessionBannerNoRepoShared:
+		return "session.banner.no_repo_shared"
+	case CodeSessionBannerNoRepoSharedModel:
+		return "session.banner.no_repo_shared_model"
+	case CodeSessionBannerNoRepoNotGit:
+		return "session.banner.no_repo_not_git"
+	case CodeSessionBannerNoRepoNotGitModel:
+		return "session.banner.no_repo_not_git_model"
+	case CodeConnectorNotice:
+		return "connector.notice"
+	case CodeConnectorWithdrawStuck:
+		return "connector.withdraw_stuck"
+	case CodeOperatorPostUndrawn:
+		return "operator.post_undrawn"
 	case CodeMemoryRestored:
 		return "memory.restored"
 	case CodeSkillApproved:
@@ -289,7 +466,7 @@ func (c Code) params() (map[string]ArgKind, bool) {
 	case CodeSessionNotFound, CodeSessionExists, CodeUnknownAgent, CodeSessionCreated, CodeSessionClosed:
 		return map[string]ArgKind{nameParam: ArgText}, true
 	case CodeUnexpected:
-		return map[string]ArgKind{"Detail": ArgText}, true
+		return map[string]ArgKind{detailParam: ArgText}, true
 	case CodeSettingInvalid:
 		return map[string]ArgKind{"Setting": ArgText, valueParam: ArgText}, true
 	case CodeSettingMissing:
@@ -317,11 +494,11 @@ func (c Code) params() (map[string]ArgKind, bool) {
 	case CodeUnsupportedHomeType:
 		return map[string]ArgKind{"Type": ArgText}, true
 	case CodeEntityNotFound, CodeEntityUnknown:
-		return map[string]ArgKind{"Kind": ArgText, nameParam: ArgText}, true
+		return map[string]ArgKind{kindParam: ArgText, nameParam: ArgText}, true
 	case CodeScheduleNotFound:
 		return map[string]ArgKind{nameParam: ArgText}, true
 	case CodeChannelKindUnder, CodeChannelKindHome:
-		return map[string]ArgKind{"Channel": ArgRef, "Kind": ArgText}, true
+		return map[string]ArgKind{"Channel": ArgRef, kindParam: ArgText}, true
 	case CodeInvalidValueHint:
 		return map[string]ArgKind{"Field": ArgText, valueParam: ArgText, "Hint": ArgText}, true
 	case CodeSessionCloseDirty:
@@ -333,25 +510,109 @@ func (c Code) params() (map[string]ArgKind, bool) {
 	case CodeHealthUnreachable:
 		return map[string]ArgKind{wireReason: ArgText}, true
 	case CodeHealthRepoAccessUnreadable:
-		return map[string]ArgKind{"Repo": ArgText, wireReason: ArgText}, true
+		return map[string]ArgKind{repoParam: ArgText, wireReason: ArgText}, true
 	case CodeProjectNotFound, CodeProjectExists, CodeRepoNotFound:
 		return map[string]ArgKind{nameParam: ArgText}, true
 	case CodeRepoNotInProject:
-		return map[string]ArgKind{"Repo": ArgText, "Project": ArgText}, true
+		return map[string]ArgKind{repoParam: ArgText, projectParam: ArgText}, true
 	case CodeRepoAmbiguous:
-		return map[string]ArgKind{"Project": ArgText, "Repos": ArgText}, true
+		return map[string]ArgKind{projectParam: ArgText, "Repos": ArgText}, true
 	case CodeHealthRemedyRun:
-		return map[string]ArgKind{"Command": ArgText}, true
+		return map[string]ArgKind{commandParam: ArgText}, true
 	case CodeAccountFallback:
 		return map[string]ArgKind{"From": ArgText, "To": ArgText}, true
 	case CodeAccountNoQuota:
 		return map[string]ArgKind{"Vendor": ArgText, "Account": ArgText}, true
 	case CodeMCPSignInRequired:
-		return map[string]ArgKind{nameParam: ArgText, "Command": ArgText}, true
+		return map[string]ArgKind{nameParam: ArgText, commandParam: ArgText}, true
 	case CodeMCPSignInExpired:
 		return map[string]ArgKind{"Names": ArgText}, true
 	case CodeTurnTokenCeiling:
 		return map[string]ArgKind{"Spent": ArgText, "Margin": ArgText}, true
+	case CodeConnectorSignIn:
+		return map[string]ArgKind{familyParam: ArgText, instanceParam: ArgText, kindParam: ArgText, "Link": ArgText}, true
+	case CodeConnectorSignInOAuth:
+		return map[string]ArgKind{familyParam: ArgText, instanceParam: ArgText, kindParam: ArgText, "Link": ArgText}, true
+	case CodeConnectorSignInLinkStays:
+		return map[string]ArgKind{familyParam: ArgText, instanceParam: ArgText}, true
+	case CodeConnectorReconnect:
+		return map[string]ArgKind{familyParam: ArgText, instanceParam: ArgText, kindParam: ArgText}, true
+	case CodeSessionPRMerged:
+		return map[string]ArgKind{nameParam: ArgText, numberParam: ArgText}, true
+	case CodeSessionPRClosed:
+		return map[string]ArgKind{nameParam: ArgText, numberParam: ArgText}, true
+	case CodeSessionPrepareFailed:
+		return map[string]ArgKind{nameParam: ArgText, detailParam: ArgText}, true
+	case CodeSessionLaunchFailed:
+		return map[string]ArgKind{nameParam: ArgText, detailParam: ArgText}, true
+	case CodeSelfToolsRefused:
+		return map[string]ArgKind{subjectParam: ArgText, detailParam: ArgText}, true
+	case CodeSelfToolsRanAsked:
+		return map[string]ArgKind{subjectParam: ArgText}, true
+	case CodeSelfToolsRanSteward:
+		return map[string]ArgKind{subjectParam: ArgText}, true
+	case CodeSelfToolsRanDirect:
+		return map[string]ArgKind{subjectParam: ArgText}, true
+	case CodeSelfToolsFailedAsked:
+		return map[string]ArgKind{subjectParam: ArgText, detailParam: ArgText}, true
+	case CodeSelfToolsFailedSteward:
+		return map[string]ArgKind{subjectParam: ArgText, detailParam: ArgText}, true
+	case CodeSelfToolsFailedDirect:
+		return map[string]ArgKind{subjectParam: ArgText, detailParam: ArgText}, true
+	case CodeDaemonEnvRequested:
+		return map[string]ArgKind{"Key": ArgText, "Reason": ArgText}, true
+	case CodeConnectorLinkUnrecorded:
+		return nil, true
+	case CodeOperatorLedgerUnreadable:
+		return map[string]ArgKind{"Family": ArgText}, true
+	case CodeConnectorAddRequested:
+		return map[string]ArgKind{"Family": ArgText, "Instance": ArgText, "Kind": ArgText, commandParam: ArgText}, true
+	case CodeDaemonRestartResumed:
+		return nil, true
+	case CodeSessionBannerWorktree:
+		return map[string]ArgKind{nameParam: ArgText, projectParam: ArgText, repoParam: ArgText, worktreePathParam: ArgText, branchParam: ArgText, commandParam: ArgText}, true
+	case CodeSessionBannerWorktreeModel:
+		return map[string]ArgKind{nameParam: ArgText, projectParam: ArgText, repoParam: ArgText, worktreePathParam: ArgText, branchParam: ArgText, commandParam: ArgText, modelParam: ArgText}, true
+	case CodeSessionBannerShared:
+		return map[string]ArgKind{nameParam: ArgText, projectParam: ArgText, repoParam: ArgText, commandParam: ArgText}, true
+	case CodeSessionBannerSharedModel:
+		return map[string]ArgKind{nameParam: ArgText, projectParam: ArgText, repoParam: ArgText, commandParam: ArgText, modelParam: ArgText}, true
+	case CodeSessionBannerNotGit:
+		return map[string]ArgKind{nameParam: ArgText, projectParam: ArgText, repoParam: ArgText, commandParam: ArgText}, true
+	case CodeSessionBannerNotGitModel:
+		return map[string]ArgKind{nameParam: ArgText, projectParam: ArgText, repoParam: ArgText, commandParam: ArgText, modelParam: ArgText}, true
+	case CodeSessionMCPProfile:
+		return map[string]ArgKind{roleParam: ArgText, keptParam: ArgText, droppedParam: ArgText}, true
+	case CodeSessionMCPProfileKeptNone:
+		return map[string]ArgKind{roleParam: ArgText, droppedParam: ArgText}, true
+	case CodeSessionMCPProfileDroppedNone:
+		return map[string]ArgKind{roleParam: ArgText, keptParam: ArgText}, true
+	case CodeSessionMCPProfileNone:
+		return map[string]ArgKind{roleParam: ArgText}, true
+	case CodeSessionBaseIgnored:
+		return map[string]ArgKind{refParam: ArgText}, true
+	case CodeSessionBaseIgnoredShared:
+		return map[string]ArgKind{refParam: ArgText}, true
+	case CodeSessionWorkdirGone:
+		return map[string]ArgKind{nameParam: ArgText, detailParam: ArgText}, true
+	case CodeSessionBannerNoRepoWorktree:
+		return map[string]ArgKind{nameParam: ArgText, commandParam: ArgText, worktreePathParam: ArgText, branchParam: ArgText}, true
+	case CodeSessionBannerNoRepoWorktreeModel:
+		return map[string]ArgKind{nameParam: ArgText, commandParam: ArgText, worktreePathParam: ArgText, branchParam: ArgText, modelParam: ArgText}, true
+	case CodeSessionBannerNoRepoShared:
+		return map[string]ArgKind{nameParam: ArgText, commandParam: ArgText}, true
+	case CodeSessionBannerNoRepoSharedModel:
+		return map[string]ArgKind{nameParam: ArgText, commandParam: ArgText, modelParam: ArgText}, true
+	case CodeSessionBannerNoRepoNotGit:
+		return map[string]ArgKind{nameParam: ArgText, commandParam: ArgText}, true
+	case CodeSessionBannerNoRepoNotGitModel:
+		return map[string]ArgKind{nameParam: ArgText, commandParam: ArgText, modelParam: ArgText}, true
+	case CodeConnectorNotice:
+		return map[string]ArgKind{textParam: ArgText}, true
+	case CodeConnectorWithdrawStuck:
+		return map[string]ArgKind{familyParam: ArgText, instanceParam: ArgText}, true
+	case CodeOperatorPostUndrawn:
+		return map[string]ArgKind{familyParam: ArgText}, true
 	case CodeMemoryRestored, CodeSkillApproved, CodeSkillRevoked:
 		return map[string]ArgKind{"Key": ArgText}, true
 	}
@@ -379,8 +640,24 @@ const (
 const countName = "Count"
 
 const (
-	nameParam  = "Name"
-	valueParam = "Value"
+	branchParam       = "Branch"
+	commandParam      = "Command"
+	detailParam       = "Detail"
+	droppedParam      = "Dropped"
+	familyParam       = "Family"
+	instanceParam     = "Instance"
+	keptParam         = "Kept"
+	kindParam         = "Kind"
+	modelParam        = "Model"
+	nameParam         = "Name"
+	numberParam       = "Number"
+	worktreePathParam = "Path"
+	projectParam      = "Project"
+	refParam          = "Ref"
+	repoParam         = "Repo"
+	roleParam         = "Role"
+	subjectParam      = "Subject"
+	valueParam        = "Value"
 )
 
 // Arg is one named argument of a Notice.
@@ -452,6 +729,16 @@ var (
 	ErrMissingMessage = errors.New("no English message for the code")
 )
 
+const (
+	textParam              = "Text"
+	maxConnectorNoticeText = 1000
+)
+
+func connectorNoticeTextFits(value any) bool {
+	text, ok := value.(string)
+	return ok && text != "" && utf8.RuneCountInString(text) <= maxConnectorNoticeText
+}
+
 func (n Notice) params() (map[string]any, error) {
 	declared, known := n.Code.params()
 	if !known {
@@ -471,6 +758,9 @@ func (n Notice) params() (map[string]any, error) {
 		}
 		if _, given := params[arg.name]; given {
 			return nil, fmt.Errorf("argument %q given twice: %w", arg.name, ErrNoticeArgs)
+		}
+		if n.Code == CodeConnectorNotice && !connectorNoticeTextFits(value) {
+			return nil, fmt.Errorf("code %q: text of %d characters, between 1 and %d allowed: %w", n.Code.Key(), utf8.RuneCountInString(fmt.Sprint(value)), maxConnectorNoticeText, ErrNoticeArgs)
 		}
 		params[arg.name] = value
 	}
