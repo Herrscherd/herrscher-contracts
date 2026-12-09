@@ -77,8 +77,12 @@ func TestGatewayPreparationNeverWritesIntoAnExistingFileOfAnotherMode(t *testing
 	if err != nil {
 		t.Fatal(err)
 	}
-	defer reader.Close()
-	if _, err := ApplyGatewayPreparation(session, GatewayPreparation{Files: map[string]string{"config.toml": "token=SECRET"}}, nil); err != nil {
+	t.Cleanup(func() {
+		if closeErr := reader.Close(); closeErr != nil {
+			t.Error(closeErr)
+		}
+	})
+	if _, err = ApplyGatewayPreparation(session, GatewayPreparation{Files: map[string]string{"config.toml": "token=SECRET"}}, nil); err != nil {
 		t.Fatalf("ApplyGatewayPreparation: %v", err)
 	}
 	stale, err := io.ReadAll(reader)
