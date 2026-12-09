@@ -9,14 +9,16 @@ import (
 
 // ConnectorHooks are what a connector does outside its operations, each optional: what it keeps of an instance in [ConnectorConfig.Dir] beside the secrets the host stores, and the external command it drives.
 type ConnectorHooks struct {
-	Holds       func(ctx context.Context, dir string, instance ConnectorName) (bool, error)
-	Forget      func(ctx context.Context, config ConnectorConfig) error
-	Tool        func(ctx context.Context, dir string) (ConnectorTool, error)
-	Sync        func(ctx context.Context, config ConnectorConfig, secrets ConnectorSecrets) error
-	SyncEvery   time.Duration
-	Notify      func(ctx context.Context, config ConnectorConfig, secrets ConnectorSecrets) ([]OperatorNotice, error)
-	NotifyEvery time.Duration
-	Acknowledge func(ctx context.Context, config ConnectorConfig, secrets ConnectorSecrets, ids []string) error
+	Holds        func(ctx context.Context, dir string, instance ConnectorName) (bool, error)
+	Forget       func(ctx context.Context, config ConnectorConfig) error
+	Tool         func(ctx context.Context, dir string) (ConnectorTool, error)
+	Sync         func(ctx context.Context, config ConnectorConfig, secrets ConnectorSecrets) error
+	SyncEvery    time.Duration
+	Notify       func(ctx context.Context, config ConnectorConfig, secrets ConnectorSecrets) ([]OperatorNotice, error)
+	NotifyEvery  time.Duration
+	DeclarePeers func(settings PluginConfig) ([]ConnectorName, error)
+	Peer         func(ctx context.Context, config ConnectorConfig, secrets ConnectorSecrets) (any, error)
+	Acknowledge  func(ctx context.Context, config ConnectorConfig, secrets ConnectorSecrets, ids []string) error
 }
 
 // OperatorNotice is a message the host posts to the operator on behalf of a connector: Key is a catalog key of the connector, Params fill its placeholders, and the host renders it in the language of each operator. ID names the notice for [ConnectorHooks.Acknowledge] and is required: the host refuses a notice without one. The host acknowledges each notice it has posted, and until then the connector returns the notice again.
@@ -145,4 +147,20 @@ func (c *Connector) Acknowledge(ctx context.Context, config ConnectorConfig, sec
 		return nil
 	}
 	return c.hooks.Acknowledge(ctx, config, secrets, ids)
+}
+
+// DeclaredPeers returns the instances a connector with these settings may use, as its DeclarePeers hook reads them. It returns none when the connector declares none, and the error of the hook when the settings are refused.
+func (c *Connector) DeclaredPeers(settings PluginConfig) ([]ConnectorName, error) {
+	if c.hooks.DeclarePeers == nil {
+		return nil, nil
+	}
+	return c.hooks.DeclarePeers(settings)
+}
+
+// Peer builds the value the connector offers its peers from config and secrets, through its Peer hook. It fails with [ErrPeerNotOffered] when the connector gives none.
+func (c *Connector) Peer(ctx context.Context, config ConnectorConfig, secrets ConnectorSecrets) (any, error) {
+	if c.hooks.Peer == nil {
+		return nil, ErrPeerNotOffered
+	}
+	return c.hooks.Peer(ctx, config, secrets)
 }
