@@ -147,8 +147,16 @@ func (r *Registry) Compactors() []Plugin { return r.byCategory(CategoryCompactor
 // Forges returns the registered plugins of the forge category.
 func (r *Registry) Forges() []Plugin { return r.byCategory(CategoryForge) }
 
-// Connectors returns the registered plugins of the connector category.
-func (r *Registry) Connectors() []Plugin { return r.byCategory(CategoryConnector) }
+// Connectors returns the registered plugins that declare a connector family, whatever their category.
+func (r *Registry) Connectors() []Plugin {
+	var out []Plugin
+	for index := range r.plugins {
+		if r.plugins[index].Connector != nil {
+			out = append(out, r.plugins[index])
+		}
+	}
+	return out
+}
 
 // Default is the global registry plugins self-register into via init().
 var Default Registry

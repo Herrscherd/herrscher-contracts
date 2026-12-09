@@ -234,3 +234,16 @@ func TestPreferBackendLeavesAnEarlierPluginsSliceInItsOrder(t *testing.T) {
 		t.Fatalf("earlier slice starts with %q and the registry with %q", before[0].Manifest.Kind, reg.Plugins()[0].Manifest.Kind)
 	}
 }
+
+func TestConnectorsIncludeAFamilyDeclaredByAPluginOfAnotherCategory(t *testing.T) {
+	var r Registry
+	family := NewConnector("github", []ConnectorKind{{Name: "github"}}, func(context.Context, ConnectorConfig, ConnectorSecrets) (struct{}, error) {
+		return struct{}{}, nil
+	})
+	r.Register(Plugin{Manifest: Manifest{Kind: "github", Category: CategoryForge}, Connector: family})
+	r.Register(Plugin{Manifest: Manifest{Kind: "claude", Category: CategoryBackend}})
+	got := r.Connectors()
+	if len(got) != 1 || got[0].Manifest.Kind != "github" {
+		t.Fatalf("Connectors() = %+v, want only the github family", got)
+	}
+}

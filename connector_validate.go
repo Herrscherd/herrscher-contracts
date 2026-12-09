@@ -203,21 +203,38 @@ func (k *ConnectorKind) validate() error {
 			secrets++
 		}
 	}
-	if !k.signInMatches(secrets) || (k.Linked && (k.SignIn != SignInInteractive || secrets > 0)) {
+	if !k.signInMatches(secrets) || (k.Linked && (k.SignIn != SignInInteractive || secrets > 0)) || !k.pagesMatch() {
 		return ErrSignInMismatch
 	}
 	return nil
 }
 
-func (k *ConnectorKind) clientIDMatches() bool {
-	if k.OAuth.ClientIDSetting == "" {
-		return k.OAuth.ClientID != ""
+func (k *ConnectorKind) pagesMatch() bool {
+	if k.Pages != (ConnectorPages{}) && (k.SignIn != SignInInteractive || !pageURLMatches(k.Pages.Install) || !pageURLMatches(k.Pages.Revoke)) {
+		return false
 	}
-	if k.OAuth.ClientID != "" {
+	if k.DefaultHost == "" {
+		return true
+	}
+	if _, err := ParseForgeHost(k.DefaultHost); err != nil {
+		return false
+	}
+	return k.HostSetting != ""
+}
+
+func pageURLMatches(raw string) bool {
+	return raw == "" || httpsURL(raw)
+}
+
+func (k *ConnectorKind) clientIDMatches(endpoint OAuthEndpoint) bool {
+	if endpoint.ClientIDSetting == "" {
+		return endpoint.ClientID != ""
+	}
+	if endpoint.ClientID != "" {
 		return false
 	}
 	for index := range k.Settings {
-		if k.Settings[index].Key == k.OAuth.ClientIDSetting {
+		if k.Settings[index].Key == endpoint.ClientIDSetting {
 			return k.Settings[index].Required && !k.Settings[index].Secret
 		}
 	}
@@ -225,17 +242,46 @@ func (k *ConnectorKind) clientIDMatches() bool {
 }
 
 func (k *ConnectorKind) signInMatches(secrets int) bool {
-	endpointSet := k.OAuth.AuthURL != "" || k.OAuth.TokenURL != "" || k.OAuth.ClientID != "" || k.OAuth.ClientIDSetting != "" || k.OAuth.PublicClientSecret != "" || k.OAuth.RevocationURL != "" || len(k.OAuth.Scopes) > 0
+	endpointSet := k.OAuth.set()
 	interactiveSet := k.Interactive != nil
+	if k.SignIn != SignInInteractive && (k.Renewal.set() || k.HostSetting != "") {
+		return false
+	}
 	switch k.SignIn {
 	case SignInNone:
 		return secrets == 0 && !endpointSet && !interactiveSet
 	case SignInKeys:
 		return secrets > 0 && !endpointSet && !interactiveSet
 	case SignInOAuth:
-		return httpsURL(k.OAuth.AuthURL) && httpsURL(k.OAuth.TokenURL) && revocationMatches(k.OAuth.RevocationURL) && k.clientIDMatches() && !interactiveSet
+		return httpsURL(k.OAuth.AuthURL) && httpsURL(k.OAuth.TokenURL) && revocationMatches(k.OAuth.RevocationURL) && k.clientIDMatches(k.OAuth) && !interactiveSet
 	case SignInInteractive:
-		return !endpointSet && interactiveSet
+		return !endpointSet && interactiveSet && k.renewalMatches()
+	}
+	return false
+}
+
+func (e OAuthEndpoint) set() bool {
+	return e.AuthURL != "" || e.TokenURL != "" || e.ClientID != "" || e.ClientIDSetting != "" || e.PublicClientSecret != "" || e.RevocationURL != "" || len(e.Scopes) > 0
+}
+
+func (k *ConnectorKind) renewalMatches() bool {
+	if !k.Renewal.set() {
+		return k.HostSetting == ""
+	}
+	if k.Renewal.AuthURL != "" || k.Renewal.PublicClientSecret != "" || k.Renewal.RevocationURL != "" || len(k.Renewal.Scopes) > 0 {
+		return false
+	}
+	if !httpsURL(k.Renewal.TokenURL) || !k.clientIDMatches(k.Renewal) {
+		return false
+	}
+	return k.HostSetting == "" || k.plainSettingDeclared(k.HostSetting)
+}
+
+func (k *ConnectorKind) plainSettingDeclared(key string) bool {
+	for index := range k.Settings {
+		if k.Settings[index].Key == key {
+			return !k.Settings[index].Secret && !k.Settings[index].SignInOnly
+		}
 	}
 	return false
 }
