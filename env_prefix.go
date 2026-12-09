@@ -28,7 +28,7 @@ type EnvPrefixError struct {
 }
 
 func (e *EnvPrefixError) Error() string {
-	return fmt.Sprintf("environment prefix %q refused: %s", e.Prefix, e.Rule)
+	return fmt.Sprintf("env-prefix %q rule %s", e.Prefix, e.Rule)
 }
 
 // ValidEnvPrefix reports whether prefix may clear the environment variables it names, as an *EnvPrefixError when it may not.

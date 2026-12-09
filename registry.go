@@ -3,7 +3,6 @@ package contracts
 import (
 	"context"
 	"errors"
-	"fmt"
 	"io/fs"
 	"slices"
 )
@@ -70,22 +69,30 @@ type CommandSource interface {
 // Registry collects plugins and queries them by category.
 type Registry struct {
 	plugins  []Plugin
-	refusals []error
+	refusals []PluginRefusal
+}
+
+// PluginRefusal records a plugin Register refused, with the environment prefix it declared and the rule that prefix breaks.
+type PluginRefusal struct {
+	Kind   string
+	Prefix string
+	Rule   EnvPrefixRule
 }
 
 // Register adds p to the registry, after the plugins registered before it.
 func (r *Registry) Register(plugin Plugin) {
 	for _, prefix := range plugin.Manifest.EnvPrefixes {
-		if err := ValidEnvPrefix(prefix); err != nil {
-			r.refusals = append(r.refusals, fmt.Errorf("plugin %s: %w", plugin.Manifest.Kind, err))
+		var refused *EnvPrefixError
+		if errors.As(ValidEnvPrefix(prefix), &refused) {
+			r.refusals = append(r.refusals, PluginRefusal{Kind: plugin.Manifest.Kind, Prefix: refused.Prefix, Rule: refused.Rule})
 			return
 		}
 	}
 	r.plugins = append(r.plugins, plugin)
 }
 
-// Refusals returns the plugins Register refused, joined, so the host fails to start rather than run without them.
-func (r *Registry) Refusals() error { return errors.Join(r.refusals...) }
+// Refusals returns the plugins Register refused, so the host fails to start rather than run without them.
+func (r *Registry) Refusals() []PluginRefusal { return slices.Clone(r.refusals) }
 
 // PreferBackend moves the backend plugins whose Manifest Kind is kind ahead of the others, keeping the registration order within each group.
 func (r *Registry) PreferBackend(kind string) {
