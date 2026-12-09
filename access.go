@@ -29,7 +29,7 @@ type Access struct {
 	Level    Level
 }
 
-const declaredVerbs = "calendar calendars|calendar create|calendar events|calendar free|calendar invite|calendar remind|calendar reminders|calendar unremind|channel post|channel read|drive ls|drive read|drive write|mail draft|mail labels|mail ls|mail read|mail send|message delete|message edit|message react|message reply|message unreact"
+const declaredVerbs = "calendar calendars|calendar create|calendar events|calendar free|calendar invite|calendar link|calendar remind|calendar reminders|calendar unlink|calendar unremind|channel post|channel read|drive ls|drive read|drive write|mail draft|mail labels|mail ls|mail read|mail send|message delete|message edit|message react|message reply|message unreact"
 
 // AccessOf returns the declared access of a verb, written as its words separated by spaces, and whether the verb is declared at all.
 func AccessOf(verb string) (Access, bool) {
@@ -48,7 +48,7 @@ func AccessOf(verb string) (Access, bool) {
 		return Access{ResourceConnection, LevelRead}, true
 	case "calendar create", "calendar remind", "message react", "message unreact", "message edit", "message delete":
 		return Access{ResourceConnection, LevelWrite}, true
-	case "calendar invite", "calendar unremind":
+	case "calendar invite", "calendar link", "calendar unlink", "calendar unremind":
 		return Access{ResourceConnection, LevelAdmin}, true
 	case "channel post", "message reply":
 		return Access{ResourceConnection, LevelSend}, true
