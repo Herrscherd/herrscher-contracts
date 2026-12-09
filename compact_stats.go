@@ -98,8 +98,8 @@ type CompactStats struct {
 	TokensRemoved  int            `json:"TokensRemoved"`
 	Requests       int            `json:"Requests"`
 	RequestTokens  int            `json:"RequestTokens"`
-	StateTokens    int            `json:"StateTokens,omitempty"`
-	StateReduction string         `json:"StateReduction,omitempty"`
+	StateTokens    int            `json:"StateTokens"`
+	StateReduction string         `json:"StateReduction"`
 	Duration       time.Duration  `json:"Duration"`
 }
 

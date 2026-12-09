@@ -161,7 +161,7 @@ func TestCompactStatsJSONKeepsGoFieldNames(t *testing.T) {
 		RequestTokens: 0,
 		Duration:      2 * time.Second,
 	}
-	const wantJSON = `{"Stage":"prune","Outcome":"short","Calls":4,"Kept":2,"Truncated":1,"Pruned":1,"Pinned":0,"CharsBefore":900,"CharsAfter":300,"TokensRemoved":150,"Requests":0,"RequestTokens":0,"Duration":2000000000}`
+	const wantJSON = `{"Stage":"prune","Outcome":"short","Calls":4,"Kept":2,"Truncated":1,"Pruned":1,"Pinned":0,"CharsBefore":900,"CharsAfter":300,"TokensRemoved":150,"Requests":0,"RequestTokens":0,"StateTokens":0,"StateReduction":"","Duration":2000000000}`
 	assertJSONRoundTrip(t, want, wantJSON, func(raw []byte) (any, error) {
 		var got CompactStats
 		err := json.Unmarshal(raw, &got)
