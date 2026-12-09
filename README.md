@@ -417,14 +417,24 @@ silently, by running natively on the user's own login.
 
 ### Account profiles
 
-A profile is a second login the user owns for one vendor (a personal and a work
-account, say), each kept in its own directory. The host points the vendor CLI at
-that directory with one variable, given by `ProfileHomeEnv`: `CLAUDE_CONFIG_DIR`
-for claude, `CODEX_HOME` for codex, `GROK_HOME` for grok. `ProfileEnv` builds
-that single entry.
+A profile is a second login the user owns for one backend (a personal and a work
+account, say), each kept in its own directory. The backend declares, in its
+`Plugin.Declaration` (a `BackendDeclaration`), the one variable that points its
+CLI at that directory (`Home.Env`) and the config directory it uses by default
+(`Home.Dir`). `BackendDeclaration.ProfileEnv` builds the entries for a profile
+directory. A backend that declares no `Home.Env` has no profiles, and
+`ProfileEnv` refuses it with `ErrNoProfileHome`.
 
-Cursor has no profile. Its CLI offers no variable that relocates its login on
-every platform, so `ProfileHomeEnv` refuses it with `ErrNoProfileHome`.
+### Backend declaration
+
+A backend declares the facts of the CLI it runs, and the host builds the account
+registry, the vault, the choice per agent, quota failover, usage, health and the
+launch environment from them. `BackendDeclaration` holds: `Login` (the command,
+its `LoginForm` of `browser`, `device` or `key`, and the setting keys stored as
+secrets), `Status` (the argv whose exit 0 means signed in), `Home`, `Quota`
+(phrases the CLI prints when its quota is spent), `Workspace` (the relative paths
+the CLI reads from the agent's working directory) and `Approval` (tool aliases).
+`Validate` refuses a malformed fact with a sentinel error.
 
 `ParseProfileName` is the only way to a `ProfileName`. It refuses the reserved
 name `native`, which means no override at all, so the zero value of a profile

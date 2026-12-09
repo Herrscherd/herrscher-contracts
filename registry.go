@@ -53,6 +53,7 @@ type Plugin struct {
 	Compactor    CompactorFactory
 	Forge        ForgeFactory
 	Connector    *Connector
+	Declaration  *BackendDeclaration
 	Skills       SkillsFactory
 	Discover     ModelDiscoverer
 	Probe        HealthProber
