@@ -148,12 +148,13 @@ func NewOperation[C any](spec OperationSpec, run func(ctx context.Context, insta
 	return Operation[C]{spec: spec, run: run}
 }
 
-// ConnectorConfig is what a connector receives to build an instance: its name, its kind, its non-secret settings and Dir, the directory the host keeps for the connector's own files, the same for every instance of the family and readable by the operator alone, empty when the host gives none.
+// ConnectorConfig is what a connector receives to build an instance: its name, its kind, its non-secret settings and Dir, the directory the host keeps for the connector's own files, the same for every instance of the family and readable by the operator alone, empty when the host gives none, and Peers, the [PeerResolver] that hands the connector the instances its own settings declare, nil when the host gives none.
 type ConnectorConfig struct {
 	Instance ConnectorName
 	Kind     string
 	Settings PluginConfig
 	Dir      string
+	Peers    PeerResolver
 }
 
 // ConnectorFactory builds the instance of type C that the operations of a connector run on.

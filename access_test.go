@@ -39,8 +39,10 @@ func TestEveryDeclaredVerbIsPinnedToItsResourceAndLevel(t *testing.T) {
 		"calendar events":    {ResourceConnection, LevelRead},
 		"calendar free":      {ResourceConnection, LevelRead},
 		"calendar invite":    {ResourceConnection, LevelAdmin},
+		"calendar link":      {ResourceConnection, LevelAdmin},
 		"calendar remind":    {ResourceConnection, LevelWrite},
 		"calendar reminders": {ResourceConnection, LevelRead},
+		"calendar unlink":    {ResourceConnection, LevelAdmin},
 		"calendar unremind":  {ResourceConnection, LevelAdmin},
 		"channel post":       {ResourceConnection, LevelSend},
 		"channel read":       {ResourceConnection, LevelRead},
@@ -82,8 +84,8 @@ func TestVerbsAreSortedAndComplete(t *testing.T) {
 	if !slices.IsSorted(verbs) {
 		t.Errorf("Verbs() is not sorted: %v", verbs)
 	}
-	if len(verbs) != 23 {
-		t.Errorf("Verbs() lists %d verbs, want 23", len(verbs))
+	if len(verbs) != 25 {
+		t.Errorf("Verbs() lists %d verbs, want 25", len(verbs))
 	}
 }
 
