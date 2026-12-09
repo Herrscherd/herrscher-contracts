@@ -214,8 +214,8 @@ or a post when the platform has no replies, whose text lists the name and path o
 
 ## Compaction
 
-A backend that implements `Compactor` compacts its own sessions: for a CLI such as
-is its own `/compact`. A plugin of `CategoryCompactor` offers a custom stage: its
+A backend that implements `Compactor` compacts its own sessions: through its own
+`/compact`. A plugin of `CategoryCompactor` offers a custom stage: its
 `CompactorFactory` builds the `Compactor`, it answers no prompt and is never a
 session vendor, and `Registry.Compactors` lists it. The manifest declares a
 compactor with `Capabilities.Compactor`, so a stack can be checked before any
