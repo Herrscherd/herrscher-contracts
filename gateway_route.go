@@ -13,9 +13,10 @@ import (
 )
 
 const (
-	gatewayDirMode  = 0o700
-	gatewayFileMode = 0o600
-	envPath         = "PATH"
+	gatewayDirMode       = 0o700
+	gatewayFileMode      = 0o600
+	gatewayStagingSuffix = ".staging"
+	envPath              = "PATH"
 )
 
 // ErrGatewayPreparationDir reports a gateway route applied with no session folder to write its files under.
@@ -95,14 +96,39 @@ func writeGatewayFile(root *os.Root, relative, content string) error {
 	if err := root.MkdirAll(filepath.Dir(relative), gatewayDirMode); err != nil {
 		return err
 	}
-	file, err := root.OpenFile(relative, os.O_WRONLY|os.O_CREATE|os.O_TRUNC, gatewayFileMode)
+	if err := refuseNonRegular(root, relative); err != nil {
+		return err
+	}
+	staged := relative + gatewayStagingSuffix
+	if err := root.Remove(staged); err != nil && !errors.Is(err, fs.ErrNotExist) {
+		return err
+	}
+	if err := writeStagedFile(root, staged, content); err != nil {
+		return errors.Join(err, root.Remove(staged))
+	}
+	return root.Rename(staged, relative)
+}
+
+func refuseNonRegular(root *os.Root, relative string) error {
+	info, err := root.Lstat(relative)
+	if errors.Is(err, fs.ErrNotExist) {
+		return nil
+	}
+	if err != nil {
+		return err
+	}
+	if !info.Mode().IsRegular() {
+		return fmt.Errorf("%s: %w", relative, ErrGatewayPreparationPath)
+	}
+	return nil
+}
+
+func writeStagedFile(root *os.Root, staged, content string) error {
+	file, err := root.OpenFile(staged, os.O_WRONLY|os.O_CREATE|os.O_EXCL, gatewayFileMode)
 	if err != nil {
 		return err
 	}
 	if _, err := file.WriteString(content); err != nil {
-		return errors.Join(err, file.Close())
-	}
-	if err := file.Chmod(gatewayFileMode); err != nil {
 		return errors.Join(err, file.Close())
 	}
 	return file.Close()

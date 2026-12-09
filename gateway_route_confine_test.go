@@ -2,6 +2,7 @@ package contracts
 
 import (
 	"errors"
+	"io"
 	"os"
 	"path/filepath"
 	"testing"
@@ -56,6 +57,36 @@ func TestGatewayPreparationTightensTheModeOfAnExistingFile(t *testing.T) {
 	}
 	if _, err := ApplyGatewayPreparation(session, GatewayPreparation{Files: map[string]string{"config.toml": "token=SECRET"}}, nil); err != nil {
 		t.Fatalf("ApplyGatewayPreparation: %v", err)
+	}
+	info, err := os.Stat(existing)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if info.Mode().Perm() != gatewayFileMode {
+		t.Fatalf("mode = %v, want %v", info.Mode().Perm(), os.FileMode(gatewayFileMode))
+	}
+}
+
+func TestGatewayPreparationNeverWritesIntoAnExistingFileOfAnotherMode(t *testing.T) {
+	session := t.TempDir()
+	existing := filepath.Join(session, "config.toml")
+	if err := os.WriteFile(existing, []byte("old"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	reader, err := os.Open(existing)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer reader.Close()
+	if _, err := ApplyGatewayPreparation(session, GatewayPreparation{Files: map[string]string{"config.toml": "token=SECRET"}}, nil); err != nil {
+		t.Fatalf("ApplyGatewayPreparation: %v", err)
+	}
+	stale, err := io.ReadAll(reader)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if string(stale) != "old" {
+		t.Fatalf("the 0644 file that existed before received %q", stale)
 	}
 	info, err := os.Stat(existing)
 	if err != nil {
