@@ -98,6 +98,12 @@ type ConnectorGrant struct {
 // InteractiveSignIn runs the sign in of a [SignInInteractive] kind.
 type InteractiveSignIn func(ctx context.Context, run SignInRun) (ConnectorGrant, error)
 
+// ConnectorPages are the web pages an interactive kind names for the host to show as given: the page where its app is installed and the page where its grants are revoked.
+type ConnectorPages struct {
+	Install string
+	Revoke  string
+}
+
 // ConnectorKind is one service a connector reaches, such as gdrive or s3 for a drive connector, with the sign in and the settings an instance of it takes.
 type ConnectorKind struct {
 	Name        string
@@ -107,8 +113,24 @@ type ConnectorKind struct {
 	OAuth       OAuthEndpoint
 	Renewal     OAuthEndpoint
 	HostSetting string
+	DefaultHost string
+	Pages       ConnectorPages
 	Interactive InteractiveSignIn
 	Linked      bool
+}
+
+// ForgeHostOf is the forge host an instance of this kind reaches: the host setting when the instance sets one, else the default host of the kind.
+func (k *ConnectorKind) ForgeHostOf(settings map[string]string) (ForgeHost, error) {
+	text := k.DefaultHost
+	if k.HostSetting != "" {
+		if set := strings.TrimSpace(settings[k.HostSetting]); set != "" {
+			text = set
+		}
+	}
+	if text == "" {
+		return ForgeHost{}, ErrInvalidForgeHost
+	}
+	return ParseForgeHost(text)
 }
 
 // RenewsTokens reports whether the host renews the tokens of this interactive kind at Renewal, so the access token is lent and the refresh token kept.

@@ -201,10 +201,27 @@ func (k *ConnectorKind) validate() error {
 			secrets++
 		}
 	}
-	if !k.signInMatches(secrets) || (k.Linked && (k.SignIn != SignInInteractive || secrets > 0)) {
+	if !k.signInMatches(secrets) || (k.Linked && (k.SignIn != SignInInteractive || secrets > 0)) || !k.pagesMatch() {
 		return ErrSignInMismatch
 	}
 	return nil
+}
+
+func (k *ConnectorKind) pagesMatch() bool {
+	if k.Pages != (ConnectorPages{}) && (k.SignIn != SignInInteractive || !pageURLMatches(k.Pages.Install) || !pageURLMatches(k.Pages.Revoke)) {
+		return false
+	}
+	if k.DefaultHost == "" {
+		return true
+	}
+	if _, err := ParseForgeHost(k.DefaultHost); err != nil {
+		return false
+	}
+	return k.HostSetting != ""
+}
+
+func pageURLMatches(raw string) bool {
+	return raw == "" || httpsURL(raw)
 }
 
 func (k *ConnectorKind) clientIDMatches(endpoint OAuthEndpoint) bool {
