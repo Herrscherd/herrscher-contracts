@@ -3,6 +3,7 @@ package contracts
 // Resource names what a verb touches. A plugin names its own: the host gives two, a connection and a folder.
 type Resource string
 
+// The host gives two resources: a connection and a folder.
 const (
 	ResourceConnection Resource = "connexion"
 	ResourceFolder     Resource = "dossier"
@@ -54,6 +55,6 @@ func (e Effect) Level() Level {
 }
 
 // Access is the access an operation declares: the resource it names and the level its effect implies.
-func (s OperationSpec) Access() Access {
+func (s *OperationSpec) Access() Access {
 	return Access{Resource: s.Resource, Level: s.Effect.Level()}
 }
