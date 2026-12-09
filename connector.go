@@ -23,7 +23,7 @@ const (
 	EffectWrite
 	// EffectSend delivers something to someone outside the service, run at once under the send grant. A failed send counts as having reached the service unless its error wraps [ErrConnectorUnsent].
 	EffectSend
-	// EffectAdmin changes the service beyond its content, such as deleting a bucket.
+	// EffectAdmin changes the service beyond its content, such as deleting a whole container.
 	EffectAdmin
 )
 
@@ -204,7 +204,7 @@ type OperationOutput struct {
 
 type boundOperation func(ctx context.Context, call OperationCall) (OperationOutput, error)
 
-// Connector is the port of [CategoryConnector]: an external capability an agent reads from or acts on, such as a drive, a bucket, a calendar, a mailbox or a database.
+// Connector is the port of [CategoryConnector]: an external capability an agent reads from or acts on.
 type Connector struct {
 	family     string
 	kinds      []ConnectorKind

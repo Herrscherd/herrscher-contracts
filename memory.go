@@ -88,7 +88,7 @@ type Location struct {
 	File string `json:"File"`
 }
 
-// Locator is an OPTIONAL capability: a file-backed memory (the obsidian vault) can locate the note of a Key and make it openable by a human.
+// Locator is an OPTIONAL capability: a file-backed memory can locate the note of a Key and make it openable by a human.
 type Locator interface {
 	Locate(ctx context.Context, key string) (Location, error)
 }

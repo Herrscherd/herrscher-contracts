@@ -78,7 +78,7 @@ func (r *SignInRun) Linked() bool { return r.Link != nil }
 // InteractiveSignIn runs the sign in of a [SignInInteractive] kind.
 type InteractiveSignIn func(ctx context.Context, run SignInRun) (map[string]ConnectorSecret, error)
 
-// ConnectorKind is one service a connector reaches, such as gdrive or s3 for a drive connector, with the sign in and the settings an instance of it takes.
+// ConnectorKind is one service a connector reaches, one of the services a connector family reaches, with the sign in and the settings an instance of it takes.
 type ConnectorKind struct {
 	Name        string
 	Help        string

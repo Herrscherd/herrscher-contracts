@@ -2,6 +2,8 @@ package contracts
 
 import (
 	"context"
+	"errors"
+	"fmt"
 	"io/fs"
 	"slices"
 )
@@ -57,7 +59,7 @@ type Plugin struct {
 	Probe        HealthProber
 	Limits       LimitReader
 	Catalog      fs.FS
-	Curation     Curation
+	MemoryVerbs  []MemoryVerb
 }
 
 // CommandSource is an optional capability of a live plugin instance: the verbs it contributes to the daemon's own command registry.
@@ -66,10 +68,24 @@ type CommandSource interface {
 }
 
 // Registry collects plugins and queries them by category.
-type Registry struct{ plugins []Plugin }
+type Registry struct {
+	plugins  []Plugin
+	refusals []error
+}
 
 // Register adds p to the registry, after the plugins registered before it.
-func (r *Registry) Register(p Plugin) { r.plugins = append(r.plugins, p) }
+func (r *Registry) Register(plugin Plugin) {
+	for _, prefix := range plugin.Manifest.EnvPrefixes {
+		if err := ValidEnvPrefix(prefix); err != nil {
+			r.refusals = append(r.refusals, fmt.Errorf("plugin %s: %w", plugin.Manifest.Kind, err))
+			return
+		}
+	}
+	r.plugins = append(r.plugins, plugin)
+}
+
+// Refusals returns the plugins Register refused, joined, so the host fails to start rather than run without them.
+func (r *Registry) Refusals() error { return errors.Join(r.refusals...) }
 
 // PreferBackend moves the backend plugins whose Manifest Kind is kind ahead of the others, keeping the registration order within each group.
 func (r *Registry) PreferBackend(kind string) {
