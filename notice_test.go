@@ -610,6 +610,21 @@ func TestRenderNoticeInEachLanguage(t *testing.T) {
 			"tour interrompu, plafond de tokens atteint (120000 tokens sur ce tour, marge 8000)",
 		},
 		{
+			Notice{Code: CodeMemoryRestored, Args: []Arg{Text("Key", "facts/x")}},
+			"facts/x restored",
+			"facts/x restauré",
+		},
+		{
+			Notice{Code: CodeSkillApproved, Args: []Arg{Text("Key", "skills/x")}},
+			"approved skills/x",
+			"skills/x approuvé",
+		},
+		{
+			Notice{Code: CodeSkillRevoked, Args: []Arg{Text("Key", "skills/x")}},
+			"revoked skills/x (a promotion already made stands; unmake it with `memory unlink` and `memory restore`)",
+			"skills/x révoqué (une promotion déjà faite reste ; défaites-la avec `memory unlink` puis `memory restore`)",
+		},
+		{
 			Notice{Code: CodeUnknownApprovalMode, Args: []Arg{Text("Mode", "yolo")}},
 			"unknown approval mode yolo: ask, accept-edits, plan, auto, bypass or strict",
 			"mode d'approbation inconnu yolo : ask, accept-edits, plan, auto, bypass ou strict",
@@ -804,6 +819,9 @@ func TestCodeValuesAreFrozen(t *testing.T) {
 		CodeMCPSignInRequired:          55,
 		CodeMCPSignInExpired:           56,
 		CodeTurnTokenCeiling:           57,
+		CodeMemoryRestored:             58,
+		CodeSkillApproved:              59,
+		CodeSkillRevoked:               60,
 	}
 	if len(frozen) != len(Codes()) {
 		t.Fatalf("%d codes frozen, %d listed: every code needs its frozen value", len(frozen), len(Codes()))

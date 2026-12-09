@@ -284,5 +284,20 @@
     "id": "turn.token_ceiling",
     "description": "A turn interrupted because the token ceiling is reached, Spent and Margin give the figures",
     "other": "turn interrupted, token ceiling reached ({{.Spent}} tokens this turn, margin {{.Margin}})"
+  },
+  {
+    "id": "memory.restored",
+    "description": "Reply of a memory restore, the node Key is reactivated",
+    "other": "{{.Key}} restored"
+  },
+  {
+    "id": "skill.approved",
+    "description": "Reply of a skill approval, the skill Key is shared with the project",
+    "other": "approved {{.Key}}"
+  },
+  {
+    "id": "skill.revoked",
+    "description": "Reply of a skill revocation, the skill Key is no longer shared",
+    "other": "revoked {{.Key}} (a promotion already made stands; unmake it with `memory unlink` and `memory restore`)"
   }
 ]

@@ -126,6 +126,12 @@ const (
 	CodeMCPSignInExpired
 	// CodeTurnTokenCeiling reports that the turn was interrupted at the token ceiling after Spent tokens, Margin being the headroom it had left.
 	CodeTurnTokenCeiling
+	// CodeMemoryRestored reports that the memory node Key was reactivated.
+	CodeMemoryRestored
+	// CodeSkillApproved reports that the skill Key is approved for sharing with the project's other agents.
+	CodeSkillApproved
+	// CodeSkillRevoked reports that the approval of the skill Key was cleared.
+	CodeSkillRevoked
 )
 
 // Codes returns every code, in declaration order.
@@ -147,6 +153,7 @@ func Codes() []Code {
 		CodeHealthRepoAccessUnreadable,
 		CodeProjectNotFound, CodeProjectExists, CodeRepoNotInProject, CodeRepoAmbiguous, CodeRepoNotFound,
 		CodeMCPSignInRequired, CodeMCPSignInExpired, CodeTurnTokenCeiling,
+		CodeMemoryRestored, CodeSkillApproved, CodeSkillRevoked,
 	}
 }
 
@@ -267,6 +274,12 @@ func (c Code) Key() string {
 		return "turn.mcp_signin_expired"
 	case CodeTurnTokenCeiling:
 		return "turn.token_ceiling"
+	case CodeMemoryRestored:
+		return "memory.restored"
+	case CodeSkillApproved:
+		return "skill.approved"
+	case CodeSkillRevoked:
+		return "skill.revoked"
 	}
 	return "code." + strconv.FormatUint(uint64(c), 10)
 }
@@ -339,6 +352,8 @@ func (c Code) params() (map[string]ArgKind, bool) {
 		return map[string]ArgKind{"Names": ArgText}, true
 	case CodeTurnTokenCeiling:
 		return map[string]ArgKind{"Spent": ArgText, "Margin": ArgText}, true
+	case CodeMemoryRestored, CodeSkillApproved, CodeSkillRevoked:
+		return map[string]ArgKind{"Key": ArgText}, true
 	}
 	return nil, false
 }
