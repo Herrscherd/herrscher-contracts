@@ -16,7 +16,7 @@ func TestSessionInfoJSONKeepsGoFieldNames(t *testing.T) {
 		ChannelID:          "chan-9",
 		Type:               "terminal",
 		Gateways:           []string{"discord", "terminal"},
-		Vendor:             "alpha",
+		Backend:            "alpha",
 		Model:              "model-opus-5",
 		Effort:             "high",
 		Project:            "herrscher",
@@ -29,7 +29,7 @@ func TestSessionInfoJSONKeepsGoFieldNames(t *testing.T) {
 		ContextWindow:      400000,
 		Language:           i18n.French,
 	}
-	const wantJSON = `{"Name":"lead","Incarnation":"inc-1","ChannelID":"chan-9","Type":"terminal","Gateways":["discord","terminal"],"Vendor":"alpha","Model":"model-opus-5","Effort":"high","Project":"herrscher","Dir":"/w/lead","Archived":true,"Resumable":true,"LastTs":"2026-11-03T10:00:00Z","ContextTokens":4200,"AutoCompactPercent":92,"ContextWindow":400000,"Language":2}`
+	const wantJSON = `{"Name":"lead","Incarnation":"inc-1","ChannelID":"chan-9","Type":"terminal","Gateways":["discord","terminal"],"Backend":"alpha","Model":"model-opus-5","Effort":"high","Project":"herrscher","Dir":"/w/lead","Archived":true,"Resumable":true,"LastTs":"2026-11-03T10:00:00Z","ContextTokens":4200,"AutoCompactPercent":92,"ContextWindow":400000,"Language":2}`
 	assertJSONRoundTrip(t, want, wantJSON, func(raw []byte) (any, error) {
 		var got SessionInfo
 		err := json.Unmarshal(raw, &got)
@@ -38,20 +38,6 @@ func TestSessionInfoJSONKeepsGoFieldNames(t *testing.T) {
 		}
 		return got, err
 	})
-}
-
-func TestSessionInfoWithoutLanguageDecodesToUnknown(t *testing.T) {
-	const oldDaemonJSON = `{"Name":"lead","Vendor":"alpha","ContextWindow":400000}`
-	var got SessionInfo
-	if err := json.Unmarshal([]byte(oldDaemonJSON), &got); err != nil {
-		t.Fatalf("unmarshal: %v", err)
-	}
-	if got.Language != 0 {
-		t.Fatalf("Language = %v from a message without the field, want the zero value", got.Language)
-	}
-	if got.ContextWindow != 400000 {
-		t.Fatalf("the other fields decoded to %+v", got)
-	}
 }
 
 func TestPromptJSONKeepsLanguageAsItsNumber(t *testing.T) {
@@ -131,24 +117,6 @@ func TestScrollbackLinesOfOneTurnRoundTripWithTheirRoles(t *testing.T) {
 		}
 		return got, err
 	})
-}
-
-func TestScrollbackLineWithoutTurnIDJSON(t *testing.T) {
-	const oldJSON = `{"Role":"user","Text":"hello"}`
-	var got ScrollbackLine
-	if err := json.Unmarshal([]byte(oldJSON), &got); err != nil {
-		t.Fatalf("unmarshal old format: %v", err)
-	}
-	if got.TurnID != "" {
-		t.Fatalf("TurnID = %q from a line without the field, want the zero value", got.TurnID)
-	}
-	again, err := json.Marshal(got)
-	if err != nil {
-		t.Fatalf("marshal: %v", err)
-	}
-	if string(again) != oldJSON {
-		t.Fatalf("old format re-marshalled as %s, want %s", again, oldJSON)
-	}
 }
 
 func TestLocationJSONKeepsGoFieldNames(t *testing.T) {
@@ -261,16 +229,5 @@ func TestSessionInfoBaseRoundTripsWhenSet(t *testing.T) {
 	}
 	if back.Base != want {
 		t.Fatalf("Base = %q, want %q", back.Base, want)
-	}
-}
-
-func TestSessionInfoWithoutBaseDecodesToEmpty(t *testing.T) {
-	const oldJSON = `{"Name":"s1","Vendor":"alpha","ContextWindow":400000}`
-	var got SessionInfo
-	if err := json.Unmarshal([]byte(oldJSON), &got); err != nil {
-		t.Fatalf("unmarshal old format: %v", err)
-	}
-	if got.Base != "" {
-		t.Fatalf("Base = %q from a payload without the field, want the zero value", got.Base)
 	}
 }

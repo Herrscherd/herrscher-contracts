@@ -1210,7 +1210,7 @@ key and its arguments, never an empty message. The table lists every code.
 | `health.remedy_run` | `CodeHealthRemedyRun` | `Command` | CodeHealthRemedyRun tells the operator to run the command Command, shown as it is. |
 | `health.remedy_env_restart` | `CodeHealthRemedyEnvRestart` | `Name` | CodeHealthRemedyEnvRestart tells the operator to add the variable Name to the service environment and restart the service. |
 | `account.fallback` | `CodeAccountFallback` | `From`, `To` | CodeAccountFallback reports that a new session starts on To instead of From, whose quota is spent. |
-| `account.no_quota` | `CodeAccountNoQuota` | `Account`, `Vendor` | CodeAccountNoQuota reports that no account of Vendor has quota left, so the session keeps Account. |
+| `account.no_quota` | `CodeAccountNoQuota` | `Account`, `Backend` | CodeAccountNoQuota reports that no account of Backend has quota left, so the session keeps Account. |
 | `turn.interrupted` | `CodeTurnInterrupted` | - | CodeTurnInterrupted reports a session turn that ended without a reply. |
 | `session.resume_lost` | `CodeResumeLost` | - | CodeResumeLost reports that the earlier conversation of the session could not be resumed, so the turn runs on a new session without its context. |
 | `health.repo_access_unreadable` | `CodeHealthRepoAccessUnreadable` | `Reason`, `Repo` | CodeHealthRepoAccessUnreadable reports that the permission on the repository Repo could not be read. |

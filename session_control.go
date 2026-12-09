@@ -72,7 +72,7 @@ type SessionInfo struct {
 	ChannelID          string             `json:"ChannelID"`
 	Type               string             `json:"Type"`
 	Gateways           []string           `json:"Gateways"`
-	Vendor             string             `json:"Vendor"`
+	Backend            string             `json:"Backend"`
 	Model              string             `json:"Model"`
 	Effort             string             `json:"Effort"`
 	Project            string             `json:"Project"`

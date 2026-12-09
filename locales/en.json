@@ -233,7 +233,7 @@
   {
     "id": "account.no_quota",
     "description": "Account fallback notice",
-    "other": "no {{.Vendor}} account has quota left, the session keeps {{.Account}}"
+    "other": "no {{.Backend}} account has quota left, the session keeps {{.Account}}"
   },
   {
     "id": "turn.interrupted",

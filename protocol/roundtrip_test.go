@@ -320,7 +320,7 @@ func sessionInfoExample() contracts.SessionInfo {
 		ChannelID:          "chan-1",
 		Type:               "terminal",
 		Gateways:           []string{"terminal"},
-		Vendor:             "alpha",
+		Backend:            "alpha",
 		Model:              "model-opus-5",
 		Effort:             "high",
 		Project:            "herrscher",

@@ -103,7 +103,7 @@ const (
 	CodeHealthRemedyEnvRestart
 	// CodeAccountFallback reports that a new session starts on To instead of From, whose quota is spent.
 	CodeAccountFallback
-	// CodeAccountNoQuota reports that no account of Vendor has quota left, so the session keeps Account.
+	// CodeAccountNoQuota reports that no account of Backend has quota left, so the session keeps Account.
 	CodeAccountNoQuota
 	// CodeTurnInterrupted reports a session turn that ended without a reply.
 	CodeTurnInterrupted
@@ -522,7 +522,7 @@ func (c Code) params() (map[string]ArgKind, bool) {
 	case CodeAccountFallback:
 		return map[string]ArgKind{"From": ArgText, "To": ArgText}, true
 	case CodeAccountNoQuota:
-		return map[string]ArgKind{"Vendor": ArgText, "Account": ArgText}, true
+		return map[string]ArgKind{"Backend": ArgText, "Account": ArgText}, true
 	case CodeMCPSignInRequired:
 		return map[string]ArgKind{nameParam: ArgText, commandParam: ArgText}, true
 	case CodeMCPSignInExpired:

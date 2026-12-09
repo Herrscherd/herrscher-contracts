@@ -475,7 +475,7 @@ func TestRenderNoticeInEachLanguage(t *testing.T) {
 			"la nouvelle session démarre sur b : a n'a plus de quota",
 		},
 		{
-			Notice{Code: CodeAccountNoQuota, Args: []Arg{Text("Vendor", "alpha"), Text("Account", "work")}},
+			Notice{Code: CodeAccountNoQuota, Args: []Arg{Text("Backend", "alpha"), Text("Account", "work")}},
 			"no alpha account has quota left, the session keeps work",
 			"aucun compte alpha n'a de quota disponible, la session garde work",
 		},
