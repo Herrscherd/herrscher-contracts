@@ -74,4 +74,5 @@ type Manifest struct {
 	Config          []Setting
 	Models          []ModelSpec
 	AttachmentHosts []string
+	EnvPrefixes     []string
 }
