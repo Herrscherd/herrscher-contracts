@@ -20,7 +20,7 @@ var (
 	ErrInvalidScopedPath = errors.New("not a path inside a connector instance")
 )
 
-// ConnectorName is a checked connector instance name, such as the name an operator gives a drive.
+// ConnectorName is a checked connector instance name, such as the name an operator gives an instance.
 type ConnectorName struct {
 	value string
 }

@@ -26,11 +26,11 @@ func notesConnector() *contracts.Connector {
 			return &notes{texts: make(map[string]string)}, nil
 		},
 		contracts.NewOperation(contracts.OperationSpec{
-			Name: "get", Help: "notes.get", Effect: contracts.EffectRead,
+			Name: "get", Help: "notes.get", Resource: contracts.ResourceConnection, Effect: contracts.EffectRead,
 			Params: []contracts.OperationParam{target, key}, Stream: true, MaxBytes: 1 << 10,
 		}, getNote),
 		contracts.NewOperation(contracts.OperationSpec{
-			Name: "put", Help: "notes.put", Effect: contracts.EffectWrite,
+			Name: "put", Help: "notes.put", Resource: contracts.ResourceConnection, Effect: contracts.EffectWrite,
 			Params: []contracts.OperationParam{target, key, text},
 		}, func(_ context.Context, store *notes, call contracts.OperationCall) (contracts.OperationOutput, error) {
 			saved, _ := call.Value("text")

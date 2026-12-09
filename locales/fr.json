@@ -494,5 +494,20 @@
     "id": "operator.post_undrawn",
     "description": "Un message pour l'opérateur d'une famille de connecteur n'a pas pu être retiré après des refus répétés et n'est plus suivi, Family nomme la famille",
     "other": "herrscher : un message destiné à l'opérateur du connecteur {{.Family}} n'a pas pu être retiré après des refus répétés. L'ancien message reste visible dans votre conversation et le registre ne le suit plus. Vérifiez cette conversation à la main."
+  },
+  {
+    "id": "memory.restored",
+    "description": "Réponse d'une restauration de mémoire, le nœud Key est réactivé",
+    "other": "{{.Key}} restauré"
+  },
+  {
+    "id": "skill.approved",
+    "description": "Réponse d'une approbation de compétence, la compétence Key est partagée avec le projet",
+    "other": "{{.Key}} approuvé"
+  },
+  {
+    "id": "skill.revoked",
+    "description": "Réponse d'une révocation de compétence, la compétence Key n'est plus partagée",
+    "other": "{{.Key}} révoqué (une promotion déjà faite reste ; défaites-la avec `memory unlink` puis `memory restore`)"
   }
 ]

@@ -211,6 +211,12 @@ const (
 	CodeConnectorWithdrawStuck
 	// CodeOperatorPostUndrawn reports that a post for the operator of the connector family Family could not be withdrawn after repeated refusals, and that the ledger no longer tracks it.
 	CodeOperatorPostUndrawn
+	// CodeMemoryRestored reports that the memory node Key was reactivated.
+	CodeMemoryRestored
+	// CodeSkillApproved reports that the skill Key is approved for sharing with the project's other agents.
+	CodeSkillApproved
+	// CodeSkillRevoked reports that the approval of the skill Key was cleared.
+	CodeSkillRevoked
 )
 
 // Codes returns every code, in declaration order.
@@ -240,6 +246,7 @@ func Codes() []Code {
 		CodeSessionBannerWorktree, CodeSessionBannerWorktreeModel, CodeSessionBannerShared, CodeSessionBannerSharedModel, CodeSessionBannerNotGit, CodeSessionBannerNotGitModel, CodeSessionMCPProfile, CodeSessionMCPProfileKeptNone, CodeSessionMCPProfileDroppedNone, CodeSessionMCPProfileNone, CodeSessionBaseIgnored, CodeSessionBaseIgnoredShared, CodeSessionWorkdirGone,
 		CodeSessionBannerNoRepoWorktree, CodeSessionBannerNoRepoWorktreeModel, CodeSessionBannerNoRepoShared, CodeSessionBannerNoRepoSharedModel, CodeSessionBannerNoRepoNotGit, CodeSessionBannerNoRepoNotGitModel,
 		CodeConnectorNotice, CodeConnectorWithdrawStuck, CodeOperatorPostUndrawn,
+		CodeMemoryRestored, CodeSkillApproved, CodeSkillRevoked,
 	}
 }
 
@@ -444,6 +451,12 @@ func (c Code) Key() string {
 		return "connector.withdraw_stuck"
 	case CodeOperatorPostUndrawn:
 		return "operator.post_undrawn"
+	case CodeMemoryRestored:
+		return "memory.restored"
+	case CodeSkillApproved:
+		return "skill.approved"
+	case CodeSkillRevoked:
+		return "skill.revoked"
 	}
 	return "code." + strconv.FormatUint(uint64(c), 10)
 }
@@ -600,6 +613,8 @@ func (c Code) params() (map[string]ArgKind, bool) {
 		return map[string]ArgKind{familyParam: ArgText, instanceParam: ArgText}, true
 	case CodeOperatorPostUndrawn:
 		return map[string]ArgKind{familyParam: ArgText}, true
+	case CodeMemoryRestored, CodeSkillApproved, CodeSkillRevoked:
+		return map[string]ArgKind{"Key": ArgText}, true
 	}
 	return nil, false
 }

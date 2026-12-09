@@ -9,10 +9,11 @@ const (
 	StateArchived = "archived"
 )
 
-// Reserved Meta keys for the staleness machine.
+// Reserved Meta keys: the staleness machine, and the approval that shares a skill with the other agents of a project.
 const (
 	MetaState    = "state"
 	MetaLastSeen = "lastSeen"
+	MetaApproved = "approved"
 )
 
 // NextState derives a node's lifecycle state purely from how long ago it was last seen.

@@ -494,5 +494,20 @@
     "id": "operator.post_undrawn",
     "description": "A post for the operator of a connector family could not be withdrawn after repeated refusals and is no longer tracked, Family names the family",
     "other": "herrscher: a message for the operator of the {{.Family}} connector could not be withdrawn after repeated refusals. The old message stays visible in your conversation and the ledger no longer tracks it. Check that conversation by hand."
+  },
+  {
+    "id": "memory.restored",
+    "description": "Reply of a memory restore, the node Key is reactivated",
+    "other": "{{.Key}} restored"
+  },
+  {
+    "id": "skill.approved",
+    "description": "Reply of a skill approval, the skill Key is shared with the project",
+    "other": "approved {{.Key}}"
+  },
+  {
+    "id": "skill.revoked",
+    "description": "Reply of a skill revocation, the skill Key is no longer shared",
+    "other": "revoked {{.Key}} (a promotion already made stands; unmake it with `memory unlink` and `memory restore`)"
   }
 ]

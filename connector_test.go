@@ -24,12 +24,12 @@ func pathParam(name string, required bool) OperationParam {
 }
 
 func readSpec() OperationSpec {
-	return OperationSpec{Name: "get", Help: "h", Effect: EffectRead, Params: []OperationParam{targetParam(), pathParam("key", true)}, Stream: true, MaxBytes: 8}
+	return OperationSpec{Name: "get", Help: "h", Resource: ResourceConnection, Effect: EffectRead, Params: []OperationParam{targetParam(), pathParam("key", true)}, Stream: true, MaxBytes: 8}
 }
 
 func writeSpec() OperationSpec {
 	return OperationSpec{
-		Name: "put", Help: "h", Effect: EffectWrite, MaxBytes: 8,
+		Name: "put", Help: "h", Resource: ResourceConnection, Effect: EffectWrite, MaxBytes: 8,
 		Params: []OperationParam{
 			{Name: "from", Help: "h", Role: ParamLocalSource, Required: true},
 			{Name: "class", Help: "h", Role: ParamValue},
@@ -129,6 +129,7 @@ func TestValidateNamesEachFaultAndWhereItIs(t *testing.T) {
 		{"operation named like a host verb", withSpec(func(s *OperationSpec) { s.Name = "grant" }), "", ErrReservedOperation},
 		{"operation help", withSpec(func(s *OperationSpec) { s.Help = "" }), "", ErrMissingHelp},
 		{"zero effect", withSpec(func(s *OperationSpec) { s.Effect = 0 }), "", ErrUnknownEffect},
+		{"no resource", withSpec(func(s *OperationSpec) { s.Resource = "" }), "", ErrMissingResource},
 		{"effect beyond the set", withSpec(func(s *OperationSpec) { s.Effect = EffectAdmin + 1 }), "", ErrUnknownEffect},
 		{"no target", withSpec(func(s *OperationSpec) { s.Params = s.Params[:3] }), "", ErrTargetCount},
 		{"two targets", withSpec(func(s *OperationSpec) { s.Params = append(s.Params, targetParam()) }), "", ErrTargetCount},
@@ -174,7 +175,7 @@ func TestValidateAcceptsAProposableWriteWithAnOccupationWindow(t *testing.T) {
 
 func TestASendNeedsNoScopedPath(t *testing.T) {
 	spec := OperationSpec{
-		Name: "put", Help: "h", Effect: EffectSend,
+		Name: "put", Help: "h", Resource: ResourceConnection, Effect: EffectSend,
 		Params: []OperationParam{{Name: "class", Help: "h", Role: ParamValue}, targetParam()},
 	}
 	if EffectSend.String() != "send" {

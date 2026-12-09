@@ -57,7 +57,7 @@ func RequireRepoHost(host ForgeHost, repo ForgeRepoRef) error {
 // Host is the forge host the repository lives on.
 func (r ForgeRepoRef) Host() ForgeHost { return r.host }
 
-// Namespace is the path of groups or the user that holds the repository, such as "octo" or "team/platform" for a GitLab subgroup.
+// Namespace is the path of groups or the user that holds the repository, such as "octo" or "team/platform" for a nested group.
 func (r ForgeRepoRef) Namespace() string { return r.namespace }
 
 // Name is the repository name, without the namespace and without ".git".

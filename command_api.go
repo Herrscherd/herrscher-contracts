@@ -9,6 +9,7 @@ type Cmd struct {
 	Help     string
 	Run      func(ctx context.Context, in Input) (Result, error)
 	ReadOnly bool
+	Access   Access
 }
 
 // Param is one declared input.
@@ -60,6 +61,12 @@ func (b *Builder) ValueParam(name, helpKey string, required bool) *Builder {
 	b.c.Params = append(b.c.Params, Param{
 		Name: name, Help: helpKey, Required: required, ValueRequired: true,
 	})
+	return b
+}
+
+// Access declares the resource the command touches and the level it reaches, which a contributed command must carry to be run at all.
+func (b *Builder) Access(resource Resource, level Level) *Builder {
+	b.c.Access = Access{Resource: resource, Level: level}
 	return b
 }
 

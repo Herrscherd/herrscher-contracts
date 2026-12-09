@@ -630,6 +630,21 @@ func TestRenderNoticeInEachLanguage(t *testing.T) {
 			"herrscher : le fournisseur a refusé de renouveler l'accès du family-c instance-1, il faut donc le reconnecter. Lancez `herrscher family-c remove instance-1`, puis `herrscher family-c add instance-1 --kind kind-x` dans un terminal sur la machine du démon. Les autres instances ne sont pas touchées.",
 		},
 		{
+			Notice{Code: CodeMemoryRestored, Args: []Arg{Text("Key", "facts/x")}},
+			"facts/x restored",
+			"facts/x restauré",
+		},
+		{
+			Notice{Code: CodeSkillApproved, Args: []Arg{Text("Key", "skills/x")}},
+			"approved skills/x",
+			"skills/x approuvé",
+		},
+		{
+			Notice{Code: CodeSkillRevoked, Args: []Arg{Text("Key", "skills/x")}},
+			"revoked skills/x (a promotion already made stands; unmake it with `memory unlink` and `memory restore`)",
+			"skills/x révoqué (une promotion déjà faite reste ; défaites-la avec `memory unlink` puis `memory restore`)",
+		},
+		{
 			Notice{Code: CodeUnknownApprovalMode, Args: []Arg{Text("Mode", "yolo")}},
 			"unknown approval mode yolo: ask, accept-edits, plan, auto, bypass or strict",
 			"mode d'approbation inconnu yolo : ask, accept-edits, plan, auto, bypass ou strict",
@@ -1061,6 +1076,9 @@ func TestCodeValuesAreFrozen(t *testing.T) {
 		CodeConnectorNotice:                  97,
 		CodeConnectorWithdrawStuck:           98,
 		CodeOperatorPostUndrawn:              99,
+		CodeMemoryRestored:                   100,
+		CodeSkillApproved:                    101,
+		CodeSkillRevoked:                     102,
 	}
 	if len(frozen) != len(Codes()) {
 		t.Fatalf("%d codes frozen, %d listed: every code needs its frozen value", len(frozen), len(Codes()))

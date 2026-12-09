@@ -44,7 +44,7 @@ func vaultKind(secret bool) contracts.ConnectorKind {
 func fixture(t *testing.T, kind contracts.ConnectorKind, run runFunc) (*contracts.Connector, *contracts.ConnectorInstance, Invocation) {
 	t.Helper()
 	spec := contracts.OperationSpec{
-		Name: "get", Help: "h", Effect: contracts.EffectRead, Stream: true, MaxBytes: 4,
+		Name: "get", Help: "h", Resource: contracts.ResourceConnection, Effect: contracts.EffectRead, Stream: true, MaxBytes: 4,
 		Params: []contracts.OperationParam{{Name: "box", Help: "h", Role: contracts.ParamTarget, Required: true}},
 	}
 	connector := contracts.NewConnector("box", []contracts.ConnectorKind{kind},
