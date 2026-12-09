@@ -11,6 +11,19 @@ plugin logic. The root package depends on the Go standard library and on the
 import contracts "github.com/Herrscherd/herrscher-contracts"
 ```
 
+## No capability types here
+
+This rule is mandatory for every change. This package declares the ports and a
+generic API to do things (register, resolve, call, notify, withdraw). It knows
+no capability type: nothing about what a drive, a mailbox, a calendar or any
+other plugin does, and no word of such a domain in its code. A plugin that
+publishes types for another plugin to use does it in a public package of its
+own module, and one plugin reaches another only through the host's generic
+resolver. A change that needs a capability type here is the sign that a
+generic mechanism is missing: add that mechanism instead. The same rule on the
+host side is in
+[herrscher's architecture](https://github.com/Herrscherd/herrscher/blob/master/docs/architecture.md).
+
 ## Ports
 
 A **required** port must be satisfied for a plugin of that category to work. An
