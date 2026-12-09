@@ -53,6 +53,7 @@ type Plugin struct {
 	Compactor        CompactorFactory
 	Forge            ForgeFactory
 	ForgeDeclaration *ForgeDeclaration
+	SecretShapes     []SecretShape
 	Connector        *Connector
 	Skills           SkillsFactory
 	Discover         ModelDiscoverer
@@ -147,6 +148,15 @@ func (r *Registry) Compactors() []Plugin { return r.byCategory(CategoryCompactor
 
 // Forges returns the registered plugins of the forge category.
 func (r *Registry) Forges() []Plugin { return r.byCategory(CategoryForge) }
+
+// SecretShapes returns the token forms every registered plugin declares, in registration order.
+func (r *Registry) SecretShapes() []SecretShape {
+	var out []SecretShape
+	for index := range r.plugins {
+		out = append(out, r.plugins[index].SecretShapes...)
+	}
+	return out
+}
 
 // Connectors returns the registered plugins that declare a connector family, whatever their category.
 func (r *Registry) Connectors() []Plugin {

@@ -48,3 +48,27 @@ func TestIssueWebhookValidateRefusesAbsentDeclaration(t *testing.T) {
 		t.Fatalf("nil Validate() = %v, want ErrInvalidIssueWebhook", err)
 	}
 }
+
+func TestIssueWebhookValidateAcceptsPlainPaths(t *testing.T) {
+	for _, route := range []string{"/hooks/forge", "/webhooks/testforge", "/a/b.c", "/a_b-c~d"} {
+		t.Run(route, func(t *testing.T) {
+			webhook := completeWebhook()
+			webhook.Route = route
+			if err := webhook.Validate(); err != nil {
+				t.Fatalf("Validate() = %v, want nil", err)
+			}
+		})
+	}
+}
+
+func TestIssueWebhookValidateRefusesRoutesThatAreNotPlainPaths(t *testing.T) {
+	for _, route := range []string{"webhooks/github", "/", "/hooks/", "/a//b", "/x{", "/x/{id}", "/a b", "/a/../b", "/a/./b", "/x?y=1", "/a%20b", "/a\tb", "/hooks/.."} {
+		t.Run(route, func(t *testing.T) {
+			webhook := completeWebhook()
+			webhook.Route = route
+			if err := webhook.Validate(); !errors.Is(err, ErrInvalidIssueWebhook) {
+				t.Fatalf("Validate(%q) = %v, want ErrInvalidIssueWebhook", route, err)
+			}
+		})
+	}
+}
