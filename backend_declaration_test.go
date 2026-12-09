@@ -53,6 +53,8 @@ func TestBackendDeclarationRefusesEachBadFact(t *testing.T) {
 		{"absolute config directory", func(d *BackendDeclaration) { d.Home.Dir = "/etc/tool" }, ErrDeclarationHomeDir},
 		{"config directory escaping the home", func(d *BackendDeclaration) { d.Home.Dir = "../tool" }, ErrDeclarationHomeDir},
 		{"extra variable that clashes with the home variable", func(d *BackendDeclaration) { d.Home.Extra = map[string]string{"TOOL_HOME": "x"} }, ErrDeclarationDuplicate},
+		{"extra value with a newline", func(d *BackendDeclaration) { d.Home.Extra = map[string]string{"TOOL_LOG": "1\n2"} }, ErrDeclarationControlChar},
+		{"extra value with a NUL byte", func(d *BackendDeclaration) { d.Home.Extra = map[string]string{"TOOL_LOG": "1\x00x"} }, ErrDeclarationControlChar},
 		{"gateway base URL variable with a dash", func(d *BackendDeclaration) { d.Gateway = GatewayEnv{BaseURLEnv: "GW-URL"} }, ErrDeclarationEnvName},
 		{"gateway base URL and token sharing a variable", func(d *BackendDeclaration) { d.Gateway = GatewayEnv{BaseURLEnv: "GW", TokenEnv: "GW"} }, ErrDeclarationDuplicate},
 		{"blank quota marker", func(d *BackendDeclaration) { d.Quota.Markers = []string{""} }, ErrDeclarationEmptyMarker},

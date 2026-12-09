@@ -34,20 +34,20 @@ type MCPServer struct {
 	Disabled bool
 }
 
-// TokenEvent is one usage record read from a transcript: the tokens one model call consumed, and the session and model it belongs to.
+// TokenEvent is one usage record read from a transcript: the tokens one model call consumed, and the session and model it belongs to. CacheWriteLong counts the tokens written to a prompt cache kept for the longest retention the format declares.
 type TokenEvent struct {
-	At              time.Time
-	Session         string
-	Model           string
-	Fast            bool
-	In              int64
-	Out             int64
-	CacheRead       int64
-	CacheCreate     int64
-	CacheCreateHour int64
+	At             time.Time
+	Session        string
+	Model          string
+	Fast           bool
+	In             int64
+	Out            int64
+	CacheRead      int64
+	CacheCreate    int64
+	CacheWriteLong int64
 }
 
-// TranscriptFormat is implemented by a backend: where its CLI writes transcripts under a profile directory, and a reader for each transcript file.
+// TranscriptFormat is implemented by a backend: where its CLI writes transcripts under a profile directory, and a reader for each transcript file. Dir returns that directory and true, or an empty path and false when the format does not apply to the profile, in which case the host reads no transcripts for it.
 type TranscriptFormat interface {
 	Dir(profileDir string) (string, bool)
 	NewReader(file string) TranscriptReader

@@ -53,12 +53,12 @@ func TestParseScopedPathRefusesWhatCouldLeaveTheScope(t *testing.T) {
 
 func TestParseConnectorNameAcceptsOnlyConnectorWords(t *testing.T) {
 	cases := map[string]bool{
-		"gdrive":                            true,
+		"acme":                              true,
 		"r2-prod_1":                         true,
 		"0backup":                           true,
 		"":                                  false,
-		"-gdrive":                           false,
-		"GDrive":                            false,
+		"-acme":                             false,
+		"Acme":                              false,
 		"g:drive":                           false,
 		"g drive":                           false,
 		"a23456789012345678901234567890123": false,

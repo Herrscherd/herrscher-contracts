@@ -41,6 +41,7 @@ type BackendDeclaration struct {
 	Gateway     GatewayEnv
 	Quota       QuotaDeclaration
 	Workspace   WorkspacePreparer
+	Route       GatewayPreparer
 	Transcripts TranscriptFormat
 	Approval    map[string]string
 }
@@ -128,12 +129,15 @@ func (h HomeDeclaration) validate() error {
 	if h.Dir != "" && !validRelativePath(h.Dir) {
 		return ErrDeclarationHomeDir
 	}
-	for name := range h.Extra {
+	for name, value := range h.Extra {
 		if !validEnvName(name) {
 			return ErrDeclarationEnvName
 		}
 		if name == h.Env {
 			return ErrDeclarationDuplicate
+		}
+		if hasControlChar(value) {
+			return ErrDeclarationControlChar
 		}
 	}
 	return nil

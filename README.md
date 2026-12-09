@@ -435,8 +435,13 @@ that writes the files the CLI reads from the agent's working directory, from the
 generic `Workspace` input the host gives it: directory, `MCPServer`s and
 `Hook`s) and `Transcripts` (a `TranscriptFormat` that locates the CLI's
 transcripts and gives a `TranscriptReader` per file, which emits `TokenEvent`s).
-The host confines paths and aggregates the events. `Validate` refuses a
-malformed fact with a sentinel error.
+The host confines paths and aggregates the events. `Route` (a `GatewayPreparer`)
+is the backend's own gateway route: it receives a `GatewayRoute` (base URL,
+token and the session directory) and returns a `GatewayPreparation` of variables
+that override the profile's and files written under the session directory, which
+`ApplyGatewayPreparation` checks and writes, refusing any path that leaves it
+(`ErrGatewayPreparationPath`). `Validate` refuses a malformed fact with a
+sentinel error.
 
 `ParseProfileName` is the only way to a `ProfileName`. It refuses the reserved
 name `native`, which means no override at all, so the zero value of a profile
