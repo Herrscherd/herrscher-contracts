@@ -49,7 +49,7 @@ func TestForgeHostOfFollowsTheSettingThenTheDefault(t *testing.T) {
 		want     string
 		refused  bool
 	}{
-		{"no setting takes the default", map[string]string{}, "github.com", false},
+		{"no setting takes the default", make(map[string]string), "github.com", false},
 		{"blank setting takes the default", map[string]string{"host": "  "}, "github.com", false},
 		{"enterprise setting replaces it", map[string]string{"host": "forge.example.com:8443"}, "forge.example.com:8443", false},
 		{"a bad setting is refused", map[string]string{"host": "user@forge.example.com"}, "", true},
@@ -70,7 +70,7 @@ func TestForgeHostOfFollowsTheSettingThenTheDefault(t *testing.T) {
 
 func TestForgeHostOfRefusesAKindWithNoHost(t *testing.T) {
 	kind := pagedKind(ConnectorPages{}, "", "host")
-	if _, err := kind.ForgeHostOf(map[string]string{}); !errors.Is(err, ErrInvalidForgeHost) {
+	if _, err := kind.ForgeHostOf(make(map[string]string)); !errors.Is(err, ErrInvalidForgeHost) {
 		t.Fatalf("a kind with no default host and no setting: err = %v, want ErrInvalidForgeHost", err)
 	}
 }
