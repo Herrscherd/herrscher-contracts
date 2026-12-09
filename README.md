@@ -214,8 +214,8 @@ or a post when the platform has no replies, whose text lists the name and path o
 
 ## Compaction
 
-A backend that implements `Compactor` compacts its own sessions: for Claude that
-is `/compact`. A plugin of `CategoryCompactor` offers a custom stage: its
+A backend that implements `Compactor` compacts its own sessions: for a CLI such as
+is its own `/compact`. A plugin of `CategoryCompactor` offers a custom stage: its
 `CompactorFactory` builds the `Compactor`, it answers no prompt and is never a
 session vendor, and `Registry.Compactors` lists it. The manifest declares a
 compactor with `Capabilities.Compactor`, so a stack can be checked before any
@@ -367,7 +367,7 @@ drops it, so it cannot be listed, selected, persisted or resumed.
 `GatewayCreds` carries the base URL and token pair a gateway route needs. Its
 fields are **unexported** and `NewGatewayCreds` is the only constructor, which
 refuses a blank half. A base URL without a token would send traffic to the
-gateway while billing it to the user's own subscription, the shape Anthropic
+gateway while billing it to the user's own subscription, the shape that provider
 forbids third-party developers from producing. Making that state unrepresentable
 is stronger than testing for it afterwards. The zero value stays constructible
 but is empty on both sides, so it is never a half-pair.
@@ -405,15 +405,12 @@ discovered native model stays absent.
 `MergeEnv`, `ParseEnvSetting` and `EncodeEnvSetting` carry the environment the
 host injects into a spawned child. They live here, and not in each backend,
 because the host encodes and the backends decode. Split across repos, the two
-halves could drift with no test able to see it.
+halves could drift with no test able to see it. The names of the variables a
+backend reads are declared by that backend: its `GatewayEnv` names the base URL
+and token variables of a gateway route, and contracts names none of them.
 
 `MergeEnv` **replaces** an inherited key rather than appending a second entry for
 it.
-
-The variable names are constants for the same reason: `EnvAnthropicBaseURL`,
-`EnvAnthropicAuthToken`, `EnvOpenAIBaseURL`, `EnvNeubloxToken`. A rename spelled
-as a literal on both sides compiles green everywhere and fails only at run time,
-silently, by running natively on the user's own login.
 
 ### Account profiles
 
@@ -432,9 +429,14 @@ registry, the vault, the choice per agent, quota failover, usage, health and the
 launch environment from them. `BackendDeclaration` holds: `Login` (the command,
 its `LoginForm` of `browser`, `device` or `key`, and the setting keys stored as
 secrets), `Status` (the argv whose exit 0 means signed in), `Home`, `Quota`
-(phrases the CLI prints when its quota is spent), `Workspace` (the relative paths
-the CLI reads from the agent's working directory) and `Approval` (tool aliases).
-`Validate` refuses a malformed fact with a sentinel error.
+(phrases the CLI prints when its quota is spent), `Gateway` (the variables of a
+gateway route), `Approval` (tool aliases), `Workspace` (a `WorkspacePreparer`
+that writes the files the CLI reads from the agent's working directory, from the
+generic `Workspace` input the host gives it: directory, `MCPServer`s and
+`Hook`s) and `Transcripts` (a `TranscriptFormat` that locates the CLI's
+transcripts and gives a `TranscriptReader` per file, which emits `TokenEvent`s).
+The host confines paths and aggregates the events. `Validate` refuses a
+malformed fact with a sentinel error.
 
 `ParseProfileName` is the only way to a `ProfileName`. It refuses the reserved
 name `native`, which means no override at all, so the zero value of a profile

@@ -167,7 +167,7 @@ func TestEncodeRefusesANegativeNumber(t *testing.T) {
 
 func TestSessionInfoDecodesAnOlderPayloadWithoutPullRequest(t *testing.T) {
 	var info SessionInfo
-	if err := json.Unmarshal([]byte(`{"Name":"s1","Vendor":"claude"}`), &info); err != nil {
+	if err := json.Unmarshal([]byte(`{"Name":"s1","Vendor":"alpha"}`), &info); err != nil {
 		t.Fatalf("json.Unmarshal() error = %v", err)
 	}
 	if info.Name != "s1" || info.PullRequest != (SessionPullRequest{}) {

@@ -7,7 +7,7 @@ import (
 )
 
 func TestAgentInfoRoleAndModelOmittedWhenEmpty(t *testing.T) {
-	encoded, err := json.Marshal(AgentInfo{Name: "codex", Backend: "codex"})
+	encoded, err := json.Marshal(AgentInfo{Name: "beta", Backend: "beta"})
 	if err != nil {
 		t.Fatalf("Marshal() error = %v", err)
 	}
@@ -19,7 +19,7 @@ func TestAgentInfoRoleAndModelOmittedWhenEmpty(t *testing.T) {
 }
 
 func TestAgentInfoRoleAndModelRoundTrip(t *testing.T) {
-	want := AgentInfo{Name: "codex", Backend: "codex", Role: "search", Model: "claude-haiku-5-5"}
+	want := AgentInfo{Name: "beta", Backend: "beta", Role: "search", Model: "model-haiku-5-5"}
 	encoded, err := json.Marshal(want)
 	if err != nil {
 		t.Fatalf("Marshal() error = %v", err)
@@ -28,13 +28,13 @@ func TestAgentInfoRoleAndModelRoundTrip(t *testing.T) {
 	if err = json.Unmarshal(encoded, &got); err != nil {
 		t.Fatalf("Unmarshal(%s) error = %v", encoded, err)
 	}
-	if got.Role != "search" || got.Model != "claude-haiku-5-5" {
-		t.Fatalf("round trip of %s = Role %q, Model %q; want search, claude-haiku-5-5", encoded, got.Role, got.Model)
+	if got.Role != "search" || got.Model != "model-haiku-5-5" {
+		t.Fatalf("round trip of %s = Role %q, Model %q; want search, model-haiku-5-5", encoded, got.Role, got.Model)
 	}
 }
 
 func TestDelegateRequestRoleAndModelOmittedWhenEmpty(t *testing.T) {
-	encoded, err := json.Marshal(DelegateRequest{FromSession: "lead", ToAgent: "codex", Task: "résume"})
+	encoded, err := json.Marshal(DelegateRequest{FromSession: "lead", ToAgent: "beta", Task: "résume"})
 	if err != nil {
 		t.Fatalf("Marshal() error = %v", err)
 	}
@@ -46,7 +46,7 @@ func TestDelegateRequestRoleAndModelOmittedWhenEmpty(t *testing.T) {
 }
 
 func TestDelegateRequestRoleAndModelRoundTrip(t *testing.T) {
-	want := DelegateRequest{FromSession: "lead", ToAgent: "codex", Task: "résume", Role: "search", Model: "claude-haiku-5-5"}
+	want := DelegateRequest{FromSession: "lead", ToAgent: "beta", Task: "résume", Role: "search", Model: "model-haiku-5-5"}
 	encoded, err := json.Marshal(want)
 	if err != nil {
 		t.Fatalf("Marshal() error = %v", err)

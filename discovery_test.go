@@ -20,8 +20,8 @@ func TestMergeDiscoveredKeepsStaticEntryForKnownID(t *testing.T) {
 }
 
 func TestMergeDiscoveredDropsSameArgOnSameRoute(t *testing.T) {
-	static := []ModelSpec{{ID: "claude-haiku-4-5", Label: "Haiku 4.5", Arg: "claude-haiku-4-5-20251001", Route: RouteNative}}
-	discovered := []ModelSpec{{ID: "claude-haiku-4-5-20251001", Label: "Haiku 4.5", Arg: "claude-haiku-4-5-20251001", Route: RouteNative}}
+	static := []ModelSpec{{ID: "model-haiku-4-5", Label: "Haiku 4.5", Arg: "model-haiku-4-5-20251001", Route: RouteNative}}
+	discovered := []ModelSpec{{ID: "model-haiku-4-5-20251001", Label: "Haiku 4.5", Arg: "model-haiku-4-5-20251001", Route: RouteNative}}
 
 	merged, err := MergeDiscovered("v", static, discovered)
 	if err != nil {
@@ -148,10 +148,10 @@ func TestGatewayOnlyDropsNativeDiscoveredModel(t *testing.T) {
 }
 
 func TestMergeDiscoveredTakesContextWindowForStaticModel(t *testing.T) {
-	static := []ModelSpec{{ID: "claude-x", Label: "Claude X", Arg: "claude-x", Route: RouteNative, InputPrice: 5}}
-	discovered := []ModelSpec{{ID: "claude-x", Arg: "claude-x", Route: RouteNative, ContextWindow: 200000, OutputPrice: 9}}
+	static := []ModelSpec{{ID: "model-x", Label: "Model X", Arg: "model-x", Route: RouteNative, InputPrice: 5}}
+	discovered := []ModelSpec{{ID: "model-x", Arg: "model-x", Route: RouteNative, ContextWindow: 200000, OutputPrice: 9}}
 
-	merged, err := MergeDiscovered("claude", static, discovered)
+	merged, err := MergeDiscovered("alpha", static, discovered)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -159,16 +159,16 @@ func TestMergeDiscoveredTakesContextWindowForStaticModel(t *testing.T) {
 	if got.ContextWindow != 200000 {
 		t.Fatalf("ContextWindow = %d, want 200000 from the discovered listing", got.ContextWindow)
 	}
-	if got.Label != "Claude X" || got.InputPrice != 5 || got.OutputPrice != 0 {
+	if got.Label != "Model X" || got.InputPrice != 5 || got.OutputPrice != 0 {
 		t.Fatalf("discovery changed more than the window: %+v", got)
 	}
 }
 
 func TestMergeDiscoveredKeepsStaticContextWindowWhenDiscoveredUnknown(t *testing.T) {
-	static := []ModelSpec{{ID: "claude-x", Label: "Claude X", Arg: "claude-x", Route: RouteNative, ContextWindow: 100000}}
-	discovered := []ModelSpec{{ID: "claude-x", Arg: "claude-x", Route: RouteNative}}
+	static := []ModelSpec{{ID: "model-x", Label: "Model X", Arg: "model-x", Route: RouteNative, ContextWindow: 100000}}
+	discovered := []ModelSpec{{ID: "model-x", Arg: "model-x", Route: RouteNative}}
 
-	merged, err := MergeDiscovered("claude", static, discovered)
+	merged, err := MergeDiscovered("alpha", static, discovered)
 	if err != nil {
 		t.Fatal(err)
 	}

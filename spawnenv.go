@@ -6,20 +6,6 @@ import (
 	"strings"
 )
 
-// The environment variable NAMES that carry a gateway route from the host down to a vendor CLI.
-const (
-	// EnvAnthropicBaseURL redirects the claude CLI at the gateway.
-	EnvAnthropicBaseURL = "ANTHROPIC_BASE_URL"
-	// EnvAnthropicAPIKey rather than ANTHROPIC_AUTH_TOKEN: it is the first slot in the credential resolution order, so it reliably takes precedence over a subscription OAuth session.
-	EnvAnthropicAPIKey = "ANTHROPIC_API_KEY"
-	// EnvOpenAIBaseURL is the codex counterpart of EnvAnthropicBaseURL.
-	EnvOpenAIBaseURL = "OPENAI_BASE_URL"
-	// EnvNeubloxToken is the gateway credential for codex.
-	EnvNeubloxToken = "NEUBLOX_TOKEN"
-	// EnvMCPConfig is the path of one session's MCP config file, handed to the claude CLI as --mcp-config.
-	EnvMCPConfig = "HERRSCHER_MCP_CONFIG"
-)
-
 // MergeEnv overlays extra onto base, in the "K=V" format of os.Environ().
 func MergeEnv(base []string, extra map[string]string) []string {
 	if len(extra) == 0 {

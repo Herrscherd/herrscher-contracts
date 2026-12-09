@@ -1,0 +1,59 @@
+package contracts
+
+import (
+	"context"
+	"time"
+)
+
+// WorkspacePreparer is implemented by a backend: it writes the files its CLI reads from an agent's working directory, from the generic inputs the host hands it.
+type WorkspacePreparer interface {
+	PrepareWorkspace(ctx context.Context, workspace Workspace) error
+}
+
+// Workspace is what the host gives a backend to prepare one session's working directory: the directory, already confined by the host, the MCP servers the session may use and the hooks the CLI runs at its events.
+type Workspace struct {
+	Dir     string
+	Servers []MCPServer
+	Hooks   []Hook
+}
+
+// Hook is a command the CLI runs when one of its events fires, such as a tool call awaiting approval.
+type Hook struct {
+	Event   string
+	Command []string
+}
+
+// MCPServer is one MCP server a session may use, reached by a command or by a URL.
+type MCPServer struct {
+	Name     string
+	URL      string
+	Command  string
+	Args     []string
+	Env      map[string]string
+	Headers  map[string]string
+	Disabled bool
+}
+
+// TokenEvent is one usage record read from a transcript: the tokens one model call consumed, and the session and model it belongs to.
+type TokenEvent struct {
+	At              time.Time
+	Session         string
+	Model           string
+	Fast            bool
+	In              int64
+	Out             int64
+	CacheRead       int64
+	CacheCreate     int64
+	CacheCreateHour int64
+}
+
+// TranscriptFormat is implemented by a backend: where its CLI writes transcripts under a profile directory, and a reader for each transcript file.
+type TranscriptFormat interface {
+	Dir(profileDir string) (string, bool)
+	NewReader(file string) TranscriptReader
+}
+
+// TranscriptReader decodes the lines of one transcript file, in order, and emits the token events they carry. It keeps the state the format needs across lines, such as deduplication or the parent of a fork.
+type TranscriptReader interface {
+	Line(line []byte, emit func(TokenEvent))
+}

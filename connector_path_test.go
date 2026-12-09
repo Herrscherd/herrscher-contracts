@@ -13,28 +13,28 @@ func TestParseScopedPathRefusesWhatCouldLeaveTheScope(t *testing.T) {
 		refuse bool
 	}{
 		{raw: "", clean: ""},
-		{raw: "Neublox", clean: "Neublox"},
-		{raw: "Neublox/notes.md", clean: "Neublox/notes.md"},
-		{raw: "Neublox/", clean: "Neublox"},
+		{raw: "Acme", clean: "Acme"},
+		{raw: "Acme/notes.md", clean: "Acme/notes.md"},
+		{raw: "Acme/", clean: "Acme"},
 		{raw: "Mes documents/plan v2.md", clean: "Mes documents/plan v2.md"},
-		{raw: "Neublox/caf\u00e9 \u65e5\u672c.md", clean: "Neublox/caf\u00e9 \u65e5\u672c.md"},
+		{raw: "Acme/caf\u00e9 \u65e5\u672c.md", clean: "Acme/caf\u00e9 \u65e5\u672c.md"},
 		{raw: "/etc/passwd", refuse: true},
 		{raw: "../secret", refuse: true},
-		{raw: "Neublox/../../x", refuse: true},
-		{raw: "Neublox/./x", refuse: true},
-		{raw: "Neublox//x", refuse: true},
-		{raw: `Neublox\x`, refuse: true},
-		{raw: "Neublox/x\x00", refuse: true},
-		{raw: "Neublox/x\nrm", refuse: true},
+		{raw: "Acme/../../x", refuse: true},
+		{raw: "Acme/./x", refuse: true},
+		{raw: "Acme//x", refuse: true},
+		{raw: `Acme\x`, refuse: true},
+		{raw: "Acme/x\x00", refuse: true},
+		{raw: "Acme/x\nrm", refuse: true},
 		{raw: "\xff", refuse: true},
-		{raw: "Neublox/\u202egnp.exe", refuse: true},
+		{raw: "Acme/\u202egnp.exe", refuse: true},
 		{raw: "Neu\u200bblox/a.md", refuse: true},
-		{raw: "Neublox/a\u00a0b", refuse: true},
-		{raw: "Neublox/\u3164", refuse: true},
-		{raw: "Neublox/a\ufe0f", refuse: true},
-		{raw: "Neublox/a\u034fb", refuse: true},
-		{raw: "Neublox/a\u2028b", refuse: true},
-		{raw: "Neublox/\ue000", refuse: true},
+		{raw: "Acme/a\u00a0b", refuse: true},
+		{raw: "Acme/\u3164", refuse: true},
+		{raw: "Acme/a\ufe0f", refuse: true},
+		{raw: "Acme/a\u034fb", refuse: true},
+		{raw: "Acme/a\u2028b", refuse: true},
+		{raw: "Acme/\ue000", refuse: true},
 		{raw: strings.Repeat("a", maxScopedPathBytes+1), refuse: true},
 	}
 	for _, tc := range cases {
@@ -72,11 +72,11 @@ func TestParseConnectorNameAcceptsOnlyConnectorWords(t *testing.T) {
 }
 
 func TestScopedPathWithinStopsAtASegmentBoundary(t *testing.T) {
-	scope := mustScopedPath(t, "Neublox")
-	cases := map[string]bool{"Neublox": true, "Neublox/a.md": true, "NeubloxOther/a.md": false, "": false}
+	scope := mustScopedPath(t, "Acme")
+	cases := map[string]bool{"Acme": true, "Acme/a.md": true, "AcmeOther/a.md": false, "": false}
 	for raw, within := range cases {
 		if got := mustScopedPath(t, raw).Within(scope); got != within {
-			t.Errorf("%q within Neublox = %v, want %v", raw, got, within)
+			t.Errorf("%q within Acme = %v, want %v", raw, got, within)
 		}
 	}
 	if !mustScopedPath(t, "any/where").Within(ScopedPath{}) {
@@ -85,11 +85,11 @@ func TestScopedPathWithinStopsAtASegmentBoundary(t *testing.T) {
 }
 
 func TestParseScopedPathKeepsEquivalentAndLookAlikeSpellingsApart(t *testing.T) {
-	decomposed := "Neublox/cafe\u0301.md"
+	decomposed := "Acme/cafe\u0301.md"
 	if got := mustScopedPath(t, decomposed).String(); got != decomposed {
 		t.Fatalf("NFD path reads %q, want its bytes as given", got)
 	}
-	if mustScopedPath(t, decomposed) == mustScopedPath(t, "Neublox/caf\u00e9.md") {
+	if mustScopedPath(t, decomposed) == mustScopedPath(t, "Acme/caf\u00e9.md") {
 		t.Fatal("an NFD and an NFC spelling stay two paths")
 	}
 	if mustScopedPath(t, "Re\u0301sume\u0301/a.md").Within(mustScopedPath(t, "R\u00e9sum\u00e9")) {

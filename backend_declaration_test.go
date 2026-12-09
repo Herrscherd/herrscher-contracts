@@ -1,9 +1,14 @@
 package contracts
 
 import (
+	"context"
 	"errors"
 	"testing"
 )
+
+type fakePreparer struct{}
+
+func (fakePreparer) PrepareWorkspace(context.Context, Workspace) error { return nil }
 
 func validDeclaration() BackendDeclaration {
 	return BackendDeclaration{
@@ -11,7 +16,7 @@ func validDeclaration() BackendDeclaration {
 		Status:    []string{"tool", "status"},
 		Home:      HomeDeclaration{Env: "TOOL_HOME", Dir: ".tool", Extra: map[string]string{"TOOL_LOG": "1"}},
 		Quota:     QuotaDeclaration{Markers: []string{"usage limit reached"}},
-		Workspace: []string{".tool", ".tool.json"},
+		Workspace: fakePreparer{},
 		Approval:  map[string]string{"alpha": "beta"},
 	}
 }
@@ -48,9 +53,9 @@ func TestBackendDeclarationRefusesEachBadFact(t *testing.T) {
 		{"absolute config directory", func(d *BackendDeclaration) { d.Home.Dir = "/etc/tool" }, ErrDeclarationHomeDir},
 		{"config directory escaping the home", func(d *BackendDeclaration) { d.Home.Dir = "../tool" }, ErrDeclarationHomeDir},
 		{"extra variable that clashes with the home variable", func(d *BackendDeclaration) { d.Home.Extra = map[string]string{"TOOL_HOME": "x"} }, ErrDeclarationDuplicate},
+		{"gateway base URL variable with a dash", func(d *BackendDeclaration) { d.Gateway = GatewayEnv{BaseURLEnv: "GW-URL"} }, ErrDeclarationEnvName},
+		{"gateway base URL and token sharing a variable", func(d *BackendDeclaration) { d.Gateway = GatewayEnv{BaseURLEnv: "GW", TokenEnv: "GW"} }, ErrDeclarationDuplicate},
 		{"blank quota marker", func(d *BackendDeclaration) { d.Quota.Markers = []string{""} }, ErrDeclarationEmptyMarker},
-		{"workspace path escaping the workspace", func(d *BackendDeclaration) { d.Workspace = []string{"../x"} }, ErrDeclarationWorkspacePath},
-		{"repeated workspace path", func(d *BackendDeclaration) { d.Workspace = []string{".a", ".a"} }, ErrDeclarationDuplicate},
 		{"alias with a blank tool", func(d *BackendDeclaration) { d.Approval = map[string]string{"": "beta"} }, ErrDeclarationEmptyAlias},
 		{"alias naming the same tool", func(d *BackendDeclaration) { d.Approval = map[string]string{"alpha": "alpha"} }, ErrDeclarationAliasIdentical},
 	}
@@ -100,15 +105,15 @@ func TestProfileEnvDoesNotMutateTheDeclaration(t *testing.T) {
 
 func TestValidRelativePath(t *testing.T) {
 	tests := map[string]bool{
-		".claude": true,
-		"a/b":     true,
-		"":        false,
-		"/abs":    false,
-		".":       false,
-		"..":      false,
-		"../x":    false,
-		"a\\b":    false,
-		"a\nb":    false,
+		".alpha": true,
+		"a/b":    true,
+		"":       false,
+		"/abs":   false,
+		".":      false,
+		"..":     false,
+		"../x":   false,
+		"a\\b":   false,
+		"a\nb":   false,
 	}
 	for input, want := range tests {
 		if got := validRelativePath(input); got != want {

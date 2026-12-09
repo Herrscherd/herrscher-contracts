@@ -16,8 +16,8 @@ func TestSessionInfoJSONKeepsGoFieldNames(t *testing.T) {
 		ChannelID:          "chan-9",
 		Type:               "terminal",
 		Gateways:           []string{"discord", "terminal"},
-		Vendor:             "claude",
-		Model:              "claude-opus-5",
+		Vendor:             "alpha",
+		Model:              "model-opus-5",
 		Effort:             "high",
 		Project:            "herrscher",
 		Dir:                "/w/lead",
@@ -29,7 +29,7 @@ func TestSessionInfoJSONKeepsGoFieldNames(t *testing.T) {
 		ContextWindow:      400000,
 		Language:           i18n.French,
 	}
-	const wantJSON = `{"Name":"lead","Incarnation":"inc-1","ChannelID":"chan-9","Type":"terminal","Gateways":["discord","terminal"],"Vendor":"claude","Model":"claude-opus-5","Effort":"high","Project":"herrscher","Dir":"/w/lead","Archived":true,"Resumable":true,"LastTs":"2026-11-03T10:00:00Z","ContextTokens":4200,"AutoCompactPercent":92,"ContextWindow":400000,"Language":2}`
+	const wantJSON = `{"Name":"lead","Incarnation":"inc-1","ChannelID":"chan-9","Type":"terminal","Gateways":["discord","terminal"],"Vendor":"alpha","Model":"model-opus-5","Effort":"high","Project":"herrscher","Dir":"/w/lead","Archived":true,"Resumable":true,"LastTs":"2026-11-03T10:00:00Z","ContextTokens":4200,"AutoCompactPercent":92,"ContextWindow":400000,"Language":2}`
 	assertJSONRoundTrip(t, want, wantJSON, func(raw []byte) (any, error) {
 		var got SessionInfo
 		err := json.Unmarshal(raw, &got)
@@ -41,7 +41,7 @@ func TestSessionInfoJSONKeepsGoFieldNames(t *testing.T) {
 }
 
 func TestSessionInfoWithoutLanguageDecodesToUnknown(t *testing.T) {
-	const oldDaemonJSON = `{"Name":"lead","Vendor":"claude","ContextWindow":400000}`
+	const oldDaemonJSON = `{"Name":"lead","Vendor":"alpha","ContextWindow":400000}`
 	var got SessionInfo
 	if err := json.Unmarshal([]byte(oldDaemonJSON), &got); err != nil {
 		t.Fatalf("unmarshal: %v", err)
@@ -265,7 +265,7 @@ func TestSessionInfoBaseRoundTripsWhenSet(t *testing.T) {
 }
 
 func TestSessionInfoWithoutBaseDecodesToEmpty(t *testing.T) {
-	const oldJSON = `{"Name":"s1","Vendor":"claude","ContextWindow":400000}`
+	const oldJSON = `{"Name":"s1","Vendor":"alpha","ContextWindow":400000}`
 	var got SessionInfo
 	if err := json.Unmarshal([]byte(oldJSON), &got); err != nil {
 		t.Fatalf("unmarshal old format: %v", err)

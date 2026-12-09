@@ -16,9 +16,9 @@ func TestScopeKeyHelpers(t *testing.T) {
 
 func TestScopeKeyFoldsCaseSoOneScopeIsOneVaultFile(t *testing.T) {
 	cases := []struct{ in, want string }{
-		{"neublox", "projects/neublox"},
-		{"Neublox", "projects/neublox"},
-		{"NEUBLOX", "projects/neublox"},
+		{"acme", "projects/acme"},
+		{"Acme", "projects/acme"},
+		{"ACME", "projects/acme"},
 		{"  Neu Blox  ", "projects/neu-blox"},
 		{"my/evil..name", "projects/my-evil-name"},
 		{"Café", "projects/café"},

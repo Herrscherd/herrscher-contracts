@@ -27,7 +27,6 @@ var (
 	ErrDeclarationEnvName        = errors.New("environment variable name must be letters, digits and underscores, not starting with a digit")
 	ErrDeclarationHomeDir        = errors.New("config directory must be a relative path without parent references")
 	ErrDeclarationEmptyMarker    = errors.New("empty quota marker")
-	ErrDeclarationWorkspacePath  = errors.New("workspace path must be a relative path without parent references")
 	ErrDeclarationEmptyAlias     = errors.New("empty approval tool name")
 	ErrDeclarationAliasIdentical = errors.New("approval alias names the same tool")
 	ErrNoProfileHome             = errors.New("backend declares no home variable, so it has no account profiles")
@@ -36,12 +35,14 @@ var (
 
 // BackendDeclaration is what a backend plugin declares about the CLI it runs. The host builds the account registry, the vault, the choice per agent, the quota failover, the usage, the health and the launch environment from it, and names no backend.
 type BackendDeclaration struct {
-	Login     LoginDeclaration
-	Status    []string
-	Home      HomeDeclaration
-	Quota     QuotaDeclaration
-	Workspace []string
-	Approval  map[string]string
+	Login       LoginDeclaration
+	Status      []string
+	Home        HomeDeclaration
+	Gateway     GatewayEnv
+	Quota       QuotaDeclaration
+	Workspace   WorkspacePreparer
+	Transcripts TranscriptFormat
+	Approval    map[string]string
 }
 
 // LoginDeclaration is the command that signs the user in, the form it takes and the setting keys it stores as secrets.
@@ -56,6 +57,25 @@ type HomeDeclaration struct {
 	Env   string
 	Dir   string
 	Extra map[string]string
+}
+
+// GatewayEnv names the variables that carry a gateway route into the CLI: the base URL it sends its requests to and the token it authenticates with. An empty name means the CLI takes no such variable.
+type GatewayEnv struct {
+	BaseURLEnv string
+	TokenEnv   string
+}
+
+func (g GatewayEnv) validate() error {
+	if g.BaseURLEnv != "" && !validEnvName(g.BaseURLEnv) {
+		return ErrDeclarationEnvName
+	}
+	if g.TokenEnv != "" && !validEnvName(g.TokenEnv) {
+		return ErrDeclarationEnvName
+	}
+	if g.BaseURLEnv != "" && g.BaseURLEnv == g.TokenEnv {
+		return ErrDeclarationDuplicate
+	}
+	return nil
 }
 
 // QuotaDeclaration lists the phrases a CLI prints when its quota is spent.
@@ -77,8 +97,8 @@ func (d BackendDeclaration) Validate() error {
 	if err := d.Quota.validate(); err != nil {
 		return fmt.Errorf("quota: %w", err)
 	}
-	if err := validateWorkspace(d.Workspace); err != nil {
-		return fmt.Errorf("workspace: %w", err)
+	if err := d.Gateway.validate(); err != nil {
+		return fmt.Errorf("gateway: %w", err)
 	}
 	return validateApproval(d.Approval)
 }
@@ -178,20 +198,6 @@ func validateNames(names []string, empty error) error {
 			return ErrDeclarationDuplicate
 		}
 		seen[name] = true
-	}
-	return nil
-}
-
-func validateWorkspace(paths []string) error {
-	seen := make(map[string]bool, len(paths))
-	for _, workspacePath := range paths {
-		if !validRelativePath(workspacePath) {
-			return ErrDeclarationWorkspacePath
-		}
-		if seen[workspacePath] {
-			return ErrDeclarationDuplicate
-		}
-		seen[workspacePath] = true
 	}
 	return nil
 }
