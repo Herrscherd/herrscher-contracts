@@ -45,20 +45,21 @@ type (
 
 // Plugin is what a plugin declares about itself.
 type Plugin struct {
-	Manifest     Manifest
-	Gateway      GatewayFactory
-	Backend      BackendFactory
-	Memory       MemoryFactory
-	Orchestrator OrchestratorFactory
-	Compactor    CompactorFactory
-	Forge        ForgeFactory
-	Connector    *Connector
-	Skills       SkillsFactory
-	Discover     ModelDiscoverer
-	Probe        HealthProber
-	Limits       LimitReader
-	Catalog      fs.FS
-	MemoryVerbs  []MemoryVerb
+	Manifest         Manifest
+	Gateway          GatewayFactory
+	Backend          BackendFactory
+	Memory           MemoryFactory
+	Orchestrator     OrchestratorFactory
+	Compactor        CompactorFactory
+	Forge            ForgeFactory
+	ForgeDeclaration *ForgeDeclaration
+	Connector        *Connector
+	Skills           SkillsFactory
+	Discover         ModelDiscoverer
+	Probe            HealthProber
+	Limits           LimitReader
+	Catalog          fs.FS
+	MemoryVerbs      []MemoryVerb
 }
 
 // CommandSource is an optional capability of a live plugin instance: the verbs it contributes to the daemon's own command registry.
