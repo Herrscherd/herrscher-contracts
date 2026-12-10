@@ -2,6 +2,7 @@ package contracts
 
 import (
 	"context"
+	"errors"
 	"time"
 )
 
@@ -34,7 +35,7 @@ type MCPServer struct {
 	Disabled bool
 }
 
-// TokenEvent is one usage record read from a transcript: the tokens one model call consumed, and the session and model it belongs to. CacheWriteLong counts the tokens written to a prompt cache kept for the longest retention the format declares.
+// TokenEvent is one usage record read from a transcript: the tokens one model call consumed, and the session and model it belongs to. CacheWriteLong counts the tokens written to a prompt cache kept for the longest retention the format declares. DedupeKey names the model call, opaque to the host: when it is not empty, the host counts the first event with that key across all transcripts of a scan and skips the others.
 type TokenEvent struct {
 	At             time.Time
 	Session        string
@@ -45,6 +46,7 @@ type TokenEvent struct {
 	CacheRead      int64
 	CacheCreate    int64
 	CacheWriteLong int64
+	DedupeKey      string
 }
 
 // TranscriptFormat is implemented by a backend: where its CLI writes transcripts under a profile directory, and a reader for each transcript file. Dir returns that directory and true, or an empty path and false when the format does not apply to the profile, in which case the host reads no transcripts for it.
@@ -53,7 +55,17 @@ type TranscriptFormat interface {
 	NewReader(file string) TranscriptReader
 }
 
-// TranscriptReader decodes the lines of one transcript file, in order, and emits the token events they carry. It keeps the state the format needs across lines, such as deduplication or the parent of a fork.
+// TranscriptReader decodes the lines of one transcript file, in order, and emits the token events they carry.
 type TranscriptReader interface {
 	Line(line []byte, emit func(TokenEvent))
 }
+
+// StatefulTranscriptReader is a TranscriptReader whose state must outlive the scan that read it, such as the parent of a fork or the totals a line is compared with. State returns that state after the lines read so far, and the host stores it with the file; Restore gives it back to a reader of the same file before the next lines are read. A Restore that cannot use the bytes returns an error wrapping ErrTranscriptState.
+type StatefulTranscriptReader interface {
+	TranscriptReader
+	State() ([]byte, error)
+	Restore(state []byte) error
+}
+
+// ErrTranscriptState is wrapped by a Restore that cannot use the state it is given.
+var ErrTranscriptState = errors.New("transcript reader state is invalid")
