@@ -436,7 +436,7 @@ gateway route), `Approval` (tool aliases), `Owned` (the `OwnedPaths` the backend
 to the working directory and to the profile directory, which the host leaves
 alone for its checks and git excludes), `Workspace` (a `WorkspacePreparer`
 that writes the files the CLI reads from the agent's working directory, from the
-generic `Workspace` input the host gives it: directory, `MCPServer`s (whose `EnvForward` names the variables a command server takes from the CLI's own environment, and whose `OAuth` marks a server the session's own configuration also carries, so the CLI must not load it twice), `Hook`s
+generic `Workspace` input the host gives it: directory, `MCPServer`s (whose `EnvForward` names the variables a command server takes from the CLI's own environment, whose `OAuth` marks a server the session's own configuration also carries, so the CLI must not load it twice, and whose `ToolTimeout` is how long the CLI may wait for one tool call, zero leaving its default), `Hook`s
 whose `FailClosed` makes a failing command deny the call, the agent's
 `Instructions` (persona and optional user notes) and the host's `Settings`
 model), `SessionMCPEnv` (the variable through which the backend takes the path
