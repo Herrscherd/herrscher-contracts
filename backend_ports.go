@@ -3,6 +3,7 @@ package contracts
 import (
 	"context"
 	"errors"
+	"fmt"
 	"time"
 )
 
@@ -11,13 +12,33 @@ type WorkspacePreparer interface {
 	PrepareWorkspace(ctx context.Context, workspace Workspace) error
 }
 
-// Workspace is what the host gives a backend to prepare one session's working directory: the directory, already confined by the host, the MCP servers the session may use, the hooks the CLI runs at its events, the instructions the agent is given and the settings model the host provides.
+// Workspace is what the host gives a backend to prepare one session's working directory: the directory, already confined by the host, the MCP servers the session may use, the hooks the CLI runs at its events, the instructions the agent is given and the settings model the host provides. Agent names the agent the session runs, empty for a session without one. RequireServers makes the backend refuse a server its CLI cannot reach with an UnsupportedServerError, where it otherwise leaves the server out.
 type Workspace struct {
-	Dir          string
-	Servers      []MCPServer
-	Hooks        []Hook
-	Instructions Instructions
-	Settings     []byte
+	Dir            string
+	Agent          string
+	Servers        []MCPServer
+	RequireServers bool
+	Hooks          []Hook
+	Instructions   Instructions
+	Settings       []byte
+}
+
+// ErrUnsupportedServer is wrapped by an UnsupportedServerError.
+var ErrUnsupportedServer = errors.New("unsupported MCP server")
+
+// UnsupportedServerError reports an MCP server whose transport the CLI of a backend cannot reach. Backend is the name the operator knows the CLI by.
+type UnsupportedServerError struct {
+	Backend   string
+	Server    string
+	Transport string
+}
+
+func (e *UnsupportedServerError) Error() string {
+	return fmt.Sprintf("%s does not support the transport %q of MCP server %q", e.Backend, e.Transport, e.Server)
+}
+
+func (e *UnsupportedServerError) Unwrap() error {
+	return ErrUnsupportedServer
 }
 
 // Instructions is the agent's instructions as the host renders them: Persona is its persona text, and User is the user's notes, nil when the profile has none.
@@ -26,11 +47,12 @@ type Instructions struct {
 	User    *string
 }
 
-// Hook is a command the CLI runs when one of its events fires, such as a tool call awaiting approval; FailClosed makes a failing command deny the call instead of letting it run.
+// Hook is a command the CLI runs when one of its events fires, such as a tool call awaiting approval; FailClosed makes a failing command deny the call instead of letting it run. Timeout is how long the CLI lets the command run, zero leaving the CLI's own default.
 type Hook struct {
 	Event      string
 	Command    []string
 	FailClosed bool
+	Timeout    time.Duration
 }
 
 // MCPServer is one MCP server a session may use, reached by a command or by a URL. ToolTimeout is how long the CLI may wait for one call to a tool of the server, zero leaving the CLI's own default.

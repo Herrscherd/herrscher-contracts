@@ -4,6 +4,7 @@ import (
 	"errors"
 	"fmt"
 	"path"
+	"slices"
 	"strings"
 )
 
@@ -34,6 +35,7 @@ var (
 	ErrDeclarationAuthStyle      = errors.New("unknown gateway auth style")
 	ErrDeclarationSuffix         = errors.New("gateway base URL suffix must start with a slash")
 	ErrDeclarationOwnedPath      = errors.New("owned path must be relative, without parent references")
+	ErrDeclarationNotOwned       = errors.New("merged or overwritten file is not among the owned worktree files")
 )
 
 // BackendDeclaration is what a backend plugin declares about the CLI it runs. The host builds the account registry, the vault, the choice per agent, the quota failover, the usage, the health and the launch environment from it, and names no backend.
@@ -56,17 +58,40 @@ type BackendDeclaration struct {
 	SessionMCPEnv string
 }
 
-// OwnedPaths lists the files a backend writes and the host must therefore leave alone: Worktree entries are relative to the session's working directory, Profile entries to the account profile directory.
+// OwnedPaths lists the files a backend writes and the host must therefore leave alone: Worktree entries are relative to the session's working directory, Profile entries to the account profile directory. Merged and Overwritten say how the host applies a Worktree file that already exists: a Merged file is merged with its content, an Overwritten one is replaced, and any other is replaced only when the host wrote it or the operator accepts. IgnoredDirs are directories of the worktree git ignores whole.
 type OwnedPaths struct {
-	Worktree []string
-	Profile  []string
+	Worktree    []string
+	Profile     []string
+	Merged      []MergedFile
+	Overwritten []string
+	IgnoredDirs []string
+}
+
+// MergedFile is a JSON settings file the backend shares with the user and the repository. Lists are the dotted keys under which the lists of both sides are united; any other key both sides set differently is refused.
+type MergedFile struct {
+	Path  string
+	Lists []string
 }
 
 func (o OwnedPaths) validate() error {
-	if err := validateOwnedPaths(o.Worktree); err != nil {
+	for _, paths := range [][]string{o.Worktree, o.Profile, o.IgnoredDirs} {
+		if err := validateOwnedPaths(paths); err != nil {
+			return err
+		}
+	}
+	applied := slices.Clone(o.Overwritten)
+	for _, merged := range o.Merged {
+		applied = append(applied, merged.Path)
+	}
+	if err := validateOwnedPaths(applied); err != nil {
 		return err
 	}
-	return validateOwnedPaths(o.Profile)
+	for _, relative := range applied {
+		if !slices.Contains(o.Worktree, relative) {
+			return ErrDeclarationNotOwned
+		}
+	}
+	return nil
 }
 
 func validateOwnedPaths(paths []string) error {

@@ -71,6 +71,12 @@ func TestBackendDeclarationRefusesEachBadFact(t *testing.T) {
 		{"owned profile path with a backslash", func(d *BackendDeclaration) { d.Owned.Profile = []string{"settings\\x.json"} }, ErrDeclarationOwnedPath},
 		{"owned worktree path repeated", func(d *BackendDeclaration) { d.Owned.Worktree = []string{".mcp.json", ".mcp.json"} }, ErrDeclarationDuplicate},
 		{"owned worktree path repeated after cleaning", func(d *BackendDeclaration) { d.Owned.Worktree = []string{".claude", ".claude/"} }, ErrDeclarationDuplicate},
+		{"merged file the backend does not own", func(d *BackendDeclaration) { d.Owned.Merged = []MergedFile{{Path: "settings.json"}} }, ErrDeclarationNotOwned},
+		{"overwritten file the backend does not own", func(d *BackendDeclaration) { d.Owned.Overwritten = []string{"notes.md"} }, ErrDeclarationNotOwned},
+		{"file both merged and overwritten", func(d *BackendDeclaration) {
+			d.Owned = OwnedPaths{Worktree: []string{"a.json"}, Merged: []MergedFile{{Path: "a.json"}}, Overwritten: []string{"a.json"}}
+		}, ErrDeclarationDuplicate},
+		{"ignored directory escaping the worktree", func(d *BackendDeclaration) { d.Owned.IgnoredDirs = []string{"../x"} }, ErrDeclarationOwnedPath},
 		{"owned profile path repeated after cleaning", func(d *BackendDeclaration) { d.Owned.Profile = []string{"a/b", "a//b"} }, ErrDeclarationDuplicate},
 		{"extra variable that clashes with the home variable", func(d *BackendDeclaration) { d.Home.Extra = map[string]string{"TOOL_HOME": "x"} }, ErrDeclarationDuplicate},
 		{"extra value with a newline", func(d *BackendDeclaration) { d.Home.Extra = map[string]string{"TOOL_LOG": "1\n2"} }, ErrDeclarationControlChar},
@@ -221,5 +227,18 @@ func TestDeclarationRefusesABadStatusEnvName(t *testing.T) {
 	declaration.StatusEnvDrop = []string{"BAD-NAME"}
 	if err := declaration.Validate(); !errors.Is(err, ErrDeclarationEnvName) {
 		t.Fatalf("Validate = %v, want ErrDeclarationEnvName", err)
+	}
+}
+
+func TestOwnedFilesMayBeMergedOrOverwritten(t *testing.T) {
+	declaration := validDeclaration()
+	declaration.Owned = OwnedPaths{
+		Worktree:    []string{".x/settings.json", "NOTES.md"},
+		Merged:      []MergedFile{{Path: ".x/settings.json", Lists: []string{"hooks"}}},
+		Overwritten: []string{"NOTES.md"},
+		IgnoredDirs: []string{".x"},
+	}
+	if err := declaration.Validate(); err != nil {
+		t.Fatalf("Validate = %v", err)
 	}
 }
