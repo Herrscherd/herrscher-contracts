@@ -37,18 +37,20 @@ var (
 
 // BackendDeclaration is what a backend plugin declares about the CLI it runs. The host builds the account registry, the vault, the choice per agent, the quota failover, the usage, the health and the launch environment from it, and names no backend.
 type BackendDeclaration struct {
-	Login       LoginDeclaration
-	Status      []string
-	Home        HomeDeclaration
-	Gateway     GatewayEnv
-	Quota       QuotaDeclaration
-	Token       TokenDeclaration
-	Usage       UsageDeclaration
-	Resumable   bool
-	Workspace   WorkspacePreparer
-	Route       GatewayPreparer
-	Transcripts TranscriptFormat
-	Approval    map[string]string
+	Login         LoginDeclaration
+	Status        []string
+	Home          HomeDeclaration
+	Gateway       GatewayEnv
+	Quota         QuotaDeclaration
+	Token         TokenDeclaration
+	Usage         UsageDeclaration
+	Resumable     bool
+	LoginStatus   LoginStatusReader
+	StatusEnvDrop []string
+	Workspace     WorkspacePreparer
+	Route         GatewayPreparer
+	Transcripts   TranscriptFormat
+	Approval      map[string]string
 }
 
 // TokenDeclaration is a token a connection holds in the vault instead of a profile folder: the variable the CLI reads it from, the prefix its vault entries take and the command that issues a new token. An empty Env means the backend holds no such token.
@@ -58,11 +60,32 @@ type TokenDeclaration struct {
 	SetupCommand []string
 }
 
-// UsageDeclaration is how the backend's usage shows in the panels: its display name, the glyph that marks it and its tone as a 0xRRGGBB colour.
+// UsageDeclaration is how the backend's usage shows in the panels: its display name, the glyph that marks it, its tone as a 0xRRGGBB colour and its place in the list, lower first.
 type UsageDeclaration struct {
 	Name  string
 	Glyph string
 	Tone  uint32
+	Order int
+}
+
+// LoginStatusReader is implemented by a backend whose status command prints something other than the common text form. SignedIn reports whether the output says the CLI is signed in, or an error when it says neither.
+type LoginStatusReader interface {
+	SignedIn(output []byte) (bool, error)
+}
+
+// ErrLoginStatusUnrecognised reports a status output that neither says the CLI is signed in nor that it is not.
+var ErrLoginStatusUnrecognised = errors.New("login status output is not recognised")
+
+// SignedInFromText reads the status output of a CLI that prints "Logged in" or "Not logged in" first, which is the common form.
+func SignedInFromText(output []byte) (bool, error) {
+	text := strings.TrimSpace(string(output))
+	switch {
+	case strings.HasPrefix(text, "Logged in"):
+		return true, nil
+	case strings.HasPrefix(text, "Not logged in"):
+		return false, nil
+	}
+	return false, ErrLoginStatusUnrecognised
 }
 
 func (t TokenDeclaration) validate() error {
@@ -171,6 +194,9 @@ func (d BackendDeclaration) Validate() error {
 	if err := d.Usage.validate(); err != nil {
 		return fmt.Errorf("usage: %w", err)
 	}
+	if err := validateEnvNames(d.StatusEnvDrop); err != nil {
+		return fmt.Errorf("status environment: %w", err)
+	}
 	return validateApproval(d.Approval)
 }
 
@@ -274,6 +300,15 @@ func validateNames(names []string, empty error) error {
 		seen[name] = true
 	}
 	return nil
+}
+
+func validateEnvNames(names []string) error {
+	for _, name := range names {
+		if !validEnvName(name) {
+			return ErrDeclarationEnvName
+		}
+	}
+	return validateNames(names, ErrDeclarationEnvName)
 }
 
 func validateApproval(aliases map[string]string) error {

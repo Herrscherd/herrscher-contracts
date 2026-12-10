@@ -162,3 +162,32 @@ func TestValidEnvName(t *testing.T) {
 		}
 	}
 }
+
+func TestSignedInFromTextReadsTheCommonForms(t *testing.T) {
+	tests := map[string]struct {
+		output     string
+		wantSigned bool
+		wantErr    error
+	}{
+		"logged in":         {output: "Logged in as someone", wantSigned: true},
+		"not logged in":     {output: "Not logged in", wantSigned: false},
+		"unrecognised text": {output: "something else", wantErr: ErrLoginStatusUnrecognised},
+		"empty output":      {output: "", wantErr: ErrLoginStatusUnrecognised},
+	}
+	for name, tt := range tests {
+		t.Run(name, func(t *testing.T) {
+			signed, err := SignedInFromText([]byte(tt.output))
+			if !errors.Is(err, tt.wantErr) || signed != tt.wantSigned {
+				t.Fatalf("SignedInFromText(%q) = %v, %v; want %v, %v", tt.output, signed, err, tt.wantSigned, tt.wantErr)
+			}
+		})
+	}
+}
+
+func TestDeclarationRefusesABadStatusEnvName(t *testing.T) {
+	declaration := validDeclaration()
+	declaration.StatusEnvDrop = []string{"BAD-NAME"}
+	if err := declaration.Validate(); !errors.Is(err, ErrDeclarationEnvName) {
+		t.Fatalf("Validate = %v, want ErrDeclarationEnvName", err)
+	}
+}
