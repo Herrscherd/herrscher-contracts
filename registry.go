@@ -45,20 +45,22 @@ type (
 
 // Plugin is what a plugin declares about itself.
 type Plugin struct {
-	Manifest     Manifest
-	Gateway      GatewayFactory
-	Backend      BackendFactory
-	Memory       MemoryFactory
-	Orchestrator OrchestratorFactory
-	Compactor    CompactorFactory
-	Forge        ForgeFactory
-	Connector    *Connector
-	Skills       SkillsFactory
-	Discover     ModelDiscoverer
-	Probe        HealthProber
-	Limits       LimitReader
-	Catalog      fs.FS
-	MemoryVerbs  []MemoryVerb
+	Manifest         Manifest
+	Gateway          GatewayFactory
+	Backend          BackendFactory
+	Memory           MemoryFactory
+	Orchestrator     OrchestratorFactory
+	Compactor        CompactorFactory
+	Forge            ForgeFactory
+	ForgeDeclaration *ForgeDeclaration
+	SecretShapes     []SecretShape
+	Connector        *Connector
+	Skills           SkillsFactory
+	Discover         ModelDiscoverer
+	Probe            HealthProber
+	Limits           LimitReader
+	Catalog          fs.FS
+	MemoryVerbs      []MemoryVerb
 }
 
 // CommandSource is an optional capability of a live plugin instance: the verbs it contributes to the daemon's own command registry.
@@ -146,6 +148,15 @@ func (r *Registry) Compactors() []Plugin { return r.byCategory(CategoryCompactor
 
 // Forges returns the registered plugins of the forge category.
 func (r *Registry) Forges() []Plugin { return r.byCategory(CategoryForge) }
+
+// SecretShapes returns the token forms every registered plugin declares, in registration order.
+func (r *Registry) SecretShapes() []SecretShape {
+	var out []SecretShape
+	for index := range r.plugins {
+		out = append(out, r.plugins[index].SecretShapes...)
+	}
+	return out
+}
 
 // Connectors returns the registered plugins that declare a connector family, whatever their category.
 func (r *Registry) Connectors() []Plugin {
