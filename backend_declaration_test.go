@@ -27,6 +27,16 @@ func TestValidBackendDeclarationPasses(t *testing.T) {
 	}
 }
 
+func TestDeclaredTokenUsageAndAuthPass(t *testing.T) {
+	declaration := validDeclaration()
+	declaration.Token = TokenDeclaration{Env: "TOOL_TOKEN", VaultPrefix: "tool-token.", SetupCommand: []string{"tool", "token"}}
+	declaration.Usage = UsageDeclaration{Name: "Tool", Glyph: "T", Tone: 0x8fb4ff}
+	declaration.Gateway = GatewayEnv{BaseURLEnv: "TOOL_BASE", TokenEnv: "TOOL_KEY", ModelEnv: "TOOL_MODEL", Provider: "tool", BaseURLSuffix: "/v1", Auth: GatewayAuthBearer}
+	if err := declaration.Validate(); err != nil {
+		t.Fatalf("Validate = %v, want nil", err)
+	}
+}
+
 func TestEmptyStatusIsAccepted(t *testing.T) {
 	declaration := validDeclaration()
 	declaration.Status = nil
@@ -58,6 +68,19 @@ func TestBackendDeclarationRefusesEachBadFact(t *testing.T) {
 		{"gateway base URL variable with a dash", func(d *BackendDeclaration) { d.Gateway = GatewayEnv{BaseURLEnv: "GW-URL"} }, ErrDeclarationEnvName},
 		{"gateway base URL and token sharing a variable", func(d *BackendDeclaration) { d.Gateway = GatewayEnv{BaseURLEnv: "GW", TokenEnv: "GW"} }, ErrDeclarationDuplicate},
 		{"blank quota marker", func(d *BackendDeclaration) { d.Quota.Markers = []string{""} }, ErrDeclarationEmptyMarker},
+		{"gateway model variable with a dash", func(d *BackendDeclaration) { d.Gateway = GatewayEnv{ModelEnv: "GW-MODEL"} }, ErrDeclarationEnvName},
+		{"gateway model variable clashing with the base URL", func(d *BackendDeclaration) { d.Gateway = GatewayEnv{BaseURLEnv: "GW", ModelEnv: "GW"} }, ErrDeclarationDuplicate},
+		{"gateway suffix without a slash", func(d *BackendDeclaration) { d.Gateway = GatewayEnv{BaseURLEnv: "GW", BaseURLSuffix: "v1"} }, ErrDeclarationSuffix},
+		{"gateway suffix with a newline", func(d *BackendDeclaration) { d.Gateway = GatewayEnv{BaseURLEnv: "GW", BaseURLSuffix: "/v1\n"} }, ErrDeclarationSuffix},
+		{"gateway auth style unknown", func(d *BackendDeclaration) { d.Gateway = GatewayEnv{BaseURLEnv: "GW", Auth: "basic"} }, ErrDeclarationAuthStyle},
+		{"gateway provider with a control character", func(d *BackendDeclaration) { d.Gateway = GatewayEnv{Provider: "a\x00"} }, ErrDeclarationControlChar},
+		{"token variable with a dash", func(d *BackendDeclaration) { d.Token = TokenDeclaration{Env: "TOK-EN", VaultPrefix: "p."} }, ErrDeclarationEnvName},
+		{"token declared without a variable", func(d *BackendDeclaration) { d.Token = TokenDeclaration{VaultPrefix: "p."} }, ErrDeclarationEnvName},
+		{"token vault prefix with a newline", func(d *BackendDeclaration) { d.Token = TokenDeclaration{Env: "TOK", VaultPrefix: "p\n"} }, ErrDeclarationControlChar},
+		{"token setup command with a blank argument", func(d *BackendDeclaration) {
+			d.Token = TokenDeclaration{Env: "TOK", VaultPrefix: "p.", SetupCommand: []string{"tool", ""}}
+		}, ErrDeclarationEmptyCommand},
+		{"usage name with a control character", func(d *BackendDeclaration) { d.Usage = UsageDeclaration{Name: "a\tb"} }, ErrDeclarationControlChar},
 		{"alias with a blank tool", func(d *BackendDeclaration) { d.Approval = map[string]string{"": "beta"} }, ErrDeclarationEmptyAlias},
 		{"alias naming the same tool", func(d *BackendDeclaration) { d.Approval = map[string]string{"alpha": "alpha"} }, ErrDeclarationAliasIdentical},
 	}

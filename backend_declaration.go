@@ -31,6 +31,8 @@ var (
 	ErrDeclarationAliasIdentical = errors.New("approval alias names the same tool")
 	ErrNoProfileHome             = errors.New("backend declares no home variable, so it has no account profiles")
 	ErrProfileHomeEmpty          = errors.New("account profile directory is empty")
+	ErrDeclarationAuthStyle      = errors.New("unknown gateway auth style")
+	ErrDeclarationSuffix         = errors.New("gateway base URL suffix must start with a slash")
 )
 
 // BackendDeclaration is what a backend plugin declares about the CLI it runs. The host builds the account registry, the vault, the choice per agent, the quota failover, the usage, the health and the launch environment from it, and names no backend.
@@ -40,10 +42,47 @@ type BackendDeclaration struct {
 	Home        HomeDeclaration
 	Gateway     GatewayEnv
 	Quota       QuotaDeclaration
+	Token       TokenDeclaration
+	Usage       UsageDeclaration
+	Resumable   bool
 	Workspace   WorkspacePreparer
 	Route       GatewayPreparer
 	Transcripts TranscriptFormat
 	Approval    map[string]string
+}
+
+// TokenDeclaration is a token a connection holds in the vault instead of a profile folder: the variable the CLI reads it from, the prefix its vault entries take and the command that issues a new token. An empty Env means the backend holds no such token.
+type TokenDeclaration struct {
+	Env          string
+	VaultPrefix  string
+	SetupCommand []string
+}
+
+// UsageDeclaration is how the backend's usage shows in the panels: its display name, the glyph that marks it and its tone as a 0xRRGGBB colour.
+type UsageDeclaration struct {
+	Name  string
+	Glyph string
+	Tone  uint32
+}
+
+func (t TokenDeclaration) validate() error {
+	if t.Env == "" && t.VaultPrefix == "" && len(t.SetupCommand) == 0 {
+		return nil
+	}
+	if !validEnvName(t.Env) {
+		return ErrDeclarationEnvName
+	}
+	if hasControlChar(t.VaultPrefix) {
+		return ErrDeclarationControlChar
+	}
+	return validateCommand(t.SetupCommand, true)
+}
+
+func (u UsageDeclaration) validate() error {
+	if hasControlChar(u.Name) || hasControlChar(u.Glyph) {
+		return ErrDeclarationControlChar
+	}
+	return nil
 }
 
 // LoginDeclaration is the command that signs the user in, the form it takes and the setting keys it stores as secrets.
@@ -60,23 +99,48 @@ type HomeDeclaration struct {
 	Extra map[string]string
 }
 
-// GatewayEnv names the variables that carry a gateway route into the CLI: the base URL it sends its requests to and the token it authenticates with. An empty name means the CLI takes no such variable.
+// GatewayEnv names the variables that carry a gateway route into the CLI: the base URL it sends its requests to, the token it authenticates with and, when the CLI takes it from the environment, the model. An empty name means the CLI takes no such variable. Provider names the upstream key pool the CLI's provider keys come from, BaseURLSuffix is appended to the base URL of a provider key route, and Auth is how the CLI presents the token, empty meaning x-api-key.
 type GatewayEnv struct {
-	BaseURLEnv string
-	TokenEnv   string
+	BaseURLEnv    string
+	TokenEnv      string
+	ModelEnv      string
+	Provider      string
+	BaseURLSuffix string
+	Auth          GatewayAuth
 }
 
+// GatewayAuth is how a CLI presents a gateway token on its requests.
+type GatewayAuth string
+
+// The two ways a token is presented.
+const (
+	GatewayAuthBearer  GatewayAuth = "bearer"
+	GatewayAuthXAPIKey GatewayAuth = "x-api-key"
+)
+
 func (g GatewayEnv) validate() error {
-	if g.BaseURLEnv != "" && !validEnvName(g.BaseURLEnv) {
-		return ErrDeclarationEnvName
-	}
-	if g.TokenEnv != "" && !validEnvName(g.TokenEnv) {
-		return ErrDeclarationEnvName
+	for _, name := range []string{g.BaseURLEnv, g.TokenEnv, g.ModelEnv} {
+		if name != "" && !validEnvName(name) {
+			return ErrDeclarationEnvName
+		}
 	}
 	if g.BaseURLEnv != "" && g.BaseURLEnv == g.TokenEnv {
 		return ErrDeclarationDuplicate
 	}
-	return nil
+	if g.ModelEnv != "" && (g.ModelEnv == g.BaseURLEnv || g.ModelEnv == g.TokenEnv) {
+		return ErrDeclarationDuplicate
+	}
+	if g.BaseURLSuffix != "" && (!strings.HasPrefix(g.BaseURLSuffix, "/") || hasControlChar(g.BaseURLSuffix)) {
+		return ErrDeclarationSuffix
+	}
+	if hasControlChar(g.Provider) {
+		return ErrDeclarationControlChar
+	}
+	switch g.Auth {
+	case "", GatewayAuthBearer, GatewayAuthXAPIKey:
+		return nil
+	}
+	return ErrDeclarationAuthStyle
 }
 
 // QuotaDeclaration lists the phrases a CLI prints when its quota is spent.
@@ -100,6 +164,12 @@ func (d BackendDeclaration) Validate() error {
 	}
 	if err := d.Gateway.validate(); err != nil {
 		return fmt.Errorf("gateway: %w", err)
+	}
+	if err := d.Token.validate(); err != nil {
+		return fmt.Errorf("token: %w", err)
+	}
+	if err := d.Usage.validate(); err != nil {
+		return fmt.Errorf("usage: %w", err)
 	}
 	return validateApproval(d.Approval)
 }
