@@ -7,19 +7,19 @@ import (
 )
 
 func TestEventCarriesTheSettledProject(t *testing.T) {
-	b, err := json.Marshal(Event{T: "reply", Done: true, Project: "neublox"})
+	b, err := json.Marshal(Event{T: "reply", Done: true, Project: "acme"})
 	if err != nil {
 		t.Fatal(err)
 	}
-	if !strings.Contains(string(b), `"project":"neublox"`) {
+	if !strings.Contains(string(b), `"project":"acme"`) {
 		t.Fatalf("reply did not carry the project: %s", b)
 	}
 	var back Event
 	if err := json.Unmarshal(b, &back); err != nil {
 		t.Fatal(err)
 	}
-	if back.Project != "neublox" {
-		t.Fatalf("Project = %q, want %q", back.Project, "neublox")
+	if back.Project != "acme" {
+		t.Fatalf("Project = %q, want %q", back.Project, "acme")
 	}
 }
 

@@ -76,8 +76,8 @@ func TestEventCarriesModelUsageOnTheWire(t *testing.T) {
 	want := Event{
 		T: "reply", Done: true, Cost: 0.03,
 		Models: []ModelUsage{
-			{Model: "claude-opus-5-5", In: 1200, Out: 300, CacheRead: 9000, CacheCreate: 400, Cost: 0.025},
-			{Model: "claude-haiku-5-5", In: 800, Out: 90, Cost: 0.005},
+			{Model: "model-opus-5-5", In: 1200, Out: 300, CacheRead: 9000, CacheCreate: 400, Cost: 0.025},
+			{Model: "model-haiku-5-5", In: 800, Out: 90, Cost: 0.005},
 		},
 	}
 	raw, err := json.Marshal(want)
@@ -85,8 +85,8 @@ func TestEventCarriesModelUsageOnTheWire(t *testing.T) {
 		t.Fatalf("json.Marshal() error = %v", err)
 	}
 	const wire = `{"t":"reply","done":true,"cost":0.03,"models":[` +
-		`{"model":"claude-opus-5-5","in":1200,"out":300,"cache_read":9000,"cache_create":400,"cost":0.025},` +
-		`{"model":"claude-haiku-5-5","in":800,"out":90,"cost":0.005}]}`
+		`{"model":"model-opus-5-5","in":1200,"out":300,"cache_read":9000,"cache_create":400,"cost":0.025},` +
+		`{"model":"model-haiku-5-5","in":800,"out":90,"cost":0.005}]}`
 	if string(raw) != wire {
 		t.Fatalf("wire JSON:\n got %s\nwant %s", raw, wire)
 	}

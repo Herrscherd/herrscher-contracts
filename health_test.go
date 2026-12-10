@@ -7,7 +7,7 @@ import (
 )
 
 func TestHealthStateStringNamesEachState(t *testing.T) {
-	want := map[HealthState]string{HealthOK: "ok", HealthDegraded: "degraded", HealthDown: "down", HealthOff: "off"}
+	want := map[HealthState]string{HealthOK: "ok", HealthDegraded: "degraded", HealthDown: "down", HealthOff: "off", HealthUnknown: "unknown"}
 	for state, text := range want {
 		if got := state.String(); got != text {
 			t.Errorf("%d.String() = %q, want %q", int(state), got, text)
@@ -71,7 +71,7 @@ func TestHealthStateUnmarshalRefusesUnknownText(t *testing.T) {
 	}
 }
 
-func TestWorstHealthOrdersDownDegradedOKOff(t *testing.T) {
+func TestWorstHealthOrdersDownDegradedUnknownOKOff(t *testing.T) {
 	cases := []struct {
 		states []HealthState
 		want   HealthState
@@ -79,6 +79,9 @@ func TestWorstHealthOrdersDownDegradedOKOff(t *testing.T) {
 		{nil, HealthOff},
 		{[]HealthState{HealthOff}, HealthOff},
 		{[]HealthState{HealthOff, HealthOK}, HealthOK},
+		{[]HealthState{HealthOff, HealthUnknown}, HealthUnknown},
+		{[]HealthState{HealthOK, HealthUnknown}, HealthUnknown},
+		{[]HealthState{HealthUnknown, HealthDegraded, HealthOK}, HealthDegraded},
 		{[]HealthState{HealthOK, HealthDegraded, HealthOff}, HealthDegraded},
 		{[]HealthState{HealthDegraded, HealthDown, HealthOK}, HealthDown},
 		{[]HealthState{HealthDown, HealthOff}, HealthDown},

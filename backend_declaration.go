@@ -1,0 +1,417 @@
+package contracts
+
+import (
+	"errors"
+	"fmt"
+	"path"
+	"slices"
+	"strings"
+)
+
+// LoginForm is how a backend's CLI signs its user in.
+type LoginForm string
+
+// The three forms a login can take.
+const (
+	LoginBrowser LoginForm = "browser"
+	LoginDevice  LoginForm = "device"
+	LoginKey     LoginForm = "key"
+)
+
+// Errors returned by BackendDeclaration.Validate and BackendDeclaration.ProfileEnv, matched with errors.Is.
+var (
+	ErrDeclarationEmptyCommand   = errors.New("empty command")
+	ErrDeclarationControlChar    = errors.New("control character")
+	ErrDeclarationLoginForm      = errors.New("unknown login form")
+	ErrDeclarationEmptySecret    = errors.New("empty secret field name")
+	ErrDeclarationDuplicate      = errors.New("duplicate entry")
+	ErrDeclarationEnvName        = errors.New("environment variable name must be letters, digits and underscores, not starting with a digit")
+	ErrDeclarationHomeDir        = errors.New("config directory must be a relative path without parent references")
+	ErrDeclarationEmptyMarker    = errors.New("empty quota marker")
+	ErrDeclarationEmptyAlias     = errors.New("empty approval tool name")
+	ErrDeclarationAliasIdentical = errors.New("approval alias names the same tool")
+	ErrNoProfileHome             = errors.New("backend declares no home variable, so it has no account profiles")
+	ErrProfileHomeEmpty          = errors.New("account profile directory is empty")
+	ErrDeclarationAuthStyle      = errors.New("unknown gateway auth style")
+	ErrDeclarationSuffix         = errors.New("gateway base URL suffix must start with a slash")
+	ErrDeclarationOwnedPath      = errors.New("owned path must be relative, without parent references")
+	ErrDeclarationNotOwned       = errors.New("merged or overwritten file is not among the owned worktree files")
+)
+
+// BackendDeclaration is what a backend plugin declares about the CLI it runs. The host builds the account registry, the vault, the choice per agent, the quota failover, the usage, the health and the launch environment from it, and names no backend.
+type BackendDeclaration struct {
+	Login         LoginDeclaration
+	Status        []string
+	Home          HomeDeclaration
+	Gateway       GatewayEnv
+	Quota         QuotaDeclaration
+	Token         TokenDeclaration
+	Usage         UsageDeclaration
+	Resumable     bool
+	LoginStatus   LoginStatusReader
+	StatusEnvDrop []string
+	Workspace     WorkspacePreparer
+	Route         GatewayPreparer
+	Transcripts   TranscriptFormat
+	Approval      map[string]string
+	Owned         OwnedPaths
+	SessionMCPEnv string
+}
+
+// OwnedPaths lists the files a backend writes and the host must therefore leave alone: Worktree entries are relative to the session's working directory, Profile entries to the account profile directory. Merged and Overwritten say how the host applies a Worktree file that already exists: a Merged file is merged with its content, an Overwritten one is replaced, and any other is replaced only when the host wrote it or the operator accepts. IgnoredDirs are directories of the worktree git ignores whole.
+type OwnedPaths struct {
+	Worktree    []string
+	Profile     []string
+	Merged      []MergedFile
+	Overwritten []string
+	IgnoredDirs []string
+}
+
+// MergedFile is a JSON settings file the backend shares with the user and the repository. Lists are the dotted keys under which the lists of both sides are united; any other key both sides set differently is refused.
+type MergedFile struct {
+	Path  string
+	Lists []string
+}
+
+func (o OwnedPaths) validate() error {
+	for _, paths := range [][]string{o.Worktree, o.Profile, o.IgnoredDirs} {
+		if err := validateOwnedPaths(paths); err != nil {
+			return err
+		}
+	}
+	applied := slices.Clone(o.Overwritten)
+	for _, merged := range o.Merged {
+		applied = append(applied, merged.Path)
+	}
+	if err := validateOwnedPaths(applied); err != nil {
+		return err
+	}
+	for _, relative := range applied {
+		if !slices.Contains(o.Worktree, relative) {
+			return ErrDeclarationNotOwned
+		}
+	}
+	return nil
+}
+
+func validateOwnedPaths(paths []string) error {
+	seen := make(map[string]bool, len(paths))
+	for _, relative := range paths {
+		if !validRelativePath(relative) {
+			return ErrDeclarationOwnedPath
+		}
+		clean := path.Clean(relative)
+		if seen[clean] {
+			return ErrDeclarationDuplicate
+		}
+		seen[clean] = true
+	}
+	return nil
+}
+
+// TokenDeclaration is a token a connection holds in the vault instead of a profile folder: the variable the CLI reads it from, the prefix its vault entries take and the command that issues a new token. An empty Env means the backend holds no such token.
+type TokenDeclaration struct {
+	Env          string
+	VaultPrefix  string
+	SetupCommand []string
+}
+
+// UsageDeclaration is how the backend's usage shows in the panels: its display name, the glyph that marks it, its tone as a 0xRRGGBB colour and its place in the list, lower first.
+type UsageDeclaration struct {
+	Name  string
+	Glyph string
+	Tone  uint32
+	Order int
+}
+
+// LoginStatusReader is implemented by a backend whose status command prints something other than the common text form. SignedIn reports whether the output says the CLI is signed in, or an error when it says neither.
+type LoginStatusReader interface {
+	SignedIn(output []byte) (bool, error)
+}
+
+// ErrLoginStatusUnrecognised reports a status output that neither says the CLI is signed in nor that it is not.
+var ErrLoginStatusUnrecognised = errors.New("login status output is not recognised")
+
+// SignedInFromText reads the status output of a CLI that prints "Logged in" or "Not logged in" first, which is the common form.
+func SignedInFromText(output []byte) (bool, error) {
+	text := strings.TrimSpace(string(output))
+	switch {
+	case strings.HasPrefix(text, "Logged in"):
+		return true, nil
+	case strings.HasPrefix(text, "Not logged in"):
+		return false, nil
+	}
+	return false, ErrLoginStatusUnrecognised
+}
+
+func (t TokenDeclaration) validate() error {
+	if t.Env == "" && t.VaultPrefix == "" && len(t.SetupCommand) == 0 {
+		return nil
+	}
+	if !validEnvName(t.Env) {
+		return ErrDeclarationEnvName
+	}
+	if hasControlChar(t.VaultPrefix) {
+		return ErrDeclarationControlChar
+	}
+	return validateCommand(t.SetupCommand, true)
+}
+
+func (u UsageDeclaration) validate() error {
+	if hasControlChar(u.Name) || hasControlChar(u.Glyph) {
+		return ErrDeclarationControlChar
+	}
+	return nil
+}
+
+// LoginDeclaration is the command that signs the user in, the form it takes and the setting keys it stores as secrets.
+type LoginDeclaration struct {
+	Command      []string
+	Form         LoginForm
+	SecretFields []string
+}
+
+// HomeDeclaration names the variable that points the CLI at a profile directory, the config directory it uses by default under the user's home, and the other variables it reads at launch.
+type HomeDeclaration struct {
+	Env   string
+	Dir   string
+	Extra map[string]string
+}
+
+// GatewayEnv names the variables that carry a gateway route into the CLI: the base URL it sends its requests to, the token it authenticates with and, when the CLI takes it from the environment, the model. An empty name means the CLI takes no such variable. Provider names the upstream key pool the CLI's provider keys come from, BaseURLSuffix is appended to the base URL of a provider key route, and Auth is how the CLI presents the token, empty meaning x-api-key.
+type GatewayEnv struct {
+	BaseURLEnv    string
+	TokenEnv      string
+	ModelEnv      string
+	Provider      string
+	BaseURLSuffix string
+	Auth          GatewayAuth
+}
+
+// GatewayAuth is how a CLI presents a gateway token on its requests.
+type GatewayAuth string
+
+// The two ways a token is presented.
+const (
+	GatewayAuthBearer  GatewayAuth = "bearer"
+	GatewayAuthXAPIKey GatewayAuth = "x-api-key"
+)
+
+func (g GatewayEnv) validate() error {
+	for _, name := range []string{g.BaseURLEnv, g.TokenEnv, g.ModelEnv} {
+		if name != "" && !validEnvName(name) {
+			return ErrDeclarationEnvName
+		}
+	}
+	if g.BaseURLEnv != "" && g.BaseURLEnv == g.TokenEnv {
+		return ErrDeclarationDuplicate
+	}
+	if g.ModelEnv != "" && (g.ModelEnv == g.BaseURLEnv || g.ModelEnv == g.TokenEnv) {
+		return ErrDeclarationDuplicate
+	}
+	if g.BaseURLSuffix != "" && (!strings.HasPrefix(g.BaseURLSuffix, "/") || hasControlChar(g.BaseURLSuffix)) {
+		return ErrDeclarationSuffix
+	}
+	if hasControlChar(g.Provider) {
+		return ErrDeclarationControlChar
+	}
+	switch g.Auth {
+	case "", GatewayAuthBearer, GatewayAuthXAPIKey:
+		return nil
+	}
+	return ErrDeclarationAuthStyle
+}
+
+// QuotaDeclaration lists the phrases a CLI prints when its quota is spent.
+type QuotaDeclaration struct {
+	Markers []string
+}
+
+// Validate checks every declared fact, wrapping the matching sentinel error when one is refused.
+func (d BackendDeclaration) Validate() error {
+	if err := d.Login.validate(); err != nil {
+		return fmt.Errorf("login: %w", err)
+	}
+	if err := validateCommand(d.Status, true); err != nil {
+		return fmt.Errorf("status: %w", err)
+	}
+	if err := d.Home.validate(); err != nil {
+		return fmt.Errorf("home: %w", err)
+	}
+	if err := d.Quota.validate(); err != nil {
+		return fmt.Errorf("quota: %w", err)
+	}
+	if err := d.Gateway.validate(); err != nil {
+		return fmt.Errorf("gateway: %w", err)
+	}
+	if err := d.Token.validate(); err != nil {
+		return fmt.Errorf("token: %w", err)
+	}
+	if err := d.Usage.validate(); err != nil {
+		return fmt.Errorf("usage: %w", err)
+	}
+	if err := validateEnvNames(d.StatusEnvDrop); err != nil {
+		return fmt.Errorf("status environment: %w", err)
+	}
+	if err := d.Owned.validate(); err != nil {
+		return fmt.Errorf("owned: %w", err)
+	}
+	if d.SessionMCPEnv != "" && !validEnvName(d.SessionMCPEnv) {
+		return fmt.Errorf("session mcp config: %w", ErrDeclarationEnvName)
+	}
+	return validateApproval(d.Approval)
+}
+
+func (l LoginDeclaration) validate() error {
+	if err := validateCommand(l.Command, false); err != nil {
+		return err
+	}
+	if !l.Form.known() {
+		return ErrDeclarationLoginForm
+	}
+	return validateNames(l.SecretFields, ErrDeclarationEmptySecret)
+}
+
+func (f LoginForm) known() bool {
+	switch f {
+	case LoginBrowser, LoginDevice, LoginKey:
+		return true
+	}
+	return false
+}
+
+func (h HomeDeclaration) validate() error {
+	if h.Env != "" && !validEnvName(h.Env) {
+		return ErrDeclarationEnvName
+	}
+	if h.Dir != "" && !validRelativePath(h.Dir) {
+		return ErrDeclarationHomeDir
+	}
+	for name, value := range h.Extra {
+		if !validEnvName(name) {
+			return ErrDeclarationEnvName
+		}
+		if name == h.Env {
+			return ErrDeclarationDuplicate
+		}
+		if hasControlChar(value) {
+			return ErrDeclarationControlChar
+		}
+	}
+	return nil
+}
+
+func (q QuotaDeclaration) validate() error {
+	for _, marker := range q.Markers {
+		if marker == "" {
+			return ErrDeclarationEmptyMarker
+		}
+		if hasControlChar(marker) {
+			return ErrDeclarationControlChar
+		}
+	}
+	return nil
+}
+
+// ProfileEnv returns the variables that point the CLI at the profile directory dir: the home variable and the declared extras.
+func (d BackendDeclaration) ProfileEnv(dir string) (map[string]string, error) {
+	if d.Home.Env == "" {
+		return nil, ErrNoProfileHome
+	}
+	if dir == "" {
+		return nil, ErrProfileHomeEmpty
+	}
+	env := make(map[string]string, len(d.Home.Extra)+1)
+	for name, value := range d.Home.Extra {
+		env[name] = value
+	}
+	env[d.Home.Env] = dir
+	return env, nil
+}
+
+func validateCommand(argv []string, empty bool) error {
+	if len(argv) == 0 {
+		if empty {
+			return nil
+		}
+		return ErrDeclarationEmptyCommand
+	}
+	for _, arg := range argv {
+		if arg == "" {
+			return ErrDeclarationEmptyCommand
+		}
+		if hasControlChar(arg) {
+			return ErrDeclarationControlChar
+		}
+	}
+	return nil
+}
+
+func validateNames(names []string, empty error) error {
+	seen := make(map[string]bool, len(names))
+	for _, name := range names {
+		if name == "" {
+			return empty
+		}
+		if hasControlChar(name) {
+			return ErrDeclarationControlChar
+		}
+		if seen[name] {
+			return ErrDeclarationDuplicate
+		}
+		seen[name] = true
+	}
+	return nil
+}
+
+func validateEnvNames(names []string) error {
+	for _, name := range names {
+		if !validEnvName(name) {
+			return ErrDeclarationEnvName
+		}
+	}
+	return validateNames(names, ErrDeclarationEnvName)
+}
+
+func validateApproval(aliases map[string]string) error {
+	for tool, alias := range aliases {
+		if tool == "" || alias == "" {
+			return ErrDeclarationEmptyAlias
+		}
+		if hasControlChar(tool) || hasControlChar(alias) {
+			return ErrDeclarationControlChar
+		}
+		if tool == alias {
+			return ErrDeclarationAliasIdentical
+		}
+	}
+	return nil
+}
+
+func validRelativePath(relative string) bool {
+	if relative == "" || path.IsAbs(relative) || strings.ContainsRune(relative, '\\') || hasControlChar(relative) {
+		return false
+	}
+	for _, segment := range strings.Split(relative, "/") {
+		if segment == ".." {
+			return false
+		}
+	}
+	return path.Clean(relative) != "."
+}
+
+func validEnvName(name string) bool {
+	if name == "" || name[0] >= '0' && name[0] <= '9' {
+		return false
+	}
+	for index := range len(name) {
+		if !envNameByte(name[index]) {
+			return false
+		}
+	}
+	return true
+}
+
+func envNameByte(character byte) bool {
+	return character == '_' || character >= 'A' && character <= 'Z' || character >= 'a' && character <= 'z' || character >= '0' && character <= '9'
+}

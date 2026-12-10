@@ -128,7 +128,7 @@ it is absent.
 | `DecodeEvent`, `ErrInvalidEvent` | `event.go` | the entry point that decodes an `Event` from its JSON, and the refusal of a field of the wrong type, named by its wire name, and of an outcome that names no turn outcome |
 | `TurnOutcome`, `TurnFailed`, `TurnInterrupted`, `ParseTurnOutcome`, `ErrUnknownTurnOutcome` | `turn_outcome.go` | how a turn ended when it did not complete (`failed` or `interrupted`), carried by `Event.Outcome` on the terminal reply. The empty outcome is a completed turn. Any other text is refused, and the refusal never repeats it |
 | `ErrInvalidApproval` | `approval.go` | the refusal of an `ApprovalRequest` or `ApprovalAnswer` field of the wrong JSON type, named by its wire name, and of an `ApprovalAnswer` whose `Decision` names no decision |
-| `HealthState`, `WorstHealth`, `ProbeAccess`, `ProbeReport`, `HealthProber` | `health.go` | the outcome of a health check (`ok`, `degraded`, `down`, `off`), the account it checks, and the plugin level function that runs it |
+| `HealthState`, `WorstHealth`, `ProbeAccess`, `ProbeReport`, `HealthProber` | `health.go` | the outcome of a health check (`ok`, `degraded`, `down`, `off`, `unknown`), the account it checks, and the plugin level function that runs it |
 | `LimitWindow`, `Limit`, `LimitReport`, `LimitReader`, `ErrLimitsUnavailable`, `ModelUsage` | `limits.go` | the vendor usage limits of an account (`five-hour`, `weekly`, `monthly`), the plan the vendor names, the plugin level function that reads them, and the usage of one model within a turn |
 | `ContextPart`, `ContextMemory`, `ContextSkills`, `ContextDelegation`, `ContextCapabilities`, `ContextIdentity`, `InjectedPart` | `context_part.go` | the blocks the host writes into the context of every turn and the estimated size of each, carried by `Event.Injected` on the terminal reply |
 | `ModelReadable` | `attachment_readable.go` | whether the host hands an inbound `Attachment` to a model (an image, a text file, a PDF, JSON, XML, TOML or YAML), read from its type or, without one, its extension. A gateway that stages files itself checks it before downloading |
@@ -216,8 +216,8 @@ or a post when the platform has no replies, whose text lists the name and path o
 
 ## Compaction
 
-A backend that implements `Compactor` compacts its own sessions: for Claude that
-is `/compact`. A plugin of `CategoryCompactor` offers a custom stage: its
+A backend that implements `Compactor` compacts its own sessions: through its own
+`/compact`. A plugin of `CategoryCompactor` offers a custom stage: its
 `CompactorFactory` builds the `Compactor`, it answers no prompt and is never a
 session vendor, and `Registry.Compactors` lists it. The manifest declares a
 compactor with `Capabilities.Compactor`, so a stack can be checked before any
@@ -369,7 +369,7 @@ drops it, so it cannot be listed, selected, persisted or resumed.
 `GatewayCreds` carries the base URL and token pair a gateway route needs. Its
 fields are **unexported** and `NewGatewayCreds` is the only constructor, which
 refuses a blank half. A base URL without a token would send traffic to the
-gateway while billing it to the user's own subscription, the shape Anthropic
+gateway while billing it to the user's own subscription, the shape that provider
 forbids third-party developers from producing. Making that state unrepresentable
 is stronger than testing for it afterwards. The zero value stays constructible
 but is empty on both sides, so it is never a half-pair.
@@ -407,26 +407,49 @@ discovered native model stays absent.
 `MergeEnv`, `ParseEnvSetting` and `EncodeEnvSetting` carry the environment the
 host injects into a spawned child. They live here, and not in each backend,
 because the host encodes and the backends decode. Split across repos, the two
-halves could drift with no test able to see it.
+halves could drift with no test able to see it. The names of the variables a
+backend reads are declared by that backend: its `GatewayEnv` names the base URL
+and token variables of a gateway route, and contracts names none of them.
 
 `MergeEnv` **replaces** an inherited key rather than appending a second entry for
 it.
 
-The variable names are constants for the same reason: `EnvAnthropicBaseURL`,
-`EnvAnthropicAuthToken`, `EnvOpenAIBaseURL`, `EnvNeubloxToken`. A rename spelled
-as a literal on both sides compiles green everywhere and fails only at run time,
-silently, by running natively on the user's own login.
-
 ### Account profiles
 
-A profile is a second login the user owns for one vendor (a personal and a work
-account, say), each kept in its own directory. The host points the vendor CLI at
-that directory with one variable, given by `ProfileHomeEnv`: `CLAUDE_CONFIG_DIR`
-for claude, `CODEX_HOME` for codex, `GROK_HOME` for grok. `ProfileEnv` builds
-that single entry.
+A profile is a second login the user owns for one backend (a personal and a work
+account, say), each kept in its own directory. The backend declares, in its
+`Plugin.Declaration` (a `BackendDeclaration`), the one variable that points its
+CLI at that directory (`Home.Env`) and the config directory it uses by default
+(`Home.Dir`). `BackendDeclaration.ProfileEnv` builds the entries for a profile
+directory. A backend that declares no `Home.Env` has no profiles, and
+`ProfileEnv` refuses it with `ErrNoProfileHome`.
 
-Cursor has no profile. Its CLI offers no variable that relocates its login on
-every platform, so `ProfileHomeEnv` refuses it with `ErrNoProfileHome`.
+### Backend declaration
+
+A backend declares the facts of the CLI it runs, and the host builds the account
+registry, the vault, the choice per agent, quota failover, usage, health and the
+launch environment from them. `BackendDeclaration` holds: `Login` (the command,
+its `LoginForm` of `browser`, `device` or `key`, and the setting keys stored as
+secrets), `Status` (the argv whose exit 0 means signed in), `Home`, `Quota`
+(phrases the CLI prints when its quota is spent), `Gateway` (the variables of a
+gateway route), `Approval` (tool aliases), `Owned` (the `OwnedPaths` the backend writes, relative
+to the working directory and to the profile directory, which the host leaves
+alone for its checks and git excludes), `Workspace` (a `WorkspacePreparer`
+that writes the files the CLI reads from the agent's working directory, from the
+generic `Workspace` input the host gives it: directory, `MCPServer`s (whose `EnvForward` names the variables a command server takes from the CLI's own environment, whose `OAuth` marks a server the session's own configuration also carries, so the CLI must not load it twice, and whose `ToolTimeout` is how long the CLI may wait for one tool call, zero leaving its default), `Hook`s
+whose `FailClosed` makes a failing command deny the call, the agent's
+`Instructions` (persona and optional user notes) and the host's `Settings`
+model), `SessionMCPEnv` (the variable through which the backend takes the path
+of the session's own MCP configuration, the OAuth servers the host relays; empty
+when the CLI reads none, and the host then writes no such file) and `Transcripts` (a `TranscriptFormat` that locates the CLI's
+transcripts and gives a `TranscriptReader` per file, which emits `TokenEvent`s).
+The host confines paths and aggregates the events. `Route` (a `GatewayPreparer`)
+is the backend's own gateway route: it receives a `GatewayRoute` (base URL,
+token and the session directory) and returns a `GatewayPreparation` of variables
+that override the profile's and files written under the session directory, which
+`ApplyGatewayPreparation` checks and writes, refusing any path that leaves it
+(`ErrGatewayPreparationPath`). `Validate` refuses a malformed fact with a
+sentinel error.
 
 `ParseProfileName` is the only way to a `ProfileName`. It refuses the reserved
 name `native`, which means no override at all, so the zero value of a profile
@@ -451,9 +474,10 @@ that are `Notice` values, codes the client renders, never sentences. The
 `CodeHealth` codes cover the usual findings (not logged in, rate limited,
 credentials refused, unreachable, a missing variable) and remedies. `Remedy`
 is the zero `Notice` when there is nothing to do. `HealthOff` means not set up
-or not logged in: it never fails a check on its own. `WorstHealth` ranks the
-states `down`, then `degraded`, then `ok`, then `off`, and returns `off` for an
-empty list.
+or not logged in: it never fails a check on its own. `HealthUnknown` means the
+state cannot be read, because the backend declares no way to check it. `WorstHealth`
+ranks the states `down`, then `degraded`, then `unknown`, then `ok`, then `off`,
+and returns `off` for an empty list.
 
 A `LimitReader` returns a `LimitReport`: the `Plan` the vendor names for the
 account, as the vendor writes it (such as `Max 20×` or `Plus`, empty when
@@ -1195,7 +1219,7 @@ key and its arguments, never an empty message. The table lists every code.
 | `health.remedy_run` | `CodeHealthRemedyRun` | `Command` | CodeHealthRemedyRun tells the operator to run the command Command, shown as it is. |
 | `health.remedy_env_restart` | `CodeHealthRemedyEnvRestart` | `Name` | CodeHealthRemedyEnvRestart tells the operator to add the variable Name to the service environment and restart the service. |
 | `account.fallback` | `CodeAccountFallback` | `From`, `To` | CodeAccountFallback reports that a new session starts on To instead of From, whose quota is spent. |
-| `account.no_quota` | `CodeAccountNoQuota` | `Account`, `Vendor` | CodeAccountNoQuota reports that no account of Vendor has quota left, so the session keeps Account. |
+| `account.no_quota` | `CodeAccountNoQuota` | `Account`, `Backend` | CodeAccountNoQuota reports that no account of Backend has quota left, so the session keeps Account. |
 | `turn.interrupted` | `CodeTurnInterrupted` | - | CodeTurnInterrupted reports a session turn that ended without a reply. |
 | `session.resume_lost` | `CodeResumeLost` | - | CodeResumeLost reports that the earlier conversation of the session could not be resumed, so the turn runs on a new session without its context. |
 | `health.repo_access_unreadable` | `CodeHealthRepoAccessUnreadable` | `Reason`, `Repo` | CodeHealthRepoAccessUnreadable reports that the permission on the repository Repo could not be read. |

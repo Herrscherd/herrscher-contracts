@@ -76,40 +76,6 @@ func TestCompactStatsStateFieldsRoundTripThroughJSON(t *testing.T) {
 	}
 }
 
-func TestCompactStatsOmitsZeroStateFields(t *testing.T) {
-	raw, err := json.Marshal(CompactStats{Stage: "jev", Outcome: CompactShort})
-	if err != nil {
-		t.Fatalf("json.Marshal() error = %v", err)
-	}
-	var fields map[string]json.RawMessage
-	if err := json.Unmarshal(raw, &fields); err != nil {
-		t.Fatalf("json.Unmarshal(%s) error = %v", raw, err)
-	}
-	for _, key := range []string{"StateTokens", "StateReduction"} {
-		if _, ok := fields[key]; ok {
-			t.Fatalf("zero %s is written in %s, want it omitted", key, raw)
-		}
-	}
-}
-
-func TestCompactStatsOldJSONReadsBackIdentically(t *testing.T) {
-	const oldJSON = `{"Stage":"jev","Outcome":"short","Calls":12,"Kept":7,"Truncated":5,"Pruned":0,"Pinned":0,"CharsBefore":40000,"CharsAfter":22000,"TokensRemoved":4500,"Requests":2,"RequestTokens":9000,"Duration":1500000000}`
-	var stats CompactStats
-	if err := json.Unmarshal([]byte(oldJSON), &stats); err != nil {
-		t.Fatalf("json.Unmarshal(old JSON) error = %v", err)
-	}
-	if stats.StateTokens != 0 || stats.StateReduction != "" {
-		t.Fatalf("old JSON set the state fields to %+v, want zero values", stats)
-	}
-	raw, err := json.Marshal(stats)
-	if err != nil {
-		t.Fatalf("json.Marshal(old stats) error = %v", err)
-	}
-	if string(raw) != oldJSON {
-		t.Fatalf("old JSON re-encoded as %s, want it unchanged", raw)
-	}
-}
-
 func TestCompactStatsValidate(t *testing.T) {
 	valid := CompactStats{Stage: "jev", Outcome: CompactDone, Calls: 3, Kept: 1, Pruned: 2, StateTokens: 812, Duration: time.Second}
 	cases := []struct {

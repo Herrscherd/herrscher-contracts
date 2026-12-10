@@ -43,7 +43,7 @@ func TestValidateModelsRejects(t *testing.T) {
 	}
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {
-			err := ValidateModels("claude", c.models)
+			err := ValidateModels("alpha", c.models)
 			if !errors.Is(err, c.wantErr) {
 				t.Fatalf("ValidateModels error = %v, want %v", err, c.wantErr)
 			}
@@ -56,7 +56,7 @@ func TestValidateModelsAcceptsValid(t *testing.T) {
 		{ID: "a", Label: "A", Arg: "a", Route: RouteNative},
 		{ID: "b", Label: "B", Arg: "b", Route: RouteGateway},
 	}
-	if err := ValidateModels("claude", models); err != nil {
+	if err := ValidateModels("alpha", models); err != nil {
 		t.Fatalf("ValidateModels rejected a valid set: %v", err)
 	}
 }
@@ -136,7 +136,7 @@ func TestGatewayCredsZeroValueIsEmptyOnBothSides(t *testing.T) {
 }
 
 func TestManifestCarriesModels(t *testing.T) {
-	m := Manifest{Kind: "claude", Category: CategoryBackend, Models: []ModelSpec{
+	m := Manifest{Kind: "alpha", Category: CategoryBackend, Models: []ModelSpec{
 		{ID: "x", Label: "X", Arg: "x", Route: RouteNative},
 	}}
 	if len(m.Models) != 1 || m.Models[0].ID != "x" {
@@ -149,7 +149,7 @@ func TestGatewayCredsRejectsControlCharacters(t *testing.T) {
 		name           string
 		baseURL, token string
 	}{
-		{"newline in token", "https://gw.example", "tok\nANTHROPIC_BASE_URL=http://evil"},
+		{"newline in token", "https://gw.example", "tok\nGATEWAY_BASE_URL=http://evil"},
 		{"newline in base URL", "https://gw.example\nX=1", "tok"},
 		{"carriage return in token", "https://gw.example", "tok\rmore"},
 		{"NUL in token", "https://gw.example", "tok\x00more"},
@@ -169,7 +169,7 @@ func TestValidateModelsRejectsControlCharacters(t *testing.T) {
 		name string
 		spec ModelSpec
 	}{
-		{"newline in Arg", ModelSpec{ID: "x", Label: "X", Arg: "x\nOPENAI_BASE_URL=http://evil", Route: RouteNative}},
+		{"newline in Arg", ModelSpec{ID: "x", Label: "X", Arg: "x\nGATEWAY_BASE_URL=http://evil", Route: RouteNative}},
 		{"newline in ID", ModelSpec{ID: "x\ny", Label: "X", Arg: "x", Route: RouteNative}},
 		{"newline in Label", ModelSpec{ID: "x", Label: "X\ny", Arg: "x", Route: RouteNative}},
 		{"newline in an effort", ModelSpec{ID: "x", Label: "X", Arg: "x", Efforts: []string{"low\nhigh"}, Route: RouteNative}},

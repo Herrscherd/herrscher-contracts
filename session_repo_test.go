@@ -12,8 +12,8 @@ func TestSessionInfoRepoWireShape(t *testing.T) {
 		info SessionInfo
 		want string
 	}{
-		{"without a repository", SessionInfo{Name: "lead", Project: "neublox"}, ""},
-		{"with a repository", SessionInfo{Name: "lead", Project: "neublox", Repo: "api"}, `"Repo":"api"`},
+		{"without a repository", SessionInfo{Name: "lead", Project: "acme"}, ""},
+		{"with a repository", SessionInfo{Name: "lead", Project: "acme", Repo: "api"}, `"Repo":"api"`},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {

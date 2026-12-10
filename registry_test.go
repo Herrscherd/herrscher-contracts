@@ -21,14 +21,14 @@ func TestRegistryFiltersByCategory(t *testing.T) {
 		Gateway:  func(context.Context, PluginConfig) (GatewaySet, error) { return GatewaySet{}, nil },
 	})
 	r.Register(Plugin{
-		Manifest: Manifest{Kind: "claude", Category: CategoryBackend},
+		Manifest: Manifest{Kind: "alpha", Category: CategoryBackend},
 		Backend:  func(context.Context, PluginConfig) (Backend, error) { return nil, errStubFactory },
 	})
 
 	if got := r.Gateways(); len(got) != 1 || got[0].Manifest.Kind != "discord" {
 		t.Fatalf("Gateways() did not isolate the gateway plugin: %+v", got)
 	}
-	if got := r.Backends(); len(got) != 1 || got[0].Manifest.Kind != "claude" {
+	if got := r.Backends(); len(got) != 1 || got[0].Manifest.Kind != "alpha" {
 		t.Fatalf("Backends() did not isolate the backend plugin: %+v", got)
 	}
 }
@@ -61,7 +61,7 @@ func TestRegistryIsolatesMemory(t *testing.T) {
 		Memory:   func(context.Context, PluginConfig) (Memory, error) { return nil, errStubFactory },
 	})
 	r.Register(Plugin{
-		Manifest: Manifest{Kind: "claude", Category: CategoryBackend},
+		Manifest: Manifest{Kind: "alpha", Category: CategoryBackend},
 		Backend:  func(context.Context, PluginConfig) (Backend, error) { return nil, errStubFactory },
 	})
 
@@ -83,7 +83,7 @@ func TestRegistryIsolatesSkills(t *testing.T) {
 		},
 	})
 	r.Register(Plugin{
-		Manifest: Manifest{Kind: "claude", Category: CategoryBackend},
+		Manifest: Manifest{Kind: "alpha", Category: CategoryBackend},
 		Backend:  func(context.Context, PluginConfig) (Backend, error) { return nil, errStubFactory },
 	})
 
@@ -120,7 +120,7 @@ func TestAGatewayMayAlsoCarrySkills(t *testing.T) {
 func TestRegistryIsolatesCompactors(t *testing.T) {
 	var r Registry
 	r.Register(Plugin{
-		Manifest: Manifest{Kind: "claude", Category: CategoryBackend, Capabilities: Capabilities{Compactor: true}},
+		Manifest: Manifest{Kind: "alpha", Category: CategoryBackend, Capabilities: Capabilities{Compactor: true}},
 		Backend:  func(context.Context, PluginConfig) (Backend, error) { return nil, errStubFactory },
 	})
 	r.Register(Plugin{
@@ -130,7 +130,7 @@ func TestRegistryIsolatesCompactors(t *testing.T) {
 	if got := r.Compactors(); len(got) != 1 || got[0].Manifest.Kind != "jev" {
 		t.Fatalf("Compactors() = %+v, want only the jev stage", got)
 	}
-	if got := r.Backends(); len(got) != 1 || got[0].Manifest.Kind != "claude" {
+	if got := r.Backends(); len(got) != 1 || got[0].Manifest.Kind != "alpha" {
 		t.Fatalf("Backends() = %+v, want the stage left out of the vendors", got)
 	}
 }
@@ -152,7 +152,7 @@ func TestRegistryIsolatesForges(t *testing.T) {
 		},
 	})
 	r.Register(Plugin{
-		Manifest: Manifest{Kind: "claude", Category: CategoryBackend},
+		Manifest: Manifest{Kind: "alpha", Category: CategoryBackend},
 		Backend:  func(context.Context, PluginConfig) (Backend, error) { return nil, errStubFactory },
 	})
 	got := r.Forges()
@@ -188,22 +188,22 @@ func TestForgeFactoryReceivesTheHostCredentials(t *testing.T) {
 
 func TestPreferBackendPutsTheNamedBackendFirstAndKeepsTheRestInOrder(t *testing.T) {
 	var reg Registry
-	for _, kind := range []string{"antigravity", "claude", "codex", "cursor"} {
+	for _, kind := range []string{"delta", "alpha", "beta", "gamma"} {
 		reg.Register(Plugin{Manifest: Manifest{Kind: kind, Category: CategoryBackend}})
 	}
 	reg.Register(Plugin{Manifest: Manifest{Kind: "terminal", Category: CategoryGateway}})
-	reg.PreferBackend("claude")
+	reg.PreferBackend("alpha")
 	var kinds []string
 	for _, plugin := range reg.Plugins() {
 		kinds = append(kinds, plugin.Manifest.Kind)
 	}
-	if want := []string{"claude", "antigravity", "codex", "cursor", "terminal"}; !slices.Equal(kinds, want) {
+	if want := []string{"alpha", "delta", "beta", "gamma", "terminal"}; !slices.Equal(kinds, want) {
 		t.Fatalf("order = %v, want %v", kinds, want)
 	}
 }
 
 func TestPreferBackendWithAnUnknownOrEmptyKindKeepsTheOrder(t *testing.T) {
-	for _, kind := range []string{"", "gemini"} {
+	for _, kind := range []string{"", "omega"} {
 		var reg Registry
 		reg.Register(Plugin{Manifest: Manifest{Kind: "b", Category: CategoryBackend}})
 		reg.Register(Plugin{Manifest: Manifest{Kind: "a", Category: CategoryBackend}})
@@ -226,11 +226,11 @@ func TestPreferBackendNeverMovesAPluginOfAnotherCategory(t *testing.T) {
 
 func TestPreferBackendLeavesAnEarlierPluginsSliceInItsOrder(t *testing.T) {
 	var reg Registry
-	reg.Register(Plugin{Manifest: Manifest{Kind: "antigravity", Category: CategoryBackend}})
-	reg.Register(Plugin{Manifest: Manifest{Kind: "claude", Category: CategoryBackend}})
+	reg.Register(Plugin{Manifest: Manifest{Kind: "delta", Category: CategoryBackend}})
+	reg.Register(Plugin{Manifest: Manifest{Kind: "alpha", Category: CategoryBackend}})
 	before := reg.Plugins()
-	reg.PreferBackend("claude")
-	if before[0].Manifest.Kind != "antigravity" || reg.Plugins()[0].Manifest.Kind != "claude" {
+	reg.PreferBackend("alpha")
+	if before[0].Manifest.Kind != "delta" || reg.Plugins()[0].Manifest.Kind != "alpha" {
 		t.Fatalf("earlier slice starts with %q and the registry with %q", before[0].Manifest.Kind, reg.Plugins()[0].Manifest.Kind)
 	}
 }
@@ -241,7 +241,7 @@ func TestConnectorsIncludeAFamilyDeclaredByAPluginOfAnotherCategory(t *testing.T
 		return struct{}{}, nil
 	})
 	r.Register(Plugin{Manifest: Manifest{Kind: "github", Category: CategoryForge}, Connector: family})
-	r.Register(Plugin{Manifest: Manifest{Kind: "claude", Category: CategoryBackend}})
+	r.Register(Plugin{Manifest: Manifest{Kind: "alpha", Category: CategoryBackend}})
 	got := r.Connectors()
 	if len(got) != 1 || got[0].Manifest.Kind != "github" {
 		t.Fatalf("Connectors() = %+v, want only the github family", got)

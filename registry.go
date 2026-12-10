@@ -55,6 +55,7 @@ type Plugin struct {
 	ForgeDeclaration *ForgeDeclaration
 	SecretShapes     []SecretShape
 	Connector        *Connector
+	Declaration      *BackendDeclaration
 	Skills           SkillsFactory
 	Discover         ModelDiscoverer
 	Probe            HealthProber

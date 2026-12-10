@@ -6,22 +6,9 @@ import (
 	"testing"
 )
 
-func TestGatewayEnvKeyNamesAreTheVendorWireNames(t *testing.T) {
-	for _, tc := range []struct{ got, want string }{
-		{EnvAnthropicBaseURL, "ANTHROPIC_BASE_URL"},
-		{EnvAnthropicAPIKey, "ANTHROPIC_API_KEY"},
-		{EnvOpenAIBaseURL, "OPENAI_BASE_URL"},
-		{EnvNeubloxToken, "NEUBLOX_TOKEN"},
-	} {
-		if tc.got != tc.want {
-			t.Errorf("gateway env key = %q, want %q (the vendor CLI reads this exact name)", tc.got, tc.want)
-		}
-	}
-}
-
 func TestMergeEnvAppendsPairs(t *testing.T) {
-	got := MergeEnv([]string{"PATH=/bin", "HOME=/home/x"}, map[string]string{"ANTHROPIC_BASE_URL": "https://gw"})
-	if !hasEntry(got, "ANTHROPIC_BASE_URL=https://gw") {
+	got := MergeEnv([]string{"PATH=/bin", "HOME=/home/x"}, map[string]string{"GATEWAY_BASE_URL": "https://gw"})
+	if !hasEntry(got, "GATEWAY_BASE_URL=https://gw") {
 		t.Fatalf("MergeEnv dropped the injected pair: %v", got)
 	}
 	if !hasEntry(got, "PATH=/bin") {
@@ -30,18 +17,18 @@ func TestMergeEnvAppendsPairs(t *testing.T) {
 }
 
 func TestMergeEnvOverridesInherited(t *testing.T) {
-	got := MergeEnv([]string{"ANTHROPIC_BASE_URL=https://stale"}, map[string]string{"ANTHROPIC_BASE_URL": "https://gw"})
+	got := MergeEnv([]string{"GATEWAY_BASE_URL=https://stale"}, map[string]string{"GATEWAY_BASE_URL": "https://gw"})
 	var n int
 	for _, e := range got {
-		if strings.HasPrefix(e, "ANTHROPIC_BASE_URL=") {
+		if strings.HasPrefix(e, "GATEWAY_BASE_URL=") {
 			n++
-			if e != "ANTHROPIC_BASE_URL=https://gw" {
+			if e != "GATEWAY_BASE_URL=https://gw" {
 				t.Fatalf("inherited value won: %q", e)
 			}
 		}
 	}
 	if n != 1 {
-		t.Fatalf("ANTHROPIC_BASE_URL appears %d times, want exactly 1: %v", n, got)
+		t.Fatalf("GATEWAY_BASE_URL appears %d times, want exactly 1: %v", n, got)
 	}
 }
 
@@ -98,9 +85,9 @@ func TestEncodeEnvSettingEmptyIsEmpty(t *testing.T) {
 
 func TestEncodeParseRoundTrip(t *testing.T) {
 	want := map[string]string{
-		"ANTHROPIC_BASE_URL": "https://gw.example/v1",
-		"ANTHROPIC_API_KEY":  "sk-abc=def==",
-		"ANTHROPIC_MODEL":    "glm-4.7",
+		"GATEWAY_BASE_URL": "https://gw.example/v1",
+		"GATEWAY_API_KEY":  "sk-abc=def==",
+		"GATEWAY_MODEL":    "glm-4.7",
 	}
 	got := ParseEnvSetting(EncodeEnvSetting(want))
 	if len(got) != len(want) {

@@ -919,7 +919,7 @@
           },
           "type": "array"
         },
-        "Vendor": {
+        "Backend": {
           "type": "string"
         },
         "Model": {
@@ -973,7 +973,7 @@
         "ChannelID",
         "Type",
         "Gateways",
-        "Vendor",
+        "Backend",
         "Model",
         "Effort",
         "Project",

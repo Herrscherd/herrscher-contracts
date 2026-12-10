@@ -98,7 +98,7 @@
   {
     "id": "model.required",
     "description": "Une session sous la politique de route passerelle seule ne nomme aucun modèle",
-    "other": "un modèle est requis sous la politique de route « passerelle seule » : sans modèle, la session se lancerait sur la connexion fournisseur propre à cette machine"
+    "other": "un modèle est requis sous la politique de route « passerelle seule » : sans modèle, la session se lancerait sur la connexion du backend propre à cette machine"
   },
   {
     "id": "cmd.explicit_refused",
@@ -233,7 +233,7 @@
   {
     "id": "account.no_quota",
     "description": "Account fallback notice",
-    "other": "aucun compte {{.Vendor}} n'a de quota disponible, la session garde {{.Account}}"
+    "other": "aucun compte {{.Backend}} n'a de quota disponible, la session garde {{.Account}}"
   },
   {
     "id": "turn.interrupted",
