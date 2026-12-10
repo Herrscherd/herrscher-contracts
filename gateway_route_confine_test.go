@@ -143,7 +143,7 @@ func TestGatewayPreparationRefusesUnsafeVariables(t *testing.T) {
 		"empty name":       {"": "v"},
 		"name with equal":  {"A=B": "v"},
 		"PATH":             {"PATH": "/evil"},
-		"control in value": {"CODEX_GATEWAY_TOKEN": "tok\nINJECTED=1"},
+		"control in value": {"ALPHA_GATEWAY_TOKEN": "tok\nINJECTED=1"},
 	}
 	for label, variables := range cases {
 		_, err := ApplyGatewayPreparation(session, GatewayPreparation{Env: variables}, nil)

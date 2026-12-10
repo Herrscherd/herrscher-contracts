@@ -98,7 +98,7 @@
   {
     "id": "model.required",
     "description": "A session under the gateway-only route policy names no model",
-    "other": "a model is required under the gateway-only route policy: without one the session would spawn on this machine's own vendor login"
+    "other": "a model is required under the gateway-only route policy: without one the session would spawn on this machine's own backend login"
   },
   {
     "id": "cmd.explicit_refused",

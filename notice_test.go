@@ -531,8 +531,8 @@ func TestRenderNoticeInEachLanguage(t *testing.T) {
 		},
 		{
 			Notice{Code: CodeModelRequired},
-			"a model is required under the gateway-only route policy: without one the session would spawn on this machine's own vendor login",
-			"un modèle est requis sous la politique de route « passerelle seule » : sans modèle, la session se lancerait sur la connexion fournisseur propre à cette machine",
+			"a model is required under the gateway-only route policy: without one the session would spawn on this machine's own backend login",
+			"un modèle est requis sous la politique de route « passerelle seule » : sans modèle, la session se lancerait sur la connexion du backend propre à cette machine",
 		},
 		{
 			Notice{Code: CodeNoHostRegistered},

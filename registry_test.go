@@ -203,7 +203,7 @@ func TestPreferBackendPutsTheNamedBackendFirstAndKeepsTheRestInOrder(t *testing.
 }
 
 func TestPreferBackendWithAnUnknownOrEmptyKindKeepsTheOrder(t *testing.T) {
-	for _, kind := range []string{"", "gemini"} {
+	for _, kind := range []string{"", "omega"} {
 		var reg Registry
 		reg.Register(Plugin{Manifest: Manifest{Kind: "b", Category: CategoryBackend}})
 		reg.Register(Plugin{Manifest: Manifest{Kind: "a", Category: CategoryBackend}})

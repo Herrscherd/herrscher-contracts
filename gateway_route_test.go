@@ -8,26 +8,26 @@ import (
 )
 
 func TestGatewayPreparationEnvTakesPrecedenceOverTheProfile(t *testing.T) {
-	profile := map[string]string{"CODEX_HOME": "/profile", "KEEP": "yes"}
-	applied, err := ApplyGatewayPreparation(t.TempDir(), GatewayPreparation{Env: map[string]string{"CODEX_HOME": "/session/codex"}}, profile)
+	profile := map[string]string{"ALPHA_HOME": "/profile", "KEEP": "yes"}
+	applied, err := ApplyGatewayPreparation(t.TempDir(), GatewayPreparation{Env: map[string]string{"ALPHA_HOME": "/session/alpha"}}, profile)
 	if err != nil {
 		t.Fatalf("ApplyGatewayPreparation: %v", err)
 	}
-	if applied["CODEX_HOME"] != "/session/codex" || applied["KEEP"] != "yes" {
+	if applied["ALPHA_HOME"] != "/session/alpha" || applied["KEEP"] != "yes" {
 		t.Fatalf("applied = %v, want the route's home over the profile's and the other variables kept", applied)
 	}
-	if profile["CODEX_HOME"] != "/profile" {
-		t.Fatalf("profile env changed to %q", profile["CODEX_HOME"])
+	if profile["ALPHA_HOME"] != "/profile" {
+		t.Fatalf("profile env changed to %q", profile["ALPHA_HOME"])
 	}
 }
 
 func TestGatewayPreparationWritesItsFilesUnderTheSession(t *testing.T) {
 	session := t.TempDir()
-	_, err := ApplyGatewayPreparation(session, GatewayPreparation{Files: map[string]string{"codex/config.toml": "model = 1"}}, nil)
+	_, err := ApplyGatewayPreparation(session, GatewayPreparation{Files: map[string]string{"alpha/config.toml": "model = 1"}}, nil)
 	if err != nil {
 		t.Fatalf("ApplyGatewayPreparation: %v", err)
 	}
-	raw, err := os.ReadFile(filepath.Join(session, "codex", "config.toml"))
+	raw, err := os.ReadFile(filepath.Join(session, "alpha", "config.toml"))
 	if err != nil || string(raw) != "model = 1" {
 		t.Fatalf("config = %q, %v, want the prepared content under the session", raw, err)
 	}
@@ -47,7 +47,7 @@ func TestGatewayPreparationRefusesAPathOutsideTheSessionAndWritesNothing(t *test
 }
 
 func TestGatewayPreparationRefusesAnAbsoluteOrBackslashPath(t *testing.T) {
-	for _, relative := range []string{"/etc/config.toml", `codex\config.toml`} {
+	for _, relative := range []string{"/etc/config.toml", `alpha\config.toml`} {
 		_, err := ApplyGatewayPreparation(t.TempDir(), GatewayPreparation{Files: map[string]string{relative: "x"}}, nil)
 		if !errors.Is(err, ErrGatewayPreparationPath) {
 			t.Fatalf("path %q: err = %v, want ErrGatewayPreparationPath", relative, err)
