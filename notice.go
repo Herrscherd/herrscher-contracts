@@ -217,6 +217,8 @@ const (
 	CodeSkillApproved
 	// CodeSkillRevoked reports that the approval of the skill Key was cleared.
 	CodeSkillRevoked
+	// CodeProjectNoRepo reports that the project Name holds no repository yet, so no session can be placed in it.
+	CodeProjectNoRepo
 )
 
 // Codes returns every code, in declaration order.
@@ -247,6 +249,7 @@ func Codes() []Code {
 		CodeSessionBannerNoRepoWorktree, CodeSessionBannerNoRepoWorktreeModel, CodeSessionBannerNoRepoShared, CodeSessionBannerNoRepoSharedModel, CodeSessionBannerNoRepoNotGit, CodeSessionBannerNoRepoNotGitModel,
 		CodeConnectorNotice, CodeConnectorWithdrawStuck, CodeOperatorPostUndrawn,
 		CodeMemoryRestored, CodeSkillApproved, CodeSkillRevoked,
+		CodeProjectNoRepo,
 	}
 }
 
@@ -457,6 +460,8 @@ func (c Code) Key() string {
 		return "skill.approved"
 	case CodeSkillRevoked:
 		return "skill.revoked"
+	case CodeProjectNoRepo:
+		return "project.no_repo"
 	}
 	return "code." + strconv.FormatUint(uint64(c), 10)
 }
@@ -511,7 +516,7 @@ func (c Code) params() (map[string]ArgKind, bool) {
 		return map[string]ArgKind{wireReason: ArgText}, true
 	case CodeHealthRepoAccessUnreadable:
 		return map[string]ArgKind{repoParam: ArgText, wireReason: ArgText}, true
-	case CodeProjectNotFound, CodeProjectExists, CodeRepoNotFound:
+	case CodeProjectNotFound, CodeProjectExists, CodeRepoNotFound, CodeProjectNoRepo:
 		return map[string]ArgKind{nameParam: ArgText}, true
 	case CodeRepoNotInProject:
 		return map[string]ArgKind{repoParam: ArgText, projectParam: ArgText}, true

@@ -256,6 +256,11 @@
     "other": "a project named {{.Name}} already exists"
   },
   {
+    "id": "project.no_repo",
+    "description": "Session creation: the project holds no repository yet, with the command that adds one",
+    "other": "the project {{.Name}} has no repository, add one with `project repo-add {{.Name}} <repo>`"
+  },
+  {
     "id": "repo.not_in_project",
     "description": "Session project change: the repository is not part of the target project, with the command that adds it",
     "other": "the repository {{.Repo}} does not belong to the project {{.Project}}, add it with `project repo-add {{.Project}} {{.Repo}}`"
