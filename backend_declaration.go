@@ -33,6 +33,7 @@ var (
 	ErrProfileHomeEmpty          = errors.New("account profile directory is empty")
 	ErrDeclarationAuthStyle      = errors.New("unknown gateway auth style")
 	ErrDeclarationSuffix         = errors.New("gateway base URL suffix must start with a slash")
+	ErrDeclarationOwnedPath      = errors.New("owned path must be relative, without parent references")
 )
 
 // BackendDeclaration is what a backend plugin declares about the CLI it runs. The host builds the account registry, the vault, the choice per agent, the quota failover, the usage, the health and the launch environment from it, and names no backend.
@@ -51,6 +52,35 @@ type BackendDeclaration struct {
 	Route         GatewayPreparer
 	Transcripts   TranscriptFormat
 	Approval      map[string]string
+	Owned         OwnedPaths
+}
+
+// OwnedPaths lists the files a backend writes and the host must therefore leave alone: Worktree entries are relative to the session's working directory, Profile entries to the account profile directory.
+type OwnedPaths struct {
+	Worktree []string
+	Profile  []string
+}
+
+func (o OwnedPaths) validate() error {
+	if err := validateOwnedPaths(o.Worktree); err != nil {
+		return err
+	}
+	return validateOwnedPaths(o.Profile)
+}
+
+func validateOwnedPaths(paths []string) error {
+	seen := make(map[string]bool, len(paths))
+	for _, relative := range paths {
+		if !validRelativePath(relative) {
+			return ErrDeclarationOwnedPath
+		}
+		clean := path.Clean(relative)
+		if seen[clean] {
+			return ErrDeclarationDuplicate
+		}
+		seen[clean] = true
+	}
+	return nil
 }
 
 // TokenDeclaration is a token a connection holds in the vault instead of a profile folder: the variable the CLI reads it from, the prefix its vault entries take and the command that issues a new token. An empty Env means the backend holds no such token.
@@ -197,6 +227,9 @@ func (d BackendDeclaration) Validate() error {
 	if err := validateEnvNames(d.StatusEnvDrop); err != nil {
 		return fmt.Errorf("status environment: %w", err)
 	}
+	if err := d.Owned.validate(); err != nil {
+		return fmt.Errorf("owned: %w", err)
+	}
 	return validateApproval(d.Approval)
 }
 
@@ -330,8 +363,12 @@ func validRelativePath(relative string) bool {
 	if relative == "" || path.IsAbs(relative) || strings.ContainsRune(relative, '\\') || hasControlChar(relative) {
 		return false
 	}
-	clean := path.Clean(relative)
-	return clean != "." && clean != ".." && !strings.HasPrefix(clean, "../")
+	for _, segment := range strings.Split(relative, "/") {
+		if segment == ".." {
+			return false
+		}
+	}
+	return path.Clean(relative) != "."
 }
 
 func validEnvName(name string) bool {

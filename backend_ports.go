@@ -11,17 +11,26 @@ type WorkspacePreparer interface {
 	PrepareWorkspace(ctx context.Context, workspace Workspace) error
 }
 
-// Workspace is what the host gives a backend to prepare one session's working directory: the directory, already confined by the host, the MCP servers the session may use and the hooks the CLI runs at its events.
+// Workspace is what the host gives a backend to prepare one session's working directory: the directory, already confined by the host, the MCP servers the session may use, the hooks the CLI runs at its events, the instructions the agent is given and the settings model the host provides.
 type Workspace struct {
-	Dir     string
-	Servers []MCPServer
-	Hooks   []Hook
+	Dir          string
+	Servers      []MCPServer
+	Hooks        []Hook
+	Instructions Instructions
+	Settings     []byte
 }
 
-// Hook is a command the CLI runs when one of its events fires, such as a tool call awaiting approval.
+// Instructions is the agent's instructions as the host renders them: Persona is its persona text, and User is the user's notes, nil when the profile has none.
+type Instructions struct {
+	Persona string
+	User    *string
+}
+
+// Hook is a command the CLI runs when one of its events fires, such as a tool call awaiting approval; FailClosed makes a failing command deny the call instead of letting it run.
 type Hook struct {
-	Event   string
-	Command []string
+	Event      string
+	Command    []string
+	FailClosed bool
 }
 
 // MCPServer is one MCP server a session may use, reached by a command or by a URL.

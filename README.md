@@ -432,10 +432,14 @@ launch environment from them. `BackendDeclaration` holds: `Login` (the command,
 its `LoginForm` of `browser`, `device` or `key`, and the setting keys stored as
 secrets), `Status` (the argv whose exit 0 means signed in), `Home`, `Quota`
 (phrases the CLI prints when its quota is spent), `Gateway` (the variables of a
-gateway route), `Approval` (tool aliases), `Workspace` (a `WorkspacePreparer`
+gateway route), `Approval` (tool aliases), `Owned` (the `OwnedPaths` the backend writes, relative
+to the working directory and to the profile directory, which the host leaves
+alone for its checks and git excludes), `Workspace` (a `WorkspacePreparer`
 that writes the files the CLI reads from the agent's working directory, from the
-generic `Workspace` input the host gives it: directory, `MCPServer`s and
-`Hook`s) and `Transcripts` (a `TranscriptFormat` that locates the CLI's
+generic `Workspace` input the host gives it: directory, `MCPServer`s, `Hook`s
+whose `FailClosed` makes a failing command deny the call, the agent's
+`Instructions` (persona and optional user notes) and the host's `Settings`
+model) and `Transcripts` (a `TranscriptFormat` that locates the CLI's
 transcripts and gives a `TranscriptReader` per file, which emits `TokenEvent`s).
 The host confines paths and aggregates the events. `Route` (a `GatewayPreparer`)
 is the backend's own gateway route: it receives a `GatewayRoute` (base URL,

@@ -62,6 +62,16 @@ func TestBackendDeclarationRefusesEachBadFact(t *testing.T) {
 		{"home variable starting with a digit", func(d *BackendDeclaration) { d.Home.Env = "1TOOL" }, ErrDeclarationEnvName},
 		{"absolute config directory", func(d *BackendDeclaration) { d.Home.Dir = "/etc/tool" }, ErrDeclarationHomeDir},
 		{"config directory escaping the home", func(d *BackendDeclaration) { d.Home.Dir = "../tool" }, ErrDeclarationHomeDir},
+		{"config directory with a parent reference inside it", func(d *BackendDeclaration) { d.Home.Dir = ".tool/../x" }, ErrDeclarationHomeDir},
+		{"owned worktree path absolute", func(d *BackendDeclaration) { d.Owned.Worktree = []string{"/etc/x"} }, ErrDeclarationOwnedPath},
+		{"owned worktree path escaping the worktree", func(d *BackendDeclaration) { d.Owned.Worktree = []string{"../x"} }, ErrDeclarationOwnedPath},
+		{"owned worktree path with an inner parent reference", func(d *BackendDeclaration) { d.Owned.Worktree = []string{".claude/../../x"} }, ErrDeclarationOwnedPath},
+		{"owned worktree path empty", func(d *BackendDeclaration) { d.Owned.Worktree = []string{""} }, ErrDeclarationOwnedPath},
+		{"owned worktree path naming the worktree itself", func(d *BackendDeclaration) { d.Owned.Worktree = []string{"."} }, ErrDeclarationOwnedPath},
+		{"owned profile path with a backslash", func(d *BackendDeclaration) { d.Owned.Profile = []string{"settings\\x.json"} }, ErrDeclarationOwnedPath},
+		{"owned worktree path repeated", func(d *BackendDeclaration) { d.Owned.Worktree = []string{".mcp.json", ".mcp.json"} }, ErrDeclarationDuplicate},
+		{"owned worktree path repeated after cleaning", func(d *BackendDeclaration) { d.Owned.Worktree = []string{".claude", ".claude/"} }, ErrDeclarationDuplicate},
+		{"owned profile path repeated after cleaning", func(d *BackendDeclaration) { d.Owned.Profile = []string{"a/b", "a//b"} }, ErrDeclarationDuplicate},
 		{"extra variable that clashes with the home variable", func(d *BackendDeclaration) { d.Home.Extra = map[string]string{"TOOL_HOME": "x"} }, ErrDeclarationDuplicate},
 		{"extra value with a newline", func(d *BackendDeclaration) { d.Home.Extra = map[string]string{"TOOL_LOG": "1\n2"} }, ErrDeclarationControlChar},
 		{"extra value with a NUL byte", func(d *BackendDeclaration) { d.Home.Extra = map[string]string{"TOOL_LOG": "1\x00x"} }, ErrDeclarationControlChar},
@@ -92,6 +102,25 @@ func TestBackendDeclarationRefusesEachBadFact(t *testing.T) {
 				t.Fatalf("Validate = %v, want %v", err, tt.wantIs)
 			}
 		})
+	}
+}
+
+func TestOwnedPathsOfOneRootMayShareANameWithTheOther(t *testing.T) {
+	declaration := validDeclaration()
+	declaration.Owned = OwnedPaths{Worktree: []string{".claude/settings.json"}, Profile: []string{".claude/settings.json"}}
+	if err := declaration.Validate(); err != nil {
+		t.Fatalf("Validate = %v, want nil", err)
+	}
+}
+
+func TestOwnedPathsDeclaredInEachRootPass(t *testing.T) {
+	declaration := validDeclaration()
+	declaration.Owned = OwnedPaths{
+		Worktree: []string{".mcp.json", ".claude/settings.json", ".codex/config.toml"},
+		Profile:  []string{"settings.json", "CLAUDE.md"},
+	}
+	if err := declaration.Validate(); err != nil {
+		t.Fatalf("Validate = %v, want nil", err)
 	}
 }
 
@@ -137,6 +166,8 @@ func TestValidRelativePath(t *testing.T) {
 		".":      false,
 		"..":     false,
 		"../x":   false,
+		"a/../b": false,
+		"a/..":   false,
 		"a\\b":   false,
 		"a\nb":   false,
 	}
