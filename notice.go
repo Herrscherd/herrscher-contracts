@@ -219,6 +219,8 @@ const (
 	CodeSkillRevoked
 	// CodeProjectNoRepo reports that the project Name holds no repository yet, so no session can be placed in it.
 	CodeProjectNoRepo
+	// CodeSessionProjectSet reports that the session Name is now in the project Project.
+	CodeSessionProjectSet
 )
 
 // Codes returns every code, in declaration order.
@@ -249,7 +251,7 @@ func Codes() []Code {
 		CodeSessionBannerNoRepoWorktree, CodeSessionBannerNoRepoWorktreeModel, CodeSessionBannerNoRepoShared, CodeSessionBannerNoRepoSharedModel, CodeSessionBannerNoRepoNotGit, CodeSessionBannerNoRepoNotGitModel,
 		CodeConnectorNotice, CodeConnectorWithdrawStuck, CodeOperatorPostUndrawn,
 		CodeMemoryRestored, CodeSkillApproved, CodeSkillRevoked,
-		CodeProjectNoRepo,
+		CodeProjectNoRepo, CodeSessionProjectSet,
 	}
 }
 
@@ -462,6 +464,8 @@ func (c Code) Key() string {
 		return "skill.revoked"
 	case CodeProjectNoRepo:
 		return "project.no_repo"
+	case CodeSessionProjectSet:
+		return "session.project_set"
 	}
 	return "code." + strconv.FormatUint(uint64(c), 10)
 }
@@ -520,6 +524,8 @@ func (c Code) params() (map[string]ArgKind, bool) {
 		return map[string]ArgKind{nameParam: ArgText}, true
 	case CodeRepoNotInProject:
 		return map[string]ArgKind{repoParam: ArgText, projectParam: ArgText}, true
+	case CodeSessionProjectSet:
+		return map[string]ArgKind{nameParam: ArgText, projectParam: ArgText}, true
 	case CodeRepoAmbiguous:
 		return map[string]ArgKind{projectParam: ArgText, "Repos": ArgText}, true
 	case CodeHealthRemedyRun:

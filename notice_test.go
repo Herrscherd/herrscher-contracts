@@ -585,6 +585,11 @@ func TestRenderNoticeInEachLanguage(t *testing.T) {
 			"le projet acme n'a aucun dépôt, ajoutez-en un avec `project repo-add acme <dépôt>`",
 		},
 		{
+			Notice{Code: CodeSessionProjectSet, Args: []Arg{Text("Name", "api"), Text("Project", "acme")}},
+			"session api is now in project acme",
+			"la session « api » est maintenant dans le projet « acme »",
+		},
+		{
 			Notice{Code: CodeRepoNotInProject, Args: []Arg{Text("Repo", "api"), Text("Project", "acme")}},
 			"the repository api does not belong to the project acme, add it with `project repo-add acme api`",
 			"le dépôt api n'appartient pas au projet acme, ajoutez-le avec `project repo-add acme api`",
@@ -1085,6 +1090,7 @@ func TestCodeValuesAreFrozen(t *testing.T) {
 		CodeSkillApproved:                    101,
 		CodeSkillRevoked:                     102,
 		CodeProjectNoRepo:                    103,
+		CodeSessionProjectSet:                104,
 	}
 	if len(frozen) != len(Codes()) {
 		t.Fatalf("%d codes frozen, %d listed: every code needs its frozen value", len(frozen), len(Codes()))
