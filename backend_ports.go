@@ -43,6 +43,7 @@ type MCPServer struct {
 	EnvForward []string
 	Headers    map[string]string
 	Disabled   bool
+	OAuth      bool
 }
 
 // TokenEvent is one usage record read from a transcript: the tokens one model call consumed, and the session and model it belongs to. CacheWriteLong counts the tokens written to a prompt cache kept for the longest retention the format declares. DedupeKey names the model call, opaque to the host: when it is not empty, the host counts the first event with that key across all transcripts of a scan and skips the others.
