@@ -53,6 +53,7 @@ type BackendDeclaration struct {
 	Transcripts   TranscriptFormat
 	Approval      map[string]string
 	Owned         OwnedPaths
+	SessionMCPEnv string
 }
 
 // OwnedPaths lists the files a backend writes and the host must therefore leave alone: Worktree entries are relative to the session's working directory, Profile entries to the account profile directory.
@@ -229,6 +230,9 @@ func (d BackendDeclaration) Validate() error {
 	}
 	if err := d.Owned.validate(); err != nil {
 		return fmt.Errorf("owned: %w", err)
+	}
+	if d.SessionMCPEnv != "" && !validEnvName(d.SessionMCPEnv) {
+		return fmt.Errorf("session mcp config: %w", ErrDeclarationEnvName)
 	}
 	return validateApproval(d.Approval)
 }

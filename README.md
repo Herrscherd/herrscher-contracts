@@ -439,7 +439,9 @@ that writes the files the CLI reads from the agent's working directory, from the
 generic `Workspace` input the host gives it: directory, `MCPServer`s (whose `EnvForward` names the variables a command server takes from the CLI's own environment, and whose `OAuth` marks a server the session's own configuration also carries, so the CLI must not load it twice), `Hook`s
 whose `FailClosed` makes a failing command deny the call, the agent's
 `Instructions` (persona and optional user notes) and the host's `Settings`
-model) and `Transcripts` (a `TranscriptFormat` that locates the CLI's
+model), `SessionMCPEnv` (the variable through which the backend takes the path
+of the session's own MCP configuration, the OAuth servers the host relays; empty
+when the CLI reads none, and the host then writes no such file) and `Transcripts` (a `TranscriptFormat` that locates the CLI's
 transcripts and gives a `TranscriptReader` per file, which emits `TokenEvent`s).
 The host confines paths and aggregates the events. `Route` (a `GatewayPreparer`)
 is the backend's own gateway route: it receives a `GatewayRoute` (base URL,

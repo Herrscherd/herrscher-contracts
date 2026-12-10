@@ -77,6 +77,7 @@ func TestBackendDeclarationRefusesEachBadFact(t *testing.T) {
 		{"extra value with a NUL byte", func(d *BackendDeclaration) { d.Home.Extra = map[string]string{"TOOL_LOG": "1\x00x"} }, ErrDeclarationControlChar},
 		{"gateway base URL variable with a dash", func(d *BackendDeclaration) { d.Gateway = GatewayEnv{BaseURLEnv: "GW-URL"} }, ErrDeclarationEnvName},
 		{"gateway base URL and token sharing a variable", func(d *BackendDeclaration) { d.Gateway = GatewayEnv{BaseURLEnv: "GW", TokenEnv: "GW"} }, ErrDeclarationDuplicate},
+		{"session mcp config variable with a dash", func(d *BackendDeclaration) { d.SessionMCPEnv = "MCP-CONFIG" }, ErrDeclarationEnvName},
 		{"blank quota marker", func(d *BackendDeclaration) { d.Quota.Markers = []string{""} }, ErrDeclarationEmptyMarker},
 		{"gateway model variable with a dash", func(d *BackendDeclaration) { d.Gateway = GatewayEnv{ModelEnv: "GW-MODEL"} }, ErrDeclarationEnvName},
 		{"gateway model variable clashing with the base URL", func(d *BackendDeclaration) { d.Gateway = GatewayEnv{BaseURLEnv: "GW", ModelEnv: "GW"} }, ErrDeclarationDuplicate},
