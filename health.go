@@ -19,11 +19,13 @@ const (
 	HealthDown
 	// HealthOff is a service that is not set up or not logged in.
 	HealthOff
+	// HealthUnknown is a service whose state cannot be read, because its backend declares no way to check it.
+	HealthUnknown
 )
 
 // HealthStates lists every state, in declaration order.
 func HealthStates() []HealthState {
-	return []HealthState{HealthOK, HealthDegraded, HealthDown, HealthOff}
+	return []HealthState{HealthOK, HealthDegraded, HealthDown, HealthOff, HealthUnknown}
 }
 
 // String renders the state as its text form, the one [ParseHealthState] reads back.
@@ -37,6 +39,8 @@ func (s HealthState) String() string {
 		return "down"
 	case HealthOff:
 		return "off"
+	case HealthUnknown:
+		return "unknown"
 	}
 	return fmt.Sprintf("HealthState(%d)", int(s))
 }
@@ -95,6 +99,7 @@ func (s HealthState) isKnown() bool {
 const (
 	severityOff = iota + 1
 	severityOK
+	severityUnknown
 	severityDegraded
 	severityDown
 )
@@ -105,6 +110,8 @@ func (s HealthState) severity() int {
 		return severityOff
 	case HealthOK:
 		return severityOK
+	case HealthUnknown:
+		return severityUnknown
 	case HealthDegraded:
 		return severityDegraded
 	case HealthDown:

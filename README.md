@@ -126,7 +126,7 @@ it is absent.
 | `DecodeEvent`, `ErrInvalidEvent` | `event.go` | the entry point that decodes an `Event` from its JSON, and the refusal of a field of the wrong type, named by its wire name, and of an outcome that names no turn outcome |
 | `TurnOutcome`, `TurnFailed`, `TurnInterrupted`, `ParseTurnOutcome`, `ErrUnknownTurnOutcome` | `turn_outcome.go` | how a turn ended when it did not complete (`failed` or `interrupted`), carried by `Event.Outcome` on the terminal reply. The empty outcome is a completed turn. Any other text is refused, and the refusal never repeats it |
 | `ErrInvalidApproval` | `approval.go` | the refusal of an `ApprovalRequest` or `ApprovalAnswer` field of the wrong JSON type, named by its wire name, and of an `ApprovalAnswer` whose `Decision` names no decision |
-| `HealthState`, `WorstHealth`, `ProbeAccess`, `ProbeReport`, `HealthProber` | `health.go` | the outcome of a health check (`ok`, `degraded`, `down`, `off`), the account it checks, and the plugin level function that runs it |
+| `HealthState`, `WorstHealth`, `ProbeAccess`, `ProbeReport`, `HealthProber` | `health.go` | the outcome of a health check (`ok`, `degraded`, `down`, `off`, `unknown`), the account it checks, and the plugin level function that runs it |
 | `LimitWindow`, `Limit`, `LimitReport`, `LimitReader`, `ErrLimitsUnavailable`, `ModelUsage` | `limits.go` | the vendor usage limits of an account (`five-hour`, `weekly`, `monthly`), the plan the vendor names, the plugin level function that reads them, and the usage of one model within a turn |
 | `ContextPart`, `ContextMemory`, `ContextSkills`, `ContextDelegation`, `ContextCapabilities`, `ContextIdentity`, `InjectedPart` | `context_part.go` | the blocks the host writes into the context of every turn and the estimated size of each, carried by `Event.Injected` on the terminal reply |
 | `ModelReadable` | `attachment_readable.go` | whether the host hands an inbound `Attachment` to a model (an image, a text file, a PDF, JSON, XML, TOML or YAML), read from its type or, without one, its extension. A gateway that stages files itself checks it before downloading |
@@ -466,9 +466,10 @@ that are `Notice` values, codes the client renders, never sentences. The
 `CodeHealth` codes cover the usual findings (not logged in, rate limited,
 credentials refused, unreachable, a missing variable) and remedies. `Remedy`
 is the zero `Notice` when there is nothing to do. `HealthOff` means not set up
-or not logged in: it never fails a check on its own. `WorstHealth` ranks the
-states `down`, then `degraded`, then `ok`, then `off`, and returns `off` for an
-empty list.
+or not logged in: it never fails a check on its own. `HealthUnknown` means the
+state cannot be read, because the backend declares no way to check it. `WorstHealth`
+ranks the states `down`, then `degraded`, then `unknown`, then `ok`, then `off`,
+and returns `off` for an empty list.
 
 A `LimitReader` returns a `LimitReport`: the `Plan` the vendor names for the
 account, as the vendor writes it (such as `Max 20×` or `Plus`, empty when
