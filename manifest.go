@@ -12,6 +12,8 @@ const (
 	CategoryMemory Category = "memory"
 	// CategoryOrchestrator is a plugin that coordinates sessions and their subagents.
 	CategoryOrchestrator Category = "orchestrator"
+	// CategoryExtractor is a plugin that draws facts out of the turns an orchestrator observes.
+	CategoryExtractor Category = "extractor"
 	// CategorySkills is a plugin that contributes only playbooks.
 	CategorySkills Category = "skills"
 	// CategoryCompactor is a plugin that offers a compaction stage, built by a [CompactorFactory] and run by the host in the order its configuration lists it.

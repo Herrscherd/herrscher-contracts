@@ -12,8 +12,9 @@ import (
 // ErrInvalidIssueWebhook reports an issue webhook declaration missing a part, or a route that is not a safe path.
 var ErrInvalidIssueWebhook = errors.New("issue webhook declaration is incomplete")
 
-// ForgeDeclaration is what a forge plugin declares beside its [Forge] port: the git config key that names the account, and the webhook.
+// ForgeDeclaration is what a forge plugin declares beside its [Forge] port: the name the forge shows under, the git config key that names the account, and the webhook.
 type ForgeDeclaration struct {
+	Name        string
 	IdentityKey string
 	Webhook     *IssueWebhook
 }

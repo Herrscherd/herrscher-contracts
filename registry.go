@@ -62,6 +62,7 @@ type Plugin struct {
 	Limits           LimitReader
 	Catalog          fs.FS
 	MemoryVerbs      []MemoryVerb
+	Setup            *SetupDeclaration
 }
 
 // CommandSource is an optional capability of a live plugin instance: the verbs it contributes to the daemon's own command registry.
