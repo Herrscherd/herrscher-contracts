@@ -79,6 +79,9 @@ type SessionInfo struct {
 	Repo               string             `json:"Repo,omitempty"`
 	Dir                string             `json:"Dir"`
 	Base               string             `json:"Base,omitempty"`
+	Host               string             `json:"Host,omitempty"`
+	Branch             string             `json:"Branch,omitempty"`
+	Account            string             `json:"Account,omitempty"`
 	Archived           bool               `json:"Archived"`
 	Resumable          bool               `json:"Resumable"`
 	LastTs             string             `json:"LastTs"`

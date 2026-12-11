@@ -637,6 +637,9 @@
         "who": {
           "type": "string"
         },
+        "origin": {
+          "type": "string"
+        },
         "text": {
           "type": "string"
         },
@@ -939,6 +942,15 @@
           "type": "string"
         },
         "Base": {
+          "type": "string"
+        },
+        "Host": {
+          "type": "string"
+        },
+        "Branch": {
+          "type": "string"
+        },
+        "Account": {
           "type": "string"
         },
         "Archived": {

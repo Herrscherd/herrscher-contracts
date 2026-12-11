@@ -231,3 +231,52 @@ func TestSessionInfoBaseRoundTripsWhenSet(t *testing.T) {
 		t.Fatalf("Base = %q, want %q", back.Base, want)
 	}
 }
+
+func TestSessionInfoHostBranchAccountAreOmittedWhenUnset(t *testing.T) {
+	fields := wireFieldsOf(t, SessionInfo{Name: "s1"})
+	for _, key := range []string{"Host", "Branch", "Account"} {
+		if _, present := fields[key]; present {
+			t.Fatalf("wire JSON has a %s key for a session without one, want it omitted", key)
+		}
+	}
+}
+
+func TestSessionInfoHostBranchAccountRoundTripWhenSet(t *testing.T) {
+	info := SessionInfo{Name: "s1", Host: "vps", Branch: "feat/x", Account: "perso"}
+	fields := wireFieldsOf(t, info)
+	if fields["Host"] != "vps" || fields["Branch"] != "feat/x" || fields["Account"] != "perso" {
+		t.Fatalf("wire fields = %v, want Host vps, Branch feat/x, Account perso", fields)
+	}
+	encoded, err := json.Marshal(info)
+	if err != nil {
+		t.Fatalf("marshal: %v", err)
+	}
+	var back SessionInfo
+	if err := json.Unmarshal(encoded, &back); err != nil {
+		t.Fatalf("unmarshal %s: %v", encoded, err)
+	}
+	if back.Host != info.Host || back.Branch != info.Branch || back.Account != info.Account {
+		t.Fatalf("round trip = %+v, want Host, Branch and Account of %+v", back, info)
+	}
+}
+
+func TestEventOriginIsOmittedWhenUnsetAndRoundTripsWhenSet(t *testing.T) {
+	if _, present := wireFieldsOf(t, Event{T: "input"})["origin"]; present {
+		t.Fatal("wire JSON has an origin key for an event without one, want it omitted")
+	}
+	event := Event{T: "input", Origin: "discord"}
+	if got := wireFieldsOf(t, event)["origin"]; got != "discord" {
+		t.Fatalf("wire origin = %v, want discord", got)
+	}
+	encoded, err := json.Marshal(event)
+	if err != nil {
+		t.Fatalf("marshal: %v", err)
+	}
+	back, err := DecodeEvent(encoded)
+	if err != nil {
+		t.Fatalf("decode %s: %v", encoded, err)
+	}
+	if back.Origin != "discord" {
+		t.Fatalf("decoded origin = %q, want discord", back.Origin)
+	}
+}
