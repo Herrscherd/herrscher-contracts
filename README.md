@@ -329,6 +329,16 @@ it at creation. A session whose base the host did not record has the empty strin
 which is omitted from the wire (`omitempty`), so the schema does not require the key.
 A consumer that meets the empty value falls back to its own estimate of the base.
 
+`SessionInfo.Host`, `SessionInfo.Branch` and `SessionInfo.Account` are the host the
+session runs on, the git branch its worktree has checked out, and its account
+profile. Each is omitted from the wire (`omitempty`) when empty, which means this
+machine, no readable branch, and the default profile. A consumer that meets an
+empty value reads it as the default, never as an error.
+
+`Event.Origin` names the gateway or surface an input event came from. It is omitted
+when the producer does not know it, and a consumer that meets the empty value treats
+the input as having no known origin.
+
 ## Model routing
 
 A backend declares the models it knows how to run in `Manifest.Models`
