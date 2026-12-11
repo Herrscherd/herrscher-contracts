@@ -21,6 +21,42 @@ func validDeclaration() BackendDeclaration {
 	}
 }
 
+type fakeConversations struct{}
+
+func (fakeConversations) File(string, string) string { return "" }
+
+func (fakeConversations) MessageID([]byte) string { return "" }
+
+func (fakeConversations) Rename(line []byte, _ string) ([]byte, error) { return line, nil }
+
+type fakeTranscripts struct{}
+
+func (fakeTranscripts) Dir(string) (string, bool) { return "", false }
+
+func (fakeTranscripts) NewReader(string) TranscriptReader { return nil }
+
+func TestDeclaredSessionFactsPass(t *testing.T) {
+	declaration := validDeclaration()
+	declaration.ContextWindow = 1000
+	declaration.SkillsDir = ".tool/skills"
+	declaration.Transcripts = fakeTranscripts{}
+	declaration.Conversations = fakeConversations{}
+	declaration.Gateway = GatewayEnv{Provider: "tool"}
+	declaration.Upstream = UpstreamDeclaration{BaseURL: "https://api.example.test/v1", Auth: GatewayAuthBearer, Telemetry: "tool_ai"}
+	declaration.Usage.Unpriced = []string{"preview"}
+	declaration.Keybindings = KeybindingsDeclaration{Path: ".tool/keys.json", Actions: []string{"chat:submit"}, Contexts: []string{"Chat"}, SchemaURL: "https://example.test/keys.json", DocsURL: "https://example.test/docs"}
+	if err := declaration.Validate(); err != nil {
+		t.Fatalf("Validate = %v, want nil", err)
+	}
+}
+
+func withUpstream(baseURL string) func(*BackendDeclaration) {
+	return func(d *BackendDeclaration) {
+		d.Gateway.Provider = "tool"
+		d.Upstream = UpstreamDeclaration{BaseURL: baseURL}
+	}
+}
+
 func TestValidBackendDeclarationPasses(t *testing.T) {
 	if err := validDeclaration().Validate(); err != nil {
 		t.Fatalf("Validate = %v, want nil", err)
@@ -65,12 +101,12 @@ func TestBackendDeclarationRefusesEachBadFact(t *testing.T) {
 		{"config directory with a parent reference inside it", func(d *BackendDeclaration) { d.Home.Dir = ".tool/../x" }, ErrDeclarationHomeDir},
 		{"owned worktree path absolute", func(d *BackendDeclaration) { d.Owned.Worktree = []string{"/etc/x"} }, ErrDeclarationOwnedPath},
 		{"owned worktree path escaping the worktree", func(d *BackendDeclaration) { d.Owned.Worktree = []string{"../x"} }, ErrDeclarationOwnedPath},
-		{"owned worktree path with an inner parent reference", func(d *BackendDeclaration) { d.Owned.Worktree = []string{".claude/../../x"} }, ErrDeclarationOwnedPath},
+		{"owned worktree path with an inner parent reference", func(d *BackendDeclaration) { d.Owned.Worktree = []string{".tool/../../x"} }, ErrDeclarationOwnedPath},
 		{"owned worktree path empty", func(d *BackendDeclaration) { d.Owned.Worktree = []string{""} }, ErrDeclarationOwnedPath},
 		{"owned worktree path naming the worktree itself", func(d *BackendDeclaration) { d.Owned.Worktree = []string{"."} }, ErrDeclarationOwnedPath},
 		{"owned profile path with a backslash", func(d *BackendDeclaration) { d.Owned.Profile = []string{"settings\\x.json"} }, ErrDeclarationOwnedPath},
 		{"owned worktree path repeated", func(d *BackendDeclaration) { d.Owned.Worktree = []string{".mcp.json", ".mcp.json"} }, ErrDeclarationDuplicate},
-		{"owned worktree path repeated after cleaning", func(d *BackendDeclaration) { d.Owned.Worktree = []string{".claude", ".claude/"} }, ErrDeclarationDuplicate},
+		{"owned worktree path repeated after cleaning", func(d *BackendDeclaration) { d.Owned.Worktree = []string{".tool", ".tool/"} }, ErrDeclarationDuplicate},
 		{"merged file the backend does not own", func(d *BackendDeclaration) { d.Owned.Merged = []MergedFile{{Path: "settings.json"}} }, ErrDeclarationNotOwned},
 		{"overwritten file the backend does not own", func(d *BackendDeclaration) { d.Owned.Overwritten = []string{"notes.md"} }, ErrDeclarationNotOwned},
 		{"file both merged and overwritten", func(d *BackendDeclaration) {
@@ -98,6 +134,37 @@ func TestBackendDeclarationRefusesEachBadFact(t *testing.T) {
 			d.Token = TokenDeclaration{Env: "TOK", VaultPrefix: "p.", SetupCommand: []string{"tool", ""}}
 		}, ErrDeclarationEmptyCommand},
 		{"usage name with a control character", func(d *BackendDeclaration) { d.Usage = UsageDeclaration{Name: "a\tb"} }, ErrDeclarationControlChar},
+		{"negative context window", func(d *BackendDeclaration) { d.ContextWindow = -1 }, ErrDeclarationContextWindow},
+		{"skills directory escaping the project", func(d *BackendDeclaration) { d.SkillsDir = "../skills" }, ErrDeclarationSkillsDir},
+		{"key bindings outside the home", func(d *BackendDeclaration) { d.Keybindings.Path = "../keys.json" }, ErrDeclarationKeybindings},
+		{"key binding actions without a file", func(d *BackendDeclaration) { d.Keybindings.Actions = []string{"chat:submit"} }, ErrDeclarationKeybindings},
+		{"key binding documentation in clear text", func(d *BackendDeclaration) {
+			d.Keybindings = KeybindingsDeclaration{Path: "keys.json", DocsURL: "http://example.test"}
+		}, ErrDeclarationKeybindings},
+		{"unnamed key binding context", func(d *BackendDeclaration) {
+			d.Keybindings = KeybindingsDeclaration{Path: "keys.json", Contexts: []string{""}}
+		}, ErrDeclarationKeybindings},
+		{"key binding action listed twice", func(d *BackendDeclaration) {
+			d.Keybindings = KeybindingsDeclaration{Path: "keys.json", Actions: []string{"a:b", "a:b"}}
+		}, ErrDeclarationDuplicate},
+		{"conversations without transcripts", func(d *BackendDeclaration) { d.Conversations = fakeConversations{} }, ErrDeclarationConversations},
+		{"conversations without a config directory", func(d *BackendDeclaration) {
+			d.Conversations, d.Transcripts, d.Home.Dir = fakeConversations{}, fakeTranscripts{}, ""
+		}, ErrDeclarationConversations},
+		{"upstream without a key pool", func(d *BackendDeclaration) { d.Upstream.BaseURL = "https://api.example.test" }, ErrDeclarationUpstream},
+		{"upstream in clear text", withUpstream("http://api.example.test"), ErrDeclarationUpstream},
+		{"upstream with credentials", withUpstream("https://user@api.example.test"), ErrDeclarationUpstream},
+		{"upstream with a query", withUpstream("https://api.example.test?x=1"), ErrDeclarationUpstream},
+		{"upstream with a fragment", withUpstream("https://api.example.test#x"), ErrDeclarationUpstream},
+		{"upstream without a host", withUpstream("https://:443"), ErrDeclarationUpstream},
+		{"upstream auth without a base URL", func(d *BackendDeclaration) {
+			d.Gateway.Provider, d.Upstream.Auth = "tool", GatewayAuthBearer
+		}, ErrDeclarationUpstream},
+		{"upstream auth style unknown", func(d *BackendDeclaration) {
+			withUpstream("https://api.example.test")(d)
+			d.Upstream.Auth = "basic"
+		}, ErrDeclarationAuthStyle},
+		{"blank unpriced model", func(d *BackendDeclaration) { d.Usage.Unpriced = []string{""} }, ErrDeclarationUnpriced},
 		{"alias with a blank tool", func(d *BackendDeclaration) { d.Approval = map[string]string{"": "beta"} }, ErrDeclarationEmptyAlias},
 		{"alias naming the same tool", func(d *BackendDeclaration) { d.Approval = map[string]string{"alpha": "alpha"} }, ErrDeclarationAliasIdentical},
 	}
@@ -114,7 +181,7 @@ func TestBackendDeclarationRefusesEachBadFact(t *testing.T) {
 
 func TestOwnedPathsOfOneRootMayShareANameWithTheOther(t *testing.T) {
 	declaration := validDeclaration()
-	declaration.Owned = OwnedPaths{Worktree: []string{".claude/settings.json"}, Profile: []string{".claude/settings.json"}}
+	declaration.Owned = OwnedPaths{Worktree: []string{".tool/settings.json"}, Profile: []string{".tool/settings.json"}}
 	if err := declaration.Validate(); err != nil {
 		t.Fatalf("Validate = %v, want nil", err)
 	}
@@ -123,8 +190,8 @@ func TestOwnedPathsOfOneRootMayShareANameWithTheOther(t *testing.T) {
 func TestOwnedPathsDeclaredInEachRootPass(t *testing.T) {
 	declaration := validDeclaration()
 	declaration.Owned = OwnedPaths{
-		Worktree: []string{".mcp.json", ".claude/settings.json", ".codex/config.toml"},
-		Profile:  []string{"settings.json", "CLAUDE.md"},
+		Worktree: []string{".mcp.json", ".tool/settings.json", ".other/config.toml"},
+		Profile:  []string{"settings.json", "NOTES.md"},
 	}
 	if err := declaration.Validate(); err != nil {
 		t.Fatalf("Validate = %v, want nil", err)
