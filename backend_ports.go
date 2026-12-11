@@ -111,7 +111,7 @@ type ConversationFormat interface {
 	Rename(line []byte, token string) ([]byte, error)
 }
 
-// MCPConfigFormat is implemented by a backend whose CLI keeps its MCP servers in a file that is not JSON. Extension is the extension of that file, with its dot, and Decode turns its content into the JSON document {"mcpServers": {name: {"command", "args", "url", "env"}}}. The error of Decode quotes nothing from the content.
+// MCPConfigFormat is implemented by a backend whose CLI keeps its MCP servers in a file that is not JSON. Extension is the extension of that file, with its dot, and Decode turns its content into the JSON document {"mcpServers": {name: {"command", "args", "url", "env"}}}.
 type MCPConfigFormat interface {
 	Extension() string
 	Decode(content []byte) ([]byte, error)
