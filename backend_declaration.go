@@ -3,6 +3,7 @@ package contracts
 import (
 	"errors"
 	"fmt"
+	"net/url"
 	"path"
 	"slices"
 	"strings"
@@ -36,9 +37,14 @@ var (
 	ErrDeclarationSuffix         = errors.New("gateway base URL suffix must start with a slash")
 	ErrDeclarationOwnedPath      = errors.New("owned path must be relative, without parent references")
 	ErrDeclarationNotOwned       = errors.New("merged or overwritten file is not among the owned worktree files")
+	ErrDeclarationContextWindow  = errors.New("context window must not be negative")
+	ErrDeclarationUpstream       = errors.New("upstream base URL must be an absolute https URL without credentials, query or fragment, for a declared key pool")
+	ErrDeclarationSkillsDir      = errors.New("skills directory must be a relative path without parent references")
+	ErrDeclarationConversations  = errors.New("a conversation format needs the transcripts and the config directory of the backend")
+	ErrDeclarationUnpriced       = errors.New("empty unpriced model name")
 )
 
-// BackendDeclaration is what a backend plugin declares about the CLI it runs. The host builds the account registry, the vault, the choice per agent, the quota failover, the usage, the health and the launch environment from it, and names no backend.
+// BackendDeclaration is what a backend plugin declares about the CLI it runs. The host builds the account registry, the vault, the choice per agent, the quota failover, the usage, the health and the launch environment from it, and names no backend. ContextWindow is the size in tokens of the context window of a model that declares none, zero leaving the host's own default. SkillsDir is the directory the CLI loads skills from, relative to a project or to the user's home.
 type BackendDeclaration struct {
 	Login         LoginDeclaration
 	Status        []string
@@ -56,6 +62,46 @@ type BackendDeclaration struct {
 	Approval      map[string]string
 	Owned         OwnedPaths
 	SessionMCPEnv string
+	ContextWindow int
+	Upstream      UpstreamDeclaration
+	Conversations ConversationFormat
+	MCPConfig     MCPConfigFormat
+	ShellSettings ShellSettings
+	SkillsDir     string
+}
+
+// UpstreamDeclaration is the service the key pool named by Gateway.Provider reaches: the base URL requests go to, how it takes the key, empty meaning x-api-key, and the name telemetry gives it, empty meaning the name of the pool. An empty BaseURL means the backend opens no key pool.
+type UpstreamDeclaration struct {
+	BaseURL   string
+	Auth      GatewayAuth
+	Telemetry string
+}
+
+func (u UpstreamDeclaration) validate(provider string) error {
+	if u == (UpstreamDeclaration{}) {
+		return nil
+	}
+	if provider == "" {
+		return ErrDeclarationUpstream
+	}
+	if !validUpstreamURL(u.BaseURL) {
+		return ErrDeclarationUpstream
+	}
+	if !u.Auth.known() {
+		return ErrDeclarationAuthStyle
+	}
+	if hasControlChar(u.Telemetry) {
+		return ErrDeclarationControlChar
+	}
+	return nil
+}
+
+func validUpstreamURL(raw string) bool {
+	parsed, err := url.Parse(raw)
+	if err != nil || parsed.Scheme != "https" || parsed.Hostname() == "" {
+		return false
+	}
+	return parsed.User == nil && parsed.RawQuery == "" && !parsed.ForceQuery && !strings.Contains(raw, "#")
 }
 
 // OwnedPaths lists the files a backend writes and the host must therefore leave alone: Worktree entries are relative to the session's working directory, Profile entries to the account profile directory. Merged and Overwritten say how the host applies a Worktree file that already exists: a Merged file is merged with its content, an Overwritten one is replaced, and any other is replaced only when the host wrote it or the operator accepts. IgnoredDirs are directories of the worktree git ignores whole.
@@ -116,12 +162,13 @@ type TokenDeclaration struct {
 	SetupCommand []string
 }
 
-// UsageDeclaration is how the backend's usage shows in the panels: its display name, the glyph that marks it, its tone as a 0xRRGGBB colour and its place in the list, lower first.
+// UsageDeclaration is how the backend's usage shows in the panels: its display name, the glyph that marks it, its tone as a 0xRRGGBB colour and its place in the list, lower first. An empty Name means the backend has no look of its own. Unpriced lists the model names of its transcripts that name no model with a price.
 type UsageDeclaration struct {
-	Name  string
-	Glyph string
-	Tone  uint32
-	Order int
+	Name     string
+	Glyph    string
+	Tone     uint32
+	Order    int
+	Unpriced []string
 }
 
 // LoginStatusReader is implemented by a backend whose status command prints something other than the common text form. SignedIn reports whether the output says the CLI is signed in, or an error when it says neither.
@@ -161,7 +208,7 @@ func (u UsageDeclaration) validate() error {
 	if hasControlChar(u.Name) || hasControlChar(u.Glyph) {
 		return ErrDeclarationControlChar
 	}
-	return nil
+	return validateNames(u.Unpriced, ErrDeclarationUnpriced)
 }
 
 // LoginDeclaration is the command that signs the user in, the form it takes and the setting keys it stores as secrets.
@@ -215,11 +262,18 @@ func (g GatewayEnv) validate() error {
 	if hasControlChar(g.Provider) {
 		return ErrDeclarationControlChar
 	}
-	switch g.Auth {
-	case "", GatewayAuthBearer, GatewayAuthXAPIKey:
-		return nil
+	if !g.Auth.known() {
+		return ErrDeclarationAuthStyle
 	}
-	return ErrDeclarationAuthStyle
+	return nil
+}
+
+func (a GatewayAuth) known() bool {
+	switch a {
+	case "", GatewayAuthBearer, GatewayAuthXAPIKey:
+		return true
+	}
+	return false
 }
 
 // QuotaDeclaration lists the phrases a CLI prints when its quota is spent.
@@ -259,7 +313,26 @@ func (d BackendDeclaration) Validate() error {
 	if d.SessionMCPEnv != "" && !validEnvName(d.SessionMCPEnv) {
 		return fmt.Errorf("session mcp config: %w", ErrDeclarationEnvName)
 	}
+	if err := d.Upstream.validate(d.Gateway.Provider); err != nil {
+		return fmt.Errorf("upstream: %w", err)
+	}
+	if err := d.validateSession(); err != nil {
+		return err
+	}
 	return validateApproval(d.Approval)
+}
+
+func (d BackendDeclaration) validateSession() error {
+	if d.ContextWindow < 0 {
+		return ErrDeclarationContextWindow
+	}
+	if d.SkillsDir != "" && !validRelativePath(d.SkillsDir) {
+		return ErrDeclarationSkillsDir
+	}
+	if d.Conversations != nil && (d.Transcripts == nil || d.Home.Dir == "") {
+		return ErrDeclarationConversations
+	}
+	return nil
 }
 
 func (l LoginDeclaration) validate() error {

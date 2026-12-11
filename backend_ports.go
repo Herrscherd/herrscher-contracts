@@ -103,3 +103,23 @@ type StatefulTranscriptReader interface {
 
 // ErrTranscriptState is wrapped by a Restore that cannot use the state it is given.
 var ErrTranscriptState = errors.New("transcript reader state is invalid")
+
+// ConversationFormat is implemented by a backend whose CLI keeps each conversation in one file of lines, so the host can move it to another machine or fork it at an earlier message. File returns the path of the file of the conversation token started in dir, relative to the directory its TranscriptFormat gives. MessageID returns the id of the message on a line, empty when the line carries none. Rename returns the line with token as the id of its conversation.
+type ConversationFormat interface {
+	File(dir, token string) string
+	MessageID(line []byte) string
+	Rename(line []byte, token string) ([]byte, error)
+}
+
+// MCPConfigFormat is implemented by a backend whose CLI keeps its MCP servers in a file that is not JSON. Extension is the extension of that file, with its dot, and Decode turns its content into the JSON document {"mcpServers": {name: {"command", "args", "url", "env"}}}. The error of Decode quotes nothing from the content.
+type MCPConfigFormat interface {
+	Extension() string
+	Decode(content []byte) ([]byte, error)
+}
+
+// ShellSettings is implemented by a backend whose CLI reads settings files that run hooks on shell commands or put rules on them. Files lists the files that govern a project directory and a user's home, leaving out those of an empty one. Hooks lists the commands one file runs before a shell command. Governs reports whether a rule of the file may hold the command back, and is true for a file it cannot read.
+type ShellSettings interface {
+	Files(projectDir, home string) []string
+	Hooks(settings []byte) []string
+	Governs(settings []byte, command string) bool
+}

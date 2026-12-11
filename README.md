@@ -432,7 +432,11 @@ launch environment from them. `BackendDeclaration` holds: `Login` (the command,
 its `LoginForm` of `browser`, `device` or `key`, and the setting keys stored as
 secrets), `Status` (the argv whose exit 0 means signed in), `Home`, `Quota`
 (phrases the CLI prints when its quota is spent), `Gateway` (the variables of a
-gateway route), `Approval` (tool aliases), `Owned` (the `OwnedPaths` the backend writes, relative
+gateway route and the key pool they come from), `Upstream` (the service that key
+pool reaches: base URL, `GatewayAuth` and telemetry name), `Usage` (how usage
+shows in the panels), `ContextWindow` (the window of a model that declares
+none), `SkillsDir` (where the CLI loads skills from), `Approval` (tool aliases,
+from the CLI's tool name to the name the host's approval rules use), `Owned` (the `OwnedPaths` the backend writes, relative
 to the working directory and to the profile directory, which the host leaves
 alone for its checks and git excludes), `Workspace` (a `WorkspacePreparer`
 that writes the files the CLI reads from the agent's working directory, from the
@@ -442,7 +446,11 @@ whose `FailClosed` makes a failing command deny the call, the agent's
 model), `SessionMCPEnv` (the variable through which the backend takes the path
 of the session's own MCP configuration, the OAuth servers the host relays; empty
 when the CLI reads none, and the host then writes no such file) and `Transcripts` (a `TranscriptFormat` that locates the CLI's
-transcripts and gives a `TranscriptReader` per file, which emits `TokenEvent`s).
+transcripts and gives a `TranscriptReader` per file, which emits `TokenEvent`s). Three more ports hold what is specific to
+one CLI's files: `Conversations` (a `ConversationFormat`, with which the host
+moves and forks a conversation), `MCPConfig` (an `MCPConfigFormat`, for a CLI
+whose MCP servers are not in JSON) and `ShellSettings` (the hooks and rules a
+CLI already applies to shell commands).
 The host confines paths and aggregates the events. `Route` (a `GatewayPreparer`)
 is the backend's own gateway route: it receives a `GatewayRoute` (base URL,
 token and the session directory) and returns a `GatewayPreparation` of variables
