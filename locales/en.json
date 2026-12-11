@@ -25,6 +25,11 @@
     "other": "session {{.Name}} closed"
   },
   {
+    "id": "session.project_set",
+    "description": "A session changed project: the session and its new project",
+    "other": "session {{.Name}} is now in project {{.Project}}"
+  },
+  {
     "id": "internal.unexpected",
     "description": "A failure without a code of its own, with its technical text",
     "other": "unexpected error: {{.Detail}}"

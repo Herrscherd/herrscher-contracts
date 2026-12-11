@@ -612,6 +612,7 @@
             "abandoned",
             "closed",
             "notice",
+            "project",
             "backend_notice",
             "input",
             "human",

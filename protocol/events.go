@@ -22,6 +22,7 @@ const (
 	EventAbandoned         = "abandoned"
 	EventClosed            = "closed"
 	EventNotice            = "notice"
+	EventProject           = "project"
 	EventBackendNotice     = "backend_notice"
 	EventInput             = "input"
 	EventHuman             = "human"
@@ -274,7 +275,7 @@ func encodeJSON(what string, payload any) (string, error) {
 func EventTypes() []string {
 	return []string{
 		EventChunk, EventThinking, EventStatus, EventToolDone, EventTodos, EventSubagent,
-		EventReset, EventReply, EventAbandoned, EventClosed, EventNotice, EventBackendNotice,
+		EventReset, EventReply, EventAbandoned, EventClosed, EventNotice, EventProject, EventBackendNotice,
 		EventInput, EventHuman, EventPaused, EventInterrupt, EventPick, EventLanguage,
 		EventMenu, EventApproval, EventApprovalRisk, EventApprovalSubject,
 		EventApprovalAnswered, EventCompactionStarted, EventCompactionDone, EventCompactionFailed,

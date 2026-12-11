@@ -1237,6 +1237,7 @@ key and its arguments, never an empty message. The table lists every code.
 | `project.not_found` | `CodeProjectNotFound` | `Name` | CodeProjectNotFound reports that no project is named Name. |
 | `project.exists` | `CodeProjectExists` | `Name` | CodeProjectExists reports that a project named Name already exists. |
 | `project.no_repo` | `CodeProjectNoRepo` | `Name` | CodeProjectNoRepo reports that the project Name holds no repository yet, so no session can be placed in it. |
+| `session.project_set` | `CodeSessionProjectSet` | `Name`, `Project` | CodeSessionProjectSet reports that the session Name is now in the project Project. |
 | `repo.not_in_project` | `CodeRepoNotInProject` | `Project`, `Repo` | CodeRepoNotInProject reports that the repository Repo does not belong to the project Project. |
 | `repo.ambiguous` | `CodeRepoAmbiguous` | `Project`, `Repos` | CodeRepoAmbiguous reports that the project Project has several repositories, so Repos must be chosen one of them. |
 | `repo.not_found` | `CodeRepoNotFound` | `Name` | CodeRepoNotFound reports that no repository is named Name in the workspace. |

@@ -77,6 +77,7 @@ func valueRules() map[string]*jsonschema.Schema {
 		protocol.EventAbandoned:         nil,
 		protocol.EventClosed:            stringsSchema([]string{protocol.ClosedRenamed}),
 		protocol.EventNotice:            nil,
+		protocol.EventProject:           nil,
 		protocol.EventBackendNotice:     decimalValue(),
 		protocol.EventInput:             nil,
 		protocol.EventHuman:             nil,
