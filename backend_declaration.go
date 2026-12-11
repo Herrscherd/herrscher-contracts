@@ -42,6 +42,7 @@ var (
 	ErrDeclarationSkillsDir      = errors.New("skills directory must be a relative path without parent references")
 	ErrDeclarationConversations  = errors.New("a conversation format needs the transcripts and the config directory of the backend")
 	ErrDeclarationUnpriced       = errors.New("empty unpriced model name")
+	ErrDeclarationKeybindings    = errors.New("key bindings need a file path relative to the home directory, named actions and contexts, and absolute https URLs")
 )
 
 // BackendDeclaration is what a backend plugin declares about the CLI it runs. The host builds the account registry, the vault, the choice per agent, the quota failover, the usage, the health and the launch environment from it, and names no backend. ContextWindow is the size in tokens of the context window of a model that declares none, zero leaving the host's own default. SkillsDir is the directory the CLI loads skills from, relative to a project or to the user's home.
@@ -68,6 +69,39 @@ type BackendDeclaration struct {
 	MCPConfig     MCPConfigFormat
 	ShellSettings ShellSettings
 	SkillsDir     string
+	Keybindings   KeybindingsDeclaration
+}
+
+// KeybindingsDeclaration is the key bindings file the CLI reads, which an interface of the host can import: its path relative to the user's home, the actions and contexts it may name, and the URLs of its JSON schema and documentation. An empty Path means the CLI has no such file.
+type KeybindingsDeclaration struct {
+	Path      string
+	Actions   []string
+	Contexts  []string
+	SchemaURL string
+	DocsURL   string
+}
+
+func (k KeybindingsDeclaration) validate() error {
+	if k.Path == "" {
+		if len(k.Actions) > 0 || len(k.Contexts) > 0 || k.SchemaURL != "" || k.DocsURL != "" {
+			return ErrDeclarationKeybindings
+		}
+		return nil
+	}
+	if !validRelativePath(k.Path) {
+		return ErrDeclarationKeybindings
+	}
+	for _, link := range []string{k.SchemaURL, k.DocsURL} {
+		if link != "" && !validUpstreamURL(link) {
+			return ErrDeclarationKeybindings
+		}
+	}
+	for _, names := range [][]string{k.Actions, k.Contexts} {
+		if err := validateNames(names, ErrDeclarationKeybindings); err != nil {
+			return err
+		}
+	}
+	return nil
 }
 
 // UpstreamDeclaration is the service the key pool named by Gateway.Provider reaches: the base URL requests go to, how it takes the key, empty meaning x-api-key, and the name telemetry gives it, empty meaning the name of the pool. An empty BaseURL means the backend opens no key pool.
@@ -331,6 +365,9 @@ func (d BackendDeclaration) validateSession() error {
 	}
 	if d.Conversations != nil && (d.Transcripts == nil || d.Home.Dir == "") {
 		return ErrDeclarationConversations
+	}
+	if err := d.Keybindings.validate(); err != nil {
+		return fmt.Errorf("keybindings: %w", err)
 	}
 	return nil
 }
