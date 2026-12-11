@@ -44,6 +44,7 @@ func TestDeclaredSessionFactsPass(t *testing.T) {
 	declaration.Gateway = GatewayEnv{Provider: "tool"}
 	declaration.Upstream = UpstreamDeclaration{BaseURL: "https://api.example.test/v1", Auth: GatewayAuthBearer, Telemetry: "tool_ai"}
 	declaration.Usage.Unpriced = []string{"preview"}
+	declaration.Keybindings = KeybindingsDeclaration{Path: ".tool/keys.json", Actions: []string{"chat:submit"}, Contexts: []string{"Chat"}, SchemaURL: "https://example.test/keys.json", DocsURL: "https://example.test/docs"}
 	if err := declaration.Validate(); err != nil {
 		t.Fatalf("Validate = %v, want nil", err)
 	}
@@ -135,6 +136,17 @@ func TestBackendDeclarationRefusesEachBadFact(t *testing.T) {
 		{"usage name with a control character", func(d *BackendDeclaration) { d.Usage = UsageDeclaration{Name: "a\tb"} }, ErrDeclarationControlChar},
 		{"negative context window", func(d *BackendDeclaration) { d.ContextWindow = -1 }, ErrDeclarationContextWindow},
 		{"skills directory escaping the project", func(d *BackendDeclaration) { d.SkillsDir = "../skills" }, ErrDeclarationSkillsDir},
+		{"key bindings outside the home", func(d *BackendDeclaration) { d.Keybindings.Path = "../keys.json" }, ErrDeclarationKeybindings},
+		{"key binding actions without a file", func(d *BackendDeclaration) { d.Keybindings.Actions = []string{"chat:submit"} }, ErrDeclarationKeybindings},
+		{"key binding documentation in clear text", func(d *BackendDeclaration) {
+			d.Keybindings = KeybindingsDeclaration{Path: "keys.json", DocsURL: "http://example.test"}
+		}, ErrDeclarationKeybindings},
+		{"unnamed key binding context", func(d *BackendDeclaration) {
+			d.Keybindings = KeybindingsDeclaration{Path: "keys.json", Contexts: []string{""}}
+		}, ErrDeclarationKeybindings},
+		{"key binding action listed twice", func(d *BackendDeclaration) {
+			d.Keybindings = KeybindingsDeclaration{Path: "keys.json", Actions: []string{"a:b", "a:b"}}
+		}, ErrDeclarationDuplicate},
 		{"conversations without transcripts", func(d *BackendDeclaration) { d.Conversations = fakeConversations{} }, ErrDeclarationConversations},
 		{"conversations without a config directory", func(d *BackendDeclaration) {
 			d.Conversations, d.Transcripts, d.Home.Dir = fakeConversations{}, fakeTranscripts{}, ""

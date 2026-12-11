@@ -436,7 +436,9 @@ secrets), `Status` (the argv whose exit 0 means signed in), `Home`, `Quota`
 gateway route and the key pool they come from), `Upstream` (the service that key
 pool reaches: base URL, `GatewayAuth` and telemetry name), `Usage` (how usage
 shows in the panels), `ContextWindow` (the window of a model that declares
-none), `SkillsDir` (where the CLI loads skills from), `Approval` (tool aliases,
+none), `SkillsDir` (where the CLI loads skills from), `Keybindings` (the key
+bindings file an interface of the host can import, and the action and context
+names it accepts), `Approval` (tool aliases,
 from the CLI's tool name to the name the host's approval rules use), `Owned` (the `OwnedPaths` the backend writes, relative
 to the working directory and to the profile directory, which the host leaves
 alone for its checks and git excludes), `Workspace` (a `WorkspacePreparer`
