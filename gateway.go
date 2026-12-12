@@ -40,15 +40,18 @@ var ErrMessageAbsent = errors.New("the message to withdraw is already absent")
 
 // OperatorPosterOf returns the operator port of gateway, looking through any wrapper that names the gateway it wraps with an Unwrap method, as [Degrade] does.
 func OperatorPosterOf(gateway Gateway) (OperatorPoster, bool) {
+	poster, ok := innermostGateway(gateway).(OperatorPoster)
+	return poster, ok
+}
+
+func innermostGateway(gateway Gateway) Gateway {
 	for {
 		wrapper, wraps := gateway.(interface{ Unwrap() Gateway })
 		if !wraps {
-			break
+			return gateway
 		}
 		gateway = wrapper.Unwrap()
 	}
-	poster, ok := gateway.(OperatorPoster)
-	return poster, ok
 }
 
 // ErrNoticeFallbackPosted reports that a NoticeSink could not render a notice and posted a plain-text fallback instead.
