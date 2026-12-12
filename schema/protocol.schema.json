@@ -1256,6 +1256,35 @@
         "declaration"
       ]
     },
+    "UICatalog": {
+      "items": {
+        "$ref": "#/$defs/UICatalogBundle"
+      },
+      "type": "array"
+    },
+    "UICatalogBundle": {
+      "properties": {
+        "kind": {
+          "type": "string"
+        },
+        "language": {
+          "type": "string"
+        },
+        "messages": {
+          "additionalProperties": {
+            "$ref": "#/$defs/UIMessage"
+          },
+          "type": "object"
+        }
+      },
+      "additionalProperties": false,
+      "type": "object",
+      "required": [
+        "kind",
+        "language",
+        "messages"
+      ]
+    },
     "UIContributions": {
       "items": {
         "$ref": "#/$defs/UIBundle"
@@ -1354,6 +1383,33 @@
       "required": [
         "object",
         "action"
+      ]
+    },
+    "UIMessage": {
+      "properties": {
+        "zero": {
+          "type": "string"
+        },
+        "one": {
+          "type": "string"
+        },
+        "two": {
+          "type": "string"
+        },
+        "few": {
+          "type": "string"
+        },
+        "many": {
+          "type": "string"
+        },
+        "other": {
+          "type": "string"
+        }
+      },
+      "additionalProperties": false,
+      "type": "object",
+      "required": [
+        "other"
       ]
     },
     "UINoticeCategory": {
@@ -1573,6 +1629,10 @@
     {
       "direction": "daemon to client, the ok field of a command given ui contributions --json",
       "name": "UIContributions"
+    },
+    {
+      "direction": "daemon to client, the ok field of a command given ui catalog --json",
+      "name": "UICatalog"
     },
     {
       "direction": "client to daemon, events socket, optional first line",

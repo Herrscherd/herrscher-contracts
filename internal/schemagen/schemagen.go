@@ -34,6 +34,7 @@ func messages() []message {
 		{name: "CommandResponse", direction: "daemon to client, command socket, one line", value: protocol.CommandResponse{}},
 		{name: "SessionList", direction: "daemon to client, the ok field of a command given session list --json", value: protocol.SessionList{}},
 		{name: "UIContributions", direction: "daemon to client, the ok field of a command given ui contributions --json", value: protocol.UIContributions{}},
+		{name: "UICatalog", direction: "daemon to client, the ok field of a command given ui catalog --json", value: protocol.UICatalog{}},
 		{name: "EventCursor", direction: "client to daemon, events socket, optional first line", value: protocol.EventCursor{}},
 		{name: "EventFrame", direction: "daemon to client, events socket, one line per event", value: protocol.EventFrame{}},
 		{name: approvalRequestDef, direction: "client to daemon, approval socket", value: contracts.ApprovalRequest{}},

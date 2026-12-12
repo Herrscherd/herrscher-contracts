@@ -101,6 +101,34 @@ type EventFrame struct {
 // UIContributions is what the plugins of the daemon add to a client's interface, one bundle per plugin that has a ui folder, the ok field of a command given ui contributions --json.
 type UIContributions []contracts.UIBundle
 
+// UICatalog is the JSON a command answers with its ok field for ui catalog --json: one bundle per plugin that ui contributions serves, with its messages in the language the caller asked for.
+type UICatalog []UICatalogBundle
+
+// UICatalogBundle is the catalog of one plugin in one language, keyed by message ID.
+type UICatalogBundle struct {
+	Kind     string               `json:"kind"`
+	Language string               `json:"language"`
+	Messages map[string]UIMessage `json:"messages"`
+}
+
+// UIMessage is one message of a plugin's catalog: the text of each CLDR plural form it defines, with its go-i18n placeholders such as {{.Name}} left for the client to fill, and Other, the form every message has.
+type UIMessage struct {
+	Zero  string `json:"zero,omitempty"`
+	One   string `json:"one,omitempty"`
+	Two   string `json:"two,omitempty"`
+	Few   string `json:"few,omitempty"`
+	Many  string `json:"many,omitempty"`
+	Other string `json:"other"`
+}
+
+// MarshalJSON writes the catalog as an array, empty when nil, so the wire never carries null where the schema names an array.
+func (c UICatalog) MarshalJSON() ([]byte, error) {
+	if c == nil {
+		return []byte("[]"), nil
+	}
+	return json.Marshal([]UICatalogBundle(c))
+}
+
 // SessionList is the JSON a command answers with its ok field for session list --json: every session the daemon knows.
 type SessionList []contracts.SessionInfo
 
