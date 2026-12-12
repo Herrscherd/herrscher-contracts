@@ -94,7 +94,7 @@ type UIWidget struct {
 	Root  UIBlock `json:"root"`
 }
 
-// UIBlock is one node of a screen. Type picks how the client draws it from a closed set, Bind the read that feeds it, Fields what it shows of each value read, Actions what it offers, and Children the blocks it holds. Href is a link of a link block, an https URL or a $row or $object reference.
+// UIBlock is one node of a screen. Type picks how the client draws it from a closed set, Bind the read that feeds it, Fields what it shows of each value read, Actions what it offers, and Children the blocks it holds. Href is the target of a link block: either an absolute https URL, or a $view, $row or $object reference that the client resolves to a value only it can see. The declaration checks the reference's scope but never its value, so a client that resolves a reference opens only the absolute https URL it obtains and refuses every other value.
 type UIBlock struct {
 	Type     UIBlockType `json:"type"`
 	Title    string      `json:"title,omitempty"`

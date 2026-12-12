@@ -242,7 +242,9 @@ The rules `LoadUI` enforces when the host loads a plugin:
 - a param is a literal or a reference within reach: `$view.<param>` in a view,
   `$row/<pointer>` under a list, table or timeline, `$object/<pointer>` in a
   panel or a menu;
-- a link is an https URL or such a reference;
+- a link is an https URL or a reference within reach. The declaration cannot
+  see the value of a reference, so a client that resolves one opens only an
+  absolute https URL and refuses any other value;
 - a binding refreshes on named events, or every 5 seconds at most often;
 - `ui.json` is at most 256 KiB, a screen at most 8 blocks deep and 1024 blocks
   in all, and an unknown field is refused.

@@ -141,6 +141,36 @@ func TestValidateUIRefusesEachBrokenPart(t *testing.T) {
 	}
 }
 
+func TestValidateUILinkReferencesOnlyWhereTheyReach(t *testing.T) {
+	linkTo := func(href string) UIBlock {
+		return UIBlock{Type: BlockLink, Text: "drive.open", Href: href}
+	}
+	cases := map[string]struct {
+		root func(*UIDeclaration)
+		want error
+	}{
+		"row link under a list":           {func(d *UIDeclaration) { d.Views[0].Root = UIBlock{Type: BlockList, Children: []UIBlock{linkTo("$row/url")}} }, nil},
+		"row link outside a list":         {func(d *UIDeclaration) { d.Views[0].Root = UIBlock{Type: BlockStack, Children: []UIBlock{linkTo("$row/url")}} }, ErrUILink},
+		"row link at the root of a view":  {func(d *UIDeclaration) { d.Views[0].Root = linkTo("$row/url") }, ErrUILink},
+		"view link with a view param":     {func(d *UIDeclaration) { d.Views[0].Root = UIBlock{Type: BlockStack, Children: []UIBlock{linkTo("$view.folder")}} }, nil},
+		"view link without the param":     {func(d *UIDeclaration) { d.Views[0].Root = UIBlock{Type: BlockStack, Children: []UIBlock{linkTo("$view.nope")}} }, ErrUILink},
+		"object link in a panel":          {func(d *UIDeclaration) { d.Panels[0].Root = UIBlock{Type: BlockStack, Children: []UIBlock{linkTo("$object/url")}} }, nil},
+		"object link in a view":           {func(d *UIDeclaration) { d.Views[0].Root = UIBlock{Type: BlockStack, Children: []UIBlock{linkTo("$object/url")}} }, ErrUILink},
+		"object link in a widget":         {func(d *UIDeclaration) { d.Widgets[0].Root = linkTo("$object/url") }, ErrUILink},
+	}
+	for name, tc := range cases {
+		t.Run(name, func(t *testing.T) {
+			err := ValidateUI(uiPlugin(t, tc.root))
+			if tc.want == nil && err != nil {
+				t.Fatalf("ValidateUI = %v, want nil", err)
+			}
+			if tc.want != nil && !errors.Is(err, tc.want) {
+				t.Fatalf("ValidateUI = %v, want %v", err, tc.want)
+			}
+		})
+	}
+}
+
 func nested(depth int) UIBlock {
 	block := UIBlock{Type: BlockEmpty}
 	for range depth - 1 {
