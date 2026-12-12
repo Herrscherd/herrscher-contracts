@@ -238,14 +238,17 @@ The rules `LoadUI` enforces when the host loads a plugin:
 - an icon is a file of `icons/` or the name of an icon of the client's own set,
   and a person may replace any icon in their interface profile;
 - an icon file is a plain SVG: the shapes of an icon only, no script, no
-  handler, no style, no external reference, at most 32 KiB, 128 icons;
+  handler, no style, no entity, and no reference outside the file: an `href`
+  or a `url()` names a fragment of the icon itself, and no backslash is
+  accepted, so no escape can rebuild a remote URL. At most 32 KiB, 128 icons;
 - a param is a literal or a reference within reach: `$view.<param>` in a view,
   `$row/<pointer>` under a list, table or timeline, `$object/<pointer>` in a
   panel or a menu;
 - a link is an https URL or a reference within reach. The declaration cannot
   see the value of a reference, so a client that resolves one opens only an
   absolute https URL and refuses any other value;
-- a binding refreshes on named events, or every 5 seconds at most often;
+- a binding refreshes on the named events it lists and, when it sets
+  `everySeconds`, every N seconds, N being from 5 to 86400 (one day);
 - `ui.json` is at most 256 KiB, a screen at most 8 blocks deep and 1024 blocks
   in all, and an unknown field is refused.
 
