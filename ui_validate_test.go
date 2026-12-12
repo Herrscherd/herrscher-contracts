@@ -3,6 +3,7 @@ package contracts
 import (
 	"encoding/json"
 	"errors"
+	"fmt"
 	"io/fs"
 	"strings"
 	"testing"
@@ -125,7 +126,7 @@ func TestValidateUIRefusesEachBrokenPart(t *testing.T) {
 		"link running script":           {func(d *UIDeclaration) { d.Views[0].Root.Children[1].Href = "javascript:alert(1)" }, ErrUILink},
 		"href on a block not a link":    {func(d *UIDeclaration) { view(d).Href = "https://example.com" }, ErrUILink},
 		"settings page of no setting":   {func(d *UIDeclaration) { d.Settings[0].Settings = []string{"token"} }, ErrUISetting},
-		"screen nested too deep":        {func(d *UIDeclaration) { d.Widgets[0].Root = nested(uiMaxDepth + 1) }, ErrUITooLarge},
+		"screen nested too deep":        {func(d *UIDeclaration) { d.Widgets[0].Root = nested(9) }, ErrUITooLarge},
 		"menu on an unknown object":     {func(d *UIDeclaration) { d.Menus[0].Object = "" }, ErrUIValue},
 		"notice of an unknown tone":     {func(d *UIDeclaration) { d.Notices[0].Tone = "loud" }, ErrUIValue},
 		"event name with a space":       {func(d *UIDeclaration) { view(d).Bind.Refresh.OnEvents = []string{"a b"} }, ErrUIBinding},
@@ -149,14 +150,26 @@ func TestValidateUILinkReferencesOnlyWhereTheyReach(t *testing.T) {
 		root func(*UIDeclaration)
 		want error
 	}{
-		"row link under a list":           {func(d *UIDeclaration) { d.Views[0].Root = UIBlock{Type: BlockList, Children: []UIBlock{linkTo("$row/url")}} }, nil},
-		"row link outside a list":         {func(d *UIDeclaration) { d.Views[0].Root = UIBlock{Type: BlockStack, Children: []UIBlock{linkTo("$row/url")}} }, ErrUILink},
-		"row link at the root of a view":  {func(d *UIDeclaration) { d.Views[0].Root = linkTo("$row/url") }, ErrUILink},
-		"view link with a view param":     {func(d *UIDeclaration) { d.Views[0].Root = UIBlock{Type: BlockStack, Children: []UIBlock{linkTo("$view.folder")}} }, nil},
-		"view link without the param":     {func(d *UIDeclaration) { d.Views[0].Root = UIBlock{Type: BlockStack, Children: []UIBlock{linkTo("$view.nope")}} }, ErrUILink},
-		"object link in a panel":          {func(d *UIDeclaration) { d.Panels[0].Root = UIBlock{Type: BlockStack, Children: []UIBlock{linkTo("$object/url")}} }, nil},
-		"object link in a view":           {func(d *UIDeclaration) { d.Views[0].Root = UIBlock{Type: BlockStack, Children: []UIBlock{linkTo("$object/url")}} }, ErrUILink},
-		"object link in a widget":         {func(d *UIDeclaration) { d.Widgets[0].Root = linkTo("$object/url") }, ErrUILink},
+		"row link under a list": {func(d *UIDeclaration) {
+			d.Views[0].Root = UIBlock{Type: BlockList, Children: []UIBlock{linkTo("$row/url")}}
+		}, nil},
+		"row link outside a list": {func(d *UIDeclaration) {
+			d.Views[0].Root = UIBlock{Type: BlockStack, Children: []UIBlock{linkTo("$row/url")}}
+		}, ErrUILink},
+		"row link at the root of a view": {func(d *UIDeclaration) { d.Views[0].Root = linkTo("$row/url") }, ErrUILink},
+		"view link with a view param": {func(d *UIDeclaration) {
+			d.Views[0].Root = UIBlock{Type: BlockStack, Children: []UIBlock{linkTo("$view.folder")}}
+		}, nil},
+		"view link without the param": {func(d *UIDeclaration) {
+			d.Views[0].Root = UIBlock{Type: BlockStack, Children: []UIBlock{linkTo("$view.nope")}}
+		}, ErrUILink},
+		"object link in a panel": {func(d *UIDeclaration) {
+			d.Panels[0].Root = UIBlock{Type: BlockStack, Children: []UIBlock{linkTo("$object/url")}}
+		}, nil},
+		"object link in a view": {func(d *UIDeclaration) {
+			d.Views[0].Root = UIBlock{Type: BlockStack, Children: []UIBlock{linkTo("$object/url")}}
+		}, ErrUILink},
+		"object link in a widget": {func(d *UIDeclaration) { d.Widgets[0].Root = linkTo("$object/url") }, ErrUILink},
 	}
 	for name, tc := range cases {
 		t.Run(name, func(t *testing.T) {
@@ -168,6 +181,114 @@ func TestValidateUILinkReferencesOnlyWhereTheyReach(t *testing.T) {
 				t.Fatalf("ValidateUI = %v, want %v", err, tc.want)
 			}
 		})
+	}
+}
+
+func TestValidateUIAcceptsAScreenAtTheDepthLimit(t *testing.T) {
+	plugin := uiPlugin(t, func(d *UIDeclaration) { d.Widgets[0].Root = nested(8) })
+	if err := ValidateUI(plugin); err != nil {
+		t.Fatalf("ValidateUI with a screen 8 blocks deep = %v, want nil", err)
+	}
+}
+
+func screenOfBlocks(total int) func(*UIDeclaration) {
+	return func(d *UIDeclaration) {
+		d.Panels, d.Widgets = nil, nil
+		children := make([]UIBlock, total-1)
+		for index := range children {
+			children[index] = UIBlock{Type: BlockEmpty}
+		}
+		d.Views[0].Root = UIBlock{Type: BlockStack, Children: children}
+	}
+}
+
+func TestValidateUIBlockCountLimit(t *testing.T) {
+	cases := map[string]struct {
+		change func(*UIDeclaration)
+		want   error
+	}{
+		"1024 blocks in all": {screenOfBlocks(1024), nil},
+		"1025 blocks in all": {screenOfBlocks(1025), ErrUITooLarge},
+	}
+	for name, tc := range cases {
+		t.Run(name, func(t *testing.T) {
+			if err := ValidateUI(uiPlugin(t, tc.change)); !errors.Is(err, tc.want) {
+				t.Fatalf("ValidateUI = %v, want %v", err, tc.want)
+			}
+		})
+	}
+}
+
+func TestValidateUIRefreshLimits(t *testing.T) {
+	cases := map[string]struct {
+		seconds int
+		want    error
+	}{
+		"refresh every 4 seconds":     {4, ErrUIBinding},
+		"refresh every 5 seconds":     {5, nil},
+		"refresh every 86400 seconds": {86400, nil},
+		"refresh every 86401 seconds": {86401, ErrUIBinding},
+	}
+	for name, tc := range cases {
+		t.Run(name, func(t *testing.T) {
+			change := func(d *UIDeclaration) { d.Views[0].Root.Children[0].Bind.Refresh.EverySeconds = tc.seconds }
+			if err := ValidateUI(uiPlugin(t, change)); !errors.Is(err, tc.want) {
+				t.Fatalf("ValidateUI = %v, want %v", err, tc.want)
+			}
+		})
+	}
+}
+
+func TestValidateUIIconsFolderCountLimit(t *testing.T) {
+	cases := map[string]struct {
+		extra int
+		want  error
+	}{
+		"128 icons in all": {127, nil},
+		"129 icons in all": {128, ErrUITooLarge},
+	}
+	for name, tc := range cases {
+		t.Run(name, func(t *testing.T) {
+			plugin := uiPlugin(t, nil)
+			folder := plugin.UI.(fstest.MapFS)
+			for index := range tc.extra {
+				folder[fmt.Sprintf("icons/icon-%03d.svg", index)] = &fstest.MapFile{Data: []byte(driveIcon)}
+			}
+			if err := ValidateUI(plugin); !errors.Is(err, tc.want) {
+				t.Fatalf("ValidateUI = %v, want %v", err, tc.want)
+			}
+		})
+	}
+}
+
+func TestCheckVerbsReadsEveryStatusBinding(t *testing.T) {
+	bundle, err := LoadUI(uiPlugin(t, func(d *UIDeclaration) {
+		d.Rail[0].Badge = nil
+		d.Status[0].Bind.Verb = []string{"drive", "sync"}
+	}))
+	if err != nil {
+		t.Fatalf("LoadUI = %v", err)
+	}
+	own := []Cmd{{Path: []string{"drive", "list"}, ReadOnly: true}, {Path: []string{"drive", "sync"}}}
+	shared := []Cmd{{Path: []string{"drive", "pending"}, ReadOnly: true}}
+	if err := bundle.CheckVerbs(own, shared); !errors.Is(err, ErrUIWrite) {
+		t.Fatalf("CheckVerbs with a status reading a write = %v, want ErrUIWrite", err)
+	}
+}
+
+func TestCheckVerbsRunsEveryMenuAction(t *testing.T) {
+	bundle, err := LoadUI(uiPlugin(t, func(d *UIDeclaration) {
+		d.Views[0].Root.Children[0].Actions = nil
+		d.Palette = nil
+		d.Menus[0].Action.Run = []string{"drive", "purge"}
+	}))
+	if err != nil {
+		t.Fatalf("LoadUI = %v", err)
+	}
+	own := []Cmd{{Path: []string{"drive", "list"}, ReadOnly: true}, {Path: []string{"drive", "sync"}}}
+	shared := []Cmd{{Path: []string{"drive", "pending"}, ReadOnly: true}}
+	if err := bundle.CheckVerbs(own, shared); !errors.Is(err, ErrUIVerb) {
+		t.Fatalf("CheckVerbs with a menu running an undeclared verb = %v, want ErrUIVerb", err)
 	}
 }
 
@@ -189,25 +310,28 @@ func TestValidateUIRefusesABrokenFolder(t *testing.T) {
 		"declaration too large": {func(f fstest.MapFS) {
 			f[UIDeclarationFile] = &fstest.MapFile{Data: []byte(strings.Repeat(" ", uiMaxDeclarationBytes+1))}
 		}, ErrUITooLarge},
-		"no declaration":          {func(f fstest.MapFS) { delete(f, UIDeclarationFile) }, fs.ErrNotExist},
-		"stray file in icons":     {func(f fstest.MapFS) { f["icons/notes.txt"] = &fstest.MapFile{} }, ErrUIIconFile},
-		"icon named in capitals":  {func(f fstest.MapFS) { f["icons/Drive.svg"] = &fstest.MapFile{Data: []byte(driveIcon)} }, ErrUIIconFile},
-		"icon too large":          {func(f fstest.MapFS) { f["icons/big.svg"] = &fstest.MapFile{Data: svgOfSize(32769)} }, ErrUIIconFile},
-		"icon running a script":   {icon(`<svg xmlns="http://www.w3.org/2000/svg"><script>alert(1)</script></svg>`), ErrUIIconFile},
-		"icon with a handler":     {icon(`<svg xmlns="http://www.w3.org/2000/svg" onload="alert(1)"/>`), ErrUIIconFile},
-		"icon loading an image":   {icon(`<svg xmlns="http://www.w3.org/2000/svg"><use href="https://x.test/a.svg#a"/></svg>`), ErrUIIconFile},
-		"icon with an xlink href": {icon(`<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink"><use xlink:href="data:x"/></svg>`), ErrUIIconFile},
-		"icon with a remote fill": {icon(`<svg xmlns="http://www.w3.org/2000/svg"><path fill="url(#a) url( https://x.test/b)"/></svg>`), ErrUIIconFile},
+		"no declaration":                          {func(f fstest.MapFS) { delete(f, UIDeclarationFile) }, fs.ErrNotExist},
+		"stray file in icons":                     {func(f fstest.MapFS) { f["icons/notes.txt"] = &fstest.MapFile{} }, ErrUIIconFile},
+		"icon named in capitals":                  {func(f fstest.MapFS) { f["icons/Drive.svg"] = &fstest.MapFile{Data: []byte(driveIcon)} }, ErrUIIconFile},
+		"icon too large":                          {func(f fstest.MapFS) { f["icons/big.svg"] = &fstest.MapFile{Data: svgOfSize(32769)} }, ErrUIIconFile},
+		"icon running a script":                   {icon(`<svg xmlns="http://www.w3.org/2000/svg"><script>alert(1)</script></svg>`), ErrUIIconFile},
+		"icon with a handler":                     {icon(`<svg xmlns="http://www.w3.org/2000/svg" onload="alert(1)"/>`), ErrUIIconFile},
+		"icon loading an image":                   {icon(`<svg xmlns="http://www.w3.org/2000/svg"><use href="https://x.test/a.svg#a"/></svg>`), ErrUIIconFile},
+		"icon with an xlink href":                 {icon(`<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink"><use xlink:href="data:x"/></svg>`), ErrUIIconFile},
+		"icon with a remote fill":                 {icon(`<svg xmlns="http://www.w3.org/2000/svg"><path fill="url(#a) url( https://x.test/b)"/></svg>`), ErrUIIconFile},
 		"icon with an escaped url in a mask":      {icon(`<svg xmlns="http://www.w3.org/2000/svg"><path mask="\75rl(https://x.test/a.svg#a)"/></svg>`), ErrUIIconFile},
 		"icon with an escaped url in a clip path": {icon(`<svg xmlns="http://www.w3.org/2000/svg"><path clip-path="\75rl(https://x.test/a.svg#a)"/></svg>`), ErrUIIconFile},
 		"icon with a char ref to a backslash":     {icon(`<svg xmlns="http://www.w3.org/2000/svg"><path clip-path="&#x5c;75rl(https://x.test/a.svg#a)"/></svg>`), ErrUIIconFile},
-		"icon with a style":       {icon(`<svg xmlns="http://www.w3.org/2000/svg"><path style="fill:red"/></svg>`), ErrUIIconFile},
-		"icon with html inside":   {icon(`<svg xmlns="http://www.w3.org/2000/svg"><foreignObject/></svg>`), ErrUIIconFile},
-		"icon with an entity":     {icon(`<!DOCTYPE svg [<!ENTITY a "b">]><svg xmlns="http://www.w3.org/2000/svg"/>`), ErrUIIconFile},
-		"icon not rooted in svg":  {icon(`<g xmlns="http://www.w3.org/2000/svg"/>`), ErrUIIconFile},
-		"icon empty":              {icon(``), ErrUIIconFile},
-		"icon with two roots":     {icon(`<svg xmlns="http://www.w3.org/2000/svg"/><svg xmlns="http://www.w3.org/2000/svg"/>`), ErrUIIconFile},
-		"icon not well formed":    {icon(`<svg xmlns="http://www.w3.org/2000/svg">`), ErrUIIconFile},
+		"icon with a style":                       {icon(`<svg xmlns="http://www.w3.org/2000/svg"><path style="fill:red"/></svg>`), ErrUIIconFile},
+		"icon with html inside":                   {icon(`<svg xmlns="http://www.w3.org/2000/svg"><foreignObject/></svg>`), ErrUIIconFile},
+		"icon with an entity":                     {icon(`<!DOCTYPE svg [<!ENTITY a "b">]><svg xmlns="http://www.w3.org/2000/svg"/>`), ErrUIIconFile},
+		"icon not rooted in svg":                  {icon(`<g xmlns="http://www.w3.org/2000/svg"/>`), ErrUIIconFile},
+		"icon empty":                              {icon(``), ErrUIIconFile},
+		"icon with two roots":                     {icon(`<svg xmlns="http://www.w3.org/2000/svg"/><svg xmlns="http://www.w3.org/2000/svg"/>`), ErrUIIconFile},
+		"icon not well formed":                    {icon(`<svg xmlns="http://www.w3.org/2000/svg">`), ErrUIIconFile},
+		"icon element in an unbound namespace":    {icon(`<svg xmlns="http://www.w3.org/2000/svg"><h:g/></svg>`), ErrUIIconFile},
+		"icon with a processing instruction":      {icon(`<?xml-stylesheet href="x.css"?><svg xmlns="http://www.w3.org/2000/svg"/>`), ErrUIIconFile},
+		"icon with javascript in a value":         {icon(`<svg xmlns="http://www.w3.org/2000/svg"><path fill="javascript:alert(1)"/></svg>`), ErrUIIconFile},
 	}
 	for name, tc := range cases {
 		t.Run(name, func(t *testing.T) {
