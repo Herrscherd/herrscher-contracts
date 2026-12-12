@@ -367,7 +367,7 @@ func (c *uiCheck) block(block *UIBlock, scope uiScope, depth int) error {
 
 func (c *uiCheck) blockSelf(block *UIBlock, scope uiScope) error {
 	where := "block " + string(block.Type)
-	if !slices.Contains(UIBlockTypes(), block.Type) || (len(block.Children) > 0 && !block.Type.holdsBlocks()) {
+	if !block.Type.known() || (len(block.Children) > 0 && !block.Type.holdsBlocks()) {
 		return fmt.Errorf("%s: %w", where, ErrUIBlock)
 	}
 	if !slices.Contains(UITones(), block.Tone) {
@@ -506,8 +506,21 @@ func reference(value string, scope uiScope) error {
 	return ErrUIReference
 }
 
+func (t UIBlockType) known() bool {
+	switch t {
+	case BlockStack, BlockColumns, BlockTabs, BlockSplit, BlockList, BlockTable, BlockFields, BlockCard, BlockStat,
+		BlockTimeline, BlockMarkdown, BlockDiff, BlockForm, BlockEmpty, BlockNotice, BlockButton, BlockLink, BlockCode:
+		return true
+	}
+	return false
+}
+
 func (t UIBlockType) holdsBlocks() bool {
-	return slices.Contains([]UIBlockType{BlockStack, BlockColumns, BlockTabs, BlockSplit, BlockCard, BlockList, BlockForm}, t)
+	switch t {
+	case BlockStack, BlockColumns, BlockTabs, BlockSplit, BlockCard, BlockList, BlockForm:
+		return true
+	}
+	return false
 }
 
 func (t UIBlockType) repeatsRows() bool {
