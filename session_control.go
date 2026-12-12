@@ -19,6 +19,7 @@ type SessionControl interface {
 	Resume(name string) error
 	Interrupt(name string) bool
 	Submit(name string, in Inbound) bool
+	Send(ctx context.Context, name string, in Inbound) error
 	Pick(name, value string) bool
 	Repos(ctx context.Context) ([]RepoRef, error)
 }
@@ -63,6 +64,10 @@ type CreateSession struct {
 	TokenCap         uint64
 	CohortCostCap    float64
 	CohortTokenCap   uint64
+	Host             string
+	Model            string
+	Account          string
+	Effort           string
 }
 
 // SessionInfo is a read-only view of a hub session.
@@ -155,6 +160,9 @@ func (p SessionPullRequest) validate() error {
 	}
 	return nil
 }
+
+// ErrNoSession is returned by SessionControl.Send when no live session carries the name, so the gateway may forget its binding.
+var ErrNoSession = errors.New("no such session")
 
 // SessionControlReceiver is the opt-in seam by which a gateway receives the hub's SessionControl.
 type SessionControlReceiver interface {
