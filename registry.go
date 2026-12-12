@@ -43,7 +43,7 @@ type (
 	ForgeFactory func(ctx context.Context, cfg PluginConfig, host ForgeHost, creds ForgeCredentials) (Forge, error)
 )
 
-// Plugin is what a plugin declares about itself.
+// Plugin is what a plugin declares about itself. UI is the plugin's own ui folder, nil when the plugin adds nothing to a client's interface: it holds [UIDeclarationFile] and the [UIIconDir] folder, and [LoadUI] reads it.
 type Plugin struct {
 	Manifest         Manifest
 	Gateway          GatewayFactory
@@ -63,6 +63,7 @@ type Plugin struct {
 	Catalog          fs.FS
 	MemoryVerbs      []MemoryVerb
 	Setup            *SetupDeclaration
+	UI               fs.FS
 }
 
 // CommandSource is an optional capability of a live plugin instance: the verbs it contributes to the daemon's own command registry.

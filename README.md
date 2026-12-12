@@ -102,6 +102,10 @@ it is absent.
 | `ForgeCredentials` | `forge.go` | `Token(ctx, host)` returns the `ForgeToken` for a `ForgeHost`, `Invalidate(ctx, host)` drops it after a 401. The host owns the secrets; a forge plugin never stores a token |
 | `ForgeDeclaration`, `IssueWebhook`, `IssueAnnouncement`, `ErrInvalidIssueWebhook` | `forge_declaration.go` | what a forge plugin declares beside its `Forge` port, set on `Plugin.ForgeDeclaration`: the name the forge shows under (`Name`), the git config key that names its account (`IdentityKey`), and the webhook it posts issue events to. `IssueWebhook` names the route the host serves, the event, delivery and signature headers, the signature prefix (the digest is HMAC-SHA256 of the body under the host's secret), and a `Parse` that reads one delivery into an `IssueAnnouncement`, or reports that the delivery announces nothing. `Validate` refuses a webhook missing any of its parts, and a route that is not a plain path (a leading `/`, safe segments, no `..`, no ServeMux pattern) with `ErrInvalidIssueWebhook` |
 | `SetupDeclaration`, `SetupScreen`, `SetupMode`, `SetupField`, `SetupCheck`, `SetupProbe`, `SetupResult`, `SetupMessage`, `ValidateSetup` | `setup_declaration.go` | how a plugin shows in the host's setup, set on `Plugin.Setup`: the module that installs it, its description, its place in its category, whether it is recommended, the screen that configures it and the trial of its CLI. The host draws the screen, saves the fields, runs the checks and bounds them in time. A check receives only the fields it names in `Reads`, through a `SetupProbe` that also lends it an HTTP GET and a command runner. Every text is a key of the plugin's own catalog, which `ValidateSetup` verifies at startup with the rest of the declaration |
+| `UICatalog`, `UICatalogBundle`, `UIMessage` | `protocol/protocol.go` | the answer of `ui catalog --json`: the messages of the catalog of each plugin the client gets, in one language, with their plural forms. See [Interface contributed by a plugin](#interface-contributed-by-a-plugin) |
+| `UIBundle`, `UIDeclaration`, `UIBlock`, `UIBinding`, `UIAction`, `UIIcon`, `LoadUI`, `ValidateUI`, `UIBundle.CheckVerbs` | `ui_declaration.go`, `ui_validate.go`, `ui_icon.go` | what a plugin adds to a client's interface, read from its own `ui` folder set on `Plugin.UI`. See [Interface contributed by a plugin](#interface-contributed-by-a-plugin) |
+| `SettingKind`, `SettingChoice`, `ValidateSettings` | `plugin_settings.go` | how a client edits each setting of `Manifest.Config`: its label, group, kind, choices, and whether it needs a restart or is advanced |
+| `Plurals`, `Messages` | `i18n/messages.go` | the messages of a catalog read from its sources in one language, each with the plural forms go-i18n reads from it, without rendering |
 | `SecretShape` | `secret_shape.go` | a token form a plugin issues, set on `Plugin.SecretShapes`: its fixed `Prefix`, then at least sixteen letters, digits, underscores or hyphens. `Registry.SecretShapes` collects the shapes of every registered plugin, so the host masks the tokens of each plugin it has built in and of no other |
 | `ConnectorHooks`, `ConnectorTool`, `TextView`, `TextRenderer`, `ConnectorScope` | `connector_hooks.go` | what a connector does outside its operations, each optional and set by `Connector.WithHooks`: `Holds` (its own files in `ConnectorConfig.Dir` already name an instance, so the host refuses an add before asking), `Forget` (removes what it keeps of an instance when the operator removes it) and `Tool` (the command it drives, for the health of the host) and `Notify` (the `OperatorNotice`s it has due, polled every `NotifyEvery`, which the host posts to the operator in each operator's language, rendered from the plugin's own catalog keys). `Operation.WithText` binds a `TextRenderer` (`Connector.Text` returns `ErrNoText` for an operation without one) that turns the JSON data of a call into the text a human reads, with the plugin's own catalog keys; `--json` still prints the data. `ConnectorScope` is one entry of the answer the host gives itself to a read that declares a scoped path, called at the root of an instance that exposes scopes |
 | `ConnectorSecrets` | `connector_secret.go` | `Secret(ctx, key)` returns a `ConnectorSecret` the host stored at sign in, only for a key the instance's kind declares secret (`ErrUndeclaredSecret` otherwise, enforced by `Connector.Build`). `Replace(ctx, key, secret)` writes back a secret the service rotated, only under a key the kind declares as a secret setting. An OAuth kind reads its access token under `ConnectorAccessToken` and never replaces it; the host keeps and refreshes the refresh token |
@@ -171,6 +175,14 @@ ports left nil.
 `Manifest.Config []Setting` declares each env-bound setting. `Resolve` builds a
 validated `PluginConfig` and fails startup naming every missing required key.
 
+A setting may also describe how a client edits it: `Label` and `Group` are keys
+of the plugin's catalog, `Kind` is one of `SettingKinds()` (text, url, path,
+number, duration, bool, choice, multi, secret), `Choices` lists the values of a
+choice or multi setting with the key that names each, `Restart` says the plugin
+reads it only when it starts and `Advanced` hides it until asked. A secret has no
+default and is kept by the host's vault, never shown back. `ValidateSettings`
+checks all of it at startup. A setting that describes nothing is a text field.
+
 `Manifest.Status` is the plugin's own maturity claim: `StatusLive` (the zero
 value), `StatusWIP`, `StatusExperimental` or `StatusDeprecated`. It is
 descriptive only and never affects discovery.
@@ -193,6 +205,72 @@ The host calls it apart from the port factory, so a gateway that never
 instantiates for want of a token still ships its playbook. A factory that returns
 an error installs nothing, which is how a plugin declines on a machine that lacks
 the tool its playbook describes.
+
+## Interface contributed by a plugin
+
+A plugin adds to a client's interface only what it declares in its own `ui`
+folder, embedded in the plugin and set on `Plugin.UI`. A plugin without one adds
+nothing. The host and the clients never name a plugin: they draw what the folder
+declares, the same way for every plugin, and the client's own screens go through
+the same registry.
+
+```
+ui/
+  ui.json        the UIDeclaration
+  icons/*.svg    the plugin's own icons
+```
+
+`ui.json` fills any of the places of the interface: `rail` entries, `views`,
+`settings` pages, `panels` on a session, instance, account or approval, `menus`
+items on those objects, `palette` actions, `status` items, `notices` categories
+and home `widgets`. A screen is a tree of `UIBlock` of a closed set of types
+(stack, columns, tabs, split, list, table, fields, card, stat, timeline,
+markdown, diff, form, empty, notice, button, link, code). A client runs no code
+of a plugin: a block reads its data through a `UIBinding`, the argv of a read
+only verb whose JSON output it selects with a JSON pointer, and an action either
+runs a verb of the plugin or opens one of its views. Every write is therefore a
+verb, with its access, roles and approvals.
+
+The rules `LoadUI` enforces when the host loads a plugin:
+
+- every identifier is the plugin's kind, a dot, then lowercase letters, digits,
+  dots and hyphens, and is declared once;
+- every text is a key of the plugin's catalog, which the plugin checks in every
+  language with `i18ntest.Check`;
+- an icon is a file of `icons/` or the name of an icon of the client's own set,
+  and a person may replace any icon in their interface profile;
+- an icon file is a plain SVG: the shapes of an icon only, no script, no
+  handler, no style, no entity, and no reference outside the file: an `href`
+  or a `url()` names a fragment of the icon itself, and no backslash is
+  accepted, so no escape can rebuild a remote URL. At most 32 KiB, 128 icons;
+- a param is a literal or a reference within reach: `$view.<param>` in a view,
+  `$row/<pointer>` under a list, table or timeline, `$object/<pointer>` in a
+  panel or a menu;
+- a link is an https URL or a reference within reach. The declaration cannot
+  see the value of a reference, so a client that resolves one opens only an
+  absolute https URL and refuses any other value;
+- a binding refreshes on the named events it lists and, when it sets
+  `everySeconds`, every N seconds, N being from 5 to 86400 (one day);
+- `ui.json` is at most 256 KiB, a screen at most 8 blocks deep and 1024 blocks
+  in all, and an unknown field is refused.
+
+Once the plugin's instance has contributed its verbs, the host calls
+`UIBundle.CheckVerbs(own, shared)`: an action runs only a verb of the plugin, and
+a binding reads only a read only verb of the plugin or one of the daemon's shared
+read verbs. `protocol.UIContributions` is the list of bundles a client receives.
+
+The texts of those bundles are keys, so a client also reads the catalogs of the
+same plugins with `ui catalog --json`, which answers a `protocol.UICatalog`: one
+`UICatalogBundle` per plugin that `ui contributions` serves, with its messages in
+the language of the caller (`CommandRequest.Lang`, or the daemon's own when the
+caller gives none). Each `UIMessage` carries the go-i18n text of every CLDR plural
+form the message defines, `Other` always, and the client fills the placeholders
+such as `{{.Name}}` itself. A message missing in the requested language is given
+in English. `i18n.Messages` reads the messages of a catalog in one language.
+
+How a person arranges all of it (order, hidden entries, replaced icons, layouts)
+is their interface profile. The daemon keeps it as an opaque value per person
+and never reads it, so its format belongs to the client.
 
 ## Files a backend renders
 

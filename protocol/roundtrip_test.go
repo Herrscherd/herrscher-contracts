@@ -260,6 +260,13 @@ func messageExamples() map[string][]any {
 			protocol.SessionList{sessionInfoExample()},
 			protocol.SessionList{},
 		},
+		"UICatalog": {
+			protocol.UICatalog{{Kind: "album", Language: "fr", Messages: map[string]protocol.UIMessage{
+				"album.count": {Zero: "aucun album", One: "{{.Count}} album", Other: "{{.Count}} albums"},
+				"album.label": {Other: "Albums"},
+			}}},
+			protocol.UICatalog{},
+		},
 		"EventCursor": {
 			protocol.EventCursor{Session: "alice"},
 			protocol.EventCursor{Session: "alice", Since: &since},
@@ -280,6 +287,24 @@ func messageExamples() map[string][]any {
 			protocol.OutboundFrame{Files: []protocol.OutboundFile{{Name: "report.md", ContentType: "text/markdown"}}, Refused: []string{"huge.bin"}},
 		},
 		"MenuPayload": {protocol.MenuPayload{Prompt: "choose a model", Options: []protocol.MenuOption{{Label: "fast", Value: "1"}}}},
+	}
+}
+
+func TestEmptyUICatalogIsAnArrayNotNull(t *testing.T) {
+	encoded, err := json.Marshal(protocol.UICatalog(nil))
+	if err != nil {
+		t.Fatalf("marshal: %v", err)
+	}
+	if string(encoded) != "[]" {
+		t.Fatalf("empty catalog = %s, want []", encoded)
+	}
+}
+
+func TestUICatalogMessageWithoutOtherIsRefused(t *testing.T) {
+	compiler := compiledSchema(t)
+	catalog := []any{map[string]any{"kind": "album", "language": "fr", "messages": map[string]any{"album.count": map[string]any{"one": "{{.Count}} album"}}}}
+	if err := validatorFor(t, compiler, "UICatalog").Validate(catalog); err == nil {
+		t.Fatal("a message without its other form was accepted")
 	}
 }
 
