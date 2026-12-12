@@ -98,6 +98,9 @@ type EventFrame struct {
 	Seq      uint64 `json:"seq,omitempty"`
 }
 
+// UIContributions is what the plugins of the daemon add to a client's interface, one bundle per plugin that has a ui folder, the ok field of a command given ui contributions --json.
+type UIContributions []contracts.UIBundle
+
 // SessionList is the JSON a command answers with its ok field for session list --json: every session the daemon knows.
 type SessionList []contracts.SessionInfo
 
