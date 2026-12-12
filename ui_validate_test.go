@@ -162,7 +162,7 @@ func TestValidateUIRefusesABrokenFolder(t *testing.T) {
 		"no declaration":          {func(f fstest.MapFS) { delete(f, UIDeclarationFile) }, fs.ErrNotExist},
 		"stray file in icons":     {func(f fstest.MapFS) { f["icons/notes.txt"] = &fstest.MapFile{} }, ErrUIIconFile},
 		"icon named in capitals":  {func(f fstest.MapFS) { f["icons/Drive.svg"] = &fstest.MapFile{Data: []byte(driveIcon)} }, ErrUIIconFile},
-		"icon too large":          {func(f fstest.MapFS) { f["icons/big.svg"] = &fstest.MapFile{Data: make([]byte, uiMaxIconBytes+1)} }, ErrUIIconFile},
+		"icon too large":          {func(f fstest.MapFS) { f["icons/big.svg"] = &fstest.MapFile{Data: svgOfSize(32769)} }, ErrUIIconFile},
 		"icon running a script":   {icon(`<svg xmlns="http://www.w3.org/2000/svg"><script>alert(1)</script></svg>`), ErrUIIconFile},
 		"icon with a handler":     {icon(`<svg xmlns="http://www.w3.org/2000/svg" onload="alert(1)"/>`), ErrUIIconFile},
 		"icon loading an image":   {icon(`<svg xmlns="http://www.w3.org/2000/svg"><use href="https://x.test/a.svg#a"/></svg>`), ErrUIIconFile},
@@ -196,6 +196,21 @@ func TestValidateUIRefusesABrokenFolder(t *testing.T) {
 
 func icon(svg string) func(fstest.MapFS) {
 	return func(folder fstest.MapFS) { folder["icons/bad.svg"] = &fstest.MapFile{Data: []byte(svg)} }
+}
+
+func svgOfSize(size int) []byte {
+	head := `<svg xmlns="http://www.w3.org/2000/svg">`
+	tail := `</svg>`
+	return []byte(head + strings.Repeat(" ", size-len(head)-len(tail)) + tail)
+}
+
+func TestValidateUIAcceptsAnIconAtTheSizeLimit(t *testing.T) {
+	plugin := uiPlugin(t, nil)
+	folder := plugin.UI.(fstest.MapFS)
+	folder["icons/big.svg"] = &fstest.MapFile{Data: svgOfSize(32768)}
+	if err := ValidateUI(plugin); err != nil {
+		t.Fatalf("ValidateUI with an icon of 32768 bytes = %v, want nil", err)
+	}
 }
 
 func TestCheckVerbsAllowsOwnVerbsAndSharedReads(t *testing.T) {
