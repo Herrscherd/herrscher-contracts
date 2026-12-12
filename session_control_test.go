@@ -27,6 +27,11 @@ func (s *stubControl) Submit(_ string, in Inbound) bool {
 	return true
 }
 
+func (s *stubControl) Send(_ context.Context, _ string, in Inbound) error {
+	s.submitted = append(s.submitted, in)
+	return nil
+}
+
 func (s *stubControl) Pick(_, value string) bool                { s.picked = append(s.picked, value); return true }
 func (s *stubControl) Repos(context.Context) ([]RepoRef, error) { return nil, nil }
 
