@@ -923,6 +923,7 @@ func TestRenderRefusesMalformedNotices(t *testing.T) {
 		{"count on a code without one", Notice{Code: CodeSessionNotFound, Args: []Arg{Count(2)}}, ErrNoticeArgs},
 		{"access refused without reason", Notice{Code: CodeAccessRefused}, ErrNoticeArgs},
 		{"access refused with empty reason", Notice{Code: CodeAccessRefused, Args: []Arg{Text("Reason", "")}}, ErrNoticeArgs},
+		{"access refused with a reason too long", Notice{Code: CodeAccessRefused, Args: []Arg{Text("Reason", strings.Repeat("a", 1001))}}, ErrNoticeArgs},
 		{"access refused with a count", Notice{Code: CodeAccessRefused, Args: []Arg{Count(2)}}, ErrNoticeArgs},
 	}
 	renderer := NewRenderer()

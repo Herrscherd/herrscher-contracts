@@ -1175,7 +1175,7 @@ Messages a human reads are named by a code, not by a sentence. The host emits
   `errors.AsType` keep matching the sentinels and types, not the text.
 - `AccessRefused(reason)` returns the error of an access the host refused. Its
   notice is `CodeAccessRefused` with `Reason` set to the reason, already localised
-  by the host, which also names the remedy. `errors.Is` matches `ErrAccessRefused`.
+  by the host, which also names the remedy, in 1 to 1000 characters. `errors.Is` matches `ErrAccessRefused`.
   `SessionControl.Create` and `Send` return it when the host refuses an access, so a
   gateway renders it as a normal refusal, never as an unexpected failure.
 - `Result` is what `Cmd.Run` and `SessionControl.Dispatch` return. It carries a

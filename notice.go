@@ -735,7 +735,7 @@ func NoticeOf(err error) Notice {
 	return Notice{Code: CodeUnexpected, Args: []Arg{Text("Detail", err.Error())}}
 }
 
-// AccessRefused returns the error of an access the host refused: NoticeOf gives it CodeAccessRefused with reason as its Reason, and errors.Is matches ErrAccessRefused.
+// AccessRefused returns the error of an access the host refused, which NoticeOf gives CodeAccessRefused with reason as its Reason (between 1 and 1000 characters, or the notice fails to render) and errors.Is matches as ErrAccessRefused.
 func AccessRefused(reason string) error {
 	return accessRefusedError{reason: reason}
 }
@@ -775,7 +775,7 @@ func connectorNoticeTextFits(value any) bool {
 
 func accessReasonFits(value any) bool {
 	reason, ok := value.(string)
-	return ok && reason != ""
+	return ok && reason != "" && utf8.RuneCountInString(reason) <= maxConnectorNoticeText
 }
 
 func (n Notice) params() (map[string]any, error) {
@@ -814,7 +814,7 @@ func (n Notice) checkText(value any) error {
 		return fmt.Errorf("code %q: text of %d characters, between 1 and %d allowed: %w", n.Code.Key(), utf8.RuneCountInString(fmt.Sprint(value)), maxConnectorNoticeText, ErrNoticeArgs)
 	}
 	if n.Code == CodeAccessRefused && !accessReasonFits(value) {
-		return fmt.Errorf("code %q: the reason must not be empty: %w", n.Code.Key(), ErrNoticeArgs)
+		return fmt.Errorf("code %q: reason of %d characters, between 1 and %d allowed: %w", n.Code.Key(), utf8.RuneCountInString(fmt.Sprint(value)), maxConnectorNoticeText, ErrNoticeArgs)
 	}
 	return nil
 }
