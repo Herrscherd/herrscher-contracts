@@ -118,7 +118,17 @@ type UIMessage struct {
 	Two   string `json:"two,omitempty"`
 	Few   string `json:"few,omitempty"`
 	Many  string `json:"many,omitempty"`
-	Other string `json:"other"`
+	Other string `json:"other" jsonschema:"minLength=1"`
+}
+
+// MarshalJSON writes the messages as an object, empty when nil, so the wire never carries null where the schema names an object.
+func (b UICatalogBundle) MarshalJSON() ([]byte, error) {
+	type wire UICatalogBundle
+	bundle := wire(b)
+	if bundle.Messages == nil {
+		bundle.Messages = make(map[string]UIMessage)
+	}
+	return json.Marshal(bundle)
 }
 
 // MarshalJSON writes the catalog as an array, empty when nil, so the wire never carries null where the schema names an array.

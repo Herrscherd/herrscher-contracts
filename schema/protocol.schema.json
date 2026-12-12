@@ -1403,7 +1403,8 @@
           "type": "string"
         },
         "other": {
-          "type": "string"
+          "type": "string",
+          "minLength": 1
         }
       },
       "additionalProperties": false,

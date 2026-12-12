@@ -1,6 +1,7 @@
 package i18n_test
 
 import (
+	"errors"
 	"testing"
 	"testing/fstest"
 
@@ -54,5 +55,21 @@ func TestMessagesRefuseAFileNamedAfterNoLanguage(t *testing.T) {
 	source := fstest.MapFS{"xx.json": {Data: []byte(`[{"id":"a","other":"b"}]`)}}
 	if _, err := i18n.Messages(i18n.English, source); err == nil {
 		t.Fatal("Messages accepted a catalog file named after no supported language")
+	}
+}
+
+func TestMessagesRefuseAMessageWithoutOtherWithItsSentinel(t *testing.T) {
+	source := fstest.MapFS{"fr.json": {Data: []byte(`[{"id":"session.count","one":"{{.Count}} session"}]`)}}
+	_, err := i18n.Messages(i18n.French, source)
+	if !errors.Is(err, i18n.ErrMessageWithoutOther) {
+		t.Fatalf("Messages(French) error = %v, want ErrMessageWithoutOther", err)
+	}
+}
+
+func TestMessagesRefuseAnEmptyOtherForm(t *testing.T) {
+	source := fstest.MapFS{"fr.json": {Data: []byte(`[{"id":"session.count","other":""}]`)}}
+	_, err := i18n.Messages(i18n.French, source)
+	if !errors.Is(err, i18n.ErrMessageWithoutOther) {
+		t.Fatalf("Messages(French) error = %v, want ErrMessageWithoutOther", err)
 	}
 }

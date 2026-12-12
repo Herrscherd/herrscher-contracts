@@ -300,11 +300,48 @@ func TestEmptyUICatalogIsAnArrayNotNull(t *testing.T) {
 	}
 }
 
-func TestUICatalogMessageWithoutOtherIsRefused(t *testing.T) {
+func TestUICatalogBundleWithoutMessagesIsAnEmptyObject(t *testing.T) {
 	compiler := compiledSchema(t)
-	catalog := []any{map[string]any{"kind": "album", "language": "fr", "messages": map[string]any{"album.count": map[string]any{"one": "{{.Count}} album"}}}}
-	if err := validatorFor(t, compiler, "UICatalog").Validate(catalog); err == nil {
-		t.Fatal("a message without its other form was accepted")
+	encoded, err := json.Marshal(protocol.UICatalog{{Kind: "album", Language: "fr"}})
+	if err != nil {
+		t.Fatalf("marshal: %v", err)
+	}
+	if !strings.Contains(string(encoded), `"messages":{}`) {
+		t.Fatalf("wire %s does not carry an empty messages object", encoded)
+	}
+	var decoded any
+	if err := json.Unmarshal(encoded, &decoded); err != nil {
+		t.Fatalf("unmarshal: %v", err)
+	}
+	if err := validatorFor(t, compiler, "UICatalog").Validate(decoded); err != nil {
+		t.Fatalf("wire %s refused: %v", encoded, err)
+	}
+}
+
+func TestUIMessageSerializesOnlyItsOtherForm(t *testing.T) {
+	encoded, err := json.Marshal(protocol.UIMessage{Other: "x"})
+	if err != nil {
+		t.Fatalf("marshal: %v", err)
+	}
+	if string(encoded) != `{"other":"x"}` {
+		t.Fatalf("message = %s, want {\"other\":\"x\"}", encoded)
+	}
+}
+
+func TestUICatalogMessageWithoutAnOtherFormIsRefused(t *testing.T) {
+	compiler := compiledSchema(t)
+	cases := map[string]map[string]any{
+		"one form only":       {"one": "{{.Count}} album"},
+		"zero form only":      {"zero": "aucun album"},
+		"other form is empty": {"other": ""},
+	}
+	for name, message := range cases {
+		t.Run(name, func(t *testing.T) {
+			catalog := []any{map[string]any{"kind": "album", "language": "fr", "messages": map[string]any{"album.count": message}}}
+			if err := validatorFor(t, compiler, "UICatalog").Validate(catalog); err == nil {
+				t.Fatalf("message %v was accepted", message)
+			}
+		})
 	}
 }
 
