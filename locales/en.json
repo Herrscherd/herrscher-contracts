@@ -519,5 +519,10 @@
     "id": "skill.revoked",
     "description": "Reply of a skill revocation, the skill Key is no longer shared",
     "other": "revoked {{.Key}} (a promotion already made stands; unmake it with `memory unlink` and `memory restore`)"
+  },
+  {
+    "id": "session.access_refused",
+    "description": "A refused access, shown as the reason the host gives in the language of the operator, which also names the remedy",
+    "other": "{{.Reason}}"
   }
 ]

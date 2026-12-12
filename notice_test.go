@@ -854,6 +854,11 @@ func TestRenderNoticeInEachLanguage(t *testing.T) {
 			"herrscher: a message for the operator of the family-c connector could not be withdrawn after repeated refusals. The old message stays visible in your conversation and the ledger no longer tracks it. Check that conversation by hand.",
 			"herrscher : un message destiné à l'opérateur du connecteur family-c n'a pas pu être retiré après des refus répétés. L'ancien message reste visible dans votre conversation et le registre ne le suit plus. Vérifiez cette conversation à la main.",
 		},
+		{
+			Notice{Code: CodeAccessRefused, Args: []Arg{Text("Reason", "la session est en lecture seule : demandez à l'opérateur de l'ouvrir")}},
+			"la session est en lecture seule : demandez à l'opérateur de l'ouvrir",
+			"la session est en lecture seule : demandez à l'opérateur de l'ouvrir",
+		},
 	}
 	listed := make([]Code, 0, len(cases))
 	for _, tc := range cases {
@@ -916,6 +921,9 @@ func TestRenderRefusesMalformedNotices(t *testing.T) {
 		{"wrong name", Notice{Code: CodeSessionNotFound, Args: []Arg{Text("Nom", "x")}}, ErrNoticeArgs},
 		{"extra arg", Notice{Code: CodeSessionNotFound, Args: []Arg{Text("Name", "x"), Text("Other", "y")}}, ErrNoticeArgs},
 		{"count on a code without one", Notice{Code: CodeSessionNotFound, Args: []Arg{Count(2)}}, ErrNoticeArgs},
+		{"access refused without reason", Notice{Code: CodeAccessRefused}, ErrNoticeArgs},
+		{"access refused with empty reason", Notice{Code: CodeAccessRefused, Args: []Arg{Text("Reason", "")}}, ErrNoticeArgs},
+		{"access refused with a count", Notice{Code: CodeAccessRefused, Args: []Arg{Count(2)}}, ErrNoticeArgs},
 	}
 	renderer := NewRenderer()
 	for _, tc := range cases {
@@ -941,6 +949,29 @@ func TestNoticeOfUsesTheNoticeErrorInTheChain(t *testing.T) {
 	got := NoticeOf(err)
 	if got.Code != want.Code || !equalArgs(got.Args, want.Args) {
 		t.Fatalf("NoticeOf = %+v, want %+v", got, want)
+	}
+}
+
+func TestAccessRefusedKeepsItsNoticeThroughNoticeOf(t *testing.T) {
+	reason := "the session is read-only: ask the operator to lift it"
+	err := fmt.Errorf("send: %w", AccessRefused(reason))
+	if err.Error() != "send: "+reason {
+		t.Fatalf("Error = %q, want the reason after the wrapping", err.Error())
+	}
+	got := NoticeOf(err)
+	if got.Code != CodeAccessRefused || !equalArgs(got.Args, []Arg{Text("Reason", reason)}) {
+		t.Fatalf("NoticeOf = %+v, want CodeAccessRefused with the reason", got)
+	}
+	if !errors.Is(err, ErrAccessRefused) {
+		t.Fatal("errors.Is does not match ErrAccessRefused through the wrapping")
+	}
+}
+
+func TestAccessRefusedReasonReachesTheRendererAsItIs(t *testing.T) {
+	reason := "the session is read-only: ask the operator to lift it"
+	got, err := NewRenderer().Render(i18n.French, NoticeOf(AccessRefused(reason)))
+	if err != nil || got != reason {
+		t.Fatalf("Render = %q, %v; want the reason as the host wrote it", got, err)
 	}
 }
 
@@ -1091,6 +1122,7 @@ func TestCodeValuesAreFrozen(t *testing.T) {
 		CodeSkillRevoked:                     102,
 		CodeProjectNoRepo:                    103,
 		CodeSessionProjectSet:                104,
+		CodeAccessRefused:                    105,
 	}
 	if len(frozen) != len(Codes()) {
 		t.Fatalf("%d codes frozen, %d listed: every code needs its frozen value", len(frozen), len(Codes()))

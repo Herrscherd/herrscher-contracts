@@ -221,6 +221,8 @@ const (
 	CodeProjectNoRepo
 	// CodeSessionProjectSet reports that the session Name is now in the project Project.
 	CodeSessionProjectSet
+	// CodeAccessRefused reports that the host refused the access asked for, Reason being the refusal and the remedy that lifts it.
+	CodeAccessRefused
 )
 
 // Codes returns every code, in declaration order.
@@ -251,7 +253,7 @@ func Codes() []Code {
 		CodeSessionBannerNoRepoWorktree, CodeSessionBannerNoRepoWorktreeModel, CodeSessionBannerNoRepoShared, CodeSessionBannerNoRepoSharedModel, CodeSessionBannerNoRepoNotGit, CodeSessionBannerNoRepoNotGitModel,
 		CodeConnectorNotice, CodeConnectorWithdrawStuck, CodeOperatorPostUndrawn,
 		CodeMemoryRestored, CodeSkillApproved, CodeSkillRevoked,
-		CodeProjectNoRepo, CodeSessionProjectSet,
+		CodeProjectNoRepo, CodeSessionProjectSet, CodeAccessRefused,
 	}
 }
 
@@ -466,6 +468,8 @@ func (c Code) Key() string {
 		return "project.no_repo"
 	case CodeSessionProjectSet:
 		return "session.project_set"
+	case CodeAccessRefused:
+		return "session.access_refused"
 	}
 	return "code." + strconv.FormatUint(uint64(c), 10)
 }
@@ -480,7 +484,7 @@ func (c Code) params() (map[string]ArgKind, bool) {
 		return map[string]ArgKind{"Setting": ArgText, valueParam: ArgText}, true
 	case CodeSettingMissing:
 		return map[string]ArgKind{"Settings": ArgText}, true
-	case CodeCompactUnavailable:
+	case CodeCompactUnavailable, CodeAccessRefused:
 		return map[string]ArgKind{wireReason: ArgText}, true
 	case CodeAddressPlaintextRefused:
 		return map[string]ArgKind{"Address": ArgText}, true
@@ -731,6 +735,23 @@ func NoticeOf(err error) Notice {
 	return Notice{Code: CodeUnexpected, Args: []Arg{Text("Detail", err.Error())}}
 }
 
+// AccessRefused returns the error of an access the host refused: NoticeOf gives it CodeAccessRefused with reason as its Reason, and errors.Is matches ErrAccessRefused.
+func AccessRefused(reason string) error {
+	return accessRefusedError{reason: reason}
+}
+
+type accessRefusedError struct {
+	reason string
+}
+
+func (e accessRefusedError) Error() string { return e.reason }
+
+func (e accessRefusedError) Unwrap() error { return ErrAccessRefused }
+
+func (e accessRefusedError) Notice() Notice {
+	return Notice{Code: CodeAccessRefused, Args: []Arg{Text(wireReason, e.reason)}}
+}
+
 var (
 	// ErrUnknownCode reports a notice whose code is outside the list of Codes.
 	ErrUnknownCode = errors.New("unknown notice code")
@@ -738,6 +759,8 @@ var (
 	ErrNoticeArgs = errors.New("notice arguments do not match the code")
 	// ErrMissingMessage reports a code whose key the shared catalog does not define in English, the language every message falls back to, so no text could be shown to a human in any language.
 	ErrMissingMessage = errors.New("no English message for the code")
+	// ErrAccessRefused is matched with errors.Is by an error that AccessRefused returns.
+	ErrAccessRefused = errors.New("access refused")
 )
 
 const (
@@ -748,6 +771,11 @@ const (
 func connectorNoticeTextFits(value any) bool {
 	text, ok := value.(string)
 	return ok && text != "" && utf8.RuneCountInString(text) <= maxConnectorNoticeText
+}
+
+func accessReasonFits(value any) bool {
+	reason, ok := value.(string)
+	return ok && reason != ""
 }
 
 func (n Notice) params() (map[string]any, error) {
@@ -770,8 +798,8 @@ func (n Notice) params() (map[string]any, error) {
 		if _, given := params[arg.name]; given {
 			return nil, fmt.Errorf("argument %q given twice: %w", arg.name, ErrNoticeArgs)
 		}
-		if n.Code == CodeConnectorNotice && !connectorNoticeTextFits(value) {
-			return nil, fmt.Errorf("code %q: text of %d characters, between 1 and %d allowed: %w", n.Code.Key(), utf8.RuneCountInString(fmt.Sprint(value)), maxConnectorNoticeText, ErrNoticeArgs)
+		if err := n.checkText(value); err != nil {
+			return nil, err
 		}
 		params[arg.name] = value
 	}
@@ -779,4 +807,14 @@ func (n Notice) params() (map[string]any, error) {
 		return nil, fmt.Errorf("code %q takes %v, given %v: %w", n.Code.Key(), slices.Sorted(maps.Keys(declared)), slices.Sorted(maps.Keys(params)), ErrNoticeArgs)
 	}
 	return params, nil
+}
+
+func (n Notice) checkText(value any) error {
+	if n.Code == CodeConnectorNotice && !connectorNoticeTextFits(value) {
+		return fmt.Errorf("code %q: text of %d characters, between 1 and %d allowed: %w", n.Code.Key(), utf8.RuneCountInString(fmt.Sprint(value)), maxConnectorNoticeText, ErrNoticeArgs)
+	}
+	if n.Code == CodeAccessRefused && !accessReasonFits(value) {
+		return fmt.Errorf("code %q: the reason must not be empty: %w", n.Code.Key(), ErrNoticeArgs)
+	}
+	return nil
 }

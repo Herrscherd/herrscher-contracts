@@ -519,5 +519,10 @@
     "id": "skill.revoked",
     "description": "Réponse d'une révocation de compétence, la compétence Key n'est plus partagée",
     "other": "{{.Key}} révoqué (une promotion déjà faite reste ; défaites-la avec `memory unlink` puis `memory restore`)"
+  },
+  {
+    "id": "session.access_refused",
+    "description": "Un accès refusé, affiché avec le motif que donne l'hôte dans la langue de l'opérateur, qui nomme aussi le remède",
+    "other": "{{.Reason}}"
   }
 ]

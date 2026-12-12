@@ -12,6 +12,7 @@ import (
 // SessionControl is the neutral seam by which a gateway drives the running hub's session lifecycle.
 type SessionControl interface {
 	Dispatch(ctx context.Context, args []string) (Result, error)
+	// Create starts a session. A refusal of access is returned as an error from [AccessRefused], which a gateway renders with CodeAccessRefused.
 	Create(ctx context.Context, spec CreateSession) (Result, error)
 	Close(ctx context.Context, name string, force bool) (Result, error)
 	Sessions() []SessionInfo
@@ -19,6 +20,7 @@ type SessionControl interface {
 	Resume(name string) error
 	Interrupt(name string) bool
 	Submit(name string, in Inbound) bool
+	// Send delivers a message to a session. A refusal of access is returned as an error from [AccessRefused], which a gateway renders with CodeAccessRefused.
 	Send(ctx context.Context, name string, in Inbound) error
 	Pick(name, value string) bool
 	Repos(ctx context.Context) ([]RepoRef, error)
