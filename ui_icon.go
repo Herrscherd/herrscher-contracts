@@ -11,7 +11,7 @@ import (
 	"strings"
 )
 
-// ErrUIIconFile reports an icon file of a plugin a client may not draw: a name that is not lowercase letters, digits and hyphens ending in .svg, a file too large, or an SVG that runs code, loads anything or holds an element outside the shapes of an icon.
+// ErrUIIconFile reports an icon file of a plugin a client may not draw: a name that is not lowercase letters, digits and hyphens ending in .svg, a file too large, a folder of more than 128 icons, or an SVG that runs code, loads anything or holds an element outside the shapes of an icon.
 var ErrUIIconFile = errors.New("ui icon file is not a plain SVG icon")
 
 const (
@@ -45,7 +45,7 @@ func readUIIcons(folder fs.FS) (map[string]string, error) {
 		return nil, fmt.Errorf("%s: %w", UIIconDir, err)
 	}
 	if len(entries) > uiMaxIcons {
-		return nil, fmt.Errorf("%s: %w", UIIconDir, ErrUITooLarge)
+		return nil, fmt.Errorf("%s holds more than %d icons: %w", UIIconDir, uiMaxIcons, ErrUIIconFile)
 	}
 	icons := make(map[string]string, len(entries))
 	for _, entry := range entries {

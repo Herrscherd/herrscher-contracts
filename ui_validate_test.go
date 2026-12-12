@@ -256,7 +256,7 @@ func TestValidateUIIconsFolderCountLimit(t *testing.T) {
 		want  error
 	}{
 		"128 icons in all": {127, nil},
-		"129 icons in all": {128, ErrUITooLarge},
+		"129 icons in all": {128, ErrUIIconFile},
 	}
 	for name, tc := range cases {
 		t.Run(name, func(t *testing.T) {
