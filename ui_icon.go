@@ -37,7 +37,7 @@ func knownIconElement(name string) bool {
 }
 
 func readUIIcons(folder fs.FS) (map[string]string, error) {
-	entries, err := fs.ReadDir(folder, UIIconDir)
+	entries, err := iconEntries(folder)
 	if errors.Is(err, fs.ErrNotExist) {
 		return make(map[string]string), nil
 	}
@@ -67,6 +67,30 @@ func readUIIcons(folder fs.FS) (map[string]string, error) {
 		icons[name] = string(data)
 	}
 	return icons, nil
+}
+
+func iconEntries(folder fs.FS) ([]fs.DirEntry, error) {
+	dir, err := folder.Open(UIIconDir)
+	if err != nil {
+		return nil, err
+	}
+	entries, readErr := readAtMostIcons(dir)
+	if err := errors.Join(readErr, dir.Close()); err != nil {
+		return nil, err
+	}
+	return entries, nil
+}
+
+func readAtMostIcons(dir fs.File) ([]fs.DirEntry, error) {
+	reader, ok := dir.(fs.ReadDirFile)
+	if !ok {
+		return nil, fmt.Errorf("%s: %w", UIIconDir, ErrUIIconFile)
+	}
+	entries, err := reader.ReadDir(uiMaxIcons + 1)
+	if errors.Is(err, io.EOF) {
+		return entries, nil
+	}
+	return entries, err
 }
 
 func checkIcon(data []byte) error {

@@ -272,6 +272,41 @@ func TestValidateUIIconsFolderCountLimit(t *testing.T) {
 	}
 }
 
+type recordingFS struct {
+	fs.FS
+	asked *int
+}
+
+func (f recordingFS) Open(name string) (fs.File, error) {
+	file, err := f.FS.Open(name)
+	if err != nil || name != UIIconDir {
+		return file, err
+	}
+	return recordingDir{File: file, asked: f.asked}, nil
+}
+
+type recordingDir struct {
+	fs.File
+	asked *int
+}
+
+func (d recordingDir) ReadDir(count int) ([]fs.DirEntry, error) {
+	*d.asked = count
+	return d.File.(fs.ReadDirFile).ReadDir(count)
+}
+
+func TestValidateUIAsksForAtMostOneMoreIconThanTheLimit(t *testing.T) {
+	plugin := uiPlugin(t, nil)
+	asked := 0
+	plugin.UI = recordingFS{FS: plugin.UI, asked: &asked}
+	if err := ValidateUI(plugin); err != nil {
+		t.Fatalf("ValidateUI = %v, want nil", err)
+	}
+	if asked != 129 {
+		t.Fatalf("icons folder asked for %d entries, want 129", asked)
+	}
+}
+
 func TestCheckVerbsReadsEveryStatusBinding(t *testing.T) {
 	bundle, err := LoadUI(uiPlugin(t, func(d *UIDeclaration) {
 		d.Rail[0].Badge = nil
