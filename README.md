@@ -1173,6 +1173,11 @@ Messages a human reads are named by a code, not by a sentence. The host emits
   `NoticeOf(err)` returns the notice of the first `NoticeError` in the chain, or
   `CodeUnexpected` with the error text as `Detail`. `errors.Is` and
   `errors.AsType` keep matching the sentinels and types, not the text.
+- `AccessRefused(reason)` returns the error of an access the host refused. Its
+  notice is `CodeAccessRefused` with `Reason` set to the reason, already localised
+  by the host, which also names the remedy, in 1 to 1000 characters. `errors.Is` matches `ErrAccessRefused`.
+  `SessionControl.Create` and `Send` return it when the host refuses an access, so a
+  gateway renders it as a normal refusal, never as an unexpected failure.
 - `Result` is what `Cmd.Run` and `SessionControl.Dispatch` return. It carries a
   notice (`NoticeResult`) for the human, or typed data (`DataResult`) for a caller
   that renders it itself, such as `--json`. `DataResult(nil)` equals `Result{}`:
@@ -1261,6 +1266,7 @@ key and its arguments, never an empty message. The table lists every code.
 | `connector.notice` | `CodeConnectorNotice` | `Text` | CodeConnectorNotice relays the text a connector wrote for the operator, at most 1000 characters. |
 | `connector.withdraw_stuck` | `CodeConnectorWithdrawStuck` | `Family`, `Instance` | CodeConnectorWithdrawStuck reports that the reminder of the instance Instance of the connector family Family could not be withdrawn after several refusals in a row. |
 | `operator.post_undrawn` | `CodeOperatorPostUndrawn` | `Family` | CodeOperatorPostUndrawn reports that a post for the operator of the connector family Family could not be withdrawn after repeated refusals and is no longer tracked. |
+| `session.access_refused` | `CodeAccessRefused` | `Reason` | CodeAccessRefused reports that the host refused the access asked for, Reason being the refusal and the remedy that lifts it. |
 
 Log lines, CLI syntax and flags, protocol markers and the prompts sent to agents
 are not translated. They stay in English.
