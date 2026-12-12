@@ -8,6 +8,7 @@ import (
 	"io"
 	"io/fs"
 	"path"
+	"slices"
 	"strings"
 )
 
@@ -27,13 +28,11 @@ const (
 	localFragmentHref = "#"
 )
 
-func knownIconElement(name string) bool {
-	switch name {
-	case "svg", "g", "path", "circle", "ellipse", "line", "polyline", "polygon", "rect",
-		"defs", "linearGradient", "radialGradient", "stop", "clipPath", "mask", "symbol", "use", "title", "desc":
-		return true
+func iconElements() []string {
+	return []string{
+		"svg", "g", "path", "circle", "ellipse", "line", "polyline", "polygon", "rect",
+		"defs", "linearGradient", "radialGradient", "stop", "clipPath", "mask", "symbol", "use", "title", "desc",
 	}
-	return false
 }
 
 func readUIIcons(folder fs.FS) (map[string]string, error) {
@@ -145,7 +144,7 @@ func checkIconElement(element xml.StartElement, root bool) error {
 	if element.Name.Space != svgNamespace && element.Name.Space != "" {
 		return ErrUIIconFile
 	}
-	if !knownIconElement(element.Name.Local) || root != (element.Name.Local == "svg") {
+	if !slices.Contains(iconElements(), element.Name.Local) || root != (element.Name.Local == "svg") {
 		return ErrUIIconFile
 	}
 	for _, attribute := range element.Attr {

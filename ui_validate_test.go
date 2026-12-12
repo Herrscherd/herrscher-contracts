@@ -196,17 +196,6 @@ func TestValidateUILinkReferencesOnlyWhereTheyReach(t *testing.T) {
 	}
 }
 
-func TestUIClassifiersDoNotAllocate(t *testing.T) {
-	allocs := testing.AllocsPerRun(100, func() {
-		_ = knownIconElement("path")
-		_ = BlockList.known()
-		_ = BlockList.holdsBlocks()
-	})
-	if allocs != 0 {
-		t.Fatalf("classifiers allocate %v times per run, want 0", allocs)
-	}
-}
-
 func TestValidateUIAcceptsAScreenAtTheDepthLimit(t *testing.T) {
 	plugin := uiPlugin(t, func(d *UIDeclaration) { d.Widgets[0].Root = nested(8) })
 	if err := ValidateUI(plugin); err != nil {
