@@ -43,6 +43,7 @@ func TestValidateSettingsRefusesEachBrokenPart(t *testing.T) {
 		"label of no catalog":    {func(s *Setting) { s.Label = "mode.nope" }, ErrSettingText},
 		"group of no catalog":    {func(s *Setting) { s.Group = "mode.nope" }, ErrSettingText},
 		"choice without choices": {func(s *Setting) { s.Choices = nil }, ErrSettingChoices},
+		"multi without choices":  {func(s *Setting) { s.Kind, s.Choices, s.Default = SettingMulti, nil, "" }, ErrSettingChoices},
 		"choices on a text":      {func(s *Setting) { s.Kind = SettingText }, ErrSettingChoices},
 		"choice repeated":        {func(s *Setting) { s.Choices[1].Value = "copy" }, ErrSettingChoices},
 		"choice without a value": {func(s *Setting) { s.Choices[0].Value = "" }, ErrSettingChoices},
