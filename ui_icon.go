@@ -132,6 +132,9 @@ func checkIconElement(element xml.StartElement, root bool) error {
 }
 
 func iconAttributeAllowed(attribute xml.Attr) bool {
+	if strings.ContainsRune(attribute.Value, '\\') {
+		return false
+	}
 	local := strings.ToLower(attribute.Name.Local)
 	value := strings.ToLower(strings.Join(strings.Fields(attribute.Value), ""))
 	switch {
