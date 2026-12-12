@@ -52,6 +52,15 @@ func uiDeclaration() UIDeclaration {
 	}
 }
 
+func uiFolder(t *testing.T, plugin *Plugin) fstest.MapFS {
+	t.Helper()
+	folder, isMap := plugin.UI.(fstest.MapFS)
+	if !isMap {
+		t.Fatalf("plugin UI is %T, want fstest.MapFS", plugin.UI)
+	}
+	return folder
+}
+
 func uiPlugin(t *testing.T, change func(*UIDeclaration)) *Plugin {
 	t.Helper()
 	declaration := uiDeclaration()
@@ -264,7 +273,7 @@ func TestValidateUIIconsFolderCountLimit(t *testing.T) {
 	for name, tc := range cases {
 		t.Run(name, func(t *testing.T) {
 			plugin := uiPlugin(t, nil)
-			folder := plugin.UI.(fstest.MapFS)
+			folder := uiFolder(t, plugin)
 			for index := range tc.extra {
 				folder[fmt.Sprintf("icons/icon-%03d.svg", index)] = &fstest.MapFile{Data: []byte(driveIcon)}
 			}
@@ -277,6 +286,7 @@ func TestValidateUIIconsFolderCountLimit(t *testing.T) {
 
 type recordingFS struct {
 	fs.FS
+
 	asked *int
 }
 
@@ -290,12 +300,17 @@ func (f recordingFS) Open(name string) (fs.File, error) {
 
 type recordingDir struct {
 	fs.File
+
 	asked *int
 }
 
 func (d recordingDir) ReadDir(count int) ([]fs.DirEntry, error) {
 	*d.asked = count
-	return d.File.(fs.ReadDirFile).ReadDir(count)
+	dir, isDir := d.File.(fs.ReadDirFile)
+	if !isDir {
+		return nil, fs.ErrInvalid
+	}
+	return dir.ReadDir(count)
 }
 
 func TestValidateUIAsksForAtMostOneMoreIconThanTheLimit(t *testing.T) {
@@ -312,7 +327,7 @@ func TestValidateUIAsksForAtMostOneMoreIconThanTheLimit(t *testing.T) {
 
 func TestValidateUIAcceptsXMLSpaceAndLang(t *testing.T) {
 	plugin := uiPlugin(t, nil)
-	plugin.UI.(fstest.MapFS)["icons/bad.svg"] = &fstest.MapFile{Data: []byte(`<svg xmlns="http://www.w3.org/2000/svg" xml:lang="en" xml:space="preserve"/>`)}
+	uiFolder(t, plugin)["icons/bad.svg"] = &fstest.MapFile{Data: []byte(`<svg xmlns="http://www.w3.org/2000/svg" xml:lang="en" xml:space="preserve"/>`)}
 	if err := ValidateUI(plugin); err != nil {
 		t.Fatalf("ValidateUI with xml:lang and xml:space = %v, want nil", err)
 	}
@@ -418,7 +433,7 @@ func svgOfSize(size int) []byte {
 
 func TestValidateUIAcceptsAnIconAtTheSizeLimit(t *testing.T) {
 	plugin := uiPlugin(t, nil)
-	folder := plugin.UI.(fstest.MapFS)
+	folder := uiFolder(t, plugin)
 	folder["icons/big.svg"] = &fstest.MapFile{Data: svgOfSize(32768)}
 	if err := ValidateUI(plugin); err != nil {
 		t.Fatalf("ValidateUI with an icon of 32768 bytes = %v, want nil", err)

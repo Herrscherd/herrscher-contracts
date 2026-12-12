@@ -534,6 +534,8 @@ func (t UIBlockType) holdsBlocks() bool {
 	switch t {
 	case BlockStack, BlockColumns, BlockTabs, BlockSplit, BlockCard, BlockList, BlockForm:
 		return true
+	case BlockTable, BlockFields, BlockStat, BlockTimeline, BlockMarkdown, BlockDiff, BlockEmpty, BlockNotice, BlockButton, BlockLink, BlockCode:
+		return false
 	}
 	return false
 }
