@@ -165,7 +165,9 @@ func iconAttributeAllowed(attribute xml.Attr) bool {
 	switch {
 	case attribute.Name.Space == xmlnsAttribute || (attribute.Name.Space == "" && local == xmlnsAttribute):
 		return attribute.Value == svgNamespace || attribute.Value == xlinkNamespace
-	case attribute.Name.Space != "" && attribute.Name.Space != xlinkNamespace && attribute.Name.Space != xmlNamespace:
+	case attribute.Name.Space == xmlNamespace:
+		return local == "space" || local == "lang"
+	case attribute.Name.Space != "" && attribute.Name.Space != xlinkNamespace:
 		return false
 	case strings.HasPrefix(local, "on"), local == "style":
 		return false

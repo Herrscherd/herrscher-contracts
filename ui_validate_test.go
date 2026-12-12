@@ -307,6 +307,14 @@ func TestValidateUIAsksForAtMostOneMoreIconThanTheLimit(t *testing.T) {
 	}
 }
 
+func TestValidateUIAcceptsXMLSpaceAndLang(t *testing.T) {
+	plugin := uiPlugin(t, nil)
+	plugin.UI.(fstest.MapFS)["icons/bad.svg"] = &fstest.MapFile{Data: []byte(`<svg xmlns="http://www.w3.org/2000/svg" xml:lang="en" xml:space="preserve"/>`)}
+	if err := ValidateUI(plugin); err != nil {
+		t.Fatalf("ValidateUI with xml:lang and xml:space = %v, want nil", err)
+	}
+}
+
 func TestCheckVerbsReadsEveryStatusBinding(t *testing.T) {
 	bundle, err := LoadUI(uiPlugin(t, func(d *UIDeclaration) {
 		d.Rail[0].Badge = nil
@@ -377,6 +385,7 @@ func TestValidateUIRefusesABrokenFolder(t *testing.T) {
 		"icon not well formed":                    {icon(`<svg xmlns="http://www.w3.org/2000/svg">`), ErrUIIconFile},
 		"icon element in an unbound namespace":    {icon(`<svg xmlns="http://www.w3.org/2000/svg"><h:g/></svg>`), ErrUIIconFile},
 		"icon with a processing instruction":      {icon(`<?xml-stylesheet href="x.css"?><svg xmlns="http://www.w3.org/2000/svg"/>`), ErrUIIconFile},
+		"icon with an xml base":                   {icon(`<svg xmlns="http://www.w3.org/2000/svg" xml:base="https://x.test/"/>`), ErrUIIconFile},
 		"icon with javascript in a value":         {icon(`<svg xmlns="http://www.w3.org/2000/svg"><path fill="javascript:alert(1)"/></svg>`), ErrUIIconFile},
 	}
 	for name, tc := range cases {
