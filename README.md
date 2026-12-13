@@ -267,9 +267,10 @@ caller gives none). Each `UIMessage` carries the go-i18n text of every CLDR plur
 form the message defines, `Other` always, and the client fills the placeholders
 such as `{{.Name}}` itself. The producing daemon fills a key missing in the
 requested language with its English text, so a bundle of a language with no file
-of its own carries the English messages. `i18n.Messages` reads only the file of the
-language asked and returns nothing from another one, so it does not do that fill, and it refuses a message without an `Other` form
-with `ErrMessageWithoutOther`.
+of its own carries the English messages. `i18n.Messages` reads only the file of
+the language asked and returns nothing from another one, so it does not do that
+fill, and it refuses a message without an `Other` form with
+`ErrMessageWithoutOther`.
 
 How a person arranges all of it (order, hidden entries, replaced icons, layouts)
 is their interface profile. The daemon keeps it as an opaque value per person
