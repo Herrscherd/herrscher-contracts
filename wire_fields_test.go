@@ -24,6 +24,7 @@ func TestWireNameListsAreTheJSONTagsOfTheirStructs(t *testing.T) {
 		{name: "noticeWire", file: "notice_json.go", typeName: "noticeWire", listed: noticeWireFields()},
 		{name: "noticeWireIn", file: "notice_json.go", typeName: "noticeWireIn", listed: noticeWireFields()},
 		{name: "ToolCall", file: "tool_call.go", typeName: "ToolCall", listed: toolCallWireFields()},
+		{name: "TurnContext", file: "turn_context.go", typeName: "TurnContext", listed: turnContextWireFields()},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -57,6 +58,7 @@ func TestWireNameListsAreAllMarshaled(t *testing.T) {
 		{name: "ApprovalAnswer", file: "approval.go", typeName: "ApprovalAnswer", filled: ApprovalAnswer{ID: "1", Decision: DecisionDeny, Reason: "no", Refusal: RefusalTooMany, Protocol: 1}},
 		{name: "noticeWire", file: "notice_json.go", typeName: "noticeWire", filled: noticeWire{Code: 1, Args: []Arg{Text("name", "lead")}}},
 		{name: "noticeWireIn", file: "notice_json.go", typeName: "noticeWireIn", filled: noticeWireIn{Code: 1, Args: json.RawMessage("[]")}},
+		{name: "TurnContext", file: "turn_context.go", typeName: "TurnContext", filled: fullTurnContext()},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
