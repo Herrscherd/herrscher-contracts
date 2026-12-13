@@ -45,6 +45,9 @@ func TestAnAnswerReadAfterAFailedWriteIsTheRefusalTheServerSent(t *testing.T) {
 	if err != nil {
 		t.Fatalf("encode request: %v", err)
 	}
+	if err = writeLine(client, request); !errors.Is(err, syscall.EPIPE) {
+		t.Fatalf("write request = %v; want EPIPE, the server having closed without reading it", err)
+	}
 	answer, err := roundTrip(client, request, "extra")
 	if err != nil || answer.Refusal != contracts.RefusalTooMany {
 		t.Fatalf("roundTrip = %+v, error %v; want the too_many refusal the server sent", answer, err)
