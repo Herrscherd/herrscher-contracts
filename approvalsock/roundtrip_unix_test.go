@@ -51,6 +51,43 @@ func TestAnAnswerReadAfterAFailedWriteIsTheRefusalTheServerSent(t *testing.T) {
 	}
 }
 
+func TestAWriteErrorIsReturnedWhenTheAnswerIsNotARefusal(t *testing.T) {
+	pair, err := syscall.Socketpair(syscall.AF_UNIX, syscall.SOCK_STREAM, 0)
+	if err != nil {
+		t.Fatalf("socketpair: %v", err)
+	}
+	client, err := unixConn(pair[0], "client")
+	if err != nil {
+		t.Fatalf("client conn: %v", err)
+	}
+	t.Cleanup(func() {
+		if closeErr := client.Close(); closeErr != nil {
+			t.Errorf("close client: %v", closeErr)
+		}
+	})
+	server, err := unixConn(pair[1], "server")
+	if err != nil {
+		t.Fatalf("server conn: %v", err)
+	}
+	allow, err := encodeLine(contracts.ApprovalAnswer{ID: "extra", Decision: contracts.DecisionAllow, Protocol: protocol.Version})
+	if err != nil {
+		t.Fatalf("encode answer: %v", err)
+	}
+	if _, err = server.Write(allow); err != nil {
+		t.Fatalf("write answer: %v", err)
+	}
+	if err = closeConnection(server); err != nil {
+		t.Fatalf("close server: %v", err)
+	}
+	request, err := encodeLine(contracts.ApprovalRequest{ID: "extra", Protocol: protocol.Version})
+	if err != nil {
+		t.Fatalf("encode request: %v", err)
+	}
+	if _, err := roundTrip(client, request, "extra"); !errors.Is(err, syscall.EPIPE) {
+		t.Fatalf("roundTrip error = %v; want the write error EPIPE, the answer being no refusal", err)
+	}
+}
+
 func unixConn(fd int, name string) (net.Conn, error) {
 	file := os.NewFile(uintptr(fd), name)
 	conn, err := net.FileConn(file)
