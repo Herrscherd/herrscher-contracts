@@ -349,10 +349,12 @@ func exchange(ctx context.Context, connection net.Conn, closeOnce func(), line [
 }
 
 func roundTrip(connection net.Conn, line []byte, requestID string) (contracts.ApprovalAnswer, error) {
-	writeErr := writeLine(connection, line)
+	if err := writeLine(connection, line); err != nil {
+		return contracts.ApprovalAnswer{}, err
+	}
 	answerLine, err := readAnswerLine(connection)
 	if err != nil {
-		return contracts.ApprovalAnswer{}, errors.Join(writeErr, err)
+		return contracts.ApprovalAnswer{}, err
 	}
 	if err := requireObject(answerLine); err != nil {
 		return contracts.ApprovalAnswer{}, err
@@ -369,9 +371,6 @@ func roundTrip(connection net.Conn, line []byte, requestID string) (contracts.Ap
 	}
 	if answer.Refusal != "" {
 		return answer, nil
-	}
-	if writeErr != nil {
-		return contracts.ApprovalAnswer{}, writeErr
 	}
 	if answer.ID != requestID {
 		return contracts.ApprovalAnswer{}, ErrAnswerMismatch
