@@ -104,8 +104,8 @@ func TestNewMergeRequestOffersOnlyTheMergeCommit(t *testing.T) {
 		t.Fatal(err)
 	}
 	for _, method := range []MergeMethod{MergeMethodSquash, MergeMethodRebase, 0, 9} {
-		if _, err := NewPullRequestMerge(ref, method, head); !errors.Is(err, ErrMergeMethodRefused) {
-			t.Errorf("method %s: error = %v, want ErrMergeMethodRefused", method, err)
+		if _, refusal := NewPullRequestMerge(ref, method, head); !errors.Is(refusal, ErrMergeMethodRefused) {
+			t.Errorf("method %s: error = %v, want ErrMergeMethodRefused", method, refusal)
 		}
 	}
 	merge, err := NewPullRequestMerge(ref, MergeMethodMerge, head)
