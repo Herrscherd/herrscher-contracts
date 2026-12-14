@@ -7,12 +7,6 @@ import (
 	"testing"
 )
 
-var (
-	unknownRole   = Role(9)
-	unknownAgents = Agents(9)
-	unknownLevel  = Level("lu")
-)
-
 const (
 	familyUI       = "ui"
 	familySession  = "session"
@@ -77,7 +71,7 @@ func TestBuildGivesEachLeafTheValuesItInherits(t *testing.T) {
 func TestInvariantI1EveryLeafHasARole(t *testing.T) {
 	buildWant(t, nil, Family(familyUI).Role(Viewer).Commands(Command(commandCatalog).Run(handler)))
 	buildWant(t, ErrNoRole, Family(familyUI).Commands(Command(commandCatalog).Run(handler)))
-	buildWant(t, ErrRole, Family(familyUI).Role(unknownRole).Commands(Command(commandCatalog).Run(handler)))
+	buildWant(t, ErrRole, Family(familyUI).Role(unknownRole()).Commands(Command(commandCatalog).Run(handler)))
 }
 
 func TestInvariantI2EveryLeafHasAnAgentsAnswer(t *testing.T) {
@@ -85,7 +79,7 @@ func TestInvariantI2EveryLeafHasAnAgentsAnswer(t *testing.T) {
 	if leaves[0].Agents != AgentsNever {
 		t.Fatalf("undeclared agents = %v, want never", leaves[0].Agents)
 	}
-	buildWant(t, ErrAgents, Family(familyUI).Role(Viewer).Agents(unknownAgents).Commands(Command(commandCatalog).Run(handler)))
+	buildWant(t, ErrAgents, Family(familyUI).Role(Viewer).Agents(unknownAgents()).Commands(Command(commandCatalog).Run(handler)))
 }
 
 func TestInvariantI3EveryLeafHasAHandler(t *testing.T) {
@@ -145,7 +139,7 @@ func TestInvariantI8DeclaredAccessIsValid(t *testing.T) {
 		Command(commandSave).Access(ResourceFolder, LevelWrite).Run(handler),
 	))
 	buildWant(t, ErrAccess, Family(familyUI).Role(Viewer).Commands(
-		Command(commandSave).Access(ResourceFolder, unknownLevel).Run(handler),
+		Command(commandSave).Access(ResourceFolder, unknownLevel()).Run(handler),
 	))
 	buildWant(t, ErrAccess, Family(familyUI).Role(Viewer).Commands(
 		Command(commandSave).Access("", LevelWrite).Run(handler),
@@ -228,3 +222,9 @@ func TestBuildReportsTheNodeThatBreaksAnInvariant(t *testing.T) {
 		t.Fatalf("error = %v, want the no handler sentinel", err)
 	}
 }
+
+func unknownRole() Role { return Role(9) }
+
+func unknownAgents() Agents { return Agents(9) }
+
+func unknownLevel() Level { return Level("lu") }
