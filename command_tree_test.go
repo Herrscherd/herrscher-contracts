@@ -186,7 +186,7 @@ func TestReachIsInheritedUnlessTheNodeSetsIt(t *testing.T) {
 		t.Fatal("save sets owner only, pluginA is not its owner")
 	}
 	defaults := buildWant(t, nil, Family(familyUI).Role(Viewer).Commands(Command(commandCatalog).Run(handler)))
-	if defaults[0].Reach.Allows(coreOwner, pluginA) {
+	if defaults[0].Reach().Allows(coreOwner, pluginA) {
 		t.Fatal("an undeclared reach must be the owning plugin alone")
 	}
 }
