@@ -264,17 +264,9 @@ func (d *Definition) flatten(parent inheritance, parentDepth int, prefix []strin
 }
 
 func (d *Definition) resolve(parent inheritance, parentDepth int, path []string, seen map[string]struct{}) (inheritance, error) {
-	if d.kind.depth() != parentDepth+1 {
-		return inheritance{}, ErrDepth
+	if err := d.checkPlace(parentDepth, path, seen); err != nil {
+		return inheritance{}, err
 	}
-	if !validSegment(d.name) {
-		return inheritance{}, ErrName
-	}
-	key := strings.Join(path, " ")
-	if _, taken := seen[key]; taken {
-		return inheritance{}, ErrDuplicatePath
-	}
-	seen[key] = struct{}{}
 	if err := d.checkParams(); err != nil {
 		return inheritance{}, err
 	}
@@ -289,22 +281,44 @@ func (d *Definition) resolve(parent inheritance, parentDepth int, path []string,
 		return inheritance{}, ErrAccess
 	}
 	effective := d.effective(parent, declaresAccess)
-	if len(d.children) > 0 {
-		if d.run != nil {
-			return inheritance{}, ErrRunOnBranch
-		}
-		return effective, nil
-	}
-	if d.run == nil {
-		return inheritance{}, ErrNoRun
-	}
-	if effective.role == 0 {
-		return inheritance{}, ErrNoRole
-	}
-	if d.reads && effective.access.Level != "" && effective.access.Level != LevelRead {
-		return inheritance{}, ErrReads
+	if err := d.checkShape(effective); err != nil {
+		return inheritance{}, err
 	}
 	return effective, nil
+}
+
+func (d *Definition) checkPlace(parentDepth int, path []string, seen map[string]struct{}) error {
+	if d.kind.depth() != parentDepth+1 {
+		return ErrDepth
+	}
+	if !validSegment(d.name) {
+		return ErrName
+	}
+	key := strings.Join(path, " ")
+	if _, taken := seen[key]; taken {
+		return ErrDuplicatePath
+	}
+	seen[key] = struct{}{}
+	return nil
+}
+
+func (d *Definition) checkShape(effective inheritance) error {
+	if len(d.children) > 0 {
+		if d.run != nil {
+			return ErrRunOnBranch
+		}
+		return nil
+	}
+	if d.run == nil {
+		return ErrNoRun
+	}
+	if effective.role == 0 {
+		return ErrNoRole
+	}
+	if d.reads && effective.access.Level != "" && effective.access.Level != LevelRead {
+		return ErrReads
+	}
+	return nil
 }
 
 func (d *Definition) checkRole(inherited Role) error {

@@ -7,10 +7,13 @@ import (
 	"testing"
 )
 
+var (
+	unknownRole   = Role(9)
+	unknownAgents = Agents(9)
+	unknownLevel  = Level("lu")
+)
+
 const (
-	unknownRole    = Role(9)
-	unknownAgents  = Agents(9)
-	unknownLevel   = Level("lu")
 	familyUI       = "ui"
 	familySession  = "session"
 	commandCatalog = "catalog"
