@@ -3,6 +3,7 @@ package forgetest
 import (
 	"context"
 	"errors"
+	"fmt"
 	"testing"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
@@ -20,7 +21,10 @@ const (
 	otherCommitText = "2222222222222222222222222222222222222222"
 	reviewText      = "conformance review"
 	commentText     = "conformance comment"
+	maxThreadPages  = 100
 )
+
+var errThreadListingEndless = errors.New("ReviewThreads did not end within the page budget")
 
 // CheckReviewerRefusesInvalidInput calls SubmitReview, CommentOnLine and MergeAtHead of reviewer with the zero value of their input, and fails the test unless each returns an error matching [contracts.ErrInvalidRef].
 func CheckReviewerRefusesInvalidInput(tb testing.TB, reviewer contracts.ForgeReviewer) {
@@ -42,8 +46,8 @@ func checkReviewerRefusesInvalidInput(report reporter, reviewer contracts.ForgeR
 		}},
 	}
 	for _, call := range calls {
-		if err := runWithDeadline(call, callTimeout); !errors.Is(err, contracts.ErrInvalidRef) {
-			report.Errorf("%s with a zero value: error = %v, want ErrInvalidRef", call.name, err)
+		if callErr := runWithDeadline(call, callTimeout); !errors.Is(callErr, contracts.ErrInvalidRef) {
+			report.Errorf("%s with a zero value: error = %v, want ErrInvalidRef", call.name, callErr)
 		}
 	}
 }
@@ -76,27 +80,12 @@ func checkReviewerAnchorsOnHead(report reporter, forge contracts.Forge, reviewer
 		report.Errorf("forgetest: review target %v: %v", target.Pull, err)
 		return
 	}
-	before, err := readReviewSnapshot(forge, target.Pull)
-	if err != nil {
-		report.Errorf("PullRequest and ReviewThreads: error = %v, want them to read", err)
-		return
-	}
 	for _, call := range staleActions.calls(reviewer) {
-		if err := runWithDeadline(call, callTimeout); !errors.Is(err, contracts.ErrHeadMoved) {
-			report.Errorf("%s on a head that moved: error = %v, want ErrHeadMoved", call.name, err)
-		}
-	}
-	after, err := readReviewSnapshot(forge, target.Pull)
-	if err != nil {
-		report.Errorf("PullRequest and ReviewThreads after the refusals: error = %v, want them to read", err)
-		return
-	}
-	if after != before {
-		report.Errorf("a refused review, comment or merge wrote to the pull request: state before %+v, after %+v", before, after)
+		checkRefusedWithoutWriting(report, forge, target.Pull, call)
 	}
 	for _, call := range freshActions.calls(reviewer) {
-		if err := runWithDeadline(call, callTimeout); err != nil {
-			report.Errorf("%s on the current head: error = %v, want nil", call.name, err)
+		if callErr := runWithDeadline(call, callTimeout); callErr != nil {
+			report.Errorf("%s on the current head: error = %v, want nil", call.name, callErr)
 		}
 	}
 	merged, err := readPullRequest(forge, target.Pull)
@@ -106,6 +95,26 @@ func checkReviewerAnchorsOnHead(report reporter, forge contracts.Forge, reviewer
 	}
 	if merged.State != contracts.PullRequestMerged {
 		report.Errorf("MergeAtHead on the current head: pull request state = %v, want %v", merged.State, contracts.PullRequestMerged)
+	}
+}
+
+func checkRefusedWithoutWriting(report reporter, forge contracts.Forge, ref contracts.PullRequestRef, call namedCall) {
+	report.Helper()
+	before, err := readReviewSnapshot(forge, ref)
+	if err != nil {
+		report.Errorf("PullRequest and ReviewThreads before %s on a head that moved: error = %v, want them to read", call.name, err)
+		return
+	}
+	if callErr := runWithDeadline(call, callTimeout); !errors.Is(callErr, contracts.ErrHeadMoved) {
+		report.Errorf("%s on a head that moved: error = %v, want ErrHeadMoved", call.name, callErr)
+	}
+	after, err := readReviewSnapshot(forge, ref)
+	if err != nil {
+		report.Errorf("PullRequest and ReviewThreads after %s on a head that moved: error = %v, want them to read", call.name, err)
+		return
+	}
+	if after != before {
+		report.Errorf("%s on a head that moved wrote to the pull request: state before %+v, after %+v", call.name, before, after)
 	}
 }
 
@@ -157,13 +166,31 @@ func readReviewSnapshot(forge contracts.Forge, ref contracts.PullRequestRef) (re
 	if err != nil {
 		return reviewSnapshot{}, err
 	}
-	threads, err := withDeadline(context.Background(), callTimeout, func(ctx context.Context) (contracts.Page[contracts.ReviewThread], error) {
-		return forge.ReviewThreads(ctx, ref, contracts.PageRequest{})
-	})
+	threads, err := readThreadCount(forge, ref)
 	if err != nil {
 		return reviewSnapshot{}, err
 	}
-	return reviewSnapshot{head: pull.HeadSHA, state: pull.State, latest: pull.LatestReview, threads: len(threads.Items)}, nil
+	return reviewSnapshot{head: pull.HeadSHA, state: pull.State, latest: pull.LatestReview, threads: threads}, nil
+}
+
+func readThreadCount(forge contracts.Forge, ref contracts.PullRequestRef) (int, error) {
+	var cursor contracts.PageCursor
+	count := 0
+	for range maxThreadPages {
+		position := cursor
+		page, err := withDeadline(context.Background(), callTimeout, func(ctx context.Context) (contracts.Page[contracts.ReviewThread], error) {
+			return forge.ReviewThreads(ctx, ref, contracts.PageRequest{Cursor: position})
+		})
+		if err != nil {
+			return 0, err
+		}
+		count += len(page.Items)
+		if page.Next == "" {
+			return count, nil
+		}
+		cursor = page.Next
+	}
+	return 0, fmt.Errorf("%w: %d pages", errThreadListingEndless, maxThreadPages)
 }
 
 func readPullRequest(forge contracts.Forge, ref contracts.PullRequestRef) (contracts.PullRequest, error) {
