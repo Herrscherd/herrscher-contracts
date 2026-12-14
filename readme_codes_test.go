@@ -19,7 +19,7 @@ func TestReadmeTableListsEveryCodeWithItsValue(t *testing.T) {
 	for _, file := range parsePackageFiles(t) {
 		declared = append(declared, codeConstantNames(file)...)
 	}
-	listed := map[string][]string{}
+	listed := make(map[string][]string)
 	for _, row := range readmeCodeRow.FindAllStringSubmatch(string(readme), -1) {
 		listed[row[2]] = append(listed[row[2]], row[1])
 	}
