@@ -60,8 +60,8 @@ var (
 	ErrInvalidDiffSide = errors.New("a diff side is left or right")
 	// ErrMergeMethodRefused reports a merge method other than the merge commit, the only one the contract offers.
 	ErrMergeMethodRefused = errors.New("the contract merges only by merge commit")
-	// ErrHeadMoved is wrapped by the error of a merge refused because the head of the pull request is no longer the commit the merge named.
-	ErrHeadMoved = errors.New("the pull request head moved since the merge was asked for")
+	// ErrHeadMoved is wrapped by the error of a merge, a review or a line comment refused because the head of the pull request is no longer the commit the action named.
+	ErrHeadMoved = errors.New("the pull request head moved since the action was asked for")
 	// ErrInvalidForgeLogin reports text that names no forge login.
 	ErrInvalidForgeLogin = errors.New("not a forge login")
 	// ErrInvalidIssueQuery reports an issue query whose state, sort or direction is outside its closed set.

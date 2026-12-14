@@ -14,11 +14,21 @@ func reviewPullRequest(t *testing.T) PullRequestRef {
 	return ref
 }
 
+func reviewHead(t *testing.T) CommitSHA {
+	t.Helper()
+	head, err := ParseCommitSHA("0123456789abcdef0123456789abcdef01234567")
+	if err != nil {
+		t.Fatal(err)
+	}
+	return head
+}
+
 func TestNewReviewSubmissionRequiresTextForChangesAndComments(t *testing.T) {
 	ref := reviewPullRequest(t)
+	head := reviewHead(t)
 	for _, verdict := range []ReviewVerdict{ReviewVerdictRequestChanges, ReviewVerdictComment} {
 		for _, body := range []string{"", " \n\t"} {
-			if _, err := NewReviewSubmission(ref, verdict, body); !errors.Is(err, ErrReviewBodyRequired) {
+			if _, err := NewReviewSubmission(ref, head, verdict, body); !errors.Is(err, ErrReviewBodyRequired) {
 				t.Errorf("%s with body %q: error = %v, want ErrReviewBodyRequired", verdict, body, err)
 			}
 		}
@@ -27,32 +37,42 @@ func TestNewReviewSubmissionRequiresTextForChangesAndComments(t *testing.T) {
 
 func TestNewReviewSubmissionAllowsAnApprovalWithoutText(t *testing.T) {
 	ref := reviewPullRequest(t)
-	review, err := NewReviewSubmission(ref, ReviewVerdictApprove, "")
+	head := reviewHead(t)
+	review, err := NewReviewSubmission(ref, head, ReviewVerdictApprove, "")
 	if err != nil {
 		t.Fatalf("approval without text: %v", err)
 	}
-	if review.Ref() != ref || review.Verdict() != ReviewVerdictApprove || review.Body() != "" {
-		t.Errorf("approval = %+v, want its reference, verdict and empty body", review)
+	if review.Ref() != ref || review.Head() != head || review.Verdict() != ReviewVerdictApprove || review.Body() != "" {
+		t.Errorf("approval = %+v, want its reference, head, verdict and empty body", review)
 	}
 }
 
 func TestNewReviewSubmissionRefusesAVerdictOutsideItsClosedSet(t *testing.T) {
 	ref := reviewPullRequest(t)
+	head := reviewHead(t)
 	for _, verdict := range []ReviewVerdict{0, 4, 9} {
-		if _, err := NewReviewSubmission(ref, verdict, "text"); !errors.Is(err, ErrInvalidReviewVerdict) {
+		if _, err := NewReviewSubmission(ref, head, verdict, "text"); !errors.Is(err, ErrInvalidReviewVerdict) {
 			t.Errorf("verdict %d: error = %v, want ErrInvalidReviewVerdict", int(verdict), err)
 		}
 	}
 }
 
 func TestNewReviewSubmissionRefusesAZeroPullRequest(t *testing.T) {
-	if _, err := NewReviewSubmission(PullRequestRef{}, ReviewVerdictApprove, ""); !errors.Is(err, ErrInvalidRef) {
+	if _, err := NewReviewSubmission(PullRequestRef{}, reviewHead(t), ReviewVerdictApprove, ""); !errors.Is(err, ErrInvalidRef) {
 		t.Fatalf("zero pull request: error = %v, want ErrInvalidRef", err)
+	}
+}
+
+func TestNewReviewSubmissionRefusesAZeroHead(t *testing.T) {
+	ref := reviewPullRequest(t)
+	if _, err := NewReviewSubmission(ref, CommitSHA{}, ReviewVerdictApprove, ""); !errors.Is(err, ErrInvalidCommitSHA) {
+		t.Fatalf("zero head: error = %v, want ErrInvalidCommitSHA", err)
 	}
 }
 
 func TestNewLineCommentRefusesAnInvalidAnchor(t *testing.T) {
 	ref := reviewPullRequest(t)
+	head := reviewHead(t)
 	tests := []struct {
 		name string
 		ref  PullRequestRef
@@ -84,21 +104,29 @@ func TestNewLineCommentRefusesAnInvalidAnchor(t *testing.T) {
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			if _, err := NewLineComment(tt.ref, tt.path, tt.line, tt.side, tt.body); !errors.Is(err, tt.want) {
+			if _, err := NewLineComment(tt.ref, head, tt.path, tt.line, tt.side, tt.body); !errors.Is(err, tt.want) {
 				t.Fatalf("error = %v, want %v", err, tt.want)
 			}
 		})
 	}
 }
 
+func TestNewLineCommentRefusesAZeroHead(t *testing.T) {
+	ref := reviewPullRequest(t)
+	if _, err := NewLineComment(ref, CommitSHA{}, "main.go", 1, DiffSideRight, "text"); !errors.Is(err, ErrInvalidCommitSHA) {
+		t.Fatalf("zero head: error = %v, want ErrInvalidCommitSHA", err)
+	}
+}
+
 func TestNewLineCommentKeepsItsAnchorOnBothSides(t *testing.T) {
 	ref := reviewPullRequest(t)
+	head := reviewHead(t)
 	for _, side := range []DiffSide{DiffSideLeft, DiffSideRight} {
-		comment, err := NewLineComment(ref, "internal/app/main.go", 12, side, "nit")
+		comment, err := NewLineComment(ref, head, "internal/app/main.go", 12, side, "nit")
 		if err != nil {
 			t.Fatalf("side %s: %v", side, err)
 		}
-		if comment.Ref() != ref || comment.Path() != "internal/app/main.go" || comment.Line() != 12 || comment.Side() != side || comment.Body() != "nit" {
+		if comment.Ref() != ref || comment.Head() != head || comment.Path() != "internal/app/main.go" || comment.Line() != 12 || comment.Side() != side || comment.Body() != "nit" {
 			t.Errorf("side %s: comment = %+v, want the anchor it was built with", side, comment)
 		}
 	}
@@ -106,10 +134,7 @@ func TestNewLineCommentKeepsItsAnchorOnBothSides(t *testing.T) {
 
 func TestNewMergeRequestOffersOnlyTheMergeCommit(t *testing.T) {
 	ref := reviewPullRequest(t)
-	head, err := ParseCommitSHA("0123456789abcdef0123456789abcdef01234567")
-	if err != nil {
-		t.Fatal(err)
-	}
+	head := reviewHead(t)
 	for _, method := range []MergeMethod{MergeMethodSquash, MergeMethodRebase, 0, 9} {
 		if _, refusal := NewPullRequestMerge(ref, method, head); !errors.Is(refusal, ErrMergeMethodRefused) {
 			t.Errorf("method %s: error = %v, want ErrMergeMethodRefused", method, refusal)
@@ -148,15 +173,12 @@ func TestZeroReviewValuesFailValidate(t *testing.T) {
 
 func TestValidateAcceptsWhatItsConstructorsBuild(t *testing.T) {
 	ref := reviewPullRequest(t)
-	head, err := ParseCommitSHA("0123456789abcdef0123456789abcdef01234567")
+	head := reviewHead(t)
+	review, err := NewReviewSubmission(ref, head, ReviewVerdictApprove, "")
 	if err != nil {
 		t.Fatal(err)
 	}
-	review, err := NewReviewSubmission(ref, ReviewVerdictApprove, "")
-	if err != nil {
-		t.Fatal(err)
-	}
-	comment, err := NewLineComment(ref, "main.go", 1, DiffSideRight, "nit")
+	comment, err := NewLineComment(ref, head, "main.go", 1, DiffSideRight, "nit")
 	if err != nil {
 		t.Fatal(err)
 	}
