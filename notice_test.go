@@ -859,6 +859,31 @@ func TestRenderNoticeInEachLanguage(t *testing.T) {
 			"la session est en lecture seule : demandez à l'opérateur de l'ouvrir",
 			"la session est en lecture seule : demandez à l'opérateur de l'ouvrir",
 		},
+		{
+			Notice{Code: CodeHealthInterfaceDeclaration},
+			"the interface of this plugin is left out: its ui.json is not valid",
+			"l'interface de ce plugin est écartée : son ui.json n'est pas valide",
+		},
+		{
+			Notice{Code: CodeHealthInterfaceIcon},
+			"the interface of this plugin is left out: one of its icons is not a checked icon of the plugin",
+			"l'interface de ce plugin est écartée : une de ses icônes n'est pas une icône vérifiée du plugin",
+		},
+		{
+			Notice{Code: CodeHealthInterfaceText},
+			"the interface of this plugin is left out: one of its texts is missing from the plugin catalog",
+			"l'interface de ce plugin est écartée : un de ses textes manque au catalogue du plugin",
+		},
+		{
+			Notice{Code: CodeHealthInterfaceCatalog},
+			"the interface of this plugin is left out: the plugin catalog is unreadable or too large",
+			"l'interface de ce plugin est écartée : le catalogue du plugin est illisible ou trop lourd",
+		},
+		{
+			Notice{Code: CodeHealthInterfaceVerb},
+			"the interface of this plugin is left out: it uses a verb that is not declared or that it may not use",
+			"l'interface de ce plugin est écartée : elle utilise un verbe qui n'est pas déclaré ou qu'elle ne peut pas utiliser",
+		},
 	}
 	listed := make([]Code, 0, len(cases))
 	for _, tc := range cases {
@@ -1124,6 +1149,11 @@ func TestCodeValuesAreFrozen(t *testing.T) {
 		CodeProjectNoRepo:                    103,
 		CodeSessionProjectSet:                104,
 		CodeAccessRefused:                    105,
+		CodeHealthInterfaceDeclaration:       106,
+		CodeHealthInterfaceIcon:              107,
+		CodeHealthInterfaceText:              108,
+		CodeHealthInterfaceCatalog:           109,
+		CodeHealthInterfaceVerb:              110,
 	}
 	if len(frozen) != len(Codes()) {
 		t.Fatalf("%d codes frozen, %d listed: every code needs its frozen value", len(frozen), len(Codes()))

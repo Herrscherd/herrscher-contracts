@@ -1359,6 +1359,11 @@ key and its arguments, never an empty message. The table lists every code.
 | `connector.withdraw_stuck` | `CodeConnectorWithdrawStuck` | `Family`, `Instance` | CodeConnectorWithdrawStuck reports that the reminder of the instance Instance of the connector family Family could not be withdrawn after several refusals in a row. |
 | `operator.post_undrawn` | `CodeOperatorPostUndrawn` | `Family` | CodeOperatorPostUndrawn reports that a post for the operator of the connector family Family could not be withdrawn after repeated refusals and is no longer tracked. |
 | `session.access_refused` | `CodeAccessRefused` | `Reason` | CodeAccessRefused reports that the host refused the access asked for, Reason being the refusal and the remedy that lifts it. |
+| `health.interface_declaration` | `CodeHealthInterfaceDeclaration` | - | CodeHealthInterfaceDeclaration reports that the plugin interface named by the check is left out: its ui.json is not a valid declaration. |
+| `health.interface_icon` | `CodeHealthInterfaceIcon` | - | CodeHealthInterfaceIcon reports that the plugin interface named by the check is left out: one of its icons is not a checked icon of the plugin. |
+| `health.interface_text` | `CodeHealthInterfaceText` | - | CodeHealthInterfaceText reports that the plugin interface named by the check is left out: one of its texts is not a key of the plugin catalog. |
+| `health.interface_catalog` | `CodeHealthInterfaceCatalog` | - | CodeHealthInterfaceCatalog reports that the plugin interface named by the check is left out: the catalog of its plugin is unreadable or too large. |
+| `health.interface_verb` | `CodeHealthInterfaceVerb` | - | CodeHealthInterfaceVerb reports that the plugin interface named by the check is left out: it runs or reads a verb that is not declared or that its plugin may not use. |
 
 Log lines, CLI syntax and flags, protocol markers and the prompts sent to agents
 are not translated. They stay in English.

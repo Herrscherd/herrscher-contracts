@@ -231,6 +231,31 @@
     "other": "could not read the permission on {{.Repo}}: {{.Reason}}"
   },
   {
+    "id": "health.interface_declaration",
+    "description": "A plugin interface is left out because its ui.json is not valid",
+    "other": "the interface of this plugin is left out: its ui.json is not valid"
+  },
+  {
+    "id": "health.interface_icon",
+    "description": "A plugin interface is left out because one of its icons is refused",
+    "other": "the interface of this plugin is left out: one of its icons is not a checked icon of the plugin"
+  },
+  {
+    "id": "health.interface_text",
+    "description": "A plugin interface is left out because one of its texts is missing from the catalog",
+    "other": "the interface of this plugin is left out: one of its texts is missing from the plugin catalog"
+  },
+  {
+    "id": "health.interface_catalog",
+    "description": "A plugin interface is left out because the catalog of its plugin is unreadable or too large",
+    "other": "the interface of this plugin is left out: the plugin catalog is unreadable or too large"
+  },
+  {
+    "id": "health.interface_verb",
+    "description": "A plugin interface is left out because it uses a verb it may not use",
+    "other": "the interface of this plugin is left out: it uses a verb that is not declared or that it may not use"
+  },
+  {
     "id": "account.fallback",
     "description": "Account fallback notice",
     "other": "the new session starts on {{.To}}: {{.From}} has no quota left"
