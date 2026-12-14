@@ -70,4 +70,5 @@ type Inbound struct {
 	Text         string
 	Attachments  []Attachment
 	MessageID    MessageID
+	Context      *TurnContext
 }

@@ -694,6 +694,9 @@
           },
           "type": "array"
         },
+        "turn": {
+          "$ref": "#/$defs/TurnContext"
+        },
         "session_incarnation": {
           "type": "string"
         },
@@ -1109,12 +1112,101 @@
         "failed"
       ]
     },
+    "TurnContext": {
+      "properties": {
+        "place": {
+          "$ref": "#/$defs/TurnPlace"
+        },
+        "speaker": {
+          "$ref": "#/$defs/TurnSpeaker"
+        },
+        "shared": {
+          "type": "boolean"
+        },
+        "opening": {
+          "type": "boolean"
+        },
+        "capabilities": {
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "recent": {
+          "items": {
+            "$ref": "#/$defs/TurnMessage"
+          },
+          "type": "array"
+        },
+        "quoted": {
+          "$ref": "#/$defs/TurnMessage"
+        },
+        "playbook": {
+          "type": "string"
+        }
+      },
+      "additionalProperties": false,
+      "type": "object",
+      "required": [
+        "place",
+        "speaker"
+      ]
+    },
+    "TurnMessage": {
+      "properties": {
+        "author": {
+          "type": "string"
+        },
+        "text": {
+          "type": "string"
+        }
+      },
+      "additionalProperties": false,
+      "type": "object",
+      "required": [
+        "author",
+        "text"
+      ]
+    },
     "TurnOutcome": {
       "type": "string",
       "enum": [
         "failed",
         "interrupted"
       ]
+    },
+    "TurnPlace": {
+      "properties": {
+        "platform": {
+          "type": "string"
+        },
+        "platform_kind": {
+          "type": "string"
+        },
+        "server": {
+          "type": "string"
+        },
+        "room": {
+          "type": "string"
+        },
+        "room_kind": {
+          "type": "string"
+        }
+      },
+      "additionalProperties": false,
+      "type": "object"
+    },
+    "TurnSpeaker": {
+      "properties": {
+        "name": {
+          "type": "string"
+        },
+        "id": {
+          "type": "string"
+        }
+      },
+      "additionalProperties": false,
+      "type": "object"
     },
     "UIAction": {
       "properties": {
