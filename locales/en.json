@@ -241,6 +241,16 @@
     "other": "no {{.Backend}} account has quota left, the session keeps {{.Account}}"
   },
   {
+    "id": "agent.vendor_down",
+    "description": "Agent fallback notice: the provider is down and the session starts on the fallback model",
+    "other": "the {{.Vendor}} provider is down, the new session starts on {{.Model}}, the fallback model of its agent"
+  },
+  {
+    "id": "agent.fallback_down",
+    "description": "Agent fallback notice: the provider and the fallback provider are both down",
+    "other": "the {{.Vendor}} provider is down and so is {{.FallbackVendor}}, the provider of the fallback model: the new session keeps the model of its agent"
+  },
+  {
     "id": "turn.interrupted",
     "description": "Scrollback notice: a turn ended without a reply",
     "other": "The last message got no reply, send it again if needed."
