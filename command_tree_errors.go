@@ -13,6 +13,9 @@ type NodeError struct {
 
 // Error renders the path of the node, then the invariant it breaks.
 func (e *NodeError) Error() string {
+	if e.Err == nil {
+		return strings.Join(e.Path, " ")
+	}
 	return strings.Join(e.Path, " ") + ": " + e.Err.Error()
 }
 
@@ -32,6 +35,10 @@ var (
 	ErrAgents = errors.New("agents is none of run, ask and never")
 	// ErrNoRun reports a command without a handler.
 	ErrNoRun = errors.New("command has no handler")
+	// ErrEmptyFamily reports a family declared without any command.
+	ErrEmptyFamily = errors.New("family has no command")
+	// ErrBranchField reports a help key, a read only mark or a parameter set on a node that has subcommands, where nothing would read it.
+	ErrBranchField = errors.New("help, reads or parameter set on a node that has subcommands")
 	// ErrRunOnBranch reports a handler set on a node that has subcommands.
 	ErrRunOnBranch = errors.New("handler set on a node that has subcommands")
 	// ErrDuplicatePath reports a path declared twice in the tree, a family included.
@@ -39,7 +46,7 @@ var (
 	// ErrDepth reports a node placed at a level its kind does not fit, or a tree deeper than family, command and subcommand.
 	ErrDepth = errors.New("node is not at the level its kind requires")
 	// ErrReads reports a read only command whose access reaches past reading.
-	ErrReads = errors.New("read only command declares a write access")
+	ErrReads = errors.New("read only command reaches past reading, by its own access or the inherited one")
 	// ErrAccess reports an access that names no resource or a level that is none of the four levels.
 	ErrAccess = errors.New("access names no resource or an unknown level")
 	// ErrName reports a node name that is not a segment of lowercase letters, digits and hyphens, or a parameter without a name.

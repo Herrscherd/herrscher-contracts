@@ -223,6 +223,35 @@ func TestBuildReportsTheNodeThatBreaksAnInvariant(t *testing.T) {
 	}
 }
 
+func TestFamilyWithoutCommandIsRefused(t *testing.T) {
+	buildWant(t, ErrEmptyFamily, Family(familyUI).Role(Viewer).Run(handler))
+	buildWant(t, ErrEmptyFamily, Family(familyUI).Role(Viewer))
+}
+
+func TestBranchRefusesWhatOnlyALeafReads(t *testing.T) {
+	sub := func() *Definition { return Sub(commandSet).Run(handler) }
+	buildWant(t, ErrBranchField, Family(familyUI).Role(Viewer).Commands(Command(commandPrefs).Help(helpKey).Subcommands(sub())))
+	buildWant(t, ErrBranchField, Family(familyUI).Role(Viewer).Commands(Command(commandPrefs).Reads().Subcommands(sub())))
+	buildWant(t, ErrBranchField, Family(familyUI).Role(Viewer).Commands(Command(commandPrefs).Param(paramProfile, helpKey, false).Subcommands(sub())))
+	buildWant(t, nil, Family(familyUI).Role(Viewer).Commands(Command(commandPrefs).Subcommands(sub())))
+}
+
+func TestNilNodeIsRefused(t *testing.T) {
+	buildWant(t, ErrNilNode, nil)
+	buildWant(t, ErrNilNode, Family(familyUI).Role(Viewer).Commands(nil))
+}
+
+func TestLowerRoleToNothingIsRefused(t *testing.T) {
+	buildWant(t, ErrRole, Family(familyUI).Role(Owner).Commands(Command(commandCatalog).LowerRole(0).Run(handler)))
+}
+
+func TestAskingCommandKeepsItsAgents(t *testing.T) {
+	leaves := buildWant(t, nil, Family(familyUI).Role(Viewer).Commands(Command(commandCatalog).Agents(AgentsAsk).Run(handler)))
+	if len(leaves) != 1 || leaves[0].Agents != AgentsAsk {
+		t.Fatalf("leaves = %+v, want one command asking agents", leaves)
+	}
+}
+
 func unknownRole() Role { return Role(9) }
 
 func unknownAgents() Agents { return Agents(9) }

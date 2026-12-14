@@ -242,7 +242,7 @@ func Build(families ...*Definition) ([]Leaf, error) {
 
 func (d *Definition) flatten(parent inheritance, parentDepth int, prefix []string, seen map[string]struct{}) ([]Leaf, error) {
 	if d == nil {
-		return nil, ErrNilNode
+		return nil, &NodeError{Path: slices.Clone(prefix), Err: ErrNilNode}
 	}
 	path := append(slices.Clone(prefix), d.name)
 	effective, err := d.resolve(parent, parentDepth, path, seen)
@@ -304,10 +304,10 @@ func (d *Definition) checkPlace(parentDepth int, path []string, seen map[string]
 
 func (d *Definition) checkShape(effective inheritance) error {
 	if len(d.children) > 0 {
-		if d.run != nil {
-			return ErrRunOnBranch
-		}
-		return nil
+		return d.checkBranch()
+	}
+	if d.kind == kindFamily {
+		return ErrEmptyFamily
 	}
 	if d.run == nil {
 		return ErrNoRun
@@ -321,7 +321,20 @@ func (d *Definition) checkShape(effective inheritance) error {
 	return nil
 }
 
+func (d *Definition) checkBranch() error {
+	if d.run != nil {
+		return ErrRunOnBranch
+	}
+	if d.help != "" || d.reads || len(d.params) > 0 {
+		return ErrBranchField
+	}
+	return nil
+}
+
 func (d *Definition) checkRole(inherited Role) error {
+	if d.role == 0 && d.roleLowered {
+		return ErrRole
+	}
 	if d.role == 0 {
 		return nil
 	}
@@ -378,9 +391,17 @@ func (d *Definition) leaf(path []string, effective inheritance) Leaf {
 }
 
 func validSegment(name string) bool {
-	return name != "" && !strings.HasPrefix(name, "-") && !strings.HasSuffix(name, "-") && !strings.ContainsFunc(name, isNotSegmentRune)
+	if name == "" || strings.HasPrefix(name, "-") || strings.HasSuffix(name, "-") {
+		return false
+	}
+	for _, r := range name {
+		if !isSegmentRune(r) {
+			return false
+		}
+	}
+	return true
 }
 
-func isNotSegmentRune(r rune) bool {
-	return r != '-' && (r < 'a' || r > 'z') && (r < '0' || r > '9')
+func isSegmentRune(r rune) bool {
+	return r == '-' || ('a' <= r && r <= 'z') || ('0' <= r && r <= '9')
 }
