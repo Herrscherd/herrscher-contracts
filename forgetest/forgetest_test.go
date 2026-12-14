@@ -14,6 +14,8 @@ import (
 
 const listedHost = "github.example.com"
 
+const forgeReads = 9
+
 type repositoryListing struct {
 	fakeForge
 
@@ -304,10 +306,6 @@ func (f fakeForge) PullRequest(context.Context, contracts.PullRequestRef, contra
 	return contracts.PullRequest{}, f.refusal()
 }
 
-func (f fakeForge) MergePullRequest(context.Context, contracts.PullRequestRef, contracts.MergeMethod) error {
-	return f.refusal()
-}
-
 func (f fakeForge) Checks(context.Context, contracts.ForgeRepoRef, contracts.CommitSHA, contracts.PageRequest) (contracts.Page[contracts.Check], error) {
 	return contracts.Page[contracts.Check]{}, f.refusal()
 }
@@ -365,8 +363,8 @@ func TestCheckIssueWriterRefusesEmptyTextTellsACheckingForgeFromACarelessOne(t *
 func TestCheckRefusesForeignHostAlsoChecksTheIssueWritesOfAForgeThatHasThem(t *testing.T) {
 	rec := &recorder{}
 	checkRefusesForeignHost(rec, writingForge{}, foreignRepo(t), callTimeout)
-	if len(rec.failures) != 12 {
-		t.Fatalf("forgetful writing forge reported %d failures, want the ten reads and the two writes: %q", len(rec.failures), rec.failures)
+	if len(rec.failures) != forgeReads+2 {
+		t.Fatalf("forgetful writing forge reported %d failures, want every read and the two writes: %q", len(rec.failures), rec.failures)
 	}
 	guarded := &recorder{}
 	checkRefusesForeignHost(guarded, writingForge{fakeForge: fakeForge{refuses: true}}, foreignRepo(t), callTimeout)
@@ -401,8 +399,8 @@ func TestCheckRefusesForeignHostPassesAForgeThatRefuses(t *testing.T) {
 func TestCheckRefusesForeignHostCatchesAForgetfulForge(t *testing.T) {
 	rec := &recorder{}
 	checkRefusesForeignHost(rec, fakeForge{}, foreignRepo(t), callTimeout)
-	if len(rec.failures) != 10 {
-		t.Fatalf("forgetful forge reported %d failures, want one per repository method (10): %q", len(rec.failures), rec.failures)
+	if len(rec.failures) != forgeReads {
+		t.Fatalf("forgetful forge reported %d failures, want one per repository method (%d): %q", len(rec.failures), forgeReads, rec.failures)
 	}
 }
 
@@ -428,8 +426,8 @@ func TestCheckRefusesForeignHostReportsACallThatIgnoresItsDeadline(t *testing.T)
 	rec := &recorder{}
 	start := time.Now()
 	checkRefusesForeignHost(rec, fakeForge{refuses: true, stall: stall}, foreignRepo(t), 20*time.Millisecond)
-	if len(rec.failures) != 10 {
-		t.Fatalf("stalled forge reported %d failures, want one per repository method (10): %q", len(rec.failures), rec.failures)
+	if len(rec.failures) != forgeReads {
+		t.Fatalf("stalled forge reported %d failures, want one per repository method (%d): %q", len(rec.failures), forgeReads, rec.failures)
 	}
 	if elapsed := time.Since(start); elapsed > 5*time.Second {
 		t.Fatalf("check took %v on a forge that ignores its context, want it bounded by the deadline", elapsed)
@@ -449,8 +447,8 @@ func TestCheckRefusesForeignHostLetsALateCallFinish(t *testing.T) {
 		checkRefusesForeignHost(rec, fakeForge{refuses: true, stall: stall}, foreignRepo(t), time.Millisecond)
 		close(stall)
 		synctest.Wait()
-		if len(rec.failures) != 10 {
-			t.Fatalf("late forge reported %d failures, want one per repository method (10): %q", len(rec.failures), rec.failures)
+		if len(rec.failures) != forgeReads {
+			t.Fatalf("late forge reported %d failures, want one per repository method (%d): %q", len(rec.failures), forgeReads, rec.failures)
 		}
 	})
 }
@@ -466,8 +464,8 @@ func (f requiredForge) RequiredChecks(context.Context, contracts.ForgeRepoRef, c
 func TestCheckRefusesForeignHostAlsoChecksTheRequiredChecksOfAForgeThatHasThem(t *testing.T) {
 	rec := &recorder{}
 	checkRefusesForeignHost(rec, requiredForge{}, foreignRepo(t), callTimeout)
-	if len(rec.failures) != 11 {
-		t.Fatalf("forgetful forge with required checks reported %d failures, want the ten reads and RequiredChecks: %q", len(rec.failures), rec.failures)
+	if len(rec.failures) != forgeReads+1 {
+		t.Fatalf("forgetful forge with required checks reported %d failures, want every read and RequiredChecks: %q", len(rec.failures), rec.failures)
 	}
 }
 
