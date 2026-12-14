@@ -223,6 +223,16 @@ const (
 	CodeSessionProjectSet
 	// CodeAccessRefused reports that the host refused the access asked for, Reason being the refusal and the remedy that lifts it.
 	CodeAccessRefused
+	// CodeHealthInterfaceDeclaration reports that the plugin interface named by the check is left out: its ui.json is not a valid declaration.
+	CodeHealthInterfaceDeclaration
+	// CodeHealthInterfaceIcon reports that the plugin interface named by the check is left out: one of its icons is not a checked icon of the plugin.
+	CodeHealthInterfaceIcon
+	// CodeHealthInterfaceText reports that the plugin interface named by the check is left out: one of its texts is not a key of the plugin catalog.
+	CodeHealthInterfaceText
+	// CodeHealthInterfaceCatalog reports that the plugin interface named by the check is left out: the catalog of its plugin is unreadable or too large.
+	CodeHealthInterfaceCatalog
+	// CodeHealthInterfaceVerb reports that the plugin interface named by the check is left out: it runs or reads a verb that is not declared or that its plugin may not use.
+	CodeHealthInterfaceVerb
 )
 
 // Codes returns every code, in declaration order.
@@ -254,6 +264,7 @@ func Codes() []Code {
 		CodeConnectorNotice, CodeConnectorWithdrawStuck, CodeOperatorPostUndrawn,
 		CodeMemoryRestored, CodeSkillApproved, CodeSkillRevoked,
 		CodeProjectNoRepo, CodeSessionProjectSet, CodeAccessRefused,
+		CodeHealthInterfaceDeclaration, CodeHealthInterfaceIcon, CodeHealthInterfaceText, CodeHealthInterfaceCatalog, CodeHealthInterfaceVerb,
 	}
 }
 
@@ -470,6 +481,16 @@ func (c Code) Key() string {
 		return "session.project_set"
 	case CodeAccessRefused:
 		return "session.access_refused"
+	case CodeHealthInterfaceDeclaration:
+		return "health.interface_declaration"
+	case CodeHealthInterfaceIcon:
+		return "health.interface_icon"
+	case CodeHealthInterfaceText:
+		return "health.interface_text"
+	case CodeHealthInterfaceCatalog:
+		return "health.interface_catalog"
+	case CodeHealthInterfaceVerb:
+		return "health.interface_verb"
 	}
 	return "code." + strconv.FormatUint(uint64(c), 10)
 }
@@ -488,6 +509,8 @@ func (c Code) params() (map[string]ArgKind, bool) {
 		return map[string]ArgKind{wireReason: ArgText}, true
 	case CodeAddressPlaintextRefused:
 		return map[string]ArgKind{"Address": ArgText}, true
+	case CodeHealthInterfaceDeclaration, CodeHealthInterfaceIcon, CodeHealthInterfaceText, CodeHealthInterfaceCatalog, CodeHealthInterfaceVerb:
+		return nil, true
 	case CodeNodeMerged, CodeCompacted,
 		CodeCompactTimeoutInvalid, CodeCompactInstructionRefused, CodeCompactNoThread, CodeTurnInterrupted, CodeResumeLost:
 		return nil, true

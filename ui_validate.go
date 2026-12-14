@@ -37,6 +37,7 @@ var (
 var (
 	ErrUIVerb  = errors.New("ui runs or reads a verb that is not declared")
 	ErrUIWrite = errors.New("ui binding reads through a verb that writes")
+	ErrUIReach = errors.New("ui runs or reads a verb whose reach does not include its plugin")
 )
 
 const (
@@ -564,15 +565,17 @@ func isLowerAlnum(char rune) bool {
 	return (char >= 'a' && char <= 'z') || (char >= '0' && char <= '9')
 }
 
-// CheckVerbs checks the verbs a bundle runs and reads once the host knows them: own lists the verbs of the plugin, shared the read only verbs of the daemon any plugin may read. An action runs only a verb of own, and a binding reads only a read only verb of own or shared.
-func (b *UIBundle) CheckVerbs(own, shared []Cmd) error {
+// CheckVerbs checks the verbs a bundle runs and reads once the host knows them, each with its owner, its reach and whether it only reads: an action runs only a verb whose reach allows the bundle's plugin, and a binding reads only a read only verb whose reach allows it.
+func (b *UIBundle) CheckVerbs(verbs []UIVerb) error {
 	var failure error
 	b.Declaration.eachBinding(func(binding *UIBinding) {
-		cmd, found := findCmd(binding.Verb, own, shared)
+		verb, found := findVerb(binding.Verb, verbs)
 		switch {
 		case !found:
 			failure = errors.Join(failure, fmt.Errorf("read %q: %w", strings.Join(binding.Verb, " "), ErrUIVerb))
-		case !cmd.ReadOnly:
+		case !verb.Reach.Allows(verb.Owner, b.Kind):
+			failure = errors.Join(failure, fmt.Errorf("read %q: %w", strings.Join(binding.Verb, " "), ErrUIReach))
+		case !verb.ReadOnly:
 			failure = errors.Join(failure, fmt.Errorf("read %q: %w", strings.Join(binding.Verb, " "), ErrUIWrite))
 		}
 	})
@@ -580,22 +583,23 @@ func (b *UIBundle) CheckVerbs(own, shared []Cmd) error {
 		if len(action.Run) == 0 {
 			return
 		}
-		if _, found := findCmd(action.Run, own); !found {
+		verb, found := findVerb(action.Run, verbs)
+		switch {
+		case !found:
 			failure = errors.Join(failure, fmt.Errorf("run %q: %w", strings.Join(action.Run, " "), ErrUIVerb))
+		case !verb.Reach.Allows(verb.Owner, b.Kind):
+			failure = errors.Join(failure, fmt.Errorf("run %q: %w", strings.Join(action.Run, " "), ErrUIReach))
 		}
 	})
 	return failure
 }
 
-func findCmd(argv []string, sets ...[]Cmd) (Cmd, bool) {
-	for _, set := range sets {
-		for _, cmd := range set {
-			if slices.Equal(cmd.Path, argv) {
-				return cmd, true
-			}
-		}
+func findVerb(argv []string, verbs []UIVerb) (UIVerb, bool) {
+	index := slices.IndexFunc(verbs, func(verb UIVerb) bool { return slices.Equal(verb.Path, argv) })
+	if index < 0 {
+		return UIVerb{}, false
 	}
-	return Cmd{}, false
+	return verbs[index], true
 }
 
 func (d *UIDeclaration) eachBinding(visit func(*UIBinding)) {
