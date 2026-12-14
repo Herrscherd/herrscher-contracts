@@ -33,6 +33,27 @@ func TestUIReachAllows(t *testing.T) {
 	}
 }
 
+func TestUIReachAllIsOnlyTheOpenReach(t *testing.T) {
+	cases := map[string]struct {
+		reach UIReach
+		want  bool
+	}{
+		"all":                       {UIReachAll(), true},
+		"owner only":                {UIReach{}, false},
+		"none":                      {UIReachNone(), false},
+		"named plugins":             {UIReachPlugins("drive"), false},
+		"named plugins with a star": {UIReachPlugins("*", "drive"), false},
+		"no named plugin":           {UIReachPlugins(), false},
+	}
+	for name, tc := range cases {
+		t.Run(name, func(t *testing.T) {
+			if got := tc.reach.All(); got != tc.want {
+				t.Fatalf("All() = %v, want %v", got, tc.want)
+			}
+		})
+	}
+}
+
 func driveVerbs(pending UIReach) []UIVerb {
 	return []UIVerb{
 		{Path: []string{"drive", "list"}, Owner: "drive", ReadOnly: true},

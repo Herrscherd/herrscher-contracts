@@ -36,6 +36,9 @@ func UIReachPlugins(kinds ...string) UIReach {
 // UIReachNone lets no plugin interface use the verb, its owner included.
 func UIReachNone() UIReach { return UIReach{mode: uiReachNone} }
 
+// All reports whether the reach opens the verb to the interface of every plugin, which is what UIReachAll builds and nothing else.
+func (r UIReach) All() bool { return r.mode == uiReachAll }
+
 // Allows reports whether the interface of the plugin kind caller may use a verb owned by the plugin kind owner, "" for a native verb.
 func (r UIReach) Allows(owner, caller string) bool {
 	if caller == "" {
