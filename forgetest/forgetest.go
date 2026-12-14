@@ -25,7 +25,7 @@ type foreignRefs struct {
 	branch contracts.BranchName
 }
 
-type foreignCall struct {
+type namedCall struct {
 	name string
 	run  func(ctx context.Context) error
 }
@@ -51,7 +51,7 @@ func checkRefusesForeignHost(report reporter, forge contracts.Forge, foreign con
 	}
 }
 
-func runWithDeadline(call foreignCall, timeout time.Duration) error {
+func runWithDeadline(call namedCall, timeout time.Duration) error {
 	_, err := withDeadline(context.Background(), timeout, func(ctx context.Context) (struct{}, error) {
 		return struct{}{}, call.run(ctx)
 	})
@@ -87,9 +87,38 @@ func CheckListsRepositories(tb testing.TB, forge contracts.Forge, host contracts
 }
 
 const (
-	maxListedPages = 100
+	maxPages       = 100
 	listingTimeout = 2 * time.Minute
 )
+
+var (
+	errWalkBudget  = errors.New("did not finish within the walk budget")
+	errWalkEndless = errors.New("did not end within the page budget")
+)
+
+type pageLister[Item any] func(ctx context.Context, cursor contracts.PageCursor) (contracts.Page[Item], error)
+
+func walkPages[Item any](ctx context.Context, pageTimeout time.Duration, list pageLister[Item], visit func([]Item)) error {
+	var cursor contracts.PageCursor
+	for range maxPages {
+		position := cursor
+		page, err := withDeadline(ctx, pageTimeout, func(callCtx context.Context) (contracts.Page[Item], error) {
+			return list(callCtx, position)
+		})
+		if ctx.Err() != nil {
+			return errWalkBudget
+		}
+		if err != nil {
+			return err
+		}
+		visit(page.Items)
+		if page.Next == "" {
+			return nil
+		}
+		cursor = page.Next
+	}
+	return errWalkEndless
+}
 
 type listingCheck struct {
 	report      reporter
@@ -124,24 +153,19 @@ func (c listingCheck) refusesLimits(ctx context.Context) bool {
 }
 
 func (c listingCheck) walk(ctx context.Context) {
-	var cursor contracts.PageCursor
-	for range maxListedPages {
-		page, err := listRepositoryPage(ctx, c.forge, contracts.PageRequest{Cursor: cursor, Limit: 1}, c.pageTimeout)
-		if ctx.Err() != nil {
-			c.reportOverBudget()
-			return
-		}
-		if err != nil {
-			c.report.Errorf("Repositories: error = %v, want a page", err)
-			return
-		}
-		c.checkHosts(page.Items)
-		if page.Next == "" {
-			return
-		}
-		cursor = page.Next
+	err := walkPages(ctx, c.pageTimeout, c.listPage, c.checkHosts)
+	switch {
+	case errors.Is(err, errWalkBudget):
+		c.reportOverBudget()
+	case errors.Is(err, errWalkEndless):
+		c.report.Errorf("Repositories: the listing did not end within %d pages", maxPages)
+	case err != nil:
+		c.report.Errorf("Repositories: error = %v, want a page", err)
 	}
-	c.report.Errorf("Repositories: the listing did not end within %d pages", maxListedPages)
+}
+
+func (c listingCheck) listPage(ctx context.Context, cursor contracts.PageCursor) (contracts.Page[contracts.ForgeRepo], error) {
+	return c.forge.Repositories(ctx, contracts.PageRequest{Cursor: cursor, Limit: 1})
 }
 
 func (c listingCheck) checkHosts(repos []contracts.ForgeRepo) {
@@ -194,8 +218,8 @@ const callTimeout = 10 * time.Second
 
 const foreignCommit = "0000000000000000000000000000000000000000"
 
-func foreignCalls(forge contracts.Forge, foreign contracts.ForgeRepoRef, refs foreignRefs) []foreignCall {
-	calls := []foreignCall{
+func foreignCalls(forge contracts.Forge, foreign contracts.ForgeRepoRef, refs foreignRefs) []namedCall {
+	calls := []namedCall{
 		{"RepoAccess", func(ctx context.Context) error {
 			_, err := forge.RepoAccess(ctx, foreign)
 			return err
@@ -233,24 +257,24 @@ func foreignCalls(forge contracts.Forge, foreign contracts.ForgeRepoRef, refs fo
 		}},
 	}
 	if lister, lists := forge.(contracts.ConditionalIssues); lists {
-		calls = append(calls, foreignCall{"IssuesSince", func(ctx context.Context) error {
+		calls = append(calls, namedCall{"IssuesSince", func(ctx context.Context) error {
 			_, err := lister.IssuesSince(ctx, foreign, contracts.IssueQuery{}, contracts.PageRequest{}, "")
 			return err
 		}})
 	}
 	if writer, writes := forge.(contracts.IssueWriter); writes {
 		calls = append(calls,
-			foreignCall{"OpenIssue", func(ctx context.Context) error {
+			namedCall{"OpenIssue", func(ctx context.Context) error {
 				_, err := writer.OpenIssue(ctx, contracts.IssueDraft{Repo: foreign, Title: "t"})
 				return err
 			}},
-			foreignCall{"CommentOnIssue", func(ctx context.Context) error {
+			namedCall{"CommentOnIssue", func(ctx context.Context) error {
 				return writer.CommentOnIssue(ctx, refs.issue, "comment")
 			}},
 		)
 	}
 	if source, reads := forge.(contracts.RequiredChecksSource); reads {
-		calls = append(calls, foreignCall{"RequiredChecks", func(ctx context.Context) error {
+		calls = append(calls, namedCall{"RequiredChecks", func(ctx context.Context) error {
 			_, err := source.RequiredChecks(ctx, foreign, refs.branch)
 			return err
 		}})
@@ -285,7 +309,7 @@ func checkIssueWriterRefusesEmptyText(report reporter, writer contracts.IssueWri
 		}},
 	}
 	for _, call := range calls {
-		callErr := runWithDeadline(foreignCall{name: call.name, run: call.run}, timeout)
+		callErr := runWithDeadline(namedCall{name: call.name, run: call.run}, timeout)
 		if !errors.Is(callErr, call.want) {
 			report.Errorf("%s with an empty text: error = %v, want %v", call.name, callErr, call.want)
 		}
