@@ -71,20 +71,26 @@ func scopedPathFault(raw string) string {
 		return "longer than 1024 bytes"
 	case strings.HasPrefix(raw, "/"):
 		return "absolute"
-	case strings.ContainsRune(raw, '\\'):
-		return "holds a backslash"
-	case !utf8.ValidString(raw):
-		return "not UTF-8"
-	case strings.ContainsFunc(raw, unicode.IsControl):
-		return "holds a control character"
-	case strings.ContainsFunc(raw, invisibleRune):
-		return "holds an invisible or format character"
 	}
 	trimmed := strings.TrimRight(raw, "/")
 	if trimmed == "" {
 		return ""
 	}
-	for segment := range strings.SplitSeq(trimmed, "/") {
+	return pathFault(trimmed)
+}
+
+func pathFault(text string) string {
+	switch {
+	case strings.ContainsRune(text, '\\'):
+		return "holds a backslash"
+	case !utf8.ValidString(text):
+		return "not UTF-8"
+	case strings.ContainsFunc(text, unicode.IsControl):
+		return "holds a control character"
+	case strings.ContainsFunc(text, invisibleRune):
+		return "holds an invisible or format character"
+	}
+	for segment := range strings.SplitSeq(text, "/") {
 		switch segment {
 		case "":
 			return "holds an empty segment"

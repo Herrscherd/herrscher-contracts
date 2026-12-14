@@ -69,6 +69,13 @@ func TestNewLineCommentRefusesAnInvalidAnchor(t *testing.T) {
 		{"current segment", ref, "./a.go", 1, DiffSideRight, "text", ErrInvalidDiffPath},
 		{"empty segment", ref, "a//b.go", 1, DiffSideRight, "text", ErrInvalidDiffPath},
 		{"control byte", ref, "a\nb.go", 1, DiffSideRight, "text", ErrInvalidDiffPath},
+		{"backslash traversal", ref, `..\..\etc\hosts`, 1, DiffSideRight, "text", ErrInvalidDiffPath},
+		{"backslash parent segment", ref, `docs\..\..\x`, 1, DiffSideRight, "text", ErrInvalidDiffPath},
+		{"backslash separator", ref, `a\b.go`, 1, DiffSideRight, "text", ErrInvalidDiffPath},
+		{"blank path", ref, " ", 1, DiffSideRight, "text", ErrInvalidDiffPath},
+		{"trailing slash", ref, "a/", 1, DiffSideRight, "text", ErrInvalidDiffPath},
+		{"zero width space", ref, "a​b.go", 1, DiffSideRight, "text", ErrInvalidDiffPath},
+		{"bidi override", ref, "a/‮gnp.go", 1, DiffSideRight, "text", ErrInvalidDiffPath},
 		{"line zero", ref, "main.go", 0, DiffSideRight, "text", ErrInvalidDiffLine},
 		{"line negative", ref, "main.go", -1, DiffSideRight, "text", ErrInvalidDiffLine},
 		{"side zero", ref, "main.go", 1, 0, "text", ErrInvalidDiffSide},
@@ -124,5 +131,46 @@ func TestNewMergeRequestRefusesAZeroHeadAndAZeroPullRequest(t *testing.T) {
 	}
 	if _, err := NewPullRequestMerge(PullRequestRef{}, MergeMethodMerge, CommitSHA{}); !errors.Is(err, ErrInvalidRef) {
 		t.Errorf("zero pull request: error = %v, want ErrInvalidRef", err)
+	}
+}
+
+func TestZeroReviewValuesFailValidate(t *testing.T) {
+	if err := (ReviewSubmission{}).Validate(); !errors.Is(err, ErrInvalidRef) {
+		t.Errorf("zero ReviewSubmission: Validate error = %v, want ErrInvalidRef", err)
+	}
+	if err := (LineComment{}).Validate(); !errors.Is(err, ErrInvalidRef) {
+		t.Errorf("zero LineComment: Validate error = %v, want ErrInvalidRef", err)
+	}
+	if err := (PullRequestMerge{}).Validate(); !errors.Is(err, ErrInvalidRef) {
+		t.Errorf("zero PullRequestMerge: Validate error = %v, want ErrInvalidRef", err)
+	}
+}
+
+func TestValidateAcceptsWhatItsConstructorsBuild(t *testing.T) {
+	ref := reviewPullRequest(t)
+	head, err := ParseCommitSHA("0123456789abcdef0123456789abcdef01234567")
+	if err != nil {
+		t.Fatal(err)
+	}
+	review, err := NewReviewSubmission(ref, ReviewVerdictApprove, "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	comment, err := NewLineComment(ref, "main.go", 1, DiffSideRight, "nit")
+	if err != nil {
+		t.Fatal(err)
+	}
+	merge, err := NewPullRequestMerge(ref, MergeMethodMerge, head)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for name, validate := range map[string]func() error{
+		"review":  review.Validate,
+		"comment": comment.Validate,
+		"merge":   merge.Validate,
+	} {
+		if err := validate(); err != nil {
+			t.Errorf("%s built by its constructor: Validate error = %v, want nil", name, err)
+		}
 	}
 }

@@ -19,6 +19,9 @@ type Forge interface {
 	Repositories(ctx context.Context, page PageRequest) (Page[ForgeRepo], error)
 	OpenPullRequest(ctx context.Context, draft PullRequestDraft) (PullRequest, error)
 	PullRequest(ctx context.Context, ref PullRequestRef, since Revision) (PullRequest, error)
+	// MergePullRequest merges ref by method, with no guard on the head of the branch.
+	//
+	// Deprecated: use ForgeReviewer.MergeAtHead, which merges with a merge commit at an expected head.
 	MergePullRequest(ctx context.Context, ref PullRequestRef, method MergeMethod) error
 	Checks(ctx context.Context, repo ForgeRepoRef, commit CommitSHA, page PageRequest) (Page[Check], error)
 	JobLog(ctx context.Context, job JobRef, maxBytes int) ([]byte, error)
