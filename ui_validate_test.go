@@ -322,37 +322,6 @@ func TestValidateUIAcceptsXMLSpaceAndLang(t *testing.T) {
 	}
 }
 
-func TestCheckVerbsReadsEveryStatusBinding(t *testing.T) {
-	bundle, err := LoadUI(uiPlugin(t, func(d *UIDeclaration) {
-		d.Rail[0].Badge = nil
-		d.Status[0].Bind.Verb = []string{"drive", "sync"}
-	}))
-	if err != nil {
-		t.Fatalf("LoadUI = %v", err)
-	}
-	own := []Cmd{{Path: []string{"drive", "list"}, ReadOnly: true}, {Path: []string{"drive", "sync"}}}
-	shared := []Cmd{{Path: []string{"drive", "pending"}, ReadOnly: true}}
-	if err := bundle.CheckVerbs(own, shared); !errors.Is(err, ErrUIWrite) {
-		t.Fatalf("CheckVerbs with a status reading a write = %v, want ErrUIWrite", err)
-	}
-}
-
-func TestCheckVerbsRunsEveryMenuAction(t *testing.T) {
-	bundle, err := LoadUI(uiPlugin(t, func(d *UIDeclaration) {
-		d.Views[0].Root.Children[0].Actions = nil
-		d.Palette = nil
-		d.Menus[0].Action.Run = []string{"drive", "purge"}
-	}))
-	if err != nil {
-		t.Fatalf("LoadUI = %v", err)
-	}
-	own := []Cmd{{Path: []string{"drive", "list"}, ReadOnly: true}, {Path: []string{"drive", "sync"}}}
-	shared := []Cmd{{Path: []string{"drive", "pending"}, ReadOnly: true}}
-	if err := bundle.CheckVerbs(own, shared); !errors.Is(err, ErrUIVerb) {
-		t.Fatalf("CheckVerbs with a menu running an undeclared verb = %v, want ErrUIVerb", err)
-	}
-}
-
 func nested(depth int) UIBlock {
 	block := UIBlock{Type: BlockEmpty}
 	for range depth - 1 {
@@ -426,29 +395,5 @@ func TestValidateUIAcceptsAnIconAtTheSizeLimit(t *testing.T) {
 	folder["icons/big.svg"] = &fstest.MapFile{Data: svgOfSize(32768)}
 	if err := ValidateUI(plugin); err != nil {
 		t.Fatalf("ValidateUI with an icon of 32768 bytes = %v, want nil", err)
-	}
-}
-
-func TestCheckVerbsAllowsOwnVerbsAndSharedReads(t *testing.T) {
-	bundle, err := LoadUI(uiPlugin(t, nil))
-	if err != nil {
-		t.Fatalf("LoadUI = %v", err)
-	}
-	own := []Cmd{{Path: []string{"drive", "list"}, ReadOnly: true}, {Path: []string{"drive", "sync"}}}
-	shared := []Cmd{{Path: []string{"drive", "pending"}, ReadOnly: true}}
-	if err := bundle.CheckVerbs(own, shared); err != nil {
-		t.Fatalf("CheckVerbs = %v, want nil", err)
-	}
-	if err := bundle.CheckVerbs(own, nil); !errors.Is(err, ErrUIVerb) {
-		t.Fatalf("CheckVerbs without the shared read = %v, want ErrUIVerb", err)
-	}
-	if err := bundle.CheckVerbs(own[:1], shared); !errors.Is(err, ErrUIVerb) {
-		t.Fatalf("CheckVerbs running a verb the plugin lacks = %v, want ErrUIVerb", err)
-	}
-	if err := bundle.CheckVerbs(own, []Cmd{{Path: []string{"drive", "pending"}}}); !errors.Is(err, ErrUIWrite) {
-		t.Fatalf("CheckVerbs reading through a write = %v, want ErrUIWrite", err)
-	}
-	if err := bundle.CheckVerbs(own[:1], append(shared, own[1])); !errors.Is(err, ErrUIVerb) {
-		t.Fatalf("CheckVerbs running a shared verb = %v, want ErrUIVerb", err)
 	}
 }

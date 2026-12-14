@@ -103,7 +103,7 @@ it is absent.
 | `ForgeDeclaration`, `IssueWebhook`, `IssueAnnouncement`, `ErrInvalidIssueWebhook` | `forge_declaration.go` | what a forge plugin declares beside its `Forge` port, set on `Plugin.ForgeDeclaration`: the name the forge shows under (`Name`), the git config key that names its account (`IdentityKey`), and the webhook it posts issue events to. `IssueWebhook` names the route the host serves, the event, delivery and signature headers, the signature prefix (the digest is HMAC-SHA256 of the body under the host's secret), and a `Parse` that reads one delivery into an `IssueAnnouncement`, or reports that the delivery announces nothing. `Validate` refuses a webhook missing any of its parts, and a route that is not a plain path (a leading `/`, safe segments, no `..`, no ServeMux pattern) with `ErrInvalidIssueWebhook` |
 | `SetupDeclaration`, `SetupScreen`, `SetupMode`, `SetupField`, `SetupCheck`, `SetupProbe`, `SetupResult`, `SetupMessage`, `ValidateSetup` | `setup_declaration.go` | how a plugin shows in the host's setup, set on `Plugin.Setup`: the module that installs it, its description, its place in its category, whether it is recommended, the screen that configures it and the trial of its CLI. The host draws the screen, saves the fields, runs the checks and bounds them in time. A check receives only the fields it names in `Reads`, through a `SetupProbe` that also lends it an HTTP GET and a command runner. Every text is a key of the plugin's own catalog, which `ValidateSetup` verifies at startup with the rest of the declaration |
 | `UICatalog`, `UICatalogBundle`, `UIMessage` | `protocol/protocol.go` | the answer of `ui catalog --json`: the messages of the catalog of each plugin the client gets, in one language, with their plural forms. See [Interface contributed by a plugin](#interface-contributed-by-a-plugin) |
-| `UIBundle`, `UIDeclaration`, `UIBlock`, `UIBinding`, `UIAction`, `UIIcon`, `LoadUI`, `ValidateUI`, `UIBundle.CheckVerbs` | `ui_declaration.go`, `ui_validate.go`, `ui_icon.go` | what a plugin adds to a client's interface, read from its own `ui` folder set on `Plugin.UI`. See [Interface contributed by a plugin](#interface-contributed-by-a-plugin) |
+| `UIBundle`, `UIDeclaration`, `UIBlock`, `UIBinding`, `UIAction`, `UIIcon`, `LoadUI`, `ValidateUI`, `UIBundle.CheckVerbs`, `UIVerb`, `UIReach` (`UIReachAll`, `UIReachPlugins`, `UIReachNone`), `Builder.Reach` | `ui_declaration.go`, `ui_validate.go`, `ui_icon.go`, `ui_reach.go` | what a plugin adds to a client's interface, read from its own `ui` folder set on `Plugin.UI`. See [Interface contributed by a plugin](#interface-contributed-by-a-plugin) |
 | `SettingKind`, `SettingChoice`, `ValidateSettings` | `plugin_settings.go` | how a client edits each setting of `Manifest.Config`: its label, group, kind, choices, and whether it needs a restart or is advanced |
 | `Plurals`, `Messages` | `i18n/messages.go` | the messages of a catalog read from its sources in one language, each with the plural forms go-i18n reads from it, without rendering |
 | `SecretShape` | `secret_shape.go` | a token form a plugin issues, set on `Plugin.SecretShapes`: its fixed `Prefix`, then at least sixteen letters, digits, underscores or hyphens. `Registry.SecretShapes` collects the shapes of every registered plugin, so the host masks the tokens of each plugin it has built in and of no other |
@@ -254,10 +254,20 @@ The rules `LoadUI` enforces when the host loads a plugin:
 - `ui.json` is at most 256 KiB, a screen at most 8 blocks deep and 1024 blocks
   in all, and an unknown field is refused.
 
+Each verb declares which plugin interfaces may use it, its `UIReach`, set with
+`Builder.Reach`: `UIReachAll()` every plugin, `UIReachPlugins(kinds...)` the
+plugins named by kind, `UIReachNone()` none, and the zero value the owning plugin
+alone. A verb of no plugin (native) with the zero reach is therefore usable by no
+interface, and a native read a client should show declares `UIReachAll()`.
+
 Once the plugin's instance has contributed its verbs, the host calls
-`UIBundle.CheckVerbs(own, shared)`: an action runs only a verb of the plugin, and
-a binding reads only a read only verb of the plugin or one of the daemon's shared
-read verbs. `protocol.UIContributions` is the list of bundles a client receives.
+`UIBundle.CheckVerbs(verbs)` with one `UIVerb` per verb it knows: its argv, the
+kind of the plugin that contributes it (empty for a native verb), its reach and
+whether it only reads. An action runs only a verb whose reach allows the plugin,
+and a binding reads only a read only verb whose reach allows it. A verb that the
+reach refuses matches `ErrUIReach`, an undeclared one `ErrUIVerb`, a write read
+by a binding `ErrUIWrite`. `protocol.UIContributions` is the list of bundles a
+client receives.
 
 The texts of those bundles are keys, so a client also reads the catalogs of the
 same plugins with `ui catalog --json`, which answers a `protocol.UICatalog`: one
