@@ -6,7 +6,7 @@ import (
 	"strings"
 )
 
-// ForgeReviewer is the optional port of a forge that moves a pull request through review, beside [Forge], acting only on values whose Validate passes.
+// ForgeReviewer is the optional port of a forge that moves a pull request through review, beside [Forge], whose SubmitReview, CommentOnLine and MergeAtHead act only on a [ReviewSubmission], a [LineComment] or a [PullRequestMerge] whose Validate passes.
 type ForgeReviewer interface {
 	// MarkReadyForReview turns the draft pull request ref ready for review.
 	MarkReadyForReview(ctx context.Context, ref PullRequestRef) error
