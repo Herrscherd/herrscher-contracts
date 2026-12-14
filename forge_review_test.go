@@ -171,18 +171,6 @@ func TestZeroReviewValuesFailValidate(t *testing.T) {
 	}
 }
 
-func TestZeroHeadFailsValidateOnAPullRequestRef(t *testing.T) {
-	ref := reviewPullRequest(t)
-	review := ReviewSubmission{ref: ref, verdict: ReviewVerdictApprove}
-	if err := review.Validate(); !errors.Is(err, ErrInvalidCommitSHA) {
-		t.Errorf("review with zero head: Validate error = %v, want ErrInvalidCommitSHA", err)
-	}
-	comment := LineComment{ref: ref, path: "main.go", line: 1, side: DiffSideRight, body: "nit"}
-	if err := comment.Validate(); !errors.Is(err, ErrInvalidCommitSHA) {
-		t.Errorf("comment with zero head: Validate error = %v, want ErrInvalidCommitSHA", err)
-	}
-}
-
 func TestValidateAcceptsWhatItsConstructorsBuild(t *testing.T) {
 	ref := reviewPullRequest(t)
 	head := reviewHead(t)

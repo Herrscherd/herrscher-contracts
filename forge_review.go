@@ -10,7 +10,7 @@ import (
 type ForgeReviewer interface {
 	// MarkReadyForReview turns the draft pull request ref ready for review.
 	MarkReadyForReview(ctx context.Context, ref PullRequestRef) error
-	// SubmitReview submits review on the head it names, refusing with ErrHeadMoved once the head of the pull request is no longer that commit.
+	// SubmitReview submits the review on the head it names, refusing with ErrHeadMoved once the head of the pull request is no longer that commit.
 	SubmitReview(ctx context.Context, review ReviewSubmission) error
 	// CommentOnLine comments on a line of the diff on the head the comment names, refusing with ErrHeadMoved once the head of the pull request is no longer that commit.
 	CommentOnLine(ctx context.Context, comment LineComment) error
@@ -39,11 +39,10 @@ func NewReviewSubmission(ref PullRequestRef, head CommitSHA, verdict ReviewVerdi
 
 // Validate refuses the zero pull request with [ErrInvalidRef], a zero head with [ErrInvalidCommitSHA], a verdict outside its closed set with [ErrInvalidReviewVerdict] and a body with no text for a verdict that asks for changes or leaves a comment with [ErrReviewBodyRequired].
 func (r ReviewSubmission) Validate() error {
+	if err := validAnchor(r.ref, r.head); err != nil {
+		return err
+	}
 	switch {
-	case r.ref == (PullRequestRef{}):
-		return ErrInvalidRef
-	case r.head == (CommitSHA{}):
-		return ErrInvalidCommitSHA
 	case !r.verdict.known():
 		return fmt.Errorf("%s: %w", r.verdict, ErrInvalidReviewVerdict)
 	case r.verdict.needsBody() && strings.TrimSpace(r.body) == "":
@@ -85,11 +84,10 @@ func NewLineComment(ref PullRequestRef, head CommitSHA, path string, line int, s
 
 // Validate refuses the zero pull request with [ErrInvalidRef], a zero head with [ErrInvalidCommitSHA], a path that is not a relative path inside the repository with [ErrInvalidDiffPath], a line below 1 with [ErrInvalidDiffLine], a side outside its closed set with [ErrInvalidDiffSide] and a body with no text with [ErrEmptyComment].
 func (c LineComment) Validate() error {
+	if err := validAnchor(c.ref, c.head); err != nil {
+		return err
+	}
 	switch {
-	case c.ref == (PullRequestRef{}):
-		return ErrInvalidRef
-	case c.head == (CommitSHA{}):
-		return ErrInvalidCommitSHA
 	case !validDiffPath(c.path):
 		return ErrInvalidDiffPath
 	case c.line < 1:
@@ -120,6 +118,16 @@ func (c LineComment) Side() DiffSide { return c.side }
 // Body is the text of the comment.
 func (c LineComment) Body() string { return c.body }
 
+func validAnchor(ref PullRequestRef, head CommitSHA) error {
+	switch {
+	case ref == (PullRequestRef{}):
+		return ErrInvalidRef
+	case head == (CommitSHA{}):
+		return ErrInvalidCommitSHA
+	}
+	return nil
+}
+
 func validDiffPath(text string) bool {
 	return strings.TrimSpace(text) != "" && pathFault(text) == ""
 }
@@ -140,15 +148,13 @@ func NewPullRequestMerge(ref PullRequestRef, method MergeMethod, head CommitSHA)
 	return merge, nil
 }
 
-// Validate refuses the zero pull request with [ErrInvalidRef], a method other than [MergeMethodMerge] with [ErrMergeMethodRefused] and a zero head with [ErrInvalidCommitSHA].
+// Validate refuses the zero pull request with [ErrInvalidRef], a zero head with [ErrInvalidCommitSHA] and a method other than [MergeMethodMerge] with [ErrMergeMethodRefused].
 func (m PullRequestMerge) Validate() error {
-	switch {
-	case m.ref == (PullRequestRef{}):
-		return ErrInvalidRef
-	case m.method != MergeMethodMerge:
+	if err := validAnchor(m.ref, m.head); err != nil {
+		return err
+	}
+	if m.method != MergeMethodMerge {
 		return fmt.Errorf("%s: %w", m.method, ErrMergeMethodRefused)
-	case m.head == (CommitSHA{}):
-		return ErrInvalidCommitSHA
 	}
 	return nil
 }
