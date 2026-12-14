@@ -182,6 +182,10 @@ func TestCheckListsRepositoriesCatchesAListingThatNeverEnds(t *testing.T) {
 	if len(rec.failures) != 1 {
 		t.Fatalf("endless listing reported %d failures, want 1: %q", len(rec.failures), rec.failures)
 	}
+	want := fmt.Sprintf("did not end within %d pages", maxPages)
+	if !strings.Contains(rec.failures[0], want) {
+		t.Fatalf("failure %q does not name the page budget %q", rec.failures[0], want)
+	}
 }
 
 func TestCheckListsRepositoriesReportsAPageThatRespectsItsContextPastItsDeadline(t *testing.T) {
