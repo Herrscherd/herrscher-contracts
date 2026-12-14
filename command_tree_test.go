@@ -236,9 +236,12 @@ func TestBranchRefusesWhatOnlyALeafReads(t *testing.T) {
 	buildWant(t, nil, Family(familyUI).Role(Viewer).Commands(Command(commandPrefs).Subcommands(sub())))
 }
 
-func TestNilNodeIsRefused(t *testing.T) {
+func TestNilFamilyIsRefused(t *testing.T) {
 	buildWant(t, ErrNilNode, nil)
-	buildWant(t, ErrNilNode, Family(familyUI).Role(Viewer).Commands(nil))
+}
+
+func TestEmptyAccessIsRefused(t *testing.T) {
+	buildWant(t, ErrAccess, Family(familyUI).Role(Viewer).Commands(Command(commandCatalog).Access("", "").Run(handler)))
 }
 
 func TestLowerRoleToNothingIsRefused(t *testing.T) {
@@ -281,7 +284,7 @@ func TestReadsIsRefusedUnderAnInheritedWrite(t *testing.T) {
 func TestNilNodeNamesWhereItSits(t *testing.T) {
 	_, err := Build(Family(familyUI).Role(Viewer).Commands(nil))
 	nodeErr, ok := errors.AsType[*NodeError](err)
-	if !ok || !slices.Equal(nodeErr.Path, []string{familyUI}) {
+	if !errors.Is(err, ErrNilNode) || !ok || !slices.Equal(nodeErr.Path, []string{familyUI}) {
 		t.Fatalf("error = %v, want a node error at %q", err, familyUI)
 	}
 }

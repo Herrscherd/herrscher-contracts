@@ -6,7 +6,7 @@ import (
 	"strings"
 )
 
-// Role is the lowest human role that may run a command, in increasing privilege. The zero value leaves the role to the ancestor.
+// Role is the lowest human role that may run a command, in increasing privilege; a node that sets no role takes the one of its ancestor.
 type Role uint8
 
 // The four human roles, from the least to the most privileged.
@@ -98,21 +98,22 @@ const (
 
 func (k nodeKind) depth() int { return int(k) }
 
-// Definition is one node of the command tree, built by Family, Command or Sub and owned by the caller until Build reads it; it is not safe for concurrent use.
+// Definition is one node of the command tree, built by Family, Command or Sub; Build refuses its zero value, the caller owns it until Build reads it, and it is not safe for concurrent use.
 type Definition struct {
-	kind         nodeKind
-	name         string
-	help         string
-	role         Role
-	roleDeclared bool
-	roleLowered  bool
-	agents       Agents
-	reach        Reach
-	access       Access
-	reads        bool
-	params       []Param
-	run          func(ctx context.Context, in Input) (Result, error)
-	children     []*Definition
+	kind           nodeKind
+	name           string
+	help           string
+	role           Role
+	roleDeclared   bool
+	roleLowered    bool
+	accessDeclared bool
+	agents         Agents
+	reach          Reach
+	access         Access
+	reads          bool
+	params         []Param
+	run            func(ctx context.Context, in Input) (Result, error)
+	children       []*Definition
 }
 
 // Family starts the root of a command tree, a family such as ui or session.
@@ -161,6 +162,7 @@ func (d *Definition) Reach(reach Reach) *Definition {
 // Access declares the resource the node touches and the level it reaches.
 func (d *Definition) Access(resource Resource, level Level) *Definition {
 	d.access = Access{Resource: resource, Level: level}
+	d.accessDeclared = true
 	return d
 }
 
@@ -256,9 +258,7 @@ type inheritance struct {
 	access Access
 }
 
-// Build checks the invariants of the command tree rooted at the given families and returns its commands with the values each resolves to, in declaration order.
-//
-// On the first broken invariant it returns a [*NodeError] naming the node and wrapping its sentinel: [ErrNilNode], [ErrDepth], [ErrName], [ErrDuplicatePath], [ErrDuplicateParam], [ErrRole], [ErrRoleLowered], [ErrAgents], [ErrAccess], [ErrEmptyFamily], [ErrBranchField], [ErrRunOnBranch], [ErrNoRun], [ErrNoRole] or [ErrReads].
+// Build returns the commands of the families in declaration order with the values they resolve to, or on the first broken invariant a [*NodeError] naming the node and wrapping its sentinel: [ErrNilNode], [ErrDepth], [ErrName], [ErrDuplicatePath], [ErrDuplicateParam], [ErrRole], [ErrRoleLowered], [ErrAgents], [ErrAccess], [ErrEmptyFamily], [ErrBranchField], [ErrRunOnBranch], [ErrNoRun], [ErrNoRole] or [ErrReads].
 func Build(families ...*Definition) ([]Leaf, error) {
 	seen := make(map[string]struct{})
 	var leaves []Leaf
@@ -308,7 +308,7 @@ func (d *Definition) resolve(parent inheritance, parentDepth int, path []string,
 	if d.agents != 0 && !d.agents.Valid() {
 		return inheritance{}, ErrAgents
 	}
-	declaresAccess := d.access != (Access{})
+	declaresAccess := d.accessDeclared
 	if declaresAccess && !d.access.Valid() {
 		return inheritance{}, ErrAccess
 	}
@@ -436,5 +436,5 @@ func validSegment(name string) bool {
 }
 
 func isSegmentRune(r rune) bool {
-	return r == '-' || ('a' <= r && r <= 'z') || ('0' <= r && r <= '9')
+	return r == '-' || isLowerAlnum(r)
 }

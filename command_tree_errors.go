@@ -54,7 +54,7 @@ var (
 	ErrReads = errors.New("read only command reaches past reading, by its own access or the inherited one")
 	// ErrAccess reports an access that names no resource or a level that is none of the four levels.
 	ErrAccess = errors.New("access names no resource or an unknown level")
-	// ErrName reports a node name that is not a segment of lowercase letters, digits and hyphens, or a parameter without a name.
+	// ErrName reports a node name or a parameter name that is not a segment of lowercase letters, digits and hyphens.
 	ErrName = errors.New("name is empty or not a lowercase segment")
 	// ErrDuplicateParam reports a parameter declared twice on the same node.
 	ErrDuplicateParam = errors.New("parameter declared twice on the same node")
