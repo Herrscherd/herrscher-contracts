@@ -19,6 +19,8 @@ var (
 	ErrForgeWrongHost = errors.New("repository is on another forge host")
 	// ErrForgeNotModified reports that the pull request or the issue listing has not changed since the revision the caller holds.
 	ErrForgeNotModified = errors.New("not modified since the revision given")
+	// ErrForgeWriteRefused reports a review, a line comment or a merge the forge refused as invalid, when no more precise error of this package names the cause.
+	ErrForgeWriteRefused = errors.New("forge refused the write as invalid")
 	// ErrFeedRefused reports that the forge refused the event feed of a pull request, either at open or mid-stream as the Err of the last [PullRequestSignal].
 	ErrFeedRefused = errors.New("pull request event feed refused by the forge")
 	// ErrInvalidForgeHost reports text that names no forge host.
@@ -85,7 +87,7 @@ func (e *ForgeRateLimitedError) Error() string {
 	return "forge rate limit reached, resets at " + e.Reset.UTC().Format(time.RFC3339)
 }
 
-// ForgeMergeRefusedError reports that the forge refused to merge a pull request.
+// ForgeMergeRefusedError reports a merge the forge refused with the state it reports, a refusal with no state being ErrForgeWriteRefused.
 type ForgeMergeRefusedError struct {
 	State MergeState
 }
