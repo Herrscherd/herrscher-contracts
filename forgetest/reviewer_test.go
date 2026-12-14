@@ -5,6 +5,8 @@ import (
 	"strconv"
 	"strings"
 	"testing"
+	"testing/synctest"
+	"time"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
 )
@@ -223,6 +225,51 @@ func TestCheckReviewerAnchorsOnHeadReportsAThreadListingThatNeverEnds(t *testing
 	if !containsFailure(rec.failures, "page budget") {
 		t.Fatalf("thread listing that never ends reported %q, want the page budget", rec.failures)
 	}
+}
+
+type slowThreadsForge struct {
+	reviewingForge
+
+	pace  time.Duration
+	pages int
+}
+
+func (f slowThreadsForge) ReviewThreads(ctx context.Context, _ contracts.PullRequestRef, page contracts.PageRequest) (contracts.Page[contracts.ReviewThread], error) {
+	timer := time.NewTimer(f.pace)
+	defer timer.Stop()
+	select {
+	case <-ctx.Done():
+		return contracts.Page[contracts.ReviewThread]{}, ctx.Err()
+	case <-timer.C:
+	}
+	index := 0
+	if page.Cursor != "" {
+		parsed, err := strconv.Atoi(string(page.Cursor))
+		if err != nil {
+			return contracts.Page[contracts.ReviewThread]{}, err
+		}
+		index = parsed
+	}
+	var next contracts.PageCursor
+	if index+1 < f.pages {
+		next = contracts.PageCursor(strconv.Itoa(index + 1))
+	}
+	return contracts.Page[contracts.ReviewThread]{Next: next}, nil
+}
+
+func TestCheckReviewerAnchorsOnHeadReportsAThreadListingPastTheSharedBudget(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		rec := &recorder{}
+		forge := slowThreadsForge{
+			reviewingForge: reviewingForge{book: newReviewBook(t, currentHeadText)},
+			pace:           9 * time.Second,
+			pages:          15,
+		}
+		checkReviewerAnchorsOnHead(rec, forge, forge, reviewTarget(t))
+		if !containsFailure(rec.failures, "walk budget") {
+			t.Fatalf("slow thread listing past the budget reported %q, want the walk budget", rec.failures)
+		}
+	})
 }
 
 func TestCheckReviewerAnchorsOnHeadCatchesAMergeThatDoesNotMerge(t *testing.T) {
