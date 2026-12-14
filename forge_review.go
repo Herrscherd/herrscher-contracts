@@ -10,9 +10,9 @@ import (
 type ForgeReviewer interface {
 	// MarkReadyForReview turns the draft pull request ref ready for review.
 	MarkReadyForReview(ctx context.Context, ref PullRequestRef) error
-	// SubmitReview submits review once its Validate passes.
+	// SubmitReview submits review on the head it names, refusing with ErrHeadMoved once the head of the pull request is no longer that commit.
 	SubmitReview(ctx context.Context, review ReviewSubmission) error
-	// CommentOnLine comments on a line of the diff once the comment's Validate passes.
+	// CommentOnLine comments on a line of the diff on the head the comment names, refusing with ErrHeadMoved once the head of the pull request is no longer that commit.
 	CommentOnLine(ctx context.Context, comment LineComment) error
 	// ResolveThread resolves the review thread.
 	ResolveThread(ctx context.Context, thread ThreadRef) error
@@ -20,27 +20,30 @@ type ForgeReviewer interface {
 	MergeAtHead(ctx context.Context, merge PullRequestMerge) error
 }
 
-// ReviewSubmission is a review of a pull request: the verdict it gives and the text that goes with it.
+// ReviewSubmission is a review of a pull request: the verdict it gives, the text that goes with it and the head commit it was read at.
 type ReviewSubmission struct {
 	ref     PullRequestRef
+	head    CommitSHA
 	verdict ReviewVerdict
 	body    string
 }
 
-// NewReviewSubmission returns the review of ref with verdict and body, refusing a verdict outside its closed set with [ErrInvalidReviewVerdict] and, for a verdict that asks for changes or leaves a comment, a body with no text with [ErrReviewBodyRequired].
-func NewReviewSubmission(ref PullRequestRef, verdict ReviewVerdict, body string) (ReviewSubmission, error) {
-	review := ReviewSubmission{ref: ref, verdict: verdict, body: body}
+// NewReviewSubmission returns the review of ref read at head, with verdict and body, refusing a zero head with [ErrInvalidCommitSHA], a verdict outside its closed set with [ErrInvalidReviewVerdict] and, for a verdict that asks for changes or leaves a comment, a body with no text with [ErrReviewBodyRequired].
+func NewReviewSubmission(ref PullRequestRef, head CommitSHA, verdict ReviewVerdict, body string) (ReviewSubmission, error) {
+	review := ReviewSubmission{ref: ref, head: head, verdict: verdict, body: body}
 	if err := review.Validate(); err != nil {
 		return ReviewSubmission{}, err
 	}
 	return review, nil
 }
 
-// Validate refuses the zero pull request with [ErrInvalidRef], a verdict outside its closed set with [ErrInvalidReviewVerdict] and a body with no text for a verdict that asks for changes or leaves a comment with [ErrReviewBodyRequired].
+// Validate refuses the zero pull request with [ErrInvalidRef], a zero head with [ErrInvalidCommitSHA], a verdict outside its closed set with [ErrInvalidReviewVerdict] and a body with no text for a verdict that asks for changes or leaves a comment with [ErrReviewBodyRequired].
 func (r ReviewSubmission) Validate() error {
 	switch {
 	case r.ref == (PullRequestRef{}):
 		return ErrInvalidRef
+	case r.head == (CommitSHA{}):
+		return ErrInvalidCommitSHA
 	case !r.verdict.known():
 		return fmt.Errorf("%s: %w", r.verdict, ErrInvalidReviewVerdict)
 	case r.verdict.needsBody() && strings.TrimSpace(r.body) == "":
@@ -52,35 +55,41 @@ func (r ReviewSubmission) Validate() error {
 // Ref is the pull request the review is of.
 func (r ReviewSubmission) Ref() PullRequestRef { return r.ref }
 
+// Head is the commit of the pull request the review was read at, which the head must still be for the review to be submitted.
+func (r ReviewSubmission) Head() CommitSHA { return r.head }
+
 // Verdict is the verdict the review gives.
 func (r ReviewSubmission) Verdict() ReviewVerdict { return r.verdict }
 
 // Body is the text of the review, empty for an approval that carries none.
 func (r ReviewSubmission) Body() string { return r.body }
 
-// LineComment is a comment anchored to one line of the diff of a pull request, on the side of the diff the line is read from.
+// LineComment is a comment anchored to one line of the diff of a pull request, on the side of the diff the line is read from, at the head the line was read at.
 type LineComment struct {
 	ref  PullRequestRef
+	head CommitSHA
 	path string
 	line int
 	side DiffSide
 	body string
 }
 
-// NewLineComment returns the comment on line of path, on side of the diff of ref, refusing a zero pull request with [ErrInvalidRef], a path that is not a relative path inside the repository with [ErrInvalidDiffPath], a line below 1 with [ErrInvalidDiffLine], a side outside its closed set with [ErrInvalidDiffSide] and a body with no text with [ErrEmptyComment].
-func NewLineComment(ref PullRequestRef, path string, line int, side DiffSide, body string) (LineComment, error) {
-	comment := LineComment{ref: ref, path: path, line: line, side: side, body: body}
+// NewLineComment returns the comment on line of path, on side of the diff of ref read at head, refusing a zero pull request with [ErrInvalidRef], a zero head with [ErrInvalidCommitSHA], a path that is not a relative path inside the repository with [ErrInvalidDiffPath], a line below 1 with [ErrInvalidDiffLine], a side outside its closed set with [ErrInvalidDiffSide] and a body with no text with [ErrEmptyComment].
+func NewLineComment(ref PullRequestRef, head CommitSHA, path string, line int, side DiffSide, body string) (LineComment, error) {
+	comment := LineComment{ref: ref, head: head, path: path, line: line, side: side, body: body}
 	if err := comment.Validate(); err != nil {
 		return LineComment{}, err
 	}
 	return comment, nil
 }
 
-// Validate refuses the zero pull request with [ErrInvalidRef], a path that is not a relative path inside the repository with [ErrInvalidDiffPath], a line below 1 with [ErrInvalidDiffLine], a side outside its closed set with [ErrInvalidDiffSide] and a body with no text with [ErrEmptyComment].
+// Validate refuses the zero pull request with [ErrInvalidRef], a zero head with [ErrInvalidCommitSHA], a path that is not a relative path inside the repository with [ErrInvalidDiffPath], a line below 1 with [ErrInvalidDiffLine], a side outside its closed set with [ErrInvalidDiffSide] and a body with no text with [ErrEmptyComment].
 func (c LineComment) Validate() error {
 	switch {
 	case c.ref == (PullRequestRef{}):
 		return ErrInvalidRef
+	case c.head == (CommitSHA{}):
+		return ErrInvalidCommitSHA
 	case !validDiffPath(c.path):
 		return ErrInvalidDiffPath
 	case c.line < 1:
@@ -95,6 +104,9 @@ func (c LineComment) Validate() error {
 
 // Ref is the pull request the comment belongs to.
 func (c LineComment) Ref() PullRequestRef { return c.ref }
+
+// Head is the commit of the pull request the line was read at, which the head must still be for the comment to be posted.
+func (c LineComment) Head() CommitSHA { return c.head }
 
 // Path is the path of the file the line is in, relative to the repository root.
 func (c LineComment) Path() string { return c.path }
