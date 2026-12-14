@@ -1321,6 +1321,8 @@ key and its arguments, never an empty message. The table lists every code.
 | `agent.exists` | `CodeAgentExists` | `Name` | CodeAgentExists reports that an agent named Name already exists. |
 | `agent.invalid_name` | `CodeAgentInvalidName` | `Name` | CodeAgentInvalidName reports that Name is not a usable agent name. |
 | `agent.not_found` | `CodeAgentNotFound` | `Name` | CodeAgentNotFound reports that no agent is named Name. |
+| `agent.vendor_down` | `CodeAgentVendorDown` | `Vendor`, `Model` | CodeAgentVendorDown reports that the provider Vendor is down, so a new session of an agent starts on Model, the fallback model of the agent. |
+| `agent.fallback_down` | `CodeAgentFallbackDown` | `Vendor`, `FallbackVendor` | CodeAgentFallbackDown reports that the provider Vendor is down and so is FallbackVendor, the provider of the fallback model, so a new session keeps the model of its agent. |
 | `home.type_unsupported` | `CodeUnsupportedHomeType` | `Type` | CodeUnsupportedHomeType reports that the home channel kind Type cannot host sessions. |
 | `entity.not_found` | `CodeEntityNotFound` | `Kind`, `Name` | CodeEntityNotFound reports that no Kind named Name exists. |
 | `entity.unknown` | `CodeEntityUnknown` | `Kind`, `Name` | CodeEntityUnknown reports that Name is not a known Kind. |

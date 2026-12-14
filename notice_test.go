@@ -480,6 +480,16 @@ func TestRenderNoticeInEachLanguage(t *testing.T) {
 			"aucun compte alpha n'a de quota disponible, la session garde work",
 		},
 		{
+			Notice{Code: CodeAgentVendorDown, Args: []Arg{Text("Vendor", "alpha"), Text("Model", "gw-1")}},
+			"the alpha provider is down, the new session starts on gw-1, the fallback model of its agent",
+			"le fournisseur alpha est en panne, la nouvelle session démarre sur gw-1, le modèle de repli de son agent",
+		},
+		{
+			Notice{Code: CodeAgentFallbackDown, Args: []Arg{Text("Vendor", "alpha"), Text("FallbackVendor", "beta")}},
+			"the alpha provider is down and so is beta, the provider of the fallback model: the new session keeps the model of its agent",
+			"le fournisseur alpha est en panne, et beta, celui du modèle de repli, aussi : la nouvelle session garde le modèle de son agent",
+		},
+		{
 			Notice{Code: CodeAddressPlaintextRefused, Args: []Arg{Text("Address", "10.0.0.1:80")}},
 			"plaintext connection to 10.0.0.1:80 refused: TLS is required outside loopback",
 			"connexion en clair vers 10.0.0.1:80 refusée : le TLS est requis hors boucle locale",
@@ -1149,11 +1159,13 @@ func TestCodeValuesAreFrozen(t *testing.T) {
 		CodeProjectNoRepo:                    103,
 		CodeSessionProjectSet:                104,
 		CodeAccessRefused:                    105,
-		CodeHealthInterfaceDeclaration:       106,
-		CodeHealthInterfaceIcon:              107,
-		CodeHealthInterfaceText:              108,
-		CodeHealthInterfaceCatalog:           109,
-		CodeHealthInterfaceVerb:              110,
+		CodeAgentVendorDown:                  106,
+		CodeAgentFallbackDown:                107,
+		CodeHealthInterfaceDeclaration:       108,
+		CodeHealthInterfaceIcon:              109,
+		CodeHealthInterfaceText:              110,
+		CodeHealthInterfaceCatalog:           111,
+		CodeHealthInterfaceVerb:              112,
 	}
 	if len(frozen) != len(Codes()) {
 		t.Fatalf("%d codes frozen, %d listed: every code needs its frozen value", len(frozen), len(Codes()))

@@ -266,6 +266,16 @@
     "other": "aucun compte {{.Backend}} n'a de quota disponible, la session garde {{.Account}}"
   },
   {
+    "id": "agent.vendor_down",
+    "description": "Agent fallback notice: the provider is down and the session starts on the fallback model",
+    "other": "le fournisseur {{.Vendor}} est en panne, la nouvelle session démarre sur {{.Model}}, le modèle de repli de son agent"
+  },
+  {
+    "id": "agent.fallback_down",
+    "description": "Agent fallback notice: the provider and the fallback provider are both down",
+    "other": "le fournisseur {{.Vendor}} est en panne, et {{.FallbackVendor}}, celui du modèle de repli, aussi : la nouvelle session garde le modèle de son agent"
+  },
+  {
     "id": "turn.interrupted",
     "description": "Scrollback notice: a turn ended without a reply",
     "other": "Le dernier message est resté sans réponse, renvoyez-le si besoin."
