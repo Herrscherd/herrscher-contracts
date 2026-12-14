@@ -89,7 +89,7 @@ type TranscriptFormat interface {
 	NewReader(file string) TranscriptReader
 }
 
-// TranscriptReader decodes the lines of one transcript file, in order, and emits the token events they carry. The host reuses line once Line returns, so a reader copies any part of it it keeps.
+// TranscriptReader decodes the lines of one transcript file, in order, and emits the token events they carry. The host reuses line once Line returns, so a reader copies any part of the line it keeps.
 type TranscriptReader interface {
 	Line(line []byte, emit func(TokenEvent))
 }
