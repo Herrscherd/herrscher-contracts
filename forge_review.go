@@ -10,9 +10,9 @@ import (
 type ForgeReviewer interface {
 	// MarkReadyForReview turns the draft pull request ref ready for review.
 	MarkReadyForReview(ctx context.Context, ref PullRequestRef) error
-	// SubmitReview submits the review on the head it names, refusing with ErrHeadMoved once the head of the pull request is no longer that commit and with ErrForgeWriteRefused a review the forge refused as invalid.
+	// SubmitReview submits the review on the head it names, refusing with ErrHeadMoved when the head it reads just before writing is no longer that commit, a head that moves after that read leaving the review on the commit it names, and with ErrForgeWriteRefused a review the forge refused as invalid.
 	SubmitReview(ctx context.Context, review ReviewSubmission) error
-	// CommentOnLine comments on a line of the diff on the head the comment names, refusing with ErrHeadMoved once the head of the pull request is no longer that commit and with ErrForgeWriteRefused a comment the forge refused as invalid.
+	// CommentOnLine comments on a line of the diff on the head the comment names, refusing with ErrHeadMoved when the head it reads just before writing is no longer that commit, a head that moves after that read leaving the comment on the commit it names, and with ErrForgeWriteRefused a comment the forge refused as invalid.
 	CommentOnLine(ctx context.Context, comment LineComment) error
 	// ResolveThread resolves the review thread.
 	ResolveThread(ctx context.Context, thread ThreadRef) error
