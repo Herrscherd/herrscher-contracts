@@ -231,6 +231,31 @@
     "other": "impossible de lire la permission sur {{.Repo}} : {{.Reason}}"
   },
   {
+    "id": "health.interface_declaration",
+    "description": "Une interface de plugin est écartée parce que son ui.json n'est pas valide",
+    "other": "l'interface de ce plugin est écartée : son ui.json n'est pas valide"
+  },
+  {
+    "id": "health.interface_icon",
+    "description": "Une interface de plugin est écartée parce qu'une de ses icônes est refusée",
+    "other": "l'interface de ce plugin est écartée : une de ses icônes n'est pas une icône vérifiée du plugin"
+  },
+  {
+    "id": "health.interface_text",
+    "description": "Une interface de plugin est écartée parce qu'un de ses textes manque au catalogue",
+    "other": "l'interface de ce plugin est écartée : un de ses textes manque au catalogue du plugin"
+  },
+  {
+    "id": "health.interface_catalog",
+    "description": "Une interface de plugin est écartée parce que le catalogue de son plugin est illisible ou trop lourd",
+    "other": "l'interface de ce plugin est écartée : le catalogue du plugin est illisible ou trop lourd"
+  },
+  {
+    "id": "health.interface_verb",
+    "description": "Une interface de plugin est écartée parce qu'elle utilise un verbe qu'elle ne peut pas utiliser",
+    "other": "l'interface de ce plugin est écartée : elle utilise un verbe qui n'est pas déclaré ou qu'elle ne peut pas utiliser"
+  },
+  {
     "id": "account.fallback",
     "description": "Account fallback notice",
     "other": "la nouvelle session démarre sur {{.To}} : {{.From}} n'a plus de quota"

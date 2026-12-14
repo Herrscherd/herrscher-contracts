@@ -127,7 +127,7 @@ func ValidateSetup(plugin *Plugin) error {
 	if setup.Module == "" || setup.Module[0] == '-' || strings.ContainsFunc(setup.Module, notModuleRune) {
 		return ErrSetupModule
 	}
-	texts, err := setupTexts(plugin.Catalog)
+	texts, err := newPluginTexts(plugin.Catalog, ErrSetupText)
 	if err != nil {
 		return err
 	}
@@ -161,29 +161,30 @@ func validateTrial(trial func(string) []string) error {
 	return nil
 }
 
-type setupCatalog struct {
+type pluginTexts struct {
 	catalog *i18n.Catalog
+	missing error
 }
 
-func setupTexts(source fs.FS) (setupCatalog, error) {
+func newPluginTexts(source fs.FS, missing error) (pluginTexts, error) {
 	if source == nil {
-		return setupCatalog{}, nil
+		return pluginTexts{missing: missing}, nil
 	}
 	catalog, err := i18n.NewCatalog(nil, source)
 	if err != nil {
-		return setupCatalog{}, fmt.Errorf("setup catalog: %w", err)
+		return pluginTexts{}, fmt.Errorf("plugin catalog: %w", err)
 	}
-	return setupCatalog{catalog: catalog}, nil
+	return pluginTexts{catalog: catalog, missing: missing}, nil
 }
 
-func (c setupCatalog) need(where, key string) error {
+func (c pluginTexts) need(where, key string) error {
 	if key == "" || c.catalog == nil || !c.catalog.Has(key) {
-		return fmt.Errorf("%s %q: %w", where, key, ErrSetupText)
+		return fmt.Errorf("%s %q: %w", where, key, c.missing)
 	}
 	return nil
 }
 
-func (c setupCatalog) allow(where string, keys ...string) error {
+func (c pluginTexts) allow(where string, keys ...string) error {
 	for _, key := range keys {
 		if key == "" {
 			continue
@@ -195,7 +196,7 @@ func (c setupCatalog) allow(where string, keys ...string) error {
 	return nil
 }
 
-func (s *SetupScreen) validate(texts setupCatalog, loginDeclared bool) error {
+func (s *SetupScreen) validate(texts pluginTexts, loginDeclared bool) error {
 	if len(s.Modes) == 0 {
 		return ErrSetupScreen
 	}
@@ -215,7 +216,7 @@ func (s *SetupScreen) validate(texts setupCatalog, loginDeclared bool) error {
 	return nil
 }
 
-func (m *SetupMode) validate(texts setupCatalog, several bool, seen map[string]bool) error {
+func (m *SetupMode) validate(texts pluginTexts, several bool, seen map[string]bool) error {
 	if m.Form != "" && !m.Form.known() {
 		return ErrSetupForm
 	}
@@ -245,7 +246,7 @@ func (m *SetupMode) validate(texts setupCatalog, several bool, seen map[string]b
 	return nil
 }
 
-func (f *SetupField) validate(texts setupCatalog, worded bool, seen map[string]bool) error {
+func (f *SetupField) validate(texts pluginTexts, worded bool, seen map[string]bool) error {
 	if f.Key == "" || hasControlChar(f.Key) {
 		return ErrSetupField
 	}

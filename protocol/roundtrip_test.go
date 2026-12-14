@@ -260,6 +260,13 @@ func messageExamples() map[string][]any {
 			protocol.SessionList{sessionInfoExample()},
 			protocol.SessionList{},
 		},
+		"UICatalog": {
+			protocol.UICatalog{{Kind: "album", Language: "fr", Messages: map[string]protocol.UIMessage{
+				"album.count": {Zero: "aucun album", One: "{{.Count}} album", Other: "{{.Count}} albums"},
+				"album.label": {Other: "Albums"},
+			}}},
+			protocol.UICatalog{},
+		},
 		"EventCursor": {
 			protocol.EventCursor{Session: "alice"},
 			protocol.EventCursor{Session: "alice", Since: &since},
@@ -280,6 +287,61 @@ func messageExamples() map[string][]any {
 			protocol.OutboundFrame{Files: []protocol.OutboundFile{{Name: "report.md", ContentType: "text/markdown"}}, Refused: []string{"huge.bin"}},
 		},
 		"MenuPayload": {protocol.MenuPayload{Prompt: "choose a model", Options: []protocol.MenuOption{{Label: "fast", Value: "1"}}}},
+	}
+}
+
+func TestEmptyUICatalogIsAnArrayNotNull(t *testing.T) {
+	encoded, err := json.Marshal(protocol.UICatalog(nil))
+	if err != nil {
+		t.Fatalf("marshal: %v", err)
+	}
+	if string(encoded) != "[]" {
+		t.Fatalf("empty catalog = %s, want []", encoded)
+	}
+}
+
+func TestUICatalogBundleWithoutMessagesIsAnEmptyObject(t *testing.T) {
+	compiler := compiledSchema(t)
+	encoded, err := json.Marshal(protocol.UICatalog{{Kind: "album", Language: "fr"}})
+	if err != nil {
+		t.Fatalf("marshal: %v", err)
+	}
+	if !strings.Contains(string(encoded), `"messages":{}`) {
+		t.Fatalf("wire %s does not carry an empty messages object", encoded)
+	}
+	var decoded any
+	if err := json.Unmarshal(encoded, &decoded); err != nil {
+		t.Fatalf("unmarshal: %v", err)
+	}
+	if err := validatorFor(t, compiler, "UICatalog").Validate(decoded); err != nil {
+		t.Fatalf("wire %s refused: %v", encoded, err)
+	}
+}
+
+func TestUIMessageSerializesOnlyItsOtherForm(t *testing.T) {
+	encoded, err := json.Marshal(protocol.UIMessage{Other: "x"})
+	if err != nil {
+		t.Fatalf("marshal: %v", err)
+	}
+	if string(encoded) != `{"other":"x"}` {
+		t.Fatalf("message = %s, want {\"other\":\"x\"}", encoded)
+	}
+}
+
+func TestUICatalogMessageWithoutAnOtherFormIsRefused(t *testing.T) {
+	compiler := compiledSchema(t)
+	cases := map[string]map[string]any{
+		"one form only":       {"one": "{{.Count}} album"},
+		"zero form only":      {"zero": "aucun album"},
+		"other form is empty": {"other": ""},
+	}
+	for name, message := range cases {
+		t.Run(name, func(t *testing.T) {
+			catalog := []any{map[string]any{"kind": "album", "language": "fr", "messages": map[string]any{"album.count": message}}}
+			if err := validatorFor(t, compiler, "UICatalog").Validate(catalog); err == nil {
+				t.Fatalf("message %v was accepted", message)
+			}
+		})
 	}
 }
 
