@@ -223,6 +223,10 @@ const (
 	CodeSessionProjectSet
 	// CodeAccessRefused reports that the host refused the access asked for, Reason being the refusal and the remedy that lifts it.
 	CodeAccessRefused
+	// CodeAgentVendorDown reports that the provider Vendor is down, so a new session of an agent starts on Model, the fallback model of the agent.
+	CodeAgentVendorDown
+	// CodeAgentFallbackDown reports that the provider Vendor is down and so is FallbackVendor, the provider of the fallback model, so a new session keeps the model of its agent.
+	CodeAgentFallbackDown
 )
 
 // Codes returns every code, in declaration order.
@@ -254,6 +258,7 @@ func Codes() []Code {
 		CodeConnectorNotice, CodeConnectorWithdrawStuck, CodeOperatorPostUndrawn,
 		CodeMemoryRestored, CodeSkillApproved, CodeSkillRevoked,
 		CodeProjectNoRepo, CodeSessionProjectSet, CodeAccessRefused,
+		CodeAgentVendorDown, CodeAgentFallbackDown,
 	}
 }
 
@@ -470,6 +475,10 @@ func (c Code) Key() string {
 		return "session.project_set"
 	case CodeAccessRefused:
 		return "session.access_refused"
+	case CodeAgentVendorDown:
+		return "agent.vendor_down"
+	case CodeAgentFallbackDown:
+		return "agent.fallback_down"
 	}
 	return "code." + strconv.FormatUint(uint64(c), 10)
 }
@@ -486,6 +495,10 @@ func (c Code) params() (map[string]ArgKind, bool) {
 		return map[string]ArgKind{"Settings": ArgText}, true
 	case CodeCompactUnavailable, CodeAccessRefused:
 		return map[string]ArgKind{wireReason: ArgText}, true
+	case CodeAgentVendorDown:
+		return map[string]ArgKind{"Vendor": ArgText, "Model": ArgText}, true
+	case CodeAgentFallbackDown:
+		return map[string]ArgKind{"Vendor": ArgText, "FallbackVendor": ArgText}, true
 	case CodeAddressPlaintextRefused:
 		return map[string]ArgKind{"Address": ArgText}, true
 	case CodeNodeMerged, CodeCompacted,
