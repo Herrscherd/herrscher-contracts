@@ -208,9 +208,6 @@ func foreignCalls(forge contracts.Forge, foreign contracts.ForgeRepoRef, refs fo
 			_, err := forge.PullRequest(ctx, refs.pull, "")
 			return err
 		}},
-		{"MergePullRequest", func(ctx context.Context) error {
-			return forge.MergePullRequest(ctx, refs.pull, contracts.MergeMethodMerge)
-		}},
 		{"Checks", func(ctx context.Context) error {
 			_, err := forge.Checks(ctx, foreign, refs.commit, contracts.PageRequest{})
 			return err

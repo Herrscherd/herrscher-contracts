@@ -48,6 +48,20 @@ var (
 	ErrEmptyIssueTitle = errors.New("an issue needs a title")
 	// ErrEmptyComment reports a comment with no text.
 	ErrEmptyComment = errors.New("a comment needs a text")
+	// ErrInvalidReviewVerdict reports a review verdict outside its closed set.
+	ErrInvalidReviewVerdict = errors.New("review verdict is outside its closed set")
+	// ErrReviewBodyRequired reports a review that asks for changes or leaves a comment with no text.
+	ErrReviewBodyRequired = errors.New("a review that asks for changes or comments needs a text")
+	// ErrInvalidDiffPath reports a path that is not a relative path inside the repository.
+	ErrInvalidDiffPath = errors.New("not a relative path inside the repository")
+	// ErrInvalidDiffLine reports a diff line below 1.
+	ErrInvalidDiffLine = errors.New("a diff line is a number from 1")
+	// ErrInvalidDiffSide reports a diff side outside left and right.
+	ErrInvalidDiffSide = errors.New("a diff side is left or right")
+	// ErrMergeMethodRefused reports a merge method other than the merge commit, the only one the contract offers.
+	ErrMergeMethodRefused = errors.New("the contract merges only by merge commit")
+	// ErrHeadMoved is wrapped by the error of a merge refused because the head of the pull request is no longer the commit the merge named.
+	ErrHeadMoved = errors.New("the pull request head moved since the merge was asked for")
 	// ErrInvalidForgeLogin reports text that names no forge login.
 	ErrInvalidForgeLogin = errors.New("not a forge login")
 	// ErrInvalidIssueQuery reports an issue query whose state, sort or direction is outside its closed set.
