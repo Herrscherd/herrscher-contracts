@@ -1070,28 +1070,8 @@ contracts.
 Messages a human reads are named by a code, not by a sentence. The host emits
 `Notice{Code, Args}` and the front end renders it.
 
-- `Code` is a closed `uint16` enum: `CodeSessionNotFound`, `CodeSessionExists`,
-  `CodeUnknownAgent`, `CodeSessionCreated`, `CodeSessionClosed`, `CodeUnexpected`,
-  `CodeSettingInvalid`, `CodeSettingMissing`, `CodeNodeMerged`, `CodeCompactUnavailable`,
-  `CodeCompacted`, `CodeAddressPlaintextRefused`, the compaction reasons
-  `CodeCompactTimeoutInvalid`, `CodeCompactInstructionRefused` and `CodeCompactNoThread`,
-  and the session, agent and host codes `CodeSessionLimit`, `CodeNoHome`,
-  `CodeNoHostRegistered`, `CodeServiceControlUnavailable`, `CodeModelRequired`,
-  `CodeExplicitCmdRefused`, `CodeInvalidValue`, `CodeSharedAgent`,
-  `CodeUnknownApprovalMode`, `CodeAgentExists`, `CodeAgentInvalidName`,
-  `CodeAgentNotFound`, `CodeUnsupportedHomeType`, the generic `CodeEntityNotFound` and
-  `CodeEntityUnknown`, `CodeScheduleNotFound`, `CodeChannelKindUnder`,
-  `CodeChannelKindHome`, `CodeInvalidValueHint`, `CodeSessionCloseDirty`, and the
-  health codes `CodeHealthConnected`, `CodeHealthSignedInAs`, `CodeHealthNotLoggedIn`,
-  `CodeHealthRateLimited`, `CodeHealthCredentialsRefused`, `CodeHealthUnreachable`,
-  `CodeHealthEnvMissing`, `CodeHealthRemedyRun`, `CodeHealthRemedyEnvRestart` and
-  `CodeHealthRepoAccessUnreadable`, and the account codes `CodeAccountFallback`
-  and `CodeAccountNoQuota`, and the transcript notice codes `CodeTurnInterrupted`
-  and `CodeResumeLost`, the MCP sign in and token ceiling codes `CodeMCPSignInRequired`,
-  `CodeMCPSignInExpired` and `CodeTurnTokenCeiling`, and the connector sign in codes
-  `CodeConnectorSignIn`, `CodeConnectorSignInOAuth`, `CodeConnectorSignInLinkStays` and
-  `CodeConnectorReconnect`.
-  `Code.Key()` returns its catalog key (`session.not_found`, ...) through an
+- `Code` is a closed `uint16` enum, each constant listed with its value in the table
+  below. `Code.Key()` returns its catalog key (`session.not_found`, ...) through an
   exhaustive switch; a value outside the list returns its raw number, `code.N`.
   `Codes()` lists every code, and a test scans the whole `uint16` range, so a
   constant named in `Key` or `params` but missing from `Codes()` fails the suite.
@@ -1292,82 +1272,120 @@ notice reads its key and its arguments from `Notice.Code` and `Notice.Args`
 (`Arg.Name()`, `Arg.Kind()`, `Arg.Value()`), so a code it does not know still shows its
 key and its arguments, never an empty message. The table lists every code.
 
-| Key | Code | Arguments | Meaning |
-|---|---|---|---|
-| `session.not_found` | `CodeSessionNotFound` | `Name` |  |
-| `session.exists` | `CodeSessionExists` | `Name` | CodeSessionExists reports that a session named Name already exists. |
-| `agent.unknown` | `CodeUnknownAgent` | `Name` | CodeUnknownAgent reports that no agent is named Name. |
-| `session.created` | `CodeSessionCreated` | `Name` | CodeSessionCreated reports that the session Name was created and is live. |
-| `session.closed` | `CodeSessionClosed` | `Name` | CodeSessionClosed reports that the session Name was closed. |
-| `internal.unexpected` | `CodeUnexpected` | `Detail` | CodeUnexpected reports a failure that has no code of its own. |
-| `setting.invalid` | `CodeSettingInvalid` | `Setting`, `Value` | CodeSettingInvalid reports that the setting Setting holds the value Value, which it does not accept. |
-| `setting.missing` | `CodeSettingMissing` | `Settings` | CodeSettingMissing reports that the settings named in Settings must be set. |
-| `node.merged` | `CodeNodeMerged` | - | CodeNodeMerged reports that a node is folded into an umbrella and must be detached before it can be restored. |
-| `compact.unavailable` | `CodeCompactUnavailable` | `Reason` | CodeCompactUnavailable reports that a context compaction cannot run. |
-| `compaction.done` | `CodeCompacted` | - | CodeCompacted reports that the context of the session was compacted. |
-| `address.plaintext_refused` | `CodeAddressPlaintextRefused` | `Address` | CodeAddressPlaintextRefused reports that a plaintext connection to Address was refused, because Address is not a loopback address and TLS is not set. |
-| `compact.timeout_invalid` | `CodeCompactTimeoutInvalid` | - | CodeCompactTimeoutInvalid reports that the compaction timeout is not a positive duration. |
-| `compact.instruction_refused` | `CodeCompactInstructionRefused` | - | CodeCompactInstructionRefused reports that the backend cannot take an instruction for a compaction. |
-| `compact.no_thread` | `CodeCompactNoThread` | - | CodeCompactNoThread reports that no turn has run yet, so there is no context to compact. |
-| `session.limit` | `CodeSessionLimit` | `Count (count)` | CodeSessionLimit reports that no session can be created because Count sessions already run. |
-| `home.missing` | `CodeNoHome` | - | CodeNoHome reports that a session cannot be created before a home channel is set. |
-| `host.none_registered` | `CodeNoHostRegistered` | - | CodeNoHostRegistered reports that a remote host is requested but none is registered. |
-| `service.control_unavailable` | `CodeServiceControlUnavailable` | - | CodeServiceControlUnavailable reports that the host cannot control its own service. |
-| `model.required` | `CodeModelRequired` | - | CodeModelRequired reports that a session under the gateway-only route policy names no model. |
-| `cmd.explicit_refused` | `CodeExplicitCmdRefused` | - | CodeExplicitCmdRefused reports that a session names a cmd under the gateway-only route policy. |
-| `value.invalid` | `CodeInvalidValue` | `Field`, `Value` | CodeInvalidValue reports that the value Value is malformed or out of range for the field Field. |
-| `agent.shared_refused` | `CodeSharedAgent` | `Agent` | CodeSharedAgent reports that the agent Agent cannot run in a session that shares the main checkout. |
-| `approval.mode_unknown` | `CodeUnknownApprovalMode` | `Mode` | CodeUnknownApprovalMode reports that the approval mode Mode is not one the host knows. |
-| `agent.exists` | `CodeAgentExists` | `Name` | CodeAgentExists reports that an agent named Name already exists. |
-| `agent.invalid_name` | `CodeAgentInvalidName` | `Name` | CodeAgentInvalidName reports that Name is not a usable agent name. |
-| `agent.not_found` | `CodeAgentNotFound` | `Name` | CodeAgentNotFound reports that no agent is named Name. |
-| `agent.vendor_down` | `CodeAgentVendorDown` | `Vendor`, `Model` | CodeAgentVendorDown reports that the provider Vendor is down, so a new session of an agent starts on Model, the fallback model of the agent. |
-| `agent.fallback_down` | `CodeAgentFallbackDown` | `Vendor`, `FallbackVendor` | CodeAgentFallbackDown reports that the provider Vendor is down and so is FallbackVendor, the provider of the fallback model, so a new session keeps the model of its agent. |
-| `home.type_unsupported` | `CodeUnsupportedHomeType` | `Type` | CodeUnsupportedHomeType reports that the home channel kind Type cannot host sessions. |
-| `entity.not_found` | `CodeEntityNotFound` | `Kind`, `Name` | CodeEntityNotFound reports that no Kind named Name exists. |
-| `entity.unknown` | `CodeEntityUnknown` | `Kind`, `Name` | CodeEntityUnknown reports that Name is not a known Kind. |
-| `schedule.not_found` | `CodeScheduleNotFound` | `Name` | CodeScheduleNotFound reports that no schedule is named Name. |
-| `channel.kind_under` | `CodeChannelKindUnder` | `Channel (ref)`, `Kind` | CodeChannelKindUnder reports that the channel Channel has the kind Kind, which cannot hold an under placement. |
-| `channel.kind_home` | `CodeChannelKindHome` | `Channel (ref)`, `Kind` | CodeChannelKindHome reports that the channel Channel has the kind Kind, which cannot be the home. |
-| `value.invalid_hint` | `CodeInvalidValueHint` | `Field`, `Hint`, `Value` | CodeInvalidValueHint reports that the value Value is malformed or out of range for the field Field, and that Hint says why. |
-| `session.close_dirty` | `CodeSessionCloseDirty` | `Name` | CodeSessionCloseDirty reports that the session Name was not closed, because its worktree holds uncommitted changes. |
-| `health.connected` | `CodeHealthConnected` | - | CodeHealthConnected reports that the account is logged in and answered the check. |
-| `health.signed_in_as` | `CodeHealthSignedInAs` | `Name` | CodeHealthSignedInAs reports that the service answered as the identity Name, such as a bot name. |
-| `health.not_logged_in` | `CodeHealthNotLoggedIn` | - | CodeHealthNotLoggedIn reports that the account is not logged in. |
-| `health.rate_limited` | `CodeHealthRateLimited` | - | CodeHealthRateLimited reports that the vendor answered with a rate limit. |
-| `health.credentials_refused` | `CodeHealthCredentialsRefused` | - | CodeHealthCredentialsRefused reports that the service refused the credentials it was given. |
-| `health.unreachable` | `CodeHealthUnreachable` | `Reason` | CodeHealthUnreachable reports that the service could not be reached. |
-| `health.env_missing` | `CodeHealthEnvMissing` | `Name` | CodeHealthEnvMissing reports that the environment variable Name is not set. |
-| `health.remedy_run` | `CodeHealthRemedyRun` | `Command` | CodeHealthRemedyRun tells the operator to run the command Command, shown as it is. |
-| `health.remedy_env_restart` | `CodeHealthRemedyEnvRestart` | `Name` | CodeHealthRemedyEnvRestart tells the operator to add the variable Name to the service environment and restart the service. |
-| `account.fallback` | `CodeAccountFallback` | `From`, `To` | CodeAccountFallback reports that a new session starts on To instead of From, whose quota is spent. |
-| `account.no_quota` | `CodeAccountNoQuota` | `Account`, `Backend` | CodeAccountNoQuota reports that no account of Backend has quota left, so the session keeps Account. |
-| `turn.interrupted` | `CodeTurnInterrupted` | - | CodeTurnInterrupted reports a session turn that ended without a reply. |
-| `session.resume_lost` | `CodeResumeLost` | - | CodeResumeLost reports that the earlier conversation of the session could not be resumed, so the turn runs on a new session without its context. |
-| `health.repo_access_unreadable` | `CodeHealthRepoAccessUnreadable` | `Reason`, `Repo` | CodeHealthRepoAccessUnreadable reports that the permission on the repository Repo could not be read. |
-| `project.not_found` | `CodeProjectNotFound` | `Name` | CodeProjectNotFound reports that no project is named Name. |
-| `project.exists` | `CodeProjectExists` | `Name` | CodeProjectExists reports that a project named Name already exists. |
-| `project.no_repo` | `CodeProjectNoRepo` | `Name` | CodeProjectNoRepo reports that the project Name holds no repository yet, so no session can be placed in it. |
-| `session.project_set` | `CodeSessionProjectSet` | `Name`, `Project` | CodeSessionProjectSet reports that the session Name is now in the project Project. |
-| `repo.not_in_project` | `CodeRepoNotInProject` | `Project`, `Repo` | CodeRepoNotInProject reports that the repository Repo does not belong to the project Project. |
-| `repo.ambiguous` | `CodeRepoAmbiguous` | `Project`, `Repos` | CodeRepoAmbiguous reports that the project Project has several repositories, so Repos must be chosen one of them. |
-| `repo.not_found` | `CodeRepoNotFound` | `Name` | CodeRepoNotFound reports that no repository is named Name in the workspace. |
-| `turn.mcp_signin_required` | `CodeMCPSignInRequired` | `Command`, `Name` | CodeMCPSignInRequired reports that the turn waits until the OAuth MCP server Name is signed in again, and that Command signs it in. |
-| `turn.mcp_signin_expired` | `CodeMCPSignInExpired` | `Names` | CodeMCPSignInExpired reports that the OAuth MCP servers Names were not signed in again in time, so the turn was cancelled. |
-| `turn.token_ceiling` | `CodeTurnTokenCeiling` | `Margin`, `Spent` | CodeTurnTokenCeiling reports that the turn was interrupted at the token ceiling after Spent tokens, Margin being the headroom it had left. |
-| `connector.sign_in` | `CodeConnectorSignIn` | `Family`, `Instance`, `Kind`, `Link` | CodeConnectorSignIn reports that a session asked to connect the instance Instance of the connector family Family, of kind Kind, and that the operator must sign in at Link. |
-| `connector.sign_in_oauth` | `CodeConnectorSignInOAuth` | `Family`, `Instance`, `Kind`, `Link` | CodeConnectorSignInOAuth reports that a session asked to connect the instance Instance of the connector family Family, of kind Kind, and that the operator must sign in at Link through the provider's OAuth page. |
-| `connector.sign_in_link_stays` | `CodeConnectorSignInLinkStays` | `Family`, `Instance` | CodeConnectorSignInLinkStays reports that the sign in of the instance Instance of the family Family ended, but the message that carried its link could not be removed. |
-| `connector.reconnect` | `CodeConnectorReconnect` | `Family`, `Instance`, `Kind` | CodeConnectorReconnect reports that the provider refused to renew the access of the instance Instance of the family Family, of kind Kind, which must be signed in again. |
-| `connector.notice` | `CodeConnectorNotice` | `Text` | CodeConnectorNotice relays the text a connector wrote for the operator, at most 1000 characters. |
-| `connector.withdraw_stuck` | `CodeConnectorWithdrawStuck` | `Family`, `Instance` | CodeConnectorWithdrawStuck reports that the reminder of the instance Instance of the connector family Family could not be withdrawn after several refusals in a row. |
-| `operator.post_undrawn` | `CodeOperatorPostUndrawn` | `Family` | CodeOperatorPostUndrawn reports that a post for the operator of the connector family Family could not be withdrawn after repeated refusals and is no longer tracked. |
-| `session.access_refused` | `CodeAccessRefused` | `Reason` | CodeAccessRefused reports that the host refused the access asked for, Reason being the refusal and the remedy that lifts it. |
-| `health.interface_declaration` | `CodeHealthInterfaceDeclaration` | - | CodeHealthInterfaceDeclaration reports that the plugin interface named by the check is left out: its ui.json is not a valid declaration. |
-| `health.interface_icon` | `CodeHealthInterfaceIcon` | - | CodeHealthInterfaceIcon reports that the plugin interface named by the check is left out: one of its icons is not a checked icon of the plugin. |
-| `health.interface_text` | `CodeHealthInterfaceText` | - | CodeHealthInterfaceText reports that the plugin interface named by the check is left out: one of its texts is not a key of the plugin catalog. |
-| `health.interface_catalog` | `CodeHealthInterfaceCatalog` | - | CodeHealthInterfaceCatalog reports that the plugin interface named by the check is left out: the catalog of its plugin is unreadable or too large. |
-| `health.interface_verb` | `CodeHealthInterfaceVerb` | - | CodeHealthInterfaceVerb reports that the plugin interface named by the check is left out: it runs or reads a verb that is not declared or that its plugin may not use. |
+| Value | Key | Code | Arguments | Meaning |
+|---|---|---|---|---|
+| 1 | `session.not_found` | `CodeSessionNotFound` | `Name` | CodeSessionNotFound reports that no session carries the name Name. |
+| 2 | `session.exists` | `CodeSessionExists` | `Name` | CodeSessionExists reports that a session named Name already exists. |
+| 3 | `agent.unknown` | `CodeUnknownAgent` | `Name` | CodeUnknownAgent reports that no agent is named Name. |
+| 4 | `session.created` | `CodeSessionCreated` | `Name` | CodeSessionCreated reports that the session Name was created and is live. |
+| 5 | `session.closed` | `CodeSessionClosed` | `Name` | CodeSessionClosed reports that the session Name was closed. |
+| 6 | `internal.unexpected` | `CodeUnexpected` | `Detail` | CodeUnexpected reports a failure that has no code of its own. |
+| 7 | `setting.invalid` | `CodeSettingInvalid` | `Setting`, `Value` | CodeSettingInvalid reports that the setting Setting holds the value Value, which it does not accept. |
+| 8 | `setting.missing` | `CodeSettingMissing` | `Settings` | CodeSettingMissing reports that the settings named in Settings must be set. |
+| 9 | `node.merged` | `CodeNodeMerged` | - | CodeNodeMerged reports that a node is folded into an umbrella and must be detached before it can be restored. |
+| 10 | `compact.unavailable` | `CodeCompactUnavailable` | `Reason` | CodeCompactUnavailable reports that a context compaction cannot run. |
+| 11 | `compaction.done` | `CodeCompacted` | - | CodeCompacted reports that the context of the session was compacted. |
+| 12 | `address.plaintext_refused` | `CodeAddressPlaintextRefused` | `Address` | CodeAddressPlaintextRefused reports that a plaintext connection to Address was refused, because Address is not a loopback address and TLS is not set. |
+| 13 | `compact.timeout_invalid` | `CodeCompactTimeoutInvalid` | - | CodeCompactTimeoutInvalid reports that the compaction timeout is not a positive duration. |
+| 14 | `compact.instruction_refused` | `CodeCompactInstructionRefused` | - | CodeCompactInstructionRefused reports that the backend cannot take an instruction for a compaction. |
+| 15 | `compact.no_thread` | `CodeCompactNoThread` | - | CodeCompactNoThread reports that no turn has run yet, so there is no context to compact. |
+| 16 | `session.limit` | `CodeSessionLimit` | `Count (count)` | CodeSessionLimit reports that no session can be created because Count sessions already run. |
+| 17 | `home.missing` | `CodeNoHome` | - | CodeNoHome reports that a session cannot be created before a home channel is set. |
+| 18 | `host.none_registered` | `CodeNoHostRegistered` | - | CodeNoHostRegistered reports that a remote host is requested but none is registered. |
+| 19 | `service.control_unavailable` | `CodeServiceControlUnavailable` | - | CodeServiceControlUnavailable reports that the host cannot control its own service. |
+| 20 | `model.required` | `CodeModelRequired` | - | CodeModelRequired reports that a session under the gateway-only route policy names no model. |
+| 21 | `cmd.explicit_refused` | `CodeExplicitCmdRefused` | - | CodeExplicitCmdRefused reports that a session names a cmd under the gateway-only route policy. |
+| 22 | `value.invalid` | `CodeInvalidValue` | `Field`, `Value` | CodeInvalidValue reports that the value Value is malformed or out of range for the field Field. |
+| 23 | `agent.shared_refused` | `CodeSharedAgent` | `Agent` | CodeSharedAgent reports that the agent Agent cannot run in a session that shares the main checkout. |
+| 24 | `approval.mode_unknown` | `CodeUnknownApprovalMode` | `Mode` | CodeUnknownApprovalMode reports that the approval mode Mode is not one the host knows. |
+| 25 | `agent.exists` | `CodeAgentExists` | `Name` | CodeAgentExists reports that an agent named Name already exists. |
+| 26 | `agent.invalid_name` | `CodeAgentInvalidName` | `Name` | CodeAgentInvalidName reports that Name is not a usable agent name. |
+| 27 | `agent.not_found` | `CodeAgentNotFound` | `Name` | CodeAgentNotFound reports that no agent is named Name. |
+| 28 | `home.type_unsupported` | `CodeUnsupportedHomeType` | `Type` | CodeUnsupportedHomeType reports that the home channel kind Type cannot host sessions. |
+| 29 | `entity.not_found` | `CodeEntityNotFound` | `Kind`, `Name` | CodeEntityNotFound reports that no Kind named Name exists. |
+| 30 | `entity.unknown` | `CodeEntityUnknown` | `Kind`, `Name` | CodeEntityUnknown reports that Name is not a known Kind. |
+| 31 | `schedule.not_found` | `CodeScheduleNotFound` | `Name` | CodeScheduleNotFound reports that no schedule is named Name. |
+| 32 | `channel.kind_under` | `CodeChannelKindUnder` | `Channel (ref)`, `Kind` | CodeChannelKindUnder reports that the channel Channel has the kind Kind, which cannot hold an under placement. |
+| 33 | `channel.kind_home` | `CodeChannelKindHome` | `Channel (ref)`, `Kind` | CodeChannelKindHome reports that the channel Channel has the kind Kind, which cannot be the home. |
+| 34 | `value.invalid_hint` | `CodeInvalidValueHint` | `Field`, `Value`, `Hint` | CodeInvalidValueHint reports that the value Value is malformed or out of range for the field Field, and that Hint says why. |
+| 35 | `session.close_dirty` | `CodeSessionCloseDirty` | `Name` | CodeSessionCloseDirty reports that the session Name was not closed, because its worktree holds uncommitted changes. |
+| 36 | `health.connected` | `CodeHealthConnected` | - | CodeHealthConnected reports that the account is logged in and answered the check. |
+| 37 | `health.signed_in_as` | `CodeHealthSignedInAs` | `Name` | CodeHealthSignedInAs reports that the service answered as the identity Name, such as a bot name. |
+| 38 | `health.not_logged_in` | `CodeHealthNotLoggedIn` | - | CodeHealthNotLoggedIn reports that the account is not logged in. |
+| 39 | `health.rate_limited` | `CodeHealthRateLimited` | - | CodeHealthRateLimited reports that the vendor answered with a rate limit. |
+| 40 | `health.credentials_refused` | `CodeHealthCredentialsRefused` | - | CodeHealthCredentialsRefused reports that the service refused the credentials it was given. |
+| 41 | `health.unreachable` | `CodeHealthUnreachable` | `Reason` | CodeHealthUnreachable reports that the service could not be reached. |
+| 42 | `health.env_missing` | `CodeHealthEnvMissing` | `Name` | CodeHealthEnvMissing reports that the environment variable Name is not set. |
+| 43 | `health.remedy_run` | `CodeHealthRemedyRun` | `Command` | CodeHealthRemedyRun tells the operator to run the command Command, shown as it is. |
+| 44 | `health.remedy_env_restart` | `CodeHealthRemedyEnvRestart` | `Name` | CodeHealthRemedyEnvRestart tells the operator to add the variable Name to the service environment and restart the service. |
+| 45 | `account.fallback` | `CodeAccountFallback` | `From`, `To` | CodeAccountFallback reports that a new session starts on To instead of From, whose quota is spent. |
+| 46 | `account.no_quota` | `CodeAccountNoQuota` | `Backend`, `Account` | CodeAccountNoQuota reports that no account of Backend has quota left, so the session keeps Account. |
+| 47 | `turn.interrupted` | `CodeTurnInterrupted` | - | CodeTurnInterrupted reports a session turn that ended without a reply. |
+| 48 | `session.resume_lost` | `CodeResumeLost` | - | CodeResumeLost reports that the earlier conversation of the session could not be resumed, so the turn runs on a new session without its context. |
+| 49 | `health.repo_access_unreadable` | `CodeHealthRepoAccessUnreadable` | `Repo`, `Reason` | CodeHealthRepoAccessUnreadable reports that the permission on the repository Repo could not be read. |
+| 50 | `project.not_found` | `CodeProjectNotFound` | `Name` | CodeProjectNotFound reports that no project is named Name. |
+| 51 | `project.exists` | `CodeProjectExists` | `Name` | CodeProjectExists reports that a project named Name already exists. |
+| 52 | `repo.not_in_project` | `CodeRepoNotInProject` | `Repo`, `Project` | CodeRepoNotInProject reports that the repository Repo does not belong to the project Project. |
+| 53 | `repo.ambiguous` | `CodeRepoAmbiguous` | `Project`, `Repos` | CodeRepoAmbiguous reports that the project Project has several repositories, so Repos must be chosen one of them. |
+| 54 | `repo.not_found` | `CodeRepoNotFound` | `Name` | CodeRepoNotFound reports that no repository is named Name in the workspace. |
+| 55 | `turn.mcp_signin_required` | `CodeMCPSignInRequired` | `Name`, `Command` | CodeMCPSignInRequired reports that the turn waits until the OAuth MCP server Name is signed in again, and that Command signs it in. |
+| 56 | `turn.mcp_signin_expired` | `CodeMCPSignInExpired` | `Names` | CodeMCPSignInExpired reports that the OAuth MCP servers Names were not signed in again in time, so the turn was cancelled. |
+| 57 | `turn.token_ceiling` | `CodeTurnTokenCeiling` | `Spent`, `Margin` | CodeTurnTokenCeiling reports that the turn was interrupted at the token ceiling after Spent tokens, Margin being the headroom it had left. |
+| 58 | `connector.sign_in` | `CodeConnectorSignIn` | `Family`, `Instance`, `Kind`, `Link` | CodeConnectorSignIn reports that a session asked to connect the instance Instance of the connector family Family, of kind Kind, and that the operator must sign in at Link. |
+| 59 | `connector.sign_in_oauth` | `CodeConnectorSignInOAuth` | `Family`, `Instance`, `Kind`, `Link` | CodeConnectorSignInOAuth reports that a session asked to connect the instance Instance of the connector family Family, of kind Kind, and that the operator must sign in at Link through the provider's OAuth page. |
+| 60 | `connector.sign_in_link_stays` | `CodeConnectorSignInLinkStays` | `Family`, `Instance` | CodeConnectorSignInLinkStays reports that the sign in of the instance Instance of the family Family ended, but the message that carried its link could not be removed. |
+| 61 | `connector.reconnect` | `CodeConnectorReconnect` | `Family`, `Instance`, `Kind` | CodeConnectorReconnect reports that the provider refused to renew the access of the instance Instance of the family Family, of kind Kind, which must be signed in again. |
+| 62 | `session.pr_merged` | `CodeSessionPRMerged` | `Name`, `Number` | CodeSessionPRMerged reports that the pull request of the session Name was merged, Number being its number. |
+| 63 | `session.pr_closed` | `CodeSessionPRClosed` | `Name`, `Number` | CodeSessionPRClosed reports that the pull request of the session Name was closed without merging, Number being its number. |
+| 64 | `session.prepare_failed` | `CodeSessionPrepareFailed` | `Name`, `Detail` | CodeSessionPrepareFailed reports that the session Name did not start because its remote host could not be prepared, Detail being the cause. |
+| 65 | `session.launch_failed` | `CodeSessionLaunchFailed` | `Name`, `Detail` | CodeSessionLaunchFailed reports that the session Name did not start because its bridge could not be launched, Detail being the cause. |
+| 66 | `selftools.refused` | `CodeSelfToolsRefused` | `Subject`, `Detail` | CodeSelfToolsRefused reports that the session asked for the self tool call Subject and that the operator refused it, Detail being the reason. |
+| 67 | `selftools.ran_asked` | `CodeSelfToolsRanAsked` | `Subject` | CodeSelfToolsRanAsked reports that the session ran the self tool call Subject, allowed by the operator. |
+| 68 | `selftools.ran_steward` | `CodeSelfToolsRanSteward` | `Subject` | CodeSelfToolsRanSteward reports that the session ran the self tool call Subject as its steward. |
+| 69 | `selftools.ran_direct` | `CodeSelfToolsRanDirect` | `Subject` | CodeSelfToolsRanDirect reports that the session ran the self tool call Subject directly. |
+| 70 | `selftools.failed_asked` | `CodeSelfToolsFailedAsked` | `Subject`, `Detail` | CodeSelfToolsFailedAsked reports that the session ran the self tool call Subject, allowed by the operator, and that it failed with Detail. |
+| 71 | `selftools.failed_steward` | `CodeSelfToolsFailedSteward` | `Subject`, `Detail` | CodeSelfToolsFailedSteward reports that the session ran the self tool call Subject as its steward, and that it failed with Detail. |
+| 72 | `selftools.failed_direct` | `CodeSelfToolsFailedDirect` | `Subject`, `Detail` | CodeSelfToolsFailedDirect reports that the session ran the self tool call Subject directly, and that it failed with Detail. |
+| 73 | `daemon.env_requested` | `CodeDaemonEnvRequested` | `Key`, `Reason` | CodeDaemonEnvRequested reports that the session asks the operator to set Key in the settings file of the daemon, Reason being the session's own explanation. |
+| 74 | `connector.link_unrecorded` | `CodeConnectorLinkUnrecorded` | - | CodeConnectorLinkUnrecorded reports that a sign in link was sent to the operator but its entry in the ledger of posts could not be written. |
+| 75 | `operator.ledger_unreadable` | `CodeOperatorLedgerUnreadable` | `Family` | CodeOperatorLedgerUnreadable reports that the ledger of posts for the operator of the connector family Family is unreadable, so its sign in is refused. |
+| 76 | `connector.add_requested` | `CodeConnectorAddRequested` | `Family`, `Instance`, `Kind`, `Command` | CodeConnectorAddRequested reports that the session asks the operator to connect the instance Instance of the connector family Family, of kind Kind, and that Command connects it from a terminal. |
+| 77 | `daemon.restart_resumed` | `CodeDaemonRestartResumed` | - | CodeDaemonRestartResumed reports that the daemon is back after a restart the operator asked for, so the session carries on with its task. |
+| 78 | `session.banner.worktree` | `CodeSessionBannerWorktree` | `Name`, `Project`, `Repo`, `Path`, `Branch`, `Command` | CodeSessionBannerWorktree reports the new session's greeting with its isolated worktree. |
+| 79 | `session.banner.worktree_model` | `CodeSessionBannerWorktreeModel` | `Name`, `Project`, `Repo`, `Path`, `Branch`, `Command`, `Model` | CodeSessionBannerWorktreeModel greets a new session with its isolated worktree and the model it runs. |
+| 80 | `session.banner.shared` | `CodeSessionBannerShared` | `Name`, `Project`, `Repo`, `Command` | CodeSessionBannerShared greets a new session that runs on the main checkout. |
+| 81 | `session.banner.shared_model` | `CodeSessionBannerSharedModel` | `Name`, `Project`, `Repo`, `Command`, `Model` | CodeSessionBannerSharedModel greets a new session that runs on the main checkout and the model it runs. |
+| 82 | `session.banner.not_git` | `CodeSessionBannerNotGit` | `Name`, `Project`, `Repo`, `Command` | CodeSessionBannerNotGit greets a new session whose directory is not a git repository. |
+| 83 | `session.banner.not_git_model` | `CodeSessionBannerNotGitModel` | `Name`, `Project`, `Repo`, `Command`, `Model` | CodeSessionBannerNotGitModel greets a new session whose directory is not a git repository and the model it runs. |
+| 84 | `session.mcp_profile` | `CodeSessionMCPProfile` | `Role`, `Kept`, `Dropped` | CodeSessionMCPProfile tells which MCP servers the profile of the session's role loads and which it leaves out. |
+| 85 | `session.mcp_profile.kept_none` | `CodeSessionMCPProfileKeptNone` | `Role`, `Dropped` | CodeSessionMCPProfileKeptNone tells that the profile of the session's role loads no MCP server and which it leaves out. |
+| 86 | `session.mcp_profile.dropped_none` | `CodeSessionMCPProfileDroppedNone` | `Role`, `Kept` | CodeSessionMCPProfileDroppedNone tells which MCP servers the profile of the session's role loads and that it leaves none out. |
+| 87 | `session.mcp_profile.none` | `CodeSessionMCPProfileNone` | `Role` | CodeSessionMCPProfileNone tells that the profile of the session's role loads and leaves out no MCP server. |
+| 88 | `session.base_ignored` | `CodeSessionBaseIgnored` | `Ref` | CodeSessionBaseIgnored reports that the requested base was not applied to a session that has its own worktree. |
+| 89 | `session.base_ignored_shared` | `CodeSessionBaseIgnoredShared` | `Ref` | CodeSessionBaseIgnoredShared reports that the requested base is ignored because the session is shared. |
+| 90 | `session.workdir_gone` | `CodeSessionWorkdirGone` | `Name`, `Detail` | CodeSessionWorkdirGone reports that the session Name is paused and its bridge did not start because its folder is gone, Detail giving the missing path. |
+| 91 | `session.banner.no_repo_worktree` | `CodeSessionBannerNoRepoWorktree` | `Name`, `Command`, `Path`, `Branch` | CodeSessionBannerNoRepoWorktree reports the greeting of a new session with no project and its isolated worktree. |
+| 92 | `session.banner.no_repo_worktree_model` | `CodeSessionBannerNoRepoWorktreeModel` | `Name`, `Command`, `Path`, `Branch`, `Model` | CodeSessionBannerNoRepoWorktreeModel greets a new session with no project, its isolated worktree and the model it runs. |
+| 93 | `session.banner.no_repo_shared` | `CodeSessionBannerNoRepoShared` | `Name`, `Command` | CodeSessionBannerNoRepoShared greets a new session with no project that runs on the main checkout. |
+| 94 | `session.banner.no_repo_shared_model` | `CodeSessionBannerNoRepoSharedModel` | `Name`, `Command`, `Model` | CodeSessionBannerNoRepoSharedModel greets a new session with no project that runs on the main checkout and the model it runs. |
+| 95 | `session.banner.no_repo_not_git` | `CodeSessionBannerNoRepoNotGit` | `Name`, `Command` | CodeSessionBannerNoRepoNotGit greets a new session with no project whose directory is not a git repository. |
+| 96 | `session.banner.no_repo_not_git_model` | `CodeSessionBannerNoRepoNotGitModel` | `Name`, `Command`, `Model` | CodeSessionBannerNoRepoNotGitModel greets a new session with no project whose directory is not a git repository and the model it runs. |
+| 97 | `connector.notice` | `CodeConnectorNotice` | `Text` | CodeConnectorNotice relays the text a connector wrote for the operator, Text being that text in the operator language, at most 1000 characters. |
+| 98 | `connector.withdraw_stuck` | `CodeConnectorWithdrawStuck` | `Family`, `Instance` | CodeConnectorWithdrawStuck reports that the reminder of the instance Instance of the connector family Family could not be withdrawn after several refusals in a row, so it stays visible and is not posted again. |
+| 99 | `operator.post_undrawn` | `CodeOperatorPostUndrawn` | `Family` | CodeOperatorPostUndrawn reports that a post for the operator of the connector family Family could not be withdrawn after repeated refusals, and that the ledger no longer tracks it. |
+| 100 | `memory.restored` | `CodeMemoryRestored` | `Key` | CodeMemoryRestored reports that the memory node Key was reactivated. |
+| 101 | `skill.approved` | `CodeSkillApproved` | `Key` | CodeSkillApproved reports that the skill Key is approved for sharing with the project's other agents. |
+| 102 | `skill.revoked` | `CodeSkillRevoked` | `Key` | CodeSkillRevoked reports that the approval of the skill Key was cleared. |
+| 103 | `project.no_repo` | `CodeProjectNoRepo` | `Name` | CodeProjectNoRepo reports that the project Name holds no repository yet, so no session can be placed in it. |
+| 104 | `session.project_set` | `CodeSessionProjectSet` | `Name`, `Project` | CodeSessionProjectSet reports that the session Name is now in the project Project. |
+| 105 | `session.access_refused` | `CodeAccessRefused` | `Reason` | CodeAccessRefused reports that the host refused the access asked for, Reason being the refusal and the remedy that lifts it. |
+| 106 | `agent.vendor_down` | `CodeAgentVendorDown` | `Vendor`, `Model` | CodeAgentVendorDown reports that the provider Vendor is down, so a new session of an agent starts on Model, the fallback model of the agent. |
+| 107 | `agent.fallback_down` | `CodeAgentFallbackDown` | `Vendor`, `FallbackVendor` | CodeAgentFallbackDown reports that the provider Vendor is down and so is FallbackVendor, the provider of the fallback model, so a new session keeps the model of its agent. |
+| 108 | `health.interface_declaration` | `CodeHealthInterfaceDeclaration` | - | CodeHealthInterfaceDeclaration reports that the plugin interface named by the check is left out: its ui.json is not a valid declaration. |
+| 109 | `health.interface_icon` | `CodeHealthInterfaceIcon` | - | CodeHealthInterfaceIcon reports that the plugin interface named by the check is left out: one of its icons is not a checked icon of the plugin. |
+| 110 | `health.interface_text` | `CodeHealthInterfaceText` | - | CodeHealthInterfaceText reports that the plugin interface named by the check is left out: one of its texts is not a key of the plugin catalog. |
+| 111 | `health.interface_catalog` | `CodeHealthInterfaceCatalog` | - | CodeHealthInterfaceCatalog reports that the plugin interface named by the check is left out: the catalog of its plugin is unreadable or too large. |
+| 112 | `health.interface_verb` | `CodeHealthInterfaceVerb` | - | CodeHealthInterfaceVerb reports that the plugin interface named by the check is left out: it runs or reads a verb that is not declared or that its plugin may not use. |
 
 Log lines, CLI syntax and flags, protocol markers and the prompts sent to agents
 are not translated. They stay in English.
