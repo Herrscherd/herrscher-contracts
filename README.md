@@ -556,7 +556,7 @@ whose `FailClosed` makes a failing command deny the call, the agent's
 model), `SessionMCPEnv` (the variable through which the backend takes the path
 of the session's own MCP configuration, the OAuth servers the host relays; empty
 when the CLI reads none, and the host then writes no such file) and `Transcripts` (a `TranscriptFormat` that locates the CLI's
-transcripts and gives a `TranscriptReader` per file, which emits `TokenEvent`s). Three more ports hold what is specific to
+transcripts and gives a `TranscriptReader` per file, which emits `TokenEvent`s and copies any part of a line it keeps, since the host reuses the line once `Line` returns). Three more ports hold what is specific to
 one CLI's files: `Conversations` (a `ConversationFormat`, with which the host
 moves and forks a conversation), `MCPConfig` (an `MCPConfigFormat`, for a CLI
 whose MCP servers are not in JSON) and `ShellSettings` (the hooks and rules a
