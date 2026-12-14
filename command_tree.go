@@ -98,20 +98,21 @@ const (
 
 func (k nodeKind) depth() int { return int(k) }
 
-// Definition is one node of the command tree: a family, a command or a subcommand.
+// Definition is one node of the command tree, built by Family, Command or Sub and owned by the caller until Build reads it; it is not safe for concurrent use.
 type Definition struct {
-	kind        nodeKind
-	name        string
-	help        string
-	role        Role
-	roleLowered bool
-	agents      Agents
-	reach       Reach
-	access      Access
-	reads       bool
-	params      []Param
-	run         func(ctx context.Context, in Input) (Result, error)
-	children    []*Definition
+	kind         nodeKind
+	name         string
+	help         string
+	role         Role
+	roleDeclared bool
+	roleLowered  bool
+	agents       Agents
+	reach        Reach
+	access       Access
+	reads        bool
+	params       []Param
+	run          func(ctx context.Context, in Input) (Result, error)
+	children     []*Definition
 }
 
 // Family starts the root of a command tree, a family such as ui or session.
@@ -132,6 +133,7 @@ func (d *Definition) Help(key string) *Definition {
 // Role sets the lowest human role that may run the node, which may only raise the inherited role; use LowerRole to go lower.
 func (d *Definition) Role(role Role) *Definition {
 	d.role = role
+	d.roleDeclared = true
 	d.roleLowered = false
 	return d
 }
@@ -139,6 +141,7 @@ func (d *Definition) Role(role Role) *Definition {
 // LowerRole sets the role of the node even when it is below the inherited one, the one explicit way to lower a role.
 func (d *Definition) LowerRole(role Role) *Definition {
 	d.role = role
+	d.roleDeclared = true
 	d.roleLowered = true
 	return d
 }
@@ -206,18 +209,45 @@ func (d *Definition) addChildren(children []*Definition) *Definition {
 	return d
 }
 
-// Leaf is a command of the tree with the values it resolves to: its own, or the ones it inherits.
+// Leaf is a command of the tree with the values it resolves to, its own or the ones it inherits; only Build produces one.
 type Leaf struct {
-	Path   []string
-	Help   string
-	Role   Role
-	Agents Agents
-	Reach  UIReach
-	Reads  bool
-	Access Access
-	Params []Param
-	Run    func(ctx context.Context, in Input) (Result, error)
+	path   []string
+	help   string
+	role   Role
+	agents Agents
+	reach  UIReach
+	reads  bool
+	access Access
+	params []Param
+	run    func(ctx context.Context, in Input) (Result, error)
 }
+
+// Path returns the names from the family down to the command.
+func (l Leaf) Path() []string { return slices.Clone(l.path) }
+
+// Help returns the catalog key of the command's help text.
+func (l Leaf) Help() string { return l.help }
+
+// Role returns the lowest human role that may run the command.
+func (l Leaf) Role() Role { return l.role }
+
+// Agents returns what an agent session may do with the command.
+func (l Leaf) Agents() Agents { return l.agents }
+
+// Reach returns which plugin interfaces may use the command.
+func (l Leaf) Reach() UIReach { return l.reach }
+
+// Reads reports whether the command changes nothing.
+func (l Leaf) Reads() bool { return l.reads }
+
+// Access returns the resource the command touches and the level it reaches.
+func (l Leaf) Access() Access { return l.access }
+
+// Params returns the parameters the command takes.
+func (l Leaf) Params() []Param { return slices.Clone(l.params) }
+
+// Run returns the handler of the command.
+func (l Leaf) Run() func(ctx context.Context, in Input) (Result, error) { return l.run }
 
 type inheritance struct {
 	role   Role
@@ -227,6 +257,8 @@ type inheritance struct {
 }
 
 // Build checks the invariants of the command tree rooted at the given families and returns its commands with the values each resolves to, in declaration order.
+//
+// On the first broken invariant it returns a [*NodeError] naming the node and wrapping its sentinel: [ErrNilNode], [ErrDepth], [ErrName], [ErrDuplicatePath], [ErrDuplicateParam], [ErrRole], [ErrRoleLowered], [ErrAgents], [ErrAccess], [ErrEmptyFamily], [ErrBranchField], [ErrRunOnBranch], [ErrNoRun], [ErrNoRole] or [ErrReads].
 func Build(families ...*Definition) ([]Leaf, error) {
 	seen := make(map[string]struct{})
 	var leaves []Leaf
@@ -294,6 +326,10 @@ func (d *Definition) checkPlace(parentDepth int, path []string, seen map[string]
 	if !validSegment(d.name) {
 		return ErrName
 	}
+	return claimPath(path, seen)
+}
+
+func claimPath(path []string, seen map[string]struct{}) error {
 	key := strings.Join(path, " ")
 	if _, taken := seen[key]; taken {
 		return ErrDuplicatePath
@@ -332,10 +368,7 @@ func (d *Definition) checkBranch() error {
 }
 
 func (d *Definition) checkRole(inherited Role) error {
-	if d.role == 0 && d.roleLowered {
-		return ErrRole
-	}
-	if d.role == 0 {
+	if !d.roleDeclared {
 		return nil
 	}
 	if !d.role.Valid() {
@@ -350,7 +383,7 @@ func (d *Definition) checkRole(inherited Role) error {
 func (d *Definition) checkParams() error {
 	declared := make(map[string]struct{}, len(d.params))
 	for _, param := range d.params {
-		if param.Name == "" {
+		if !validSegment(param.Name) {
 			return ErrName
 		}
 		if _, taken := declared[param.Name]; taken {
@@ -378,15 +411,15 @@ func (d *Definition) effective(parent inheritance, declaresAccess bool) inherita
 
 func (d *Definition) leaf(path []string, effective inheritance) Leaf {
 	return Leaf{
-		Path:   path,
-		Help:   d.help,
-		Role:   effective.role,
-		Agents: effective.agents,
-		Reach:  effective.reach,
-		Reads:  d.reads,
-		Access: effective.access,
-		Params: slices.Clone(d.params),
-		Run:    d.run,
+		path:   path,
+		help:   d.help,
+		role:   effective.role,
+		agents: effective.agents,
+		reach:  effective.reach,
+		reads:  d.reads,
+		access: effective.access,
+		params: slices.Clone(d.params),
+		run:    d.run,
 	}
 }
 

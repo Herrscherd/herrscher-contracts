@@ -13,10 +13,15 @@ type NodeError struct {
 
 // Error renders the path of the node, then the invariant it breaks.
 func (e *NodeError) Error() string {
-	if e.Err == nil {
-		return strings.Join(e.Path, " ")
+	path := strings.Join(e.Path, " ")
+	switch {
+	case e.Err == nil:
+		return path
+	case path == "":
+		return e.Err.Error()
+	default:
+		return path + ": " + e.Err.Error()
 	}
-	return strings.Join(e.Path, " ") + ": " + e.Err.Error()
 }
 
 // Unwrap returns the invariant the node breaks, so errors.Is matches its sentinel.
