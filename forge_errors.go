@@ -19,6 +19,8 @@ var (
 	ErrForgeWrongHost = errors.New("repository is on another forge host")
 	// ErrForgeNotModified reports that the pull request or the issue listing has not changed since the revision the caller holds.
 	ErrForgeNotModified = errors.New("not modified since the revision given")
+	// ErrForgeWriteRejected reports that the forge refused a write (a review, a line comment or a merge) as invalid, such as an HTTP 422, when no more precise error of this package names the cause.
+	ErrForgeWriteRejected = errors.New("forge refused the write as invalid")
 	// ErrFeedRefused reports that the forge refused the event feed of a pull request, either at open or mid-stream as the Err of the last [PullRequestSignal].
 	ErrFeedRefused = errors.New("pull request event feed refused by the forge")
 	// ErrInvalidForgeHost reports text that names no forge host.
