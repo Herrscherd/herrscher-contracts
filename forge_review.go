@@ -6,18 +6,17 @@ import (
 	"strings"
 )
 
-// ForgeReviewer is the optional port of a forge that moves a pull request through review: it marks a draft ready, submits a review, comments on a line of the diff, resolves a thread and merges at a known head, which a plugin implements beside [Forge] when its forge grants them.
-// The plugin calls Validate on a [ReviewSubmission], a [LineComment] or a [PullRequestMerge] before it acts on it.
-// MarkReadyForReview turns the draft pull request ref ready for review.
-// SubmitReview submits review once the plugin has validated it.
-// CommentOnLine comments on a line of the diff once the plugin has validated the comment.
-// ResolveThread resolves the review thread.
-// MergeAtHead merges the pull request at the head merge names, once the plugin has validated the merge.
+// ForgeReviewer is the optional port of a forge that moves a pull request through review, beside [Forge], acting only on values whose Validate passes.
 type ForgeReviewer interface {
+	// MarkReadyForReview turns the draft pull request ref ready for review.
 	MarkReadyForReview(ctx context.Context, ref PullRequestRef) error
+	// SubmitReview submits review once its Validate passes.
 	SubmitReview(ctx context.Context, review ReviewSubmission) error
+	// CommentOnLine comments on a line of the diff once the comment's Validate passes.
 	CommentOnLine(ctx context.Context, comment LineComment) error
+	// ResolveThread resolves the review thread.
 	ResolveThread(ctx context.Context, thread ThreadRef) error
+	// MergeAtHead merges with a merge commit at the head merge names, refusing with ErrHeadMoved a head that changed.
 	MergeAtHead(ctx context.Context, merge PullRequestMerge) error
 }
 

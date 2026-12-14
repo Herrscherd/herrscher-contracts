@@ -25,6 +25,14 @@ type foreignRefs struct {
 	branch contracts.BranchName
 }
 
+type pullRequestMerger interface {
+	MergePullRequest(ctx context.Context, ref contracts.PullRequestRef, method contracts.MergeMethod) error
+}
+
+func mergingForge(forge contracts.Forge) pullRequestMerger {
+	return forge
+}
+
 type foreignCall struct {
 	name string
 	run  func(ctx context.Context) error
@@ -209,7 +217,7 @@ func foreignCalls(forge contracts.Forge, foreign contracts.ForgeRepoRef, refs fo
 			return err
 		}},
 		{"MergePullRequest", func(ctx context.Context) error {
-			return forge.MergePullRequest(ctx, refs.pull, contracts.MergeMethodMerge)
+			return mergingForge(forge).MergePullRequest(ctx, refs.pull, contracts.MergeMethodMerge)
 		}},
 		{"Checks", func(ctx context.Context) error {
 			_, err := forge.Checks(ctx, foreign, refs.commit, contracts.PageRequest{})

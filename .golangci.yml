@@ -198,9 +198,6 @@ linters:
       - path: ^coordinator_test\.go$
         linters: [revive]
         text: confusing-results
-      - path: ^forgetest/forgetest\.go$
-        linters: [staticcheck]
-        text: "^SA1019:"
 
 formatters:
   enable:
