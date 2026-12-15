@@ -15,6 +15,7 @@ type UIBundle struct {
 
 // UIDeclaration is the content of a plugin's ui.json: one list per place of the interface a plugin may fill. Every identifier starts with the plugin's kind and a dot, and every text is a key of the plugin's catalog.
 type UIDeclaration struct {
+	Brand    UIIcon             `json:"brand,omitempty"`
 	Rail     []UIRailEntry      `json:"rail,omitempty"`
 	Views    []UIView           `json:"views,omitempty"`
 	Settings []UISettingsPage   `json:"settings,omitempty"`

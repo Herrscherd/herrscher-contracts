@@ -21,6 +21,7 @@ var (
 	ErrUIID          = errors.New("ui identifier must be the plugin kind, a dot, then lowercase letters, digits, dots and hyphens")
 	ErrUIRepeated    = errors.New("ui identifier declared twice")
 	ErrUIIcon        = errors.New("ui icon is neither a checked icon of the plugin nor an icon name")
+	ErrUIBrand       = errors.New("ui brand is not a checked icon file of the plugin")
 	ErrUIBlock       = errors.New("ui block is of an unknown type or holds blocks it cannot hold")
 	ErrUIValue       = errors.New("ui tone, format or object is not one of its closed set")
 	ErrUIPointer     = errors.New("ui path is not a JSON pointer")
@@ -153,7 +154,7 @@ func (c *uiCheck) declaration(declaration *UIDeclaration) error {
 		}
 		c.views[view.ID] = view.Params
 	}
-	steps := []func(*UIDeclaration) error{c.rail, c.viewScreens, c.settingsPages, c.panels, c.menus, c.palette, c.status, c.notices, c.widgets}
+	steps := []func(*UIDeclaration) error{c.brand, c.rail, c.viewScreens, c.settingsPages, c.panels, c.menus, c.palette, c.status, c.notices, c.widgets}
 	for _, step := range steps {
 		if err := step(declaration); err != nil {
 			return err
@@ -323,6 +324,17 @@ func (c *uiCheck) id(identifier string) error {
 		return fmt.Errorf("%q: %w", identifier, ErrUIRepeated)
 	}
 	c.ids[identifier] = true
+	return nil
+}
+
+func (c *uiCheck) brand(declaration *UIDeclaration) error {
+	name := string(declaration.Brand)
+	if name == "" {
+		return nil
+	}
+	if _, checked := c.icons[name]; !checked {
+		return fmt.Errorf("brand %q: %w", name, ErrUIBrand)
+	}
 	return nil
 }
 
