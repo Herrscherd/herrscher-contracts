@@ -242,6 +242,7 @@ The rules `LoadUI` enforces when the host loads a plugin:
   language with `i18ntest.Check`;
 - an icon is a file of `icons/` or the name of an icon of the client's own set,
   and a person may replace any icon in their interface profile;
+- `brand`, when set, is the file of `icons/` that is the plugin's own mark: a client draws it in the colours of the file wherever it shows the plugin, and falls back to a neutral icon when it has none;
 - an icon file is a plain SVG: the shapes of an icon only, no script, no
   handler, no style, no entity, and no reference outside the file: an `href`
   or a `url()` names a fragment of the icon itself, and no backslash is

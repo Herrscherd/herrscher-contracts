@@ -91,6 +91,24 @@ func TestLoadUIAcceptsACompleteDeclaration(t *testing.T) {
 	}
 }
 
+func TestLoadUIKeepsTheBrand(t *testing.T) {
+	bundle, err := LoadUI(uiPlugin(t, func(d *UIDeclaration) { d.Brand = "drive.svg" }))
+	if err != nil {
+		t.Fatalf("LoadUI = %v, want nil", err)
+	}
+	if bundle.Declaration.Brand != "drive.svg" {
+		t.Fatalf("LoadUI brand = %q, want drive.svg", bundle.Declaration.Brand)
+	}
+}
+
+func TestValidateUIRefusesABrandOutsideTheIcons(t *testing.T) {
+	for _, brand := range []UIIcon{"other.svg", "refresh-cw", "../drive.svg"} {
+		if err := ValidateUI(uiPlugin(t, func(d *UIDeclaration) { d.Brand = brand })); !errors.Is(err, ErrUIBrand) {
+			t.Fatalf("ValidateUI with brand %q = %v, want ErrUIBrand", brand, err)
+		}
+	}
+}
+
 func TestValidateUIAcceptsAPluginWithoutUI(t *testing.T) {
 	if err := ValidateUI(&Plugin{}); err != nil {
 		t.Fatalf("ValidateUI without a ui folder = %v, want nil", err)
