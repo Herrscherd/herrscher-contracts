@@ -894,6 +894,16 @@ func TestRenderNoticeInEachLanguage(t *testing.T) {
 			"the interface of this plugin is left out: it uses a verb that is not declared or that it may not use",
 			"l'interface de ce plugin est écartée : elle utilise un verbe qui n'est pas déclaré ou qu'elle ne peut pas utiliser",
 		},
+		{
+			Notice{Code: CodeRequestNotWaiting, Args: []Arg{Text("Request", "abc123")}},
+			"no request \"abc123\" is waiting: it may have been answered, or timed out",
+			"aucune demande « abc123 » n'attend de réponse : elle a peut-être déjà reçu une réponse, ou le délai est passé",
+		},
+		{
+			Notice{Code: CodeChoiceRefused, Args: []Arg{Text("Name", "api")}},
+			"the session \"api\" did not take this choice",
+			"la session « api » n'a pas pris ce choix",
+		},
 	}
 	listed := make([]Code, 0, len(cases))
 	for _, tc := range cases {
@@ -1166,6 +1176,8 @@ func TestCodeValuesAreFrozen(t *testing.T) {
 		CodeHealthInterfaceText:              110,
 		CodeHealthInterfaceCatalog:           111,
 		CodeHealthInterfaceVerb:              112,
+		CodeRequestNotWaiting:                113,
+		CodeChoiceRefused:                    114,
 	}
 	if len(frozen) != len(Codes()) {
 		t.Fatalf("%d codes frozen, %d listed: every code needs its frozen value", len(frozen), len(Codes()))

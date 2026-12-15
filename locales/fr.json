@@ -256,6 +256,16 @@
     "other": "l'interface de ce plugin est écartée : elle utilise un verbe qui n'est pas déclaré ou qu'elle ne peut pas utiliser"
   },
   {
+    "id": "approval.request_not_waiting",
+    "description": "Une session ou un opérateur a répondu à une demande d'outil qui n'attend plus de réponse, parce qu'elle a déjà reçu une réponse ou que son délai est passé, Request la nomme",
+    "other": "aucune demande « {{.Request}} » n'attend de réponse : elle a peut-être déjà reçu une réponse, ou le délai est passé"
+  },
+  {
+    "id": "session.choice_refused",
+    "description": "Un choix fait sur une session que la session n'a pas pris, Name nomme la session",
+    "other": "la session « {{.Name}} » n'a pas pris ce choix"
+  },
+  {
     "id": "account.fallback",
     "description": "Account fallback notice",
     "other": "la nouvelle session démarre sur {{.To}} : {{.From}} n'a plus de quota"

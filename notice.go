@@ -237,6 +237,10 @@ const (
 	CodeHealthInterfaceCatalog
 	// CodeHealthInterfaceVerb reports that the plugin interface named by the check is left out: it runs or reads a verb that is not declared or that its plugin may not use.
 	CodeHealthInterfaceVerb
+	// CodeRequestNotWaiting reports that the tool request Request is no longer waiting for an answer: it was already answered or its deadline passed.
+	CodeRequestNotWaiting
+	// CodeChoiceRefused reports that the session Name did not take the choice made on it.
+	CodeChoiceRefused
 )
 
 // Codes returns every code, in declaration order.
@@ -270,6 +274,7 @@ func Codes() []Code {
 		CodeProjectNoRepo, CodeSessionProjectSet, CodeAccessRefused,
 		CodeAgentVendorDown, CodeAgentFallbackDown,
 		CodeHealthInterfaceDeclaration, CodeHealthInterfaceIcon, CodeHealthInterfaceText, CodeHealthInterfaceCatalog, CodeHealthInterfaceVerb,
+		CodeRequestNotWaiting, CodeChoiceRefused,
 	}
 }
 
@@ -500,6 +505,10 @@ func (c Code) Key() string {
 		return "health.interface_catalog"
 	case CodeHealthInterfaceVerb:
 		return "health.interface_verb"
+	case CodeRequestNotWaiting:
+		return "approval.request_not_waiting"
+	case CodeChoiceRefused:
+		return "session.choice_refused"
 	}
 	return "code." + strconv.FormatUint(uint64(c), 10)
 }
@@ -566,6 +575,10 @@ func (c Code) params() (map[string]ArgKind, bool) {
 		return map[string]ArgKind{repoParam: ArgText, projectParam: ArgText}, true
 	case CodeSessionProjectSet:
 		return map[string]ArgKind{nameParam: ArgText, projectParam: ArgText}, true
+	case CodeRequestNotWaiting:
+		return map[string]ArgKind{"Request": ArgText}, true
+	case CodeChoiceRefused:
+		return map[string]ArgKind{nameParam: ArgText}, true
 	case CodeRepoAmbiguous:
 		return map[string]ArgKind{projectParam: ArgText, "Repos": ArgText}, true
 	case CodeHealthRemedyRun:
