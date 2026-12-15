@@ -263,7 +263,7 @@
   {
     "id": "session.not_checkpointable",
     "description": "A session has no checkpoints because it runs in no worktree of its own, is a scratch session, or runs on another host, Name names the session",
-    "other": "session {{.Name}} has no checkpoints: it runs in no worktree of its own, is a scratch session, or runs on another host"
+    "other": "session \"{{.Name}}\" has no checkpoints: it runs in no worktree of its own, is a scratch session, or runs on another host"
   },
   {
     "id": "session.choice_refused",

@@ -901,7 +901,7 @@ func TestRenderNoticeInEachLanguage(t *testing.T) {
 		},
 		{
 			Notice{Code: CodeSessionNotCheckpointable, Args: []Arg{Text("Name", "api")}},
-			"session api has no checkpoints: it runs in no worktree of its own, is a scratch session, or runs on another host",
+			`session "api" has no checkpoints: it runs in no worktree of its own, is a scratch session, or runs on another host`,
 			"la session « api » n'a pas de points de contrôle : elle ne tourne dans aucun worktree propre, est un scratch ou tourne sur un autre hôte",
 		},
 		{
