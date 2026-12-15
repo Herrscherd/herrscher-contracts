@@ -261,6 +261,11 @@
     "other": "aucune demande « {{.Request}} » n'attend de réponse : elle a peut-être déjà reçu une réponse, ou le délai est passé"
   },
   {
+    "id": "session.not_checkpointable",
+    "description": "Une session n'a pas de points de contrôle parce qu'elle ne tourne dans aucun worktree propre, est un scratch ou tourne sur un autre hôte, Name nomme la session",
+    "other": "la session « {{.Name}} » n'a pas de points de contrôle : elle ne tourne dans aucun worktree propre, est un scratch ou tourne sur un autre hôte"
+  },
+  {
     "id": "session.choice_refused",
     "description": "Un choix fait sur une session que la session n'a pas pris, Name nomme la session",
     "other": "la session « {{.Name}} » n'a pas pris ce choix"

@@ -900,6 +900,11 @@ func TestRenderNoticeInEachLanguage(t *testing.T) {
 			"aucune demande « abc123 » n'attend de réponse : elle a peut-être déjà reçu une réponse, ou le délai est passé",
 		},
 		{
+			Notice{Code: CodeSessionNotCheckpointable, Args: []Arg{Text("Name", "api")}},
+			`session "api" has no checkpoints: it runs in no worktree of its own, is a scratch session, or runs on another host`,
+			"la session « api » n'a pas de points de contrôle : elle ne tourne dans aucun worktree propre, est un scratch ou tourne sur un autre hôte",
+		},
+		{
 			Notice{Code: CodeChoiceRefused, Args: []Arg{Text("Name", "api")}},
 			"the session \"api\" did not take this choice",
 			"la session « api » n'a pas pris ce choix",
@@ -1178,6 +1183,7 @@ func TestCodeValuesAreFrozen(t *testing.T) {
 		CodeHealthInterfaceVerb:              112,
 		CodeRequestNotWaiting:                113,
 		CodeChoiceRefused:                    114,
+		CodeSessionNotCheckpointable:         115,
 	}
 	if len(frozen) != len(Codes()) {
 		t.Fatalf("%d codes frozen, %d listed: every code needs its frozen value", len(frozen), len(Codes()))

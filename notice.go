@@ -241,6 +241,8 @@ const (
 	CodeRequestNotWaiting
 	// CodeChoiceRefused reports that the session Name did not take the choice made on it.
 	CodeChoiceRefused
+	// CodeSessionNotCheckpointable reports that the session Name has no checkpoints: it runs in no worktree of its own, is a scratch session, or runs on another host.
+	CodeSessionNotCheckpointable
 )
 
 // Codes returns every code, in declaration order.
@@ -274,7 +276,7 @@ func Codes() []Code {
 		CodeProjectNoRepo, CodeSessionProjectSet, CodeAccessRefused,
 		CodeAgentVendorDown, CodeAgentFallbackDown,
 		CodeHealthInterfaceDeclaration, CodeHealthInterfaceIcon, CodeHealthInterfaceText, CodeHealthInterfaceCatalog, CodeHealthInterfaceVerb,
-		CodeRequestNotWaiting, CodeChoiceRefused,
+		CodeRequestNotWaiting, CodeChoiceRefused, CodeSessionNotCheckpointable,
 	}
 }
 
@@ -509,6 +511,8 @@ func (c Code) Key() string {
 		return "approval.request_not_waiting"
 	case CodeChoiceRefused:
 		return "session.choice_refused"
+	case CodeSessionNotCheckpointable:
+		return "session.not_checkpointable"
 	}
 	return "code." + strconv.FormatUint(uint64(c), 10)
 }
@@ -577,7 +581,7 @@ func (c Code) params() (map[string]ArgKind, bool) {
 		return map[string]ArgKind{nameParam: ArgText, projectParam: ArgText}, true
 	case CodeRequestNotWaiting:
 		return map[string]ArgKind{"Request": ArgText}, true
-	case CodeChoiceRefused:
+	case CodeChoiceRefused, CodeSessionNotCheckpointable:
 		return map[string]ArgKind{nameParam: ArgText}, true
 	case CodeRepoAmbiguous:
 		return map[string]ArgKind{projectParam: ArgText, "Repos": ArgText}, true
