@@ -26,3 +26,14 @@ func TestManifestAttachmentHostsDefaultToNone(t *testing.T) {
 		t.Fatalf("AttachmentHosts = %v, not carried by manifest", m.AttachmentHosts)
 	}
 }
+
+func TestManifestDeclaresDisplayIdentity(t *testing.T) {
+	var empty Manifest
+	if empty.DisplayName != "" || empty.Logo != "" {
+		t.Fatalf("display identity = %q/%q, want empty by default", empty.DisplayName, empty.Logo)
+	}
+	m := Manifest{Kind: "discord", DisplayName: "Discord", Logo: "discord"}
+	if m.DisplayName != "Discord" || m.Logo != "discord" {
+		t.Fatalf("display identity = %q/%q, not carried by manifest", m.DisplayName, m.Logo)
+	}
+}

@@ -2,10 +2,11 @@ package contracts
 
 import "encoding/json"
 
-// ProjectInfo is the wire form of a project: its name and the repositories it holds, in order.
+// ProjectInfo is the wire form of a project: its name, its abbreviation when one is set, and the repositories it holds, in order.
 type ProjectInfo struct {
-	Name  string   `json:"name"`
-	Repos []string `json:"repos"`
+	Name   string   `json:"name"`
+	Abbrev string   `json:"abbrev,omitempty"`
+	Repos  []string `json:"repos"`
 }
 
 // MarshalJSON writes the repositories as an array, empty when nil, so the wire never carries null.
