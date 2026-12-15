@@ -261,6 +261,11 @@
     "other": "no request \"{{.Request}}\" is waiting: it may have been answered, or timed out"
   },
   {
+    "id": "session.not_checkpointable",
+    "description": "A session has no checkpoints because it runs in no worktree of its own, is a scratch session, or runs on another host, Name names the session",
+    "other": "session {{.Name}} has no checkpoints: it runs in no worktree of its own, is a scratch session, or runs on another host"
+  },
+  {
     "id": "session.choice_refused",
     "description": "A choice made on a session that the session did not take, Name names the session",
     "other": "the session \"{{.Name}}\" did not take this choice"

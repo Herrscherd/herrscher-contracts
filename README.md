@@ -1391,6 +1391,7 @@ key and its arguments, never an empty message. The table lists every code.
 | 112 | `health.interface_verb` | `CodeHealthInterfaceVerb` | - | CodeHealthInterfaceVerb reports that the plugin interface named by the check is left out: it runs or reads a verb that is not declared or that its plugin may not use. |
 | 113 | `approval.request_not_waiting` | `CodeRequestNotWaiting` | `Request` | CodeRequestNotWaiting reports that the tool request Request is no longer waiting for an answer: it was already answered or its deadline passed. |
 | 114 | `session.choice_refused` | `CodeChoiceRefused` | `Name` | CodeChoiceRefused reports that the session Name did not take the choice made on it. |
+| 115 | `session.not_checkpointable` | `CodeSessionNotCheckpointable` | `Name` | CodeSessionNotCheckpointable reports that the session Name has no checkpoints: it runs in no worktree of its own, is a scratch session, or runs on another host. |
 
 Log lines, CLI syntax and flags, protocol markers and the prompts sent to agents
 are not translated. They stay in English.
