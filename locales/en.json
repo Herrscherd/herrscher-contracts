@@ -256,6 +256,16 @@
     "other": "the interface of this plugin is left out: it uses a verb that is not declared or that it may not use"
   },
   {
+    "id": "approval.request_not_waiting",
+    "description": "A session or an operator answered a tool request that is no longer waiting, because it was already answered or its deadline passed, Request names it",
+    "other": "no request \"{{.Request}}\" is waiting: it may have been answered, or timed out"
+  },
+  {
+    "id": "session.choice_refused",
+    "description": "A choice made on a session that the session did not take, Name names the session",
+    "other": "the session \"{{.Name}}\" did not take this choice"
+  },
+  {
     "id": "account.fallback",
     "description": "Account fallback notice",
     "other": "the new session starts on {{.To}}: {{.From}} has no quota left"

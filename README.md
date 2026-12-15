@@ -1389,6 +1389,8 @@ key and its arguments, never an empty message. The table lists every code.
 | 110 | `health.interface_text` | `CodeHealthInterfaceText` | - | CodeHealthInterfaceText reports that the plugin interface named by the check is left out: one of its texts is not a key of the plugin catalog. |
 | 111 | `health.interface_catalog` | `CodeHealthInterfaceCatalog` | - | CodeHealthInterfaceCatalog reports that the plugin interface named by the check is left out: the catalog of its plugin is unreadable or too large. |
 | 112 | `health.interface_verb` | `CodeHealthInterfaceVerb` | - | CodeHealthInterfaceVerb reports that the plugin interface named by the check is left out: it runs or reads a verb that is not declared or that its plugin may not use. |
+| 113 | `approval.request_not_waiting` | `CodeRequestNotWaiting` | `Request` | CodeRequestNotWaiting reports that the tool request Request is no longer waiting for an answer: it was already answered or its deadline passed. |
+| 114 | `session.choice_refused` | `CodeChoiceRefused` | `Name` | CodeChoiceRefused reports that the session Name did not take the choice made on it. |
 
 Log lines, CLI syntax and flags, protocol markers and the prompts sent to agents
 are not translated. They stay in English.
