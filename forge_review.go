@@ -16,6 +16,8 @@ type ForgeReviewer interface {
 	CommentOnLine(ctx context.Context, comment LineComment) error
 	// ResolveThread resolves the review thread.
 	ResolveThread(ctx context.Context, thread ThreadRef) error
+	// UnresolveThread reopens the review thread.
+	UnresolveThread(ctx context.Context, thread ThreadRef) error
 	// MergeAtHead merges with a merge commit at the head merge names, refusing with ErrHeadMoved a head that changed, with ForgeMergeRefusedError a merge the forge refused with a state and with ErrForgeWriteRefused one it refused as invalid.
 	MergeAtHead(ctx context.Context, merge PullRequestMerge) error
 }

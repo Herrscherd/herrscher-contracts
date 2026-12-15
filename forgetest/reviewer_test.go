@@ -118,6 +118,10 @@ func (f reviewingForge) ResolveThread(context.Context, contracts.ThreadRef) erro
 	return f.refusal()
 }
 
+func (f reviewingForge) UnresolveThread(context.Context, contracts.ThreadRef) error {
+	return f.refusal()
+}
+
 func (f reviewingForge) MergeAtHead(_ context.Context, merge contracts.PullRequestMerge) error {
 	if !f.faults.skipsValidate {
 		if err := merge.Validate(); err != nil {
