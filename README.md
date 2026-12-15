@@ -1392,6 +1392,15 @@ key and its arguments, never an empty message. The table lists every code.
 | 113 | `approval.request_not_waiting` | `CodeRequestNotWaiting` | `Request` | CodeRequestNotWaiting reports that the tool request Request is no longer waiting for an answer: it was already answered or its deadline passed. |
 | 114 | `session.choice_refused` | `CodeChoiceRefused` | `Name` | CodeChoiceRefused reports that the session Name did not take the choice made on it. |
 | 115 | `session.not_checkpointable` | `CodeSessionNotCheckpointable` | `Name` | CodeSessionNotCheckpointable reports that the session Name has no checkpoints: it runs in no worktree of its own, is a scratch session, or runs on another host. |
+| 116 | `approval.pick_malformed` | `CodeApprovalPickMalformed` | `Name` | CodeApprovalPickMalformed reports that the session Name sent an answer to a tool request that does not read as one. |
+| 117 | `approval.pick_not_owned` | `CodeApprovalPickNotOwned` | `Name` | CodeApprovalPickNotOwned reports that the session Name tried to answer a tool request that belongs to another session. |
+| 118 | `approve.ask_unauthenticated` | `CodeApproveAskUnauthenticated` | `Name` | CodeApproveAskUnauthenticated reports that the caller does not hold the approval token of the session Name, so it cannot ask for an approval on its behalf. |
+| 119 | `mcp.header_unauthenticated` | `CodeMCPHeaderUnauthenticated` | `Name` | CodeMCPHeaderUnauthenticated reports that the caller does not hold the token of the session Name, so it cannot read the MCP headers on its behalf. |
+| 120 | `mcp.header_not_yours` | `CodeMCPHeaderNotYours` | `Name` | CodeMCPHeaderNotYours reports that the MCP server Name is not an OAuth server of the session's person, or is not signed in, so it has no headers to give. |
+| 121 | `mcp.header_unavailable` | `CodeMCPHeaderUnavailable` | `Name` | CodeMCPHeaderUnavailable reports that the provider of the OAuth MCP server Name did not answer in time, so no header is given. |
+| 122 | `mcp.header_insecure` | `CodeMCPHeaderInsecure` | `Name` | CodeMCPHeaderInsecure reports that the MCP server Name is reached over plain HTTP, which would receive the token, so no token is given to it. |
+| 123 | `account.token_refused` | `CodeAccountTokenRefused` | `Name`, `Command` | CodeAccountTokenRefused reports that the backend refused the token of the connection Name, which has expired or was revoked, Command being the setup command of the backend. |
+| 124 | `account.token_exhausted` | `CodeAccountTokenExhausted` | `Name` | CodeAccountTokenExhausted reports that the account of the connection Name has no quota left in its current window, so the session did not start. |
 
 Log lines, CLI syntax and flags, protocol markers and the prompts sent to agents
 are not translated. They stay in English.

@@ -243,6 +243,24 @@ const (
 	CodeChoiceRefused
 	// CodeSessionNotCheckpointable reports that the session Name has no checkpoints: it runs in no worktree of its own, is a scratch session, or runs on another host.
 	CodeSessionNotCheckpointable
+	// CodeApprovalPickMalformed reports that the session Name sent an answer to a tool request that does not read as one.
+	CodeApprovalPickMalformed
+	// CodeApprovalPickNotOwned reports that the session Name tried to answer a tool request that belongs to another session.
+	CodeApprovalPickNotOwned
+	// CodeApproveAskUnauthenticated reports that the caller does not hold the approval token of the session Name, so it cannot ask for an approval on its behalf.
+	CodeApproveAskUnauthenticated
+	// CodeMCPHeaderUnauthenticated reports that the caller does not hold the token of the session Name, so it cannot read the MCP headers on its behalf.
+	CodeMCPHeaderUnauthenticated
+	// CodeMCPHeaderNotYours reports that the MCP server Name is not an OAuth server of the session's person, or is not signed in, so it has no headers to give.
+	CodeMCPHeaderNotYours
+	// CodeMCPHeaderUnavailable reports that the provider of the OAuth MCP server Name did not answer in time, so no header is given.
+	CodeMCPHeaderUnavailable
+	// CodeMCPHeaderInsecure reports that the MCP server Name is reached over plain HTTP, which would receive the token, so no token is given to it.
+	CodeMCPHeaderInsecure
+	// CodeAccountTokenRefused reports that the backend refused the token of the connection Name, which has expired or was revoked, Command being the setup command of the backend.
+	CodeAccountTokenRefused
+	// CodeAccountTokenExhausted reports that the account of the connection Name has no quota left in its current window, so the session did not start.
+	CodeAccountTokenExhausted
 )
 
 // Codes returns every code, in declaration order.
@@ -277,6 +295,7 @@ func Codes() []Code {
 		CodeAgentVendorDown, CodeAgentFallbackDown,
 		CodeHealthInterfaceDeclaration, CodeHealthInterfaceIcon, CodeHealthInterfaceText, CodeHealthInterfaceCatalog, CodeHealthInterfaceVerb,
 		CodeRequestNotWaiting, CodeChoiceRefused, CodeSessionNotCheckpointable,
+		CodeApprovalPickMalformed, CodeApprovalPickNotOwned, CodeApproveAskUnauthenticated, CodeMCPHeaderUnauthenticated, CodeMCPHeaderNotYours, CodeMCPHeaderUnavailable, CodeMCPHeaderInsecure, CodeAccountTokenRefused, CodeAccountTokenExhausted,
 	}
 }
 
@@ -513,6 +532,24 @@ func (c Code) Key() string {
 		return "session.choice_refused"
 	case CodeSessionNotCheckpointable:
 		return "session.not_checkpointable"
+	case CodeApprovalPickMalformed:
+		return "approval.pick_malformed"
+	case CodeApprovalPickNotOwned:
+		return "approval.pick_not_owned"
+	case CodeApproveAskUnauthenticated:
+		return "approve.ask_unauthenticated"
+	case CodeMCPHeaderUnauthenticated:
+		return "mcp.header_unauthenticated"
+	case CodeMCPHeaderNotYours:
+		return "mcp.header_not_yours"
+	case CodeMCPHeaderUnavailable:
+		return "mcp.header_unavailable"
+	case CodeMCPHeaderInsecure:
+		return "mcp.header_insecure"
+	case CodeAccountTokenRefused:
+		return "account.token_refused"
+	case CodeAccountTokenExhausted:
+		return "account.token_exhausted"
 	}
 	return "code." + strconv.FormatUint(uint64(c), 10)
 }
@@ -583,6 +620,10 @@ func (c Code) params() (map[string]ArgKind, bool) {
 		return map[string]ArgKind{"Request": ArgText}, true
 	case CodeChoiceRefused, CodeSessionNotCheckpointable:
 		return map[string]ArgKind{nameParam: ArgText}, true
+	case CodeApprovalPickMalformed, CodeApprovalPickNotOwned, CodeApproveAskUnauthenticated, CodeMCPHeaderUnauthenticated, CodeMCPHeaderNotYours, CodeMCPHeaderUnavailable, CodeMCPHeaderInsecure, CodeAccountTokenExhausted:
+		return map[string]ArgKind{nameParam: ArgText}, true
+	case CodeAccountTokenRefused:
+		return map[string]ArgKind{nameParam: ArgText, commandParam: ArgText}, true
 	case CodeRepoAmbiguous:
 		return map[string]ArgKind{projectParam: ArgText, "Repos": ArgText}, true
 	case CodeHealthRemedyRun:
