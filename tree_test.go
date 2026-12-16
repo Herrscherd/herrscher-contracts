@@ -389,7 +389,7 @@ func TestFailedInsertLeavesTheTreeUnchanged(t *testing.T) {
 	}
 }
 
-func TestLookupReturnsTheLongestPrefix(t *testing.T) {
+func TestLookupReturnsTheCommandAndTheRestOfTheArguments(t *testing.T) {
 	var tree Tree
 	fam := Family(
 		nodeName(t, "a"), RoleViewer,
@@ -481,5 +481,28 @@ func TestNameRefusesEmptyAndInvalidText(t *testing.T) {
 	}
 	if name, err := ParseName("ok"); err != nil || name.String() != "ok" {
 		t.Errorf("ParseName(ok) = %v, %v", name, err)
+	}
+}
+
+func TestParamDeclarationsDoNotShareTheirSlice(t *testing.T) {
+	base := Leaf(nodeName(t, "a"), EffectRead, nop)
+	base.params = append(make([]Param, 0, 4), newParam("first", "h", false, false))
+	left := base.Param("left", "h", false)
+	right := base.ValueParam("right", "h", false)
+	if len(base.params) != 1 || base.params[0].Name != "first" {
+		t.Fatalf("base params = %+v, want only first", base.params)
+	}
+	if left.params[1].Name != "left" || right.params[1].Name != "right" || !right.params[1].ValueRequired {
+		t.Errorf("left = %+v, right = %+v", left.params, right.params)
+	}
+}
+
+func TestShownOutsideItsClosedTypeIsRefused(t *testing.T) {
+	for _, shown := range []Shown{0, 9} {
+		leaf := Leaf(nodeName(t, "b"), EffectRead, nop).Role(RoleViewer).Param("name", "h", false)
+		leaf.params[0].Shown = shown
+		if err := mountErr(t, Native(), leaf); !errors.Is(err, ErrOverride) {
+			t.Errorf("shown %d: %v, want ErrOverride", shown, err)
+		}
 	}
 }

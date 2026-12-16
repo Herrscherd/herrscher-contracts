@@ -88,11 +88,18 @@ func TestLevelJSONKeepsTheFrenchText(t *testing.T) {
 }
 
 func TestBuilderAccessIsTheDeclaredResourceAndLevel(t *testing.T) {
-	cmd := New("channel", "read").Access(ResourceConnection, LevelRead).Do(nil)
+	cmd, err := New("channel", "read").Access(ResourceConnection, LevelRead).Do(nil)
+	if err != nil {
+		t.Fatal(err)
+	}
 	if cmd.Access != (Access{ResourceConnection, LevelRead}) {
 		t.Errorf("Builder.Access declared %+v", cmd.Access)
 	}
-	if bare := New("session", "info").Do(nil); bare.Access.Valid() {
+	bare, err := New("session", "info").Do(nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if bare.Access.Valid() {
 		t.Errorf("a command that declares no access is valid: %+v", bare.Access)
 	}
 }

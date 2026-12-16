@@ -19,7 +19,11 @@ func TestTheRegistryCollectsTheEnvPrefixesItsPluginsDeclare(t *testing.T) {
 func TestTheRegistryCollectsTheMemoryVerbsItsPluginsDeclare(t *testing.T) {
 	var reg Registry
 	run := func(context.Context, Memory, Input) (Result, error) { return Result{}, nil }
-	verb := MemoryVerb{Cmd: New("restore").Access(ResourceFolder, LevelWrite).Do(nil), Run: run}
+	restore, err := New("restore").Access(ResourceFolder, LevelWrite).Do(nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	verb := MemoryVerb{Cmd: restore, Run: run}
 	reg.Register(Plugin{Manifest: Manifest{Kind: "orch", Category: CategoryOrchestrator}, MemoryVerbs: []MemoryVerb{verb}})
 	reg.Register(Plugin{Manifest: Manifest{Kind: "gw", Category: CategoryGateway}})
 	got := reg.MemoryVerbs()

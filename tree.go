@@ -86,29 +86,22 @@ func (t *Tree) Insert(root Root, node TreeNode) error {
 			return fmt.Errorf("command %s: %w", strings.Join(mounted[index].path, " "), err)
 		}
 	}
-	t.leaves = append(t.leaves, mounted...)
+	t.leaves = slices.Concat(t.leaves, mounted)
 	if family, ok := node.(FamilyNode); ok && root.origin == rootNative {
 		t.recordFamily(family, root)
 	}
 	return nil
 }
 
-// Lookup returns the mounted command with the longest path that starts the arguments, and the arguments that follow it.
+// Lookup returns the mounted command whose path starts the arguments, and the arguments that follow it. No mounted path is a prefix of another, so at most one command matches.
 func (t *Tree) Lookup(args []string) (MountedLeaf, []string, bool) {
-	var best *mountedLeaf
 	for index := range t.leaves {
 		path := t.leaves[index].path
-		if len(path) > len(args) || (best != nil && len(path) <= len(best.path)) {
-			continue
-		}
-		if slices.Equal(args[:len(path)], path) {
-			best = &t.leaves[index]
+		if len(path) <= len(args) && slices.Equal(args[:len(path)], path) {
+			return MountedLeaf{mounted: t.leaves[index]}, args[len(path):], true
 		}
 	}
-	if best == nil {
-		return MountedLeaf{}, nil, false
-	}
-	return MountedLeaf{mounted: *best}, args[len(best.path):], true
+	return MountedLeaf{}, nil, false
 }
 
 // Specs returns the catalog of every mounted command, built from each command's facts.
@@ -240,6 +233,11 @@ func checkLeafShape(leaf LeafNode) error {
 		return ErrEffect
 	case leaf.leaf.shownWithoutParam:
 		return ErrParam
+	}
+	for _, param := range leaf.params {
+		if !param.Shown.known() {
+			return fmt.Errorf("%w: shown", ErrOverride)
+		}
 	}
 	return nil
 }

@@ -265,13 +265,13 @@ func (l LeafNode) Help(key string) LeafNode { l.help = key; return l }
 
 // Param declares a parameter the leaf accepts, with its catalog key and whether it is required.
 func (l LeafNode) Param(name, helpKey string, required bool) LeafNode {
-	l.params = append(l.params, Param{Name: name, Help: helpKey, Required: required, ValueRequired: required, Shown: ShownPlain})
+	l.params = withParam(l.params, newParam(name, helpKey, required, required))
 	return l
 }
 
 // ValueParam declares a parameter that needs a value whenever it is supplied.
 func (l LeafNode) ValueParam(name, helpKey string, required bool) LeafNode {
-	l.params = append(l.params, Param{Name: name, Help: helpKey, Required: required, ValueRequired: true, Shown: ShownPlain})
+	l.params = withParam(l.params, newParam(name, helpKey, required, true))
 	return l
 }
 
@@ -285,12 +285,11 @@ func (l LeafNode) CredentialURL() LeafNode { return l.shown(ShownCredentialURL) 
 func (l LeafNode) CommandLine() LeafNode { return l.shown(ShownCommand) }
 
 func (l LeafNode) shown(shown Shown) LeafNode {
-	if len(l.params) == 0 {
+	params, marked := markLast(l.params, shown)
+	if !marked {
 		l.leaf.shownWithoutParam = true
 		return l
 	}
-	params := slices.Clone(l.params)
-	params[len(params)-1].Shown = shown
 	l.params = params
 	return l
 }

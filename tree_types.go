@@ -55,6 +55,14 @@ const (
 	ShownCommand
 )
 
+func (s Shown) known() bool {
+	switch s {
+	case ShownPlain, ShownSecret, ShownCredentialURL, ShownCommand:
+		return true
+	}
+	return false
+}
+
 // ErrInvalidName reports a command name that is empty, has a space or a star, or is not lower case.
 var ErrInvalidName = errors.New("invalid command name")
 

@@ -13,9 +13,13 @@ import (
 type contributor struct{}
 
 func (contributor) Commands() []contracts.Cmd {
-	return []contracts.Cmd{contracts.New("channel", "read").Help("read a channel").Do(
+	read, err := contracts.New("channel", "read").Help("read a channel").Do(
 		func(context.Context, contracts.Input) (contracts.Result, error) { return contracts.Result{}, nil },
-	)}
+	)
+	if err != nil {
+		panic(err)
+	}
+	return []contracts.Cmd{read}
 }
 
 func (contributor) Delete(context.Context, string, string) error       { return nil }
