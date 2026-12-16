@@ -365,3 +365,99 @@ func TestDecodeRefusesAnIssueWithoutANumber(t *testing.T) {
 		t.Fatalf("json.Unmarshal() error = %v, want ErrInvalidSessionIssue", err)
 	}
 }
+
+func TestDecodeRefusesAnEmptyOrNullChecksText(t *testing.T) {
+	for _, checks := range []string{`""`, `null`} {
+		var info SessionInfo
+		err := json.Unmarshal([]byte(`{"PullRequest":{"Number":7,"State":"open","Checks":`+checks+`}}`), &info)
+		if !errors.Is(err, ErrInvalidSessionPullRequest) || !errors.Is(err, ErrUnknownChecksState) {
+			t.Errorf("Checks = %s: json.Unmarshal() error = %v, want ErrInvalidSessionPullRequest and ErrUnknownChecksState", checks, err)
+		}
+	}
+}
+
+func TestDecodeReadsAnAbsentChecksKeyAsUnknown(t *testing.T) {
+	var info SessionInfo
+	if err := json.Unmarshal([]byte(`{"PullRequest":{"Number":7,"State":"open"}}`), &info); err != nil {
+		t.Fatalf("json.Unmarshal() error = %v", err)
+	}
+	if info.PullRequest.Checks != ChecksUnknown {
+		t.Fatalf("Checks = %v, want %v", info.PullRequest.Checks, ChecksUnknown)
+	}
+}
+
+func TestEncodeRefusesAnUnknownChecksState(t *testing.T) {
+	_, err := json.Marshal(SessionInfo{Name: "s1", PullRequest: SessionPullRequest{Number: 7, State: PullRequestOpen, Checks: ChecksState(9)}})
+	if !errors.Is(err, ErrInvalidSessionPullRequest) || !errors.Is(err, ErrUnknownChecksState) {
+		t.Fatalf("json.Marshal() error = %v, want ErrInvalidSessionPullRequest and ErrUnknownChecksState", err)
+	}
+}
+
+func TestSessionIssueAcceptsEveryBoxChecked(t *testing.T) {
+	info := SessionInfo{Name: "s1", Issue: SessionIssue{Number: 276, Checked: 8, Total: 8}}
+	encoded, err := json.Marshal(info)
+	if err != nil {
+		t.Fatalf("json.Marshal() error = %v", err)
+	}
+	var back SessionInfo
+	if err := json.Unmarshal(encoded, &back); err != nil {
+		t.Fatalf("json.Unmarshal(%s) error = %v", encoded, err)
+	}
+	if back.Issue != info.Issue {
+		t.Fatalf("Issue = %+v, want %+v", back.Issue, info.Issue)
+	}
+}
+
+func TestSessionIssueAcceptsANumberWithoutBoxes(t *testing.T) {
+	info := SessionInfo{Name: "s1", Issue: SessionIssue{Number: 5}}
+	encoded, err := json.Marshal(info)
+	if err != nil {
+		t.Fatalf("json.Marshal() error = %v", err)
+	}
+	var back SessionInfo
+	if err := json.Unmarshal(encoded, &back); err != nil {
+		t.Fatalf("json.Unmarshal(%s) error = %v", encoded, err)
+	}
+	if back.Issue != info.Issue {
+		t.Fatalf("Issue = %+v, want %+v", back.Issue, info.Issue)
+	}
+}
+
+func TestSessionIssueRefusesAnInvalidCount(t *testing.T) {
+	tests := []struct {
+		name  string
+		issue SessionIssue
+	}{
+		{name: "negative number", issue: SessionIssue{Number: -3}},
+		{name: "negative checked", issue: SessionIssue{Number: 276, Checked: -1, Total: 8}},
+		{name: "checked above total", issue: SessionIssue{Number: 276, Checked: 9, Total: 8}},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			_, err := json.Marshal(SessionInfo{Name: "s1", Issue: tt.issue})
+			if !errors.Is(err, ErrInvalidSessionIssue) {
+				t.Fatalf("json.Marshal() error = %v, want ErrInvalidSessionIssue", err)
+			}
+		})
+	}
+}
+
+func TestDecodeRefusesAnInvalidIssueCount(t *testing.T) {
+	tests := []struct {
+		name    string
+		payload string
+	}{
+		{name: "negative number", payload: `{"Number":-3,"Checked":0,"Total":0}`},
+		{name: "negative checked", payload: `{"Number":276,"Checked":-1,"Total":8}`},
+		{name: "checked above total", payload: `{"Number":276,"Checked":9,"Total":8}`},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			var info SessionInfo
+			err := json.Unmarshal([]byte(`{"Issue":`+tt.payload+`}`), &info)
+			if !errors.Is(err, ErrInvalidSessionIssue) {
+				t.Fatalf("json.Unmarshal() error = %v, want ErrInvalidSessionIssue", err)
+			}
+		})
+	}
+}

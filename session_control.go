@@ -152,7 +152,7 @@ func (p *SessionPullRequest) UnmarshalJSON(data []byte) error {
 	var decoded struct {
 		wire
 
-		Checks string `json:"Checks,omitempty"`
+		Checks json.RawMessage `json:"Checks"`
 	}
 	if err := json.Unmarshal(data, &decoded); err != nil {
 		if errors.Is(err, ErrUnknownPullRequestState) {
@@ -161,8 +161,12 @@ func (p *SessionPullRequest) UnmarshalJSON(data []byte) error {
 		return err
 	}
 	candidate := SessionPullRequest(decoded.wire)
-	if decoded.Checks != "" {
-		checks, err := ParseChecksState(decoded.Checks)
+	if decoded.Checks != nil {
+		var text string
+		if err := json.Unmarshal(decoded.Checks, &text); err != nil {
+			return err
+		}
+		checks, err := ParseChecksState(text)
 		if err != nil {
 			return fmt.Errorf("%w: %w", ErrInvalidSessionPullRequest, err)
 		}
