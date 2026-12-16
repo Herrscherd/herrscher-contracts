@@ -27,12 +27,13 @@ const EnvApprovalSocket = "HERRSCHER_APPROVAL_SOCKET"
 const MaxConcurrentConnections = 16
 
 const (
-	maxMessageBytes = 64 << 10
-	messageDeadline = 5 * time.Second
-	probeTimeout    = time.Second
-	minAcceptDelay  = 5 * time.Millisecond
-	maxAcceptDelay  = time.Second
-	backoffFactor   = 2
+	maxMessageBytes              = 64 << 10
+	messageDeadline              = 5 * time.Second
+	readAfterFailedWriteDeadline = messageDeadline
+	probeTimeout                 = time.Second
+	minAcceptDelay               = 5 * time.Millisecond
+	maxAcceptDelay               = time.Second
+	backoffFactor                = 2
 )
 
 const answerDeadline = 10 * time.Minute
