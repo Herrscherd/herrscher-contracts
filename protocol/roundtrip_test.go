@@ -417,6 +417,7 @@ func eventExamples() []any {
 		stamp(contracts.Event{T: protocol.EventBackendNotice, Value: "42"}),
 		stamp(contracts.Event{T: protocol.EventInput, Who: "terminal", Text: "apply them"}),
 		stamp(contracts.Event{T: protocol.EventHuman, Who: "alice", Text: "refactor the env loader"}),
+		stamp(contracts.Event{T: protocol.EventHuman, Who: "handoff", Text: "inventory the clients", Principal: true, Vendor: "claude"}),
 		stamp(contracts.Event{T: protocol.EventPaused}),
 		stamp(contracts.Event{T: protocol.EventInterrupt}),
 		stamp(contracts.Event{T: protocol.EventPick, Value: "2"}),

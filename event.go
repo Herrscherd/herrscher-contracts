@@ -40,6 +40,8 @@ type Event struct {
 	SessionIncarnation string             `json:"session_incarnation,omitempty"`
 	TurnID             string             `json:"turn_id,omitempty"`
 	Agent              string             `json:"agent,omitempty"`
+	Principal          bool               `json:"principal,omitempty"`
+	Vendor             string             `json:"vendor,omitempty"`
 	Coordination       *CoordinationEvent `json:"coordination,omitempty"`
 	Todos              []TodoItem         `json:"todos,omitempty"`
 	Subagent           *Subagent          `json:"subagent,omitempty"`
@@ -73,7 +75,7 @@ func eventWireFields() []string {
 	return []string{
 		"t", "who", "origin", "text", "notice", "value", "done", "outcome", "cost", "tokens", "tokens_in",
 		"cache_read", "cache_create", "models", "injected", "resume", "project",
-		"attachments", "turn", "session_incarnation", "turn_id", "agent",
+		"attachments", "turn", "session_incarnation", "turn_id", "agent", "principal", "vendor",
 		"coordination", "todos", "subagent", "tool_call", "at_ms",
 	}
 }

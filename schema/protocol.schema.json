@@ -706,6 +706,12 @@
         "agent": {
           "type": "string"
         },
+        "principal": {
+          "type": "boolean"
+        },
+        "vendor": {
+          "type": "string"
+        },
         "coordination": {
           "$ref": "#/$defs/CoordinationEvent"
         },
