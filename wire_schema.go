@@ -120,9 +120,20 @@ func (ToolCall) JSONSchemaExtend(schema *jsonschema.Schema) {
 	schema.Required = slices.DeleteFunc(schema.Required, func(name string) bool { return name == "at" })
 }
 
-// JSONSchemaExtend leaves PullRequest out of the required fields: a session writes it only when it has a pull request, as its omitzero tag says.
+// JSONSchemaExtend leaves PullRequest and Issue out of the required fields: a session writes them only when it has them, as their omitzero tags say.
 func (SessionInfo) JSONSchemaExtend(schema *jsonschema.Schema) {
-	schema.Required = slices.DeleteFunc(schema.Required, func(name string) bool { return name == "PullRequest" })
+	schema.Required = slices.DeleteFunc(schema.Required, func(name string) bool { return name == "PullRequest" || name == "Issue" })
+}
+
+// JSONSchemaExtend adds the checks of a pull request, which the wire carries in text form and omits while unknown.
+func (SessionPullRequest) JSONSchemaExtend(schema *jsonschema.Schema) {
+	names := make([]string, 0, len(checksStates()))
+	for _, state := range checksStates() {
+		if state != ChecksUnknown {
+			names = append(names, state.String())
+		}
+	}
+	schema.Properties.Set("Checks", stringEnumSchema(names...))
 }
 
 // JSONSchemaExtend requires the protocol version of an approval request: the Go encoder omits it only when unset, and the approval socket always sets it.
