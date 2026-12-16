@@ -1441,10 +1441,49 @@
             "$ref": "#/$defs/UIWidget"
           },
           "type": "array"
+        },
+        "editors": {
+          "items": {
+            "$ref": "#/$defs/UIEditor"
+          },
+          "type": "array"
         }
       },
       "additionalProperties": false,
       "type": "object"
+    },
+    "UIEditor": {
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "description": {
+          "type": "string"
+        },
+        "editor": {
+          "$ref": "#/$defs/UIEditorName"
+        }
+      },
+      "additionalProperties": false,
+      "type": "object",
+      "required": [
+        "id",
+        "editor"
+      ]
+    },
+    "UIEditorName": {
+      "type": "string",
+      "enum": [
+        "code",
+        "codium",
+        "cursor",
+        "zed",
+        "subl",
+        "idea",
+        "goland",
+        "webstorm",
+        "pycharm"
+      ]
     },
     "UIField": {
       "properties": {
@@ -1563,6 +1602,9 @@
           "type": "string"
         },
         "label": {
+          "type": "string"
+        },
+        "description": {
           "type": "string"
         },
         "icon": {

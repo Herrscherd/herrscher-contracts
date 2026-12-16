@@ -226,8 +226,9 @@ ui/
 
 `ui.json` fills any of the places of the interface: `rail` entries, `views`,
 `settings` pages, `panels` on a session, instance, account or approval, `menus`
-items on those objects, `palette` actions, `status` items, `notices` categories
-and home `widgets`. A screen is a tree of `UIBlock` of a closed set of types
+items on those objects, `palette` actions, `status` items, `notices` categories,
+home `widgets`, and `editors`, the editors a person may open a session's
+worktree in. A screen is a tree of `UIBlock` of a closed set of types
 (stack, columns, tabs, split, list, table, fields, card, stat, timeline,
 markdown, diff, form, empty, notice, button, link, code). A client runs no code
 of a plugin: a block reads its data through a `UIBinding`, the argv of a read
@@ -256,8 +257,18 @@ The rules `LoadUI` enforces when the host loads a plugin:
   absolute https URL and refuses any other value;
 - a binding refreshes on the named events it lists and, when it sets
   `everySeconds`, every N seconds, N being from 5 to 86400 (one day);
+- an editor's `editor` is one name of the closed set `UIEditorName` (`code`,
+  `codium`, `cursor`, `zed`, `subl`, `idea`, `goland`, `webstorm`, `pycharm`),
+  declared once; the host shows that editor's own name and logo, resolves its
+  command and launches it on the worktree folder without a shell, and a plugin
+  gives no label, icon, command, path or argument for it, only an `id`, the
+  `editor` and an optional `description` key of its catalog;
 - `ui.json` is at most 256 KiB, a screen at most 8 blocks deep and 1024 blocks
   in all, and an unknown field is refused.
+
+A plugin that declares `editors`, or a rail `description`, needs a host on this
+contract version: an older host decodes `ui.json` with `DisallowUnknownFields`
+and refuses those fields.
 
 Each verb declares which plugin interfaces may use it, its `UIReach`, set with
 `Builder.Reach`: `UIReachAll()` every plugin, `UIReachPlugins(kinds...)` the

@@ -25,16 +25,25 @@ type UIDeclaration struct {
 	Status   []UIStatusItem     `json:"status,omitempty"`
 	Notices  []UINoticeCategory `json:"notices,omitempty"`
 	Widgets  []UIWidget         `json:"widgets,omitempty"`
+	Editors  []UIEditor         `json:"editors,omitempty"`
 }
 
-// UIRailEntry is an entry of the client's rail. Opens is the identifier of a view of the same plugin, and Badge, when set, reads the number shown on the entry.
+// UIRailEntry is an entry of the client's rail. Description, when set, is a key of the plugin's catalog shown under the label. Opens is the identifier of a view of the same plugin, and Badge, when set, reads the number shown on the entry.
 type UIRailEntry struct {
-	ID    string     `json:"id"`
-	Label string     `json:"label"`
-	Icon  UIIcon     `json:"icon,omitempty"`
-	Order int        `json:"order,omitempty"`
-	Badge *UIBinding `json:"badge,omitempty"`
-	Opens string     `json:"opens"`
+	ID          string     `json:"id"`
+	Label       string     `json:"label"`
+	Description string     `json:"description,omitempty"`
+	Icon        UIIcon     `json:"icon,omitempty"`
+	Order       int        `json:"order,omitempty"`
+	Badge       *UIBinding `json:"badge,omitempty"`
+	Opens       string     `json:"opens"`
+}
+
+// UIEditor is an editor a person may open a session's worktree in: the host shows its own name and logo, and Description, when set, is a key of the plugin's catalog.
+type UIEditor struct {
+	ID          string       `json:"id"`
+	Description string       `json:"description,omitempty"`
+	Editor      UIEditorName `json:"editor"`
 }
 
 // UIView is a screen of the plugin. Params names the values the view is opened with, which its bindings read as $view.<name>.
@@ -230,4 +239,25 @@ const (
 // UIObjects lists every object, in declaration order.
 func UIObjects() []UIObject {
 	return []UIObject{UIObjectSession, UIObjectInstance, UIObjectAccount, UIObjectApproval}
+}
+
+// UIEditorName names an editor of the closed set the host knows how to launch on a worktree.
+type UIEditorName string
+
+// The editors a plugin may offer. The host resolves each command and launches it without a shell.
+const (
+	UIEditorVSCode   UIEditorName = "code"
+	UIEditorCodium   UIEditorName = "codium"
+	UIEditorCursor   UIEditorName = "cursor"
+	UIEditorZed      UIEditorName = "zed"
+	UIEditorSublime  UIEditorName = "subl"
+	UIEditorIntelliJ UIEditorName = "idea"
+	UIEditorGoLand   UIEditorName = "goland"
+	UIEditorWebStorm UIEditorName = "webstorm"
+	UIEditorPyCharm  UIEditorName = "pycharm"
+)
+
+// UIEditorNames lists every editor name, in declaration order.
+func UIEditorNames() []UIEditorName {
+	return []UIEditorName{UIEditorVSCode, UIEditorCodium, UIEditorCursor, UIEditorZed, UIEditorSublime, UIEditorIntelliJ, UIEditorGoLand, UIEditorWebStorm, UIEditorPyCharm}
 }
