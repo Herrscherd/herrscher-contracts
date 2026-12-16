@@ -3,6 +3,7 @@ package contracts
 import (
 	"encoding/json"
 	"errors"
+	"reflect"
 	"strings"
 	"testing"
 
@@ -25,7 +26,7 @@ func sameNotice(got, want Notice) bool {
 		return false
 	}
 	for i := range want.Args {
-		if got.Args[i].Name() != want.Args[i].Name() || got.Args[i].Kind() != want.Args[i].Kind() || got.Args[i].Value() != want.Args[i].Value() {
+		if got.Args[i].Name() != want.Args[i].Name() || got.Args[i].Kind() != want.Args[i].Kind() || !reflect.DeepEqual(got.Args[i].Value(), want.Args[i].Value()) {
 			return false
 		}
 	}
@@ -116,7 +117,7 @@ func TestNoticeJSONLiteralsAreFrozen(t *testing.T) {
 		{"no argument", Notice{Code: CodeTurnInterrupted}, `{"code":47}`},
 		{"text", Notice{Code: CodeSessionNotFound, Args: []Arg{Text("Name", "lead")}}, `{"code":1,"args":[{"name":"Name","kind":1,"value":"lead"}]}`},
 		{"count", Notice{Code: CodeSessionLimit, Args: []Arg{Count(3)}}, `{"code":16,"args":[{"name":"Count","kind":2,"value":3}]}`},
-		{"ref and text", Notice{Code: CodeChannelKindUnder, Args: []Arg{Ref("Channel", "chan-9"), Text("Kind", "thread")}}, `{"code":32,"args":[{"name":"Channel","kind":3,"value":"chan-9"},{"name":"Kind","kind":1,"value":"thread"}]}`},
+		{"ref, text and list", Notice{Code: CodeChannelKindUnder, Args: []Arg{Ref("Channel", "chan-9"), Text("Kind", "thread"), List("Kinds", []string{"category", "forum"})}}, `{"code":32,"args":[{"name":"Channel","kind":3,"value":"chan-9"},{"name":"Kind","kind":1,"value":"thread"},{"name":"Kinds","kind":4,"value":["category","forum"]}]}`},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -143,7 +144,7 @@ func TestNoticeJSONRoundTripRendersTheSameText(t *testing.T) {
 	notices := []Notice{
 		{Code: CodeSessionNotFound, Args: []Arg{Text("Name", "lead")}},
 		{Code: CodeSessionLimit, Args: []Arg{Count(3)}},
-		{Code: CodeChannelKindUnder, Args: []Arg{Ref("Channel", "chan-9"), Text("Kind", "thread")}},
+		{Code: CodeChannelKindUnder, Args: []Arg{Ref("Channel", "chan-9"), Text("Kind", "thread"), List("Kinds", []string{"category", "forum"})}},
 	}
 	for _, notice := range notices {
 		want, err := renderer.Render(i18n.English, notice)
@@ -356,7 +357,7 @@ func TestNoticeJSONMatchesTheCompactwireShapeModel(t *testing.T) {
 		{Code: CodeTurnInterrupted},
 		{Code: CodeSessionNotFound, Args: []Arg{Text("Name", "lead")}},
 		{Code: CodeSessionLimit, Args: []Arg{Count(3)}},
-		{Code: CodeChannelKindUnder, Args: []Arg{Ref("Channel", "chan-9"), Text("Kind", "thread")}},
+		{Code: CodeChannelKindUnder, Args: []Arg{Ref("Channel", "chan-9"), Text("Kind", "thread"), List("Kinds", []string{"category", "forum"})}},
 		{Code: CodeAccountFallback, Args: []Arg{Text("From", `a"b`), Text("To", "é")}},
 	}
 	for _, notice := range notices {

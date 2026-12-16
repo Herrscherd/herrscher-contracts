@@ -116,6 +116,8 @@ func argOfKind(name string, kind ArgKind) Arg {
 		return Ref(name, "123")
 	case ArgText:
 		return Text(name, "x")
+	case ArgList:
+		return List(name, []string{"x"})
 	}
 	return Arg{}
 }
@@ -440,9 +442,9 @@ func TestRenderNoticeInEachLanguage(t *testing.T) {
 			"planification « x » introuvable",
 		},
 		{
-			Notice{Code: CodeChannelKindUnder, Args: []Arg{Ref("Channel", "123"), Text("Kind", "voice")}},
-			"channel 123 is voice: under must be a category or forum (to run in an existing conversation, pass channel_id)",
-			"le salon 123 est de type voice : « under » doit être une catégorie ou un forum (pour lancer une session dans une conversation existante, passez channel_id)",
+			Notice{Code: CodeChannelKindUnder, Args: []Arg{Ref("Channel", "123"), Text("Kind", "voice"), List("Kinds", []string{"category", "forum"})}},
+			"channel 123 is voice: under must be of kind category or forum (to run in an existing conversation, pass channel_id)",
+			"le salon 123 est de type voice : « under » doit être de type category ou forum (pour lancer une session dans une conversation existante, passez channel_id)",
 		},
 		{
 			Notice{Code: CodeChannelKindHome, Args: []Arg{Ref("Channel", "123"), Text("Kind", "voice")}},
