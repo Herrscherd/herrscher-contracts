@@ -1463,11 +1463,11 @@
         "icon": {
           "type": "string"
         },
-        "open": {
-          "items": {
-            "type": "string"
-          },
-          "type": "array"
+        "description": {
+          "type": "string"
+        },
+        "editor": {
+          "type": "string"
         }
       },
       "additionalProperties": false,
@@ -1475,7 +1475,7 @@
       "required": [
         "id",
         "label",
-        "open"
+        "editor"
       ]
     },
     "UIField": {

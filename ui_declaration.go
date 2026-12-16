@@ -39,12 +39,13 @@ type UIRailEntry struct {
 	Opens       string     `json:"opens"`
 }
 
-// UIEditor is an editor a person may open a session's worktree in. Open is the argv the daemon runs with the folder as its last argument: its first word is a command name, and the daemon lists the editors whose command it finds on the machine.
+// UIEditor is an editor a person may open a session's worktree in, Editor being one of the closed set of UIEditorName.
 type UIEditor struct {
-	ID    string   `json:"id"`
-	Label string   `json:"label"`
-	Icon  UIIcon   `json:"icon,omitempty"`
-	Open  []string `json:"open"`
+	ID          string       `json:"id"`
+	Label       string       `json:"label"`
+	Icon        UIIcon       `json:"icon,omitempty"`
+	Description string       `json:"description,omitempty"`
+	Editor      UIEditorName `json:"editor"`
 }
 
 // UIView is a screen of the plugin. Params names the values the view is opened with, which its bindings read as $view.<name>.
@@ -240,4 +241,25 @@ const (
 // UIObjects lists every object, in declaration order.
 func UIObjects() []UIObject {
 	return []UIObject{UIObjectSession, UIObjectInstance, UIObjectAccount, UIObjectApproval}
+}
+
+// UIEditorName names an editor of the closed set the host knows how to launch on a worktree.
+type UIEditorName string
+
+// The editors a plugin may offer. The host resolves each command and launches it without a shell.
+const (
+	UIEditorVSCode   UIEditorName = "code"
+	UIEditorCodium   UIEditorName = "codium"
+	UIEditorCursor   UIEditorName = "cursor"
+	UIEditorZed      UIEditorName = "zed"
+	UIEditorSublime  UIEditorName = "subl"
+	UIEditorIntelliJ UIEditorName = "idea"
+	UIEditorGoLand   UIEditorName = "goland"
+	UIEditorWebStorm UIEditorName = "webstorm"
+	UIEditorPyCharm  UIEditorName = "pycharm"
+)
+
+// UIEditorNames lists every editor name, in declaration order.
+func UIEditorNames() []UIEditorName {
+	return []UIEditorName{UIEditorVSCode, UIEditorCodium, UIEditorCursor, UIEditorZed, UIEditorSublime, UIEditorIntelliJ, UIEditorGoLand, UIEditorWebStorm, UIEditorPyCharm}
 }
