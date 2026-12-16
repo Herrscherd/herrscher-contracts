@@ -1,9 +1,23 @@
 package contracts
 
-// Result is what a command hands back: a Notice for the human who asked, or typed data for a caller that renders it itself, such as the --json flag or a gateway that lists sessions.
+// Result is what a command hands back: a Notice for the human who asked, typed data for a caller that renders it itself, or text the command has already rendered.
 type Result struct {
-	notice *Notice
-	data   any
+	notice   *Notice
+	data     any
+	rendered *string
+}
+
+// RenderedResult returns a result that carries text the command has already rendered.
+func RenderedResult(text string) Result {
+	return Result{rendered: &text}
+}
+
+// Rendered returns the text of the result, and false when it carries no rendered text.
+func (r Result) Rendered() (string, bool) {
+	if r.rendered == nil {
+		return "", false
+	}
+	return *r.rendered, true
 }
 
 // NoticeResult returns a result that tells the human notice.

@@ -2,17 +2,21 @@ package contracts
 
 import (
 	"context"
+	"errors"
 	"testing"
 )
 
 func TestBuilderProducesCmd(t *testing.T) {
-	c := New("session", "create").
+	c, err := New("session", "create").
 		Help("start a session").
 		Param("name", "session name", true).
 		Param("shared", "use main checkout", false).
 		Do(func(_ context.Context, in Input) (Result, error) {
 			return DataResult("ok " + in.Get("name")), nil
 		})
+	if err != nil {
+		t.Fatal(err)
+	}
 
 	if got := c.Path; len(got) != 2 || got[0] != "session" || got[1] != "create" {
 		t.Fatalf("path = %v, want [session create]", got)
@@ -33,9 +37,12 @@ func TestBuilderProducesCmd(t *testing.T) {
 }
 
 func TestBuilderDeclaresOptionalValueParam(t *testing.T) {
-	c := New("session", "seed").
+	c, err := New("session", "seed").
 		ValueParam("turn_id", "turn identity", false).
 		Do(func(context.Context, Input) (Result, error) { return Result{}, nil })
+	if err != nil {
+		t.Fatal(err)
+	}
 
 	if len(c.Params) != 1 {
 		t.Fatalf("params = %+v, want one", c.Params)
@@ -62,5 +69,43 @@ func TestInputAccessors(t *testing.T) {
 	}
 	if len(in.Rest) != 1 || in.Rest[0] != "a" {
 		t.Fatal("Rest")
+	}
+}
+
+func TestBuilderMarksTheLastDeclaredParam(t *testing.T) {
+	run := func(context.Context, Input) (Result, error) { return Result{}, nil }
+	cases := []struct {
+		name  string
+		build func(*Builder) *Builder
+		want  Shown
+	}{
+		{"secret", (*Builder).Secret, ShownSecret},
+		{"credential url", (*Builder).CredentialURL, ShownCredentialURL},
+		{"command line", (*Builder).CommandLine, ShownCommand},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			cmd, err := tc.build(New("x", "y").Param("name", "h", true).Param("token", "h", true)).Do(run)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if len(cmd.Params) != 2 || cmd.Params[0].Shown != ShownPlain || cmd.Params[1].Shown != tc.want {
+				t.Errorf("params = %+v, want only the last shown as %v", cmd.Params, tc.want)
+			}
+		})
+	}
+}
+
+func TestBuilderRefusesAMarkWithoutADeclaredParam(t *testing.T) {
+	run := func(context.Context, Input) (Result, error) { return Result{}, nil }
+	for _, b := range []*Builder{
+		New("x", "y").Secret(),
+		New("x", "y").CredentialURL(),
+		New("x", "y").CommandLine(),
+		New("x", "y").Secret().Param("token", "h", true),
+	} {
+		if _, err := b.Do(run); !errors.Is(err, ErrParam) {
+			t.Errorf("Do() error = %v, want ErrParam", err)
+		}
 	}
 }

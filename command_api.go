@@ -1,6 +1,9 @@
 package contracts
 
-import "context"
+import (
+	"context"
+	"slices"
+)
 
 // Cmd is the one neutral command concept the platform exposes.
 type Cmd struct {
@@ -19,6 +22,7 @@ type Param struct {
 	Help          string
 	Required      bool
 	ValueRequired bool
+	Shown         Shown
 }
 
 // Input is the parsed, format-agnostic invocation handed to a handler.
@@ -41,7 +45,10 @@ func (in Input) Get(name string) string { return in.Args[name] }
 func (in Input) Bool(name string) bool { return in.Args[name] == "true" }
 
 // Builder fluently declares a Cmd.
-type Builder struct{ c Cmd }
+type Builder struct {
+	c      Cmd
+	params paramSet
+}
 
 // New starts a command declaration under the given namespace path.
 func New(path ...string) *Builder { return &Builder{c: Cmd{Path: path}} }
@@ -51,17 +58,27 @@ func (b *Builder) Help(key string) *Builder { b.c.Help = key; return b }
 
 // Param declares a parameter the command accepts, with the catalog key of its help text and whether the caller must supply it.
 func (b *Builder) Param(name, helpKey string, required bool) *Builder {
-	b.c.Params = append(b.c.Params, Param{
-		Name: name, Help: helpKey, Required: required, ValueRequired: required,
-	})
+	b.params = b.params.with(newParam(name, helpKey, required, required))
 	return b
 }
 
 // ValueParam declares a parameter that requires a value whenever it is supplied.
 func (b *Builder) ValueParam(name, helpKey string, required bool) *Builder {
-	b.c.Params = append(b.c.Params, Param{
-		Name: name, Help: helpKey, Required: required, ValueRequired: true,
-	})
+	b.params = b.params.with(newParam(name, helpKey, required, true))
+	return b
+}
+
+// Secret hides the value of the last declared parameter from every output.
+func (b *Builder) Secret() *Builder { return b.mark(ShownSecret) }
+
+// CredentialURL shows the last declared parameter without the user and password of its URL.
+func (b *Builder) CredentialURL() *Builder { return b.mark(ShownCredentialURL) }
+
+// CommandLine shows the last declared parameter as a command line, with its secret forms masked.
+func (b *Builder) CommandLine() *Builder { return b.mark(ShownCommand) }
+
+func (b *Builder) mark(shown Shown) *Builder {
+	b.params = b.params.mark(shown)
 	return b
 }
 
@@ -77,8 +94,36 @@ func (b *Builder) Reads() *Builder { b.c.ReadOnly = true; return b }
 // Reach declares which plugin interfaces may use the command and returns the builder for chaining.
 func (b *Builder) Reach(reach UIReach) *Builder { b.c.UIReach = reach; return b }
 
-// Do sets the handler and returns the finished Cmd.
-func (b *Builder) Do(fn func(ctx context.Context, in Input) (Result, error)) Cmd {
-	b.c.Run = fn
-	return b.c
+// Do sets the handler and returns the finished Cmd, or ErrParam when a mark named no declared parameter.
+func (b *Builder) Do(run func(ctx context.Context, in Input) (Result, error)) (Cmd, error) {
+	if b.params.markWithoutParam {
+		return Cmd{}, ErrParam
+	}
+	b.c.Params = b.params.list
+	b.c.Run = run
+	return b.c, nil
+}
+
+func newParam(name, helpKey string, required, valueRequired bool) Param {
+	return Param{Name: name, Help: helpKey, Required: required, ValueRequired: valueRequired, Shown: ShownPlain}
+}
+
+type paramSet struct {
+	list             []Param
+	markWithoutParam bool
+}
+
+func (p paramSet) with(param Param) paramSet {
+	return paramSet{list: append(slices.Clone(p.list), param), markWithoutParam: p.markWithoutParam}
+}
+
+func (p paramSet) mark(shown Shown) paramSet {
+	if len(p.list) == 0 {
+		p.markWithoutParam = true
+		return p
+	}
+	marked := slices.Clone(p.list)
+	marked[len(marked)-1].Shown = shown
+	p.list = marked
+	return p
 }

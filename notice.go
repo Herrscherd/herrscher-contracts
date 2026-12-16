@@ -730,8 +730,9 @@ func (c Code) params() (map[string]ArgKind, bool) {
 
 // Notice is a message for a human: a code and the arguments its text needs.
 type Notice struct {
-	Code Code  `json:"Code"`
-	Args []Arg `json:"Args"`
+	Code       Code  `json:"Code"`
+	Args       []Arg `json:"Args"`
+	KeptBranch bool  `json:"KeptBranch"`
 }
 
 // ArgKind is the closed set of argument kinds.
