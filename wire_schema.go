@@ -90,6 +90,16 @@ func (s PullRequestState) JSONSchema() *jsonschema.Schema {
 	return stringEnumSchema(values...)
 }
 
+// JSONSchema describes the text form of a tool access level.
+func (a ToolAccess) JSONSchema() *jsonschema.Schema {
+	levels := ToolAccesses()
+	values := make([]string, 0, len(levels))
+	for _, level := range levels {
+		values = append(values, level.String())
+	}
+	return stringEnumSchema(values...)
+}
+
 // JSONSchema describes the editor names a plugin may declare.
 func (e UIEditorName) JSONSchema() *jsonschema.Schema {
 	names := UIEditorNames()
