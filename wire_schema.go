@@ -100,6 +100,16 @@ func (a ToolAccess) JSONSchema() *jsonschema.Schema {
 	return stringEnumSchema(values...)
 }
 
+// JSONSchema describes the editor names a plugin may declare.
+func (e UIEditorName) JSONSchema() *jsonschema.Schema {
+	names := UIEditorNames()
+	values := make([]string, 0, len(names))
+	for _, name := range names {
+		values = append(values, string(name))
+	}
+	return stringEnumSchema(values...)
+}
+
 // JSONSchema describes the text form of a compaction outcome.
 func (o CompactOutcome) JSONSchema() *jsonschema.Schema {
 	return stringEnumSchema(CompactDone.String(), CompactShort.String(), CompactFailed.String())
