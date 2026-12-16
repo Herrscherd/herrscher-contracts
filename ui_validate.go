@@ -311,7 +311,7 @@ func (c *uiCheck) widgets(declaration *UIDeclaration) error {
 }
 
 func (c *uiCheck) editors(declaration *UIDeclaration) error {
-	launched := map[UIEditorName]bool{}
+	launched := make(map[UIEditorName]bool)
 	for _, editor := range declaration.Editors {
 		if err := c.id(editor.ID); err != nil {
 			return err
