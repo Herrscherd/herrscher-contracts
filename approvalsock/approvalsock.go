@@ -27,12 +27,13 @@ const EnvApprovalSocket = "HERRSCHER_APPROVAL_SOCKET"
 const MaxConcurrentConnections = 16
 
 const (
-	maxMessageBytes = 64 << 10
-	messageDeadline = 5 * time.Second
-	probeTimeout    = time.Second
-	minAcceptDelay  = 5 * time.Millisecond
-	maxAcceptDelay  = time.Second
-	backoffFactor   = 2
+	maxMessageBytes              = 64 << 10
+	messageDeadline              = 5 * time.Second
+	readAfterFailedWriteDeadline = messageDeadline
+	probeTimeout                 = time.Second
+	minAcceptDelay               = 5 * time.Millisecond
+	maxAcceptDelay               = time.Second
+	backoffFactor                = 2
 )
 
 const answerDeadline = 10 * time.Minute
@@ -352,6 +353,11 @@ func roundTrip(connection net.Conn, line []byte, requestID string) (contracts.Ap
 	writeErr := writeLine(connection, line)
 	if errors.Is(writeErr, os.ErrDeadlineExceeded) {
 		return contracts.ApprovalAnswer{}, writeErr
+	}
+	if writeErr != nil {
+		if err := connection.SetReadDeadline(time.Now().Add(readAfterFailedWriteDeadline)); err != nil {
+			return contracts.ApprovalAnswer{}, errors.Join(writeErr, fmt.Errorf("set approval read deadline: %w", err))
+		}
 	}
 	answer, err := readAnswer(connection)
 	if err != nil {
