@@ -338,6 +338,18 @@ func TestContributedPathsOverlap(t *testing.T) {
 	}
 }
 
+func TestContributedLeafOverlapsAMountedFamily(t *testing.T) {
+	var tree Tree
+	fam := Family(nodeName(t, "box"), RoleOperator, Leaf(nodeName(t, "put"), EffectWrite, nop))
+	if err := tree.Insert(PluginRoot(), fam); err != nil {
+		t.Fatal(err)
+	}
+	top := Leaf(nodeName(t, "box"), EffectRead, nop).Role(RoleOperator)
+	if err := tree.Insert(PluginRoot(), top); !errors.Is(err, ErrPathOverlap) {
+		t.Errorf("contributed leaf over a mounted family: %v, want ErrPathOverlap", err)
+	}
+}
+
 func TestContributedPathOverlapsANativeCommand(t *testing.T) {
 	var tree Tree
 	native := Leaf(nodeName(t, "box"), EffectRead, nop).Role(RoleViewer)
