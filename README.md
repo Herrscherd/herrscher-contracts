@@ -1483,6 +1483,14 @@ The next release is one breaking release: every change below lands together.
 - `NoticeSink` is additive and optional. A gateway that implements
   `Notify(ctx, conv, lang, notice)` receives the notice and its language. Without
   it, `Degrade` renders the notice as text.
+- Three codes take a `List` argument that replaces a set of values their text
+  copied: `CodeChannelKindUnder` and `CodeChannelKindHome` take `Kinds`, and
+  `CodeUnknownApprovalMode` takes `Modes`. Their texts no longer name the values.
+  Each argument is now required and non-empty, so a notice built without it is
+  refused by `Render` and by the decoder. The consumers to update are the host
+  emitter, which must send the list from its own source (`homeKindsThatCanBeHome`
+  for `Kinds`, the modes it knows for `Modes`), and the Discord and Telegram
+  gateways, which copy these texts and must render them through this module.
 
 Messages that have no code yet, successes included, get codes from the shared
 catalog as their module migrates to codes. Until a message has its code, its text
