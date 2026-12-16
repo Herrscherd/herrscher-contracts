@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"io/fs"
+	"slices"
 	"strings"
 	"testing"
 	"testing/fstest"
@@ -49,7 +50,7 @@ func uiDeclaration() UIDeclaration {
 		Status:   []UIStatusItem{{ID: "drive.status", Label: "drive.sync", Bind: UIBinding{Verb: []string{"drive", "pending"}}, Opens: "drive.files"}},
 		Notices:  []UINoticeCategory{{ID: "drive.conflicts", Label: "drive.sync", Tone: UIToneDanger}},
 		Widgets:  []UIWidget{{ID: "drive.widget", Title: "drive.files", Root: UIBlock{Type: BlockStat, Bind: &UIBinding{Verb: []string{"drive", "pending"}}}}},
-		Editors:  []UIEditor{{ID: "drive.editor", Label: "drive.open", Icon: "drive.svg", Editor: UIEditorVSCode}},
+		Editors:  []UIEditor{{ID: "drive.editor", Editor: UIEditorVSCode}},
 	}
 }
 
@@ -89,6 +90,22 @@ func TestLoadUIAcceptsACompleteDeclaration(t *testing.T) {
 	}
 	if bundle.Kind != "drive" || bundle.Icons["drive.svg"] != driveIcon || len(bundle.Declaration.Views) != 1 {
 		t.Fatalf("LoadUI = %+v, want the drive bundle with its icon", bundle)
+	}
+}
+
+func TestLoadUIAcceptsEveryEditorName(t *testing.T) {
+	for _, name := range UIEditorNames() {
+		plugin := uiPlugin(t, func(d *UIDeclaration) { d.Editors = []UIEditor{{ID: "drive.editor", Editor: name}} })
+		if _, err := LoadUI(plugin); err != nil {
+			t.Fatalf("LoadUI with editor %q = %v, want nil", name, err)
+		}
+	}
+}
+
+func TestUIEditorNamesAreTheClosedSet(t *testing.T) {
+	want := []UIEditorName{"code", "codium", "cursor", "zed", "subl", "idea", "goland", "webstorm", "pycharm"}
+	if got := UIEditorNames(); !slices.Equal(got, want) {
+		t.Fatalf("UIEditorNames() = %v, want %v", got, want)
 	}
 }
 
@@ -139,11 +156,12 @@ func TestValidateUIRefusesEachBrokenPart(t *testing.T) {
 		"editor outside the closed set":  {func(d *UIDeclaration) { d.Editors[0].Editor = "notepad" }, ErrUIEditor},
 		"editor given as a path":         {func(d *UIDeclaration) { d.Editors[0].Editor = "/usr/bin/code" }, ErrUIEditor},
 		"editor declared twice": {func(d *UIDeclaration) {
-			d.Editors = append(d.Editors, UIEditor{ID: "drive.editor-two", Label: "drive.open", Editor: UIEditorVSCode})
+			d.Editors = append(d.Editors, UIEditor{ID: "drive.editor-two", Editor: UIEditorVSCode})
+		}, ErrUIEditorRepeated},
+		"editor id declared twice": {func(d *UIDeclaration) {
+			d.Editors = append(d.Editors, UIEditor{ID: "drive.editor", Editor: UIEditorZed})
 		}, ErrUIRepeated},
-		"editor icon not shipped":          {func(d *UIDeclaration) { d.Editors[0].Icon = "other.svg" }, ErrUIIcon},
 		"editor id without the prefix":     {func(d *UIDeclaration) { d.Editors[0].ID = "mail.editor" }, ErrUIID},
-		"editor of no catalog":             {func(d *UIDeclaration) { d.Editors[0].Label = "drive.nope" }, ErrUIText},
 		"editor description of no catalog": {func(d *UIDeclaration) { d.Editors[0].Description = "drive.nope" }, ErrUIText},
 		"open with an unknown param":       {func(d *UIDeclaration) { d.Palette[0].Params = map[string]string{"x": "1"} }, ErrUIOpens},
 		"unknown block":                    {func(d *UIDeclaration) { view(d).Type = "iframe" }, ErrUIBlock},

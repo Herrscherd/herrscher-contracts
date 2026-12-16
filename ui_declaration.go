@@ -39,11 +39,9 @@ type UIRailEntry struct {
 	Opens       string     `json:"opens"`
 }
 
-// UIEditor is an editor a person may open a session's worktree in, Editor being one of the closed set of UIEditorName.
+// UIEditor is an editor a person may open a session's worktree in: the host shows its own name and logo, and Description, when set, is a key of the plugin's catalog.
 type UIEditor struct {
 	ID          string       `json:"id"`
-	Label       string       `json:"label"`
-	Icon        UIIcon       `json:"icon,omitempty"`
 	Description string       `json:"description,omitempty"`
 	Editor      UIEditorName `json:"editor"`
 }

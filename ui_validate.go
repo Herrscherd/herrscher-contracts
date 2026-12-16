@@ -14,25 +14,26 @@ import (
 
 // Errors returned by LoadUI and ValidateUI, matched with errors.Is.
 var (
-	ErrUIAbsent      = errors.New("plugin has no ui folder")
-	ErrUIDeclaration = errors.New("ui declaration is not a valid ui.json")
-	ErrUITooLarge    = errors.New("ui declaration exceeds its limits")
-	ErrUIText        = errors.New("ui text is not a key of the plugin's catalog")
-	ErrUIID          = errors.New("ui identifier must be the plugin kind, a dot, then lowercase letters, digits, dots and hyphens")
-	ErrUIRepeated    = errors.New("ui identifier declared twice")
-	ErrUIIcon        = errors.New("ui icon is neither a checked icon of the plugin nor an icon name")
-	ErrUIBrand       = errors.New("ui brand is not a checked icon file of the plugin")
-	ErrUIBlock       = errors.New("ui block is of an unknown type or holds blocks it cannot hold")
-	ErrUIValue       = errors.New("ui tone, format or object is not one of its closed set")
-	ErrUIPointer     = errors.New("ui path is not a JSON pointer")
-	ErrUIReference   = errors.New("ui param refers to a value out of its reach")
-	ErrUIParam       = errors.New("ui view param is not a lowercase name, or is declared twice")
-	ErrUIOpens       = errors.New("ui element opens no view of its plugin, or with params the view does not take")
-	ErrUIAction      = errors.New("ui action must run a verb or open a view, and only one")
-	ErrUIBinding     = errors.New("ui binding has no verb or refreshes too often")
-	ErrUILink        = errors.New("ui link is not an https URL or a reference, or is on a block that is not a link")
-	ErrUISetting     = errors.New("ui settings page lists a setting the manifest does not declare")
-	ErrUIEditor      = errors.New("ui editor is not one of the editors of the closed set")
+	ErrUIAbsent         = errors.New("plugin has no ui folder")
+	ErrUIDeclaration    = errors.New("ui declaration is not a valid ui.json")
+	ErrUITooLarge       = errors.New("ui declaration exceeds its limits")
+	ErrUIText           = errors.New("ui text is not a key of the plugin's catalog")
+	ErrUIID             = errors.New("ui identifier must be the plugin kind, a dot, then lowercase letters, digits, dots and hyphens")
+	ErrUIRepeated       = errors.New("ui identifier declared twice")
+	ErrUIIcon           = errors.New("ui icon is neither a checked icon of the plugin nor an icon name")
+	ErrUIBrand          = errors.New("ui brand is not a checked icon file of the plugin")
+	ErrUIBlock          = errors.New("ui block is of an unknown type or holds blocks it cannot hold")
+	ErrUIValue          = errors.New("ui tone, format or object is not one of its closed set")
+	ErrUIPointer        = errors.New("ui path is not a JSON pointer")
+	ErrUIReference      = errors.New("ui param refers to a value out of its reach")
+	ErrUIParam          = errors.New("ui view param is not a lowercase name, or is declared twice")
+	ErrUIOpens          = errors.New("ui element opens no view of its plugin, or with params the view does not take")
+	ErrUIAction         = errors.New("ui action must run a verb or open a view, and only one")
+	ErrUIBinding        = errors.New("ui binding has no verb or refreshes too often")
+	ErrUILink           = errors.New("ui link is not an https URL or a reference, or is on a block that is not a link")
+	ErrUISetting        = errors.New("ui settings page lists a setting the manifest does not declare")
+	ErrUIEditor         = errors.New("ui editor is not one of the editors of the closed set")
+	ErrUIEditorRepeated = errors.New("ui editor declared twice")
 )
 
 // Errors returned by UIBundle.CheckVerbs, matched with errors.Is.
@@ -312,7 +313,7 @@ func (c *uiCheck) widgets(declaration *UIDeclaration) error {
 func (c *uiCheck) editors(declaration *UIDeclaration) error {
 	launched := map[UIEditorName]bool{}
 	for _, editor := range declaration.Editors {
-		if err := c.element(editor.ID, editor.Label, editor.Icon); err != nil {
+		if err := c.id(editor.ID); err != nil {
 			return err
 		}
 		if err := c.texts.allow("editor "+editor.ID, editor.Description); err != nil {
@@ -322,7 +323,7 @@ func (c *uiCheck) editors(declaration *UIDeclaration) error {
 			return fmt.Errorf("editor %q: %w", editor.ID, ErrUIEditor)
 		}
 		if launched[editor.Editor] {
-			return fmt.Errorf("editor %q: %w", editor.ID, ErrUIRepeated)
+			return fmt.Errorf("editor %q: %w", editor.ID, ErrUIEditorRepeated)
 		}
 		launched[editor.Editor] = true
 	}

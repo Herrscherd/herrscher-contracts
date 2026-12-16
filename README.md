@@ -258,9 +258,10 @@ The rules `LoadUI` enforces when the host loads a plugin:
   `everySeconds`, every N seconds, N being from 5 to 86400 (one day);
 - an editor's `editor` is one name of the closed set `UIEditorName` (`code`,
   `codium`, `cursor`, `zed`, `subl`, `idea`, `goland`, `webstorm`, `pycharm`),
-  declared once; the host resolves that editor's command and launches it on
-  the worktree folder without a shell, and a plugin names no command, path or
-  argument of its own;
+  declared once; the host shows that editor's own name and logo, resolves its
+  command and launches it on the worktree folder without a shell, and a plugin
+  gives no label, icon, command, path or argument for it, only an `id`, the
+  `editor` and an optional `description` key of its catalog;
 - `ui.json` is at most 256 KiB, a screen at most 8 blocks deep and 1024 blocks
   in all, and an unknown field is refused.
 

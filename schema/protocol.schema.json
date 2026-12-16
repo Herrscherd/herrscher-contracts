@@ -1457,25 +1457,32 @@
         "id": {
           "type": "string"
         },
-        "label": {
-          "type": "string"
-        },
-        "icon": {
-          "type": "string"
-        },
         "description": {
           "type": "string"
         },
         "editor": {
-          "type": "string"
+          "$ref": "#/$defs/UIEditorName"
         }
       },
       "additionalProperties": false,
       "type": "object",
       "required": [
         "id",
-        "label",
         "editor"
+      ]
+    },
+    "UIEditorName": {
+      "type": "string",
+      "enum": [
+        "code",
+        "codium",
+        "cursor",
+        "zed",
+        "subl",
+        "idea",
+        "goland",
+        "webstorm",
+        "pycharm"
       ]
     },
     "UIField": {
