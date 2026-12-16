@@ -19,8 +19,11 @@ type PullRequestSummary struct {
 	author string
 }
 
-// NewPullRequestSummary builds the summary of the pull request ref, with its title, URL and author login bounded like a repository description, and returns it.
-func NewPullRequestSummary(ref PullRequestRef, title, url string, head, base BranchName, draft bool, author string) PullRequestSummary {
+// NewPullRequestSummary builds the summary of the pull request ref, with its title, URL and author login bounded like a repository description, and returns [ErrInvalidRef] for a zero ref or an empty head or base branch.
+func NewPullRequestSummary(ref PullRequestRef, title, url string, head, base BranchName, draft bool, author string) (PullRequestSummary, error) {
+	if ref.number == 0 || head.IsZero() || base.IsZero() {
+		return PullRequestSummary{}, ErrInvalidRef
+	}
 	return PullRequestSummary{
 		ref:    ref,
 		title:  truncateDescription(title),
@@ -29,7 +32,7 @@ func NewPullRequestSummary(ref PullRequestRef, title, url string, head, base Bra
 		base:   base,
 		draft:  draft,
 		author: truncateDescription(author),
-	}
+	}, nil
 }
 
 // Ref is the pull request the summary describes.

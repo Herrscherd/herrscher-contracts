@@ -9,6 +9,7 @@ import (
 	contracts "github.com/Herrscherd/herrscher-contracts"
 )
 
+// CheckPullRequestListerRefusesInvalidInput lists the open pull requests of repo with a limit below 0 and above [contracts.MaxPageLimit], and fails the test unless both return [contracts.ErrInvalidPageLimit].
 func CheckPullRequestListerRefusesInvalidInput(tb testing.TB, lister contracts.PullRequestLister, repo contracts.ForgeRepoRef) {
 	tb.Helper()
 	checkPullRequestListerRefusesInvalidInput(tb, lister, repo, callTimeout)
