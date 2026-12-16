@@ -88,6 +88,23 @@ func TestSessionInfoCarriesIncarnation(t *testing.T) {
 	}
 }
 
+func TestSessionInfoWritesTitleOnlyWhenSet(t *testing.T) {
+	withTitle, err := json.Marshal(SessionInfo{Name: "s1", Title: "Refacto du routage"})
+	if err != nil {
+		t.Fatalf("json.Marshal() error = %v", err)
+	}
+	if !strings.Contains(string(withTitle), `"Title":"Refacto du routage"`) {
+		t.Fatalf("wire JSON = %s, want the title key", withTitle)
+	}
+	withoutTitle, err := json.Marshal(SessionInfo{Name: "s1"})
+	if err != nil {
+		t.Fatalf("json.Marshal() error = %v", err)
+	}
+	if strings.Contains(string(withoutTitle), "Title") {
+		t.Fatalf("wire JSON = %s, want no Title key", withoutTitle)
+	}
+}
+
 func TestSessionInfoRoundTripsAPullRequest(t *testing.T) {
 	info := SessionInfo{
 		Name: "s1",

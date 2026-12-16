@@ -460,6 +460,10 @@ profile. Each is omitted from the wire (`omitempty`) when empty, which means thi
 machine, no readable branch, and the default profile. A consumer that meets an
 empty value reads it as the default, never as an error.
 
+`SessionInfo.Title` is the title the session was given, at most 80 runes. It is
+omitted (`omitempty`) when the session has no title, and a consumer that meets the
+absent key has no title to show.
+
 `SessionInfo.LaunchedAt` is the instant the session was launched, as RFC 3339 text,
 and is omitted (`omitempty`) when the host does not know it. `SessionInfo.ToolAccess` is the level its tools run at, a
 `ToolAccess` that marshals to `read_only`, `ask`, `accept_edits`, `allowlist` or

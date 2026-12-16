@@ -962,6 +962,9 @@
         "Account": {
           "type": "string"
         },
+        "Title": {
+          "type": "string"
+        },
         "BranchCommits": {
           "type": "integer",
           "description": "Commits the session's branch holds beyond its base, capped by the host: the cap value means that many or more."
