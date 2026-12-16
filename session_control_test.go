@@ -100,7 +100,11 @@ func TestSessionInfoWritesTitleOnlyWhenSet(t *testing.T) {
 	if err != nil {
 		t.Fatalf("json.Marshal() error = %v", err)
 	}
-	if strings.Contains(string(withoutTitle), "Title") {
+	var keys map[string]json.RawMessage
+	if err := json.Unmarshal(withoutTitle, &keys); err != nil {
+		t.Fatalf("json.Unmarshal() error = %v", err)
+	}
+	if _, present := keys["Title"]; present {
 		t.Fatalf("wire JSON = %s, want no Title key", withoutTitle)
 	}
 }
