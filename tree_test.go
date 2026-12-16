@@ -18,33 +18,23 @@ func nodeName(t *testing.T, text string) Name {
 
 func nop(context.Context, Input) (Result, error) { return Result{}, nil }
 
-func mountErr(t *testing.T, root Root, node interface{ node() }) error {
+func mountErr(t *testing.T, root Root, node TreeNode) error {
 	t.Helper()
 	var tree Tree
 	return tree.Insert(root, node)
 }
 
-func mountOne(t *testing.T, root Root, node interface{ node() }) MountedLeaf {
+func mountOne(t *testing.T, root Root, node TreeNode, path ...string) MountedLeaf {
 	t.Helper()
 	var tree Tree
 	if err := tree.Insert(root, node); err != nil {
 		t.Fatalf("Insert: %v", err)
 	}
-	leaf, rest, ok := tree.Lookup(leafPath(node))
+	leaf, rest, ok := tree.Lookup(path)
 	if !ok || len(rest) != 0 {
-		t.Fatalf("Lookup(%v) = %v, %v, %v", leafPath(node), leaf, rest, ok)
+		t.Fatalf("Lookup(%v) = %v, %v, %v", path, leaf, rest, ok)
 	}
 	return leaf
-}
-
-func leafPath(node interface{ node() }) []string {
-	switch n := node.(type) {
-	case FamilyNode:
-		return []string{n.name.text}
-	case LeafNode:
-		return []string{n.name.text}
-	}
-	return nil
 }
 
 func TestTreeRefusesAMalformedShape(t *testing.T) {
@@ -52,7 +42,7 @@ func TestTreeRefusesAMalformedShape(t *testing.T) {
 	role := RoleOperator
 	cases := []struct {
 		name string
-		node interface{ node() }
+		node TreeNode
 	}{
 		{"family without command", Family(nodeName(t, "a"), role)},
 		{"group without subcommand", Family(nodeName(t, "a"), role, Group(nodeName(t, "g")))},
@@ -90,8 +80,10 @@ func TestEffectiveRoleMustBeSetAndNotNone(t *testing.T) {
 }
 
 func TestChildRedefinesItsRoleAndInheritsWhenItSetsNone(t *testing.T) {
-	tree := Family(nodeName(t, "ui"), RoleViewer,
-		Group(nodeName(t, "prefs"),
+	tree := Family(
+		nodeName(t, "ui"), RoleViewer,
+		Group(
+			nodeName(t, "prefs"),
 			Leaf(nodeName(t, "get"), EffectRead, nop),
 			Leaf(nodeName(t, "set"), EffectWrite, nop).Role(RoleMember),
 		),
@@ -133,8 +125,10 @@ func TestRedefinitionOutsideItsClosedTypeIsRefused(t *testing.T) {
 
 func TestDepthThreeInheritanceResolvesAtMount(t *testing.T) {
 	root := Native()
-	fam := Family(nodeName(t, "session"), RoleOperator,
-		Group(nodeName(t, "gw"),
+	fam := Family(
+		nodeName(t, "session"), RoleOperator,
+		Group(
+			nodeName(t, "gw"),
 			Leaf(nodeName(t, "inherit"), EffectRead, nop),
 			Leaf(nodeName(t, "own"), EffectRead, nop).Role(RoleViewer).Sessions(SessionReads),
 		).Sessions(SessionAll).Access(ResourceConnection),
@@ -171,13 +165,13 @@ func TestPluginFloorIsOperator(t *testing.T) {
 
 func TestPluginRefusesHostPropertiesOnFamilyGroupAndLeaf(t *testing.T) {
 	leaf := Leaf(nodeName(t, "put"), EffectWrite, nop)
-	cases := map[string]interface{ node() }{
-		"family daemon":       Family(nodeName(t, "box"), RoleOperator, leaf).Daemon(DaemonRequired),
-		"group tool":          Family(nodeName(t, "box"), RoleOperator, Group(nodeName(t, "g"), leaf).Tool(true)),
-		"leaf state lock":     Family(nodeName(t, "box"), RoleOperator, Leaf(nodeName(t, "put"), EffectWrite, nop).StateLocked(true)),
-		"leaf reconciled":     Family(nodeName(t, "box"), RoleOperator, Leaf(nodeName(t, "put"), EffectWrite, nop).Reconciled(true)),
-		"leaf announced":      Family(nodeName(t, "box"), RoleOperator, Leaf(nodeName(t, "put"), EffectWrite, nop).Announced(false)),
-		"leaf core":           Family(nodeName(t, "box"), RoleOperator, Leaf(nodeName(t, "put"), EffectWrite, nop).Core(true)),
+	cases := map[string]TreeNode{
+		"family daemon":   Family(nodeName(t, "box"), RoleOperator, leaf).Daemon(DaemonRequired),
+		"group tool":      Family(nodeName(t, "box"), RoleOperator, Group(nodeName(t, "g"), leaf).Tool(true)),
+		"leaf state lock": Family(nodeName(t, "box"), RoleOperator, Leaf(nodeName(t, "put"), EffectWrite, nop).StateLocked(true)),
+		"leaf reconciled": Family(nodeName(t, "box"), RoleOperator, Leaf(nodeName(t, "put"), EffectWrite, nop).Reconciled(true)),
+		"leaf announced":  Family(nodeName(t, "box"), RoleOperator, Leaf(nodeName(t, "put"), EffectWrite, nop).Announced(false)),
+		"leaf core":       Family(nodeName(t, "box"), RoleOperator, Leaf(nodeName(t, "put"), EffectWrite, nop).Core(true)),
 	}
 	for name, node := range cases {
 		if err := mountErr(t, PluginRoot(), node); !errors.Is(err, ErrPluginProperty) {
@@ -204,7 +198,7 @@ func TestContributedFactsCarryThePluginRootValues(t *testing.T) {
 }
 
 func TestNativeFactsAreNotContributed(t *testing.T) {
-	leaf := mountOne(t, Native(), Leaf(nodeName(t, "whoami"), EffectRead, nop).Role(RoleViewer))
+	leaf := mountOne(t, Native(), Leaf(nodeName(t, "whoami"), EffectRead, nop).Role(RoleViewer), "whoami")
 	f := leaf.Facts()
 	if f.Contributed || f.Sessions != SessionAsks || f.Stewards != SessionAll || f.Daemon != DaemonNone || !f.Reconciled {
 		t.Errorf("native facts = %+v", f)
@@ -253,7 +247,7 @@ func TestPluginAdminDerivesSessionsNever(t *testing.T) {
 		t.Errorf("plugin admin with sessions all: %v, want ErrSession", err)
 	}
 	native := Family(nodeName(t, "box"), RoleOperator, Leaf(nodeName(t, "wipe"), EffectAdmin, nop))
-	nativeLeaf := mountOne(t, Native(), native)
+	nativeLeaf := mountOne(t, Native(), native, "box", "wipe")
 	if nativeLeaf.Facts().Sessions != SessionAsks {
 		t.Errorf("native admin sessions = %v, want asks", nativeLeaf.Facts().Sessions)
 	}
@@ -283,7 +277,8 @@ func TestParamMarksNeedADeclaredParam(t *testing.T) {
 	if err := mountErr(t, Native(), bare); !errors.Is(err, ErrParam) {
 		t.Errorf("secret without param: %v, want ErrParam", err)
 	}
-	marked := Family(nodeName(t, "a"), RoleViewer,
+	marked := Family(
+		nodeName(t, "a"), RoleViewer,
 		Leaf(nodeName(t, "b"), EffectRead, nop).Param("token", "h", true).Param("name", "h", false).CredentialURL(),
 	)
 	if err := mountErr(t, Native(), marked); err != nil {
@@ -381,7 +376,8 @@ func TestFailedInsertLeavesTheTreeUnchanged(t *testing.T) {
 	if err := tree.Insert(Native(), good); err != nil {
 		t.Fatal(err)
 	}
-	bad := Family(nodeName(t, "c"), RoleViewer,
+	bad := Family(
+		nodeName(t, "c"), RoleViewer,
 		Leaf(nodeName(t, "x"), EffectRead, nop),
 		Leaf(nodeName(t, "x"), EffectRead, nop),
 	)
@@ -395,7 +391,8 @@ func TestFailedInsertLeavesTheTreeUnchanged(t *testing.T) {
 
 func TestLookupReturnsTheLongestPrefix(t *testing.T) {
 	var tree Tree
-	fam := Family(nodeName(t, "a"), RoleViewer,
+	fam := Family(
+		nodeName(t, "a"), RoleViewer,
 		Group(nodeName(t, "g"), Leaf(nodeName(t, "b"), EffectRead, nop)),
 		Leaf(nodeName(t, "c"), EffectRead, nop),
 	)
@@ -416,8 +413,10 @@ func TestLookupReturnsTheLongestPrefix(t *testing.T) {
 
 func TestSpecsAreDerivedFromFacts(t *testing.T) {
 	var tree Tree
-	fam := Family(nodeName(t, "a"), RoleViewer,
-		Group(nodeName(t, "g"),
+	fam := Family(
+		nodeName(t, "a"), RoleViewer,
+		Group(
+			nodeName(t, "g"),
 			Leaf(nodeName(t, "b"), EffectWrite, nop).Help("help.b").Param("name", "help.name", true).Access(ResourceFolder),
 		),
 	).Access(ResourceConnection).Tool(true)
@@ -443,7 +442,7 @@ func TestMountedLeafExecRunsTheHandler(t *testing.T) {
 		ran = true
 		return RenderedResult("ok"), nil
 	}).Role(RoleViewer)
-	mounted := mountOne(t, Native(), leaf)
+	mounted := mountOne(t, Native(), leaf, "b")
 	res, err := mounted.Exec(context.Background(), Input{})
 	if err != nil || !ran {
 		t.Fatalf("Exec: %v, ran %v", err, ran)
@@ -460,7 +459,7 @@ func TestHumanDecidesCallsThePredicate(t *testing.T) {
 	leaf := Leaf(nodeName(t, "b"), EffectWrite, nop).Role(RoleOperator).HumanDecides(func(args []string) bool {
 		return len(args) > 0
 	})
-	facts := mountOne(t, Native(), leaf).Facts()
+	facts := mountOne(t, Native(), leaf, "b").Facts()
 	if facts.HumanDecides(nil) || !facts.HumanDecides([]string{"x"}) {
 		t.Error("HumanDecides ignores its predicate")
 	}
@@ -468,7 +467,7 @@ func TestHumanDecidesCallsThePredicate(t *testing.T) {
 
 func TestWaitAndVerdictAreLeafProperties(t *testing.T) {
 	leaf := Leaf(nodeName(t, "b"), EffectRead, nop).Role(RoleViewer).Wait(15 * time.Minute).ExitIsVerdict(true)
-	facts := mountOne(t, Native(), leaf).Facts()
+	facts := mountOne(t, Native(), leaf, "b").Facts()
 	if facts.Wait != 15*time.Minute || !facts.ExitIsVerdict {
 		t.Errorf("wait %v, verdict %v", facts.Wait, facts.ExitIsVerdict)
 	}

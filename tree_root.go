@@ -7,6 +7,14 @@ const (
 	rootPlugin
 )
 
+func (o rootOrigin) known() bool {
+	switch o {
+	case rootNative, rootPlugin:
+		return true
+	}
+	return false
+}
+
 // Root is the default of a mounted tree: native commands and plugin commands each take one, and the origin decides whether a mounted command is contributed.
 type Root struct {
 	origin rootOrigin

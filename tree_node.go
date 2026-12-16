@@ -6,7 +6,7 @@ import (
 	"time"
 )
 
-// Definition holds the properties a node may set. Each one records whether the node set it, so an unset property is inherited.
+// Definition holds the properties a node may set, each one recording whether the node set it so that an unset property is inherited.
 type Definition struct {
 	role        optional[Role]
 	sessions    optional[SessionAccess]
@@ -53,8 +53,11 @@ type leafFacts struct {
 	shownWithoutParam bool
 }
 
-// Command is a node a family or a group takes as a child.
+// Command is a node a family takes as a child: a group or a leaf.
 type Command interface{ command() }
+
+// TreeNode is a node mounted at the top of a tree: a family or a leaf.
+type TreeNode interface{ node() }
 
 // FamilyNode is the top of a command tree: a family with a required role, whose commands are groups or leaves.
 type FamilyNode struct {

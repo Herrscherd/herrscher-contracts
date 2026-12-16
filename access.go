@@ -8,7 +8,7 @@ import (
 // Resource names what a verb touches. A plugin names its own: the host gives two, a connection and a folder.
 type Resource string
 
-// The host gives two resources: a connection and a folder.
+// The two resources the host names.
 const (
 	ResourceConnection Resource = "connexion"
 	ResourceFolder     Resource = "dossier"
@@ -28,17 +28,10 @@ const (
 // ErrUnknownLevel reports a level name that is none of the four levels.
 var ErrUnknownLevel = errors.New("unknown level")
 
-var levelNames = map[Level]string{
-	LevelRead:  "lire",
-	LevelWrite: "écrire",
-	LevelSend:  "envoyer",
-	LevelAdmin: "administrer",
-}
-
 // ParseLevel returns the level named by its French text, and an error wrapping ErrUnknownLevel for any other text.
 func ParseLevel(name string) (Level, error) {
-	for level, text := range levelNames {
-		if text == name {
+	for _, level := range []Level{LevelRead, LevelWrite, LevelSend, LevelAdmin} {
+		if level.text() == name {
 			return level, nil
 		}
 	}
@@ -50,7 +43,7 @@ func (l Level) String() string {
 	if !l.known() {
 		return fmt.Sprintf("Level(%d)", uint8(l))
 	}
-	return levelNames[l]
+	return l.text()
 }
 
 // MarshalText encodes the level as its French text, and refuses a value that is not one of the four levels.
@@ -58,7 +51,7 @@ func (l Level) MarshalText() ([]byte, error) {
 	if !l.known() {
 		return nil, fmt.Errorf("%w: %s", ErrUnknownLevel, l)
 	}
-	return []byte(levelNames[l]), nil
+	return []byte(l.text()), nil
 }
 
 // UnmarshalText decodes the French text of a level and refuses any other text.
@@ -71,10 +64,24 @@ func (l *Level) UnmarshalText(text []byte) error {
 	return nil
 }
 
+func (l Level) text() string {
+	switch l {
+	case LevelRead:
+		return "lire"
+	case LevelWrite:
+		return "écrire"
+	case LevelSend:
+		return "envoyer"
+	case LevelAdmin:
+		return "administrer"
+	}
+	return ""
+}
+
 // Access is the declaration of one verb: the resource it touches and the level it reaches.
 type Access struct {
-	Resource Resource
-	Level    Level
+	Resource Resource `json:"Resource"`
+	Level    Level    `json:"Level"`
 }
 
 // Valid reports whether the declaration names a resource and one of the four levels.
