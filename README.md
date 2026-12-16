@@ -87,6 +87,7 @@ it is absent.
 |---|---|---|---|
 | `RequiredChecksSource` | `forge.go` | optional, on a `Forge` | `RequiredChecks(ctx, repo, branch)` returns the `RequiredCheck`s (each built by `NewRequiredCheck`, with a name and an optional app `AppID`) that the rulesets, then the branch protection, of the branch require. A read that fails wraps `ErrRequiredChecksUnknown`, which a host reads as pending, never as an empty list. It lets a host wait for a required check that has not been created yet |
 | `Forge` | `forge.go` | required | `Manifest`, `Connection` (login, token source, permissions, rate limit), `Repositories` (the repositories the account can read, paged), the pull request verbs `OpenPullRequest`, `PullRequest`, `Checks`, `ReviewThreads`, `ReplyToThread`, the CI verb `JobLog` (the tail of a job's log, bounded by `maxBytes`) and `Issue`. One implementation per forge (GitHub, GitLab, Forgejo) |
+| `PullRequestLister` | `forge_open_pulls.go` | optional, on a `Forge` | `OpenPullRequests(ctx, repo, page)` lists the open pull requests of a repository, paged, as `PullRequestSummary` values. It returns `ErrForgeWrongHost` for a repository on another host and `ErrInvalidPageLimit` for a page limit below 0 or above `MaxPageLimit` |
 
 ### Connectors
 
