@@ -313,7 +313,7 @@ func TestArgConstructorsKeepNameKindAndValue(t *testing.T) {
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
-			if tc.arg.Name() != tc.want || tc.arg.Kind() != tc.kind || tc.arg.Value() != tc.value {
+			if tc.arg.Name() != tc.want || tc.arg.Kind() != tc.kind || !sameValue(tc.arg.Value(), tc.value) {
 				t.Fatalf("arg = %q %d %v, want %q %d %v", tc.arg.Name(), tc.arg.Kind(), tc.arg.Value(), tc.want, tc.kind, tc.value)
 			}
 		})

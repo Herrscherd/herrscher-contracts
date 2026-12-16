@@ -90,7 +90,7 @@ func TestArgJSONRoundTripsEveryKind(t *testing.T) {
 			if err = json.Unmarshal(raw, &got); err != nil {
 				t.Fatalf("unmarshal: %v", err)
 			}
-			if got.Name() != tt.arg.Name() || got.Kind() != tt.arg.Kind() || got.Value() != tt.arg.Value() {
+			if got.Name() != tt.arg.Name() || got.Kind() != tt.arg.Kind() || !sameValue(got.Value(), tt.arg.Value()) {
 				t.Fatalf("decoded %+v, want %+v", got, tt.arg)
 			}
 		})
