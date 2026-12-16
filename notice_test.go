@@ -667,7 +667,7 @@ func TestRenderNoticeInEachLanguage(t *testing.T) {
 			"skills/x révoqué (une promotion déjà faite reste ; défaites-la avec `memory unlink` puis `memory restore`)",
 		},
 		{
-			Notice{Code: CodeUnknownApprovalMode, Args: []Arg{Text("Mode", "yolo")}},
+			Notice{Code: CodeUnknownApprovalMode, Args: []Arg{Text("Mode", "yolo"), List("Modes", []string{"ask", "accept-edits", "plan", "auto", "bypass", "strict"})}},
 			"unknown approval mode yolo: ask, accept-edits, plan, auto, bypass or strict",
 			"mode d'approbation inconnu yolo : ask, accept-edits, plan, auto, bypass ou strict",
 		},

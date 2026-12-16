@@ -59,7 +59,7 @@ const (
 	CodeInvalidValue
 	// CodeSharedAgent reports that the agent Agent cannot run in a session that shares the main checkout.
 	CodeSharedAgent
-	// CodeUnknownApprovalMode reports that the approval mode Mode is not one the host knows.
+	// CodeUnknownApprovalMode reports that the approval mode Mode is not one the host knows, and that Modes lists the modes it knows.
 	CodeUnknownApprovalMode
 	// CodeAgentExists reports that an agent named Name already exists.
 	CodeAgentExists
@@ -587,7 +587,7 @@ func (c Code) params() (map[string]ArgKind, bool) {
 	case CodeSharedAgent:
 		return map[string]ArgKind{"Agent": ArgText}, true
 	case CodeUnknownApprovalMode:
-		return map[string]ArgKind{"Mode": ArgText}, true
+		return map[string]ArgKind{"Mode": ArgText, modesParam: ArgList}, true
 	case CodeAgentExists, CodeAgentInvalidName, CodeAgentNotFound:
 		return map[string]ArgKind{nameParam: ArgText}, true
 	case CodeUnsupportedHomeType:
@@ -763,6 +763,7 @@ const (
 	keptParam         = "Kept"
 	kindParam         = "Kind"
 	kindsParam        = "Kinds"
+	modesParam        = "Modes"
 	modelParam        = "Model"
 	nameParam         = "Name"
 	numberParam       = "Number"

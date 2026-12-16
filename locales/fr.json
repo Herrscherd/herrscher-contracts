@@ -123,7 +123,7 @@
   {
     "id": "approval.mode_unknown",
     "description": "Un mode d'approbation est hors des modes connus de l'hôte",
-    "other": "mode d'approbation inconnu {{.Mode}} : ask, accept-edits, plan, auto, bypass ou strict"
+    "other": "mode d'approbation inconnu {{.Mode}} : {{.Modes}}"
   },
   {
     "id": "agent.exists",

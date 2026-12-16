@@ -1123,7 +1123,7 @@ Messages a human reads are named by a code, not by a sentence. The host emits
   the compaction reasons, which carry no argument. `CodeSessionLimit` takes `Count`,
   a `Count` argument that selects the plural form. `CodeInvalidValue` takes `Field`
   and `Value`, `CodeSharedAgent` takes `Agent`, `CodeUnknownApprovalMode` takes
-  `Mode`, `CodeAgentExists`, `CodeAgentInvalidName` and `CodeAgentNotFound` take
+  `Mode` and `Modes`, a `List` of the modes the host knows, `CodeAgentExists`, `CodeAgentInvalidName` and `CodeAgentNotFound` take
   `Name`, and `CodeUnsupportedHomeType` takes `Type`. `CodeEntityNotFound` and
   `CodeEntityUnknown` take `Kind` and `Name`, where `Kind` is shown as it is: the
   French texts read `{Kind} « Name » introuvable` and
@@ -1339,7 +1339,7 @@ key and its arguments, never an empty message. The table lists every code.
 | 21 | `cmd.explicit_refused` | `CodeExplicitCmdRefused` | - | CodeExplicitCmdRefused reports that a session names a cmd under the gateway-only route policy. |
 | 22 | `value.invalid` | `CodeInvalidValue` | `Field`, `Value` | CodeInvalidValue reports that the value Value is malformed or out of range for the field Field. |
 | 23 | `agent.shared_refused` | `CodeSharedAgent` | `Agent` | CodeSharedAgent reports that the agent Agent cannot run in a session that shares the main checkout. |
-| 24 | `approval.mode_unknown` | `CodeUnknownApprovalMode` | `Mode` | CodeUnknownApprovalMode reports that the approval mode Mode is not one the host knows. |
+| 24 | `approval.mode_unknown` | `CodeUnknownApprovalMode` | `Mode`, `Modes (list)` | CodeUnknownApprovalMode reports that the approval mode Mode is not one the host knows. |
 | 25 | `agent.exists` | `CodeAgentExists` | `Name` | CodeAgentExists reports that an agent named Name already exists. |
 | 26 | `agent.invalid_name` | `CodeAgentInvalidName` | `Name` | CodeAgentInvalidName reports that Name is not a usable agent name. |
 | 27 | `agent.not_found` | `CodeAgentNotFound` | `Name` | CodeAgentNotFound reports that no agent is named Name. |
