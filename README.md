@@ -701,8 +701,8 @@ document that is not valid JSON is returned as its `*json.SyntaxError`, and a
 
 `Event.Delegated` (JSON `delegated`, omitted when false) is true on a `human`
 frame whose turn is a task that a parent agent handed to a sub-agent with
-`Delegate`, so a client shows it as the parent's work and not as a person's. It is
-false for a gateway turn, a seed and a handoff. An absent `delegated` is the
+`Delegate`, `FanOut` or `Route`, so a client shows it as the parent's work and not
+as a person's. It is false for a gateway turn, a seed and a handoff. An absent `delegated` is the
 historic JSON: a reader that predates the field sees every `human` frame as before,
 and a producer that leaves the field false emits the same bytes as before.
 
