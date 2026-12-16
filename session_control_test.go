@@ -366,8 +366,8 @@ func TestDecodeRefusesAnIssueWithoutANumber(t *testing.T) {
 	}
 }
 
-func TestDecodeRefusesAnEmptyOrNullChecksText(t *testing.T) {
-	for _, checks := range []string{`""`, `null`} {
+func TestDecodeRefusesAnEmptyNullOrUnknownChecksText(t *testing.T) {
+	for _, checks := range []string{`""`, `null`, `"unknown"`} {
 		var info SessionInfo
 		err := json.Unmarshal([]byte(`{"PullRequest":{"Number":7,"State":"open","Checks":`+checks+`}}`), &info)
 		if !errors.Is(err, ErrInvalidSessionPullRequest) || !errors.Is(err, ErrUnknownChecksState) {

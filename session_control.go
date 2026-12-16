@@ -167,6 +167,9 @@ func (p *SessionPullRequest) UnmarshalJSON(data []byte) error {
 			return err
 		}
 		checks, err := ParseChecksState(text)
+		if err == nil && checks == ChecksUnknown {
+			err = ErrUnknownChecksState
+		}
 		if err != nil {
 			return fmt.Errorf("%w: %w", ErrInvalidSessionPullRequest, err)
 		}

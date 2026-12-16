@@ -445,11 +445,12 @@ the wire while the state is `unknown`. This exception keeps `ChecksState` itself
 without a JSON method, so its integer encoding stays: the daemon persists the state
 as an integer in its own state (`core/internal/state/state.go`). Decoding an absent
 key reads `unknown`. A present key must name one of the states above: an empty
-string, `null` and any other text are refused with `ErrInvalidSessionPullRequest`
+string, `null`, `"unknown"` and any other text are refused with `ErrInvalidSessionPullRequest`
 matching `ErrUnknownChecksState`, and encoding a value that names no state is
 refused the same way. Any new state added to `ChecksState` breaks the decoding of
 clients built before it, which refuse the text they do not know, as `PullRequestState`
-does for its own states.
+does for its own states. A new state is therefore released in a client first, and a
+daemon writes it only once the clients it serves decode it.
 
 `SessionInfo.Issue` is the issue the session was opened for, as a `SessionIssue`:
 its `Number`, the `Checked` task boxes its body ticks and the `Total` of its task
