@@ -35,7 +35,7 @@ func TestChannelKindUnderListSurvivesTheWire(t *testing.T) {
 		t.Fatal(err)
 	}
 	var decoded Notice
-	if err := json.Unmarshal(encoded, &decoded); err != nil {
+	if err = json.Unmarshal(encoded, &decoded); err != nil {
 		t.Fatal(err)
 	}
 	want, err := renderer.Render(i18n.French, channelKindUnder([]string{"category", "forum"}))

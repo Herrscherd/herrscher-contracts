@@ -3,7 +3,7 @@ package contracts
 import (
 	"encoding/json"
 	"errors"
-	"reflect"
+	"slices"
 	"strings"
 	"testing"
 
@@ -26,11 +26,20 @@ func sameNotice(got, want Notice) bool {
 		return false
 	}
 	for i := range want.Args {
-		if got.Args[i].Name() != want.Args[i].Name() || got.Args[i].Kind() != want.Args[i].Kind() || !reflect.DeepEqual(got.Args[i].Value(), want.Args[i].Value()) {
+		if got.Args[i].Name() != want.Args[i].Name() || got.Args[i].Kind() != want.Args[i].Kind() || !sameValue(got.Args[i].Value(), want.Args[i].Value()) {
 			return false
 		}
 	}
 	return true
+}
+
+func sameValue(got, want any) bool {
+	gotList, gotIsList := got.([]string)
+	wantList, wantIsList := want.([]string)
+	if gotIsList || wantIsList {
+		return gotIsList && wantIsList && slices.Equal(gotList, wantList)
+	}
+	return got == want
 }
 
 func shapeModelEncode(t *testing.T, notice Notice) string {
