@@ -721,6 +721,9 @@
         "tool_call": {
           "$ref": "#/$defs/ToolCall"
         },
+        "at_ms": {
+          "type": "integer"
+        },
         "protocol": {
           "type": "integer",
           "const": 2

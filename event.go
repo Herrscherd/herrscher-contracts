@@ -44,6 +44,9 @@ type Event struct {
 	Todos              []TodoItem         `json:"todos,omitempty"`
 	Subagent           *Subagent          `json:"subagent,omitempty"`
 	ToolCall           *ToolCall          `json:"tool_call,omitempty"`
+
+	// AtMillis is the instant of the event in milliseconds since the Unix epoch, set when the host publishes it.
+	AtMillis int64 `json:"at_ms,omitempty"`
 }
 
 // ErrInvalidEvent is returned when a field of an event's JSON has the wrong JSON type or a number out of range.
@@ -71,7 +74,7 @@ func eventWireFields() []string {
 		"t", "who", "origin", "text", "notice", "value", "done", "outcome", "cost", "tokens", "tokens_in",
 		"cache_read", "cache_create", "models", "injected", "resume", "project",
 		"attachments", "turn", "session_incarnation", "turn_id", "agent",
-		"coordination", "todos", "subagent", "tool_call",
+		"coordination", "todos", "subagent", "tool_call", "at_ms",
 	}
 }
 
