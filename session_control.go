@@ -89,10 +89,10 @@ type SessionInfo struct {
 	Host        string   `json:"Host,omitempty"`
 	Branch      string   `json:"Branch,omitempty"`
 	Account     string   `json:"Account,omitempty"`
-	// BranchCommits is the number of commits the branch holds beyond its base, counted up to 50: 50 means 50 or more.
-	BranchCommits *int `json:"BranchCommits,omitempty" jsonschema_description:"Commits the session's branch holds beyond its base, counted up to 50. 50 means 50 or more."`
-	// MessageCount is the number of user and assistant messages in the transcript, an assistant turn with no text excluded.
-	MessageCount       *int               `json:"MessageCount,omitempty" jsonschema_description:"User and assistant messages in the session's transcript. An assistant turn with no text, such as one made only of tool calls, is not counted."`
+	// BranchCommits is the branch's commit count beyond its base, capped by the host.
+	BranchCommits *int `json:"BranchCommits,omitempty" jsonschema_description:"Commits the session's branch holds beyond its base, capped by the host: the cap value means that many or more."`
+	// MessageCount is the transcript's user and assistant message count.
+	MessageCount       *int               `json:"MessageCount,omitempty" jsonschema_description:"User and assistant messages in the session's transcript. Assistant turns with no text, such as those made only of tool calls, and notice or system entries are not counted."`
 	Archived           bool               `json:"Archived"`
 	Resumable          bool               `json:"Resumable"`
 	LastTs             string             `json:"LastTs,omitempty"`
