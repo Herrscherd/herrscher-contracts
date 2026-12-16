@@ -349,9 +349,27 @@ func exchange(ctx context.Context, connection net.Conn, closeOnce func(), line [
 }
 
 func roundTrip(connection net.Conn, line []byte, requestID string) (contracts.ApprovalAnswer, error) {
-	if err := writeLine(connection, line); err != nil {
-		return contracts.ApprovalAnswer{}, err
+	writeErr := writeLine(connection, line)
+	if errors.Is(writeErr, os.ErrDeadlineExceeded) {
+		return contracts.ApprovalAnswer{}, writeErr
 	}
+	answer, err := readAnswer(connection)
+	if err != nil {
+		return contracts.ApprovalAnswer{}, errors.Join(writeErr, err)
+	}
+	if answer.Refusal != "" {
+		return answer, nil
+	}
+	if writeErr != nil {
+		return contracts.ApprovalAnswer{}, writeErr
+	}
+	if answer.ID != requestID {
+		return contracts.ApprovalAnswer{}, ErrAnswerMismatch
+	}
+	return answer, nil
+}
+
+func readAnswer(connection net.Conn) (contracts.ApprovalAnswer, error) {
 	answerLine, err := readAnswerLine(connection)
 	if err != nil {
 		return contracts.ApprovalAnswer{}, err
@@ -368,12 +386,6 @@ func roundTrip(connection net.Conn, line []byte, requestID string) (contracts.Ap
 	}
 	if _, err := contracts.ParseApprovalDecision(string(answer.Decision)); err != nil {
 		return contracts.ApprovalAnswer{}, fmt.Errorf("read approval answer: %w", err)
-	}
-	if answer.Refusal != "" {
-		return answer, nil
-	}
-	if answer.ID != requestID {
-		return contracts.ApprovalAnswer{}, ErrAnswerMismatch
 	}
 	return answer, nil
 }
