@@ -1002,6 +1002,9 @@
         },
         "PullRequest": {
           "$ref": "#/$defs/SessionPullRequest"
+        },
+        "Issue": {
+          "$ref": "#/$defs/SessionIssue"
         }
       },
       "additionalProperties": false,
@@ -1025,6 +1028,26 @@
         "Language"
       ]
     },
+    "SessionIssue": {
+      "properties": {
+        "Number": {
+          "type": "integer"
+        },
+        "Checked": {
+          "type": "integer"
+        },
+        "Total": {
+          "type": "integer"
+        }
+      },
+      "additionalProperties": false,
+      "type": "object",
+      "required": [
+        "Number",
+        "Checked",
+        "Total"
+      ]
+    },
     "SessionList": {
       "items": {
         "$ref": "#/$defs/SessionInfo"
@@ -1044,6 +1067,16 @@
         },
         "URL": {
           "type": "string"
+        },
+        "Checks": {
+          "type": "string",
+          "enum": [
+            "none",
+            "pending",
+            "passed",
+            "failed",
+            "action_required"
+          ]
         }
       },
       "additionalProperties": false,
