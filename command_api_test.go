@@ -3,6 +3,8 @@ package contracts
 import (
 	"context"
 	"errors"
+	"fmt"
+	"strings"
 	"testing"
 )
 
@@ -104,8 +106,12 @@ func TestBuilderRefusesAMarkWithoutADeclaredParam(t *testing.T) {
 		New("x", "y").CommandLine(),
 		New("x", "y").Secret().Param("token", "h", true),
 	} {
-		if _, err := b.Do(run); !errors.Is(err, ErrParam) {
+		_, err := b.Do(run)
+		if !errors.Is(err, ErrParam) {
 			t.Errorf("Do() error = %v, want ErrParam", err)
+		}
+		if !strings.Contains(fmt.Sprint(err), "command x y:") {
+			t.Errorf("Do() error = %q, want it to name the command x y", err)
 		}
 	}
 }

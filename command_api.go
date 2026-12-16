@@ -94,10 +94,10 @@ func (b *Builder) Reads() *Builder { b.c.ReadOnly = true; return b }
 // Reach declares which plugin interfaces may use the command and returns the builder for chaining.
 func (b *Builder) Reach(reach UIReach) *Builder { b.c.UIReach = reach; return b }
 
-// Do sets the handler and returns the finished Cmd, or ErrParam when a mark named no declared parameter.
+// Do sets the handler and returns the finished Cmd, or ErrParam naming the command when a mark named no declared parameter.
 func (b *Builder) Do(run func(ctx context.Context, in Input) (Result, error)) (Cmd, error) {
 	if b.params.markWithoutParam {
-		return Cmd{}, ErrParam
+		return Cmd{}, commandError(b.c.Path, ErrParam)
 	}
 	b.c.Params = b.params.list
 	b.c.Run = run

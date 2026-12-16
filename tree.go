@@ -4,7 +4,6 @@ import (
 	"context"
 	"fmt"
 	"slices"
-	"strings"
 	"time"
 )
 
@@ -83,7 +82,7 @@ func (t *Tree) Insert(root Root, node TreeNode) error {
 	}
 	for index := range mounted {
 		if err := t.admit(mounted[index], mounted[:index]); err != nil {
-			return fmt.Errorf("command %s: %w", strings.Join(mounted[index].path, " "), err)
+			return commandError(mounted[index].path, err)
 		}
 	}
 	t.leaves = slices.Concat(t.leaves, mounted)
