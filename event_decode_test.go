@@ -14,7 +14,7 @@ import (
 
 func richEvent() Event {
 	return Event{
-		T: "reply", Who: "alice", Origin: "discord", At: 1795000000123, Text: "done", Notice: &Notice{Code: CodeMCPSignInRequired, Args: []Arg{Text("Name", "notion"), Text("Command", "mcp connect notion")}}, Value: "2", Done: true, Outcome: TurnInterrupted, Cost: 0.0042,
+		T: "reply", Who: "alice", Origin: "discord", AtMillis: 1795000000123, Text: "done", Notice: &Notice{Code: CodeMCPSignInRequired, Args: []Arg{Text("Name", "notion"), Text("Command", "mcp connect notion")}}, Value: "2", Done: true, Outcome: TurnInterrupted, Cost: 0.0042,
 		Tokens: 55, TokensIn: 30, CacheRead: 12, CacheCreate: 3,
 		Models:   []ModelUsage{{Model: "opus", In: 30, Out: 55, Cost: 0.004}},
 		Injected: []InjectedPart{{Part: ContextMemory, Tokens: 120}},
@@ -249,19 +249,19 @@ func TestEventRoundTripKeepsTurnFailedOutcome(t *testing.T) {
 	}
 }
 
-func TestEventAtIsMillisecondsAndOmittedWhenUnset(t *testing.T) {
-	stamped, err := json.Marshal(Event{T: "reply", At: 1795000000123})
+func TestEventAtMillisIsMillisecondsAndOmittedWhenUnset(t *testing.T) {
+	stamped, err := json.Marshal(Event{T: "reply", AtMillis: 1795000000123})
 	if err != nil {
 		t.Fatalf("Marshal() error = %v", err)
 	}
-	if !strings.Contains(string(stamped), `"at":1795000000123`) {
+	if !strings.Contains(string(stamped), `"at_ms":1795000000123`) {
 		t.Fatalf("stamped event lost its instant: %s", stamped)
 	}
 	unset, err := json.Marshal(Event{T: "reply"})
 	if err != nil {
 		t.Fatalf("Marshal() error = %v", err)
 	}
-	if strings.Contains(string(unset), `"at"`) {
+	if strings.Contains(string(unset), `"at_ms"`) {
 		t.Fatalf("unset instant must be omitted: %s", unset)
 	}
 }
