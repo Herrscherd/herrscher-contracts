@@ -231,6 +231,91 @@
     "other": "impossible de lire la permission sur {{.Repo}} : {{.Reason}}"
   },
   {
+    "id": "health.interface_declaration",
+    "description": "Une interface de plugin est écartée parce que son ui.json n'est pas valide",
+    "other": "l'interface de ce plugin est écartée : son ui.json n'est pas valide"
+  },
+  {
+    "id": "health.interface_icon",
+    "description": "Une interface de plugin est écartée parce qu'une de ses icônes est refusée",
+    "other": "l'interface de ce plugin est écartée : une de ses icônes n'est pas une icône vérifiée du plugin"
+  },
+  {
+    "id": "health.interface_text",
+    "description": "Une interface de plugin est écartée parce qu'un de ses textes manque au catalogue",
+    "other": "l'interface de ce plugin est écartée : un de ses textes manque au catalogue du plugin"
+  },
+  {
+    "id": "health.interface_catalog",
+    "description": "Une interface de plugin est écartée parce que le catalogue de son plugin est illisible ou trop lourd",
+    "other": "l'interface de ce plugin est écartée : le catalogue du plugin est illisible ou trop lourd"
+  },
+  {
+    "id": "health.interface_verb",
+    "description": "Une interface de plugin est écartée parce qu'elle utilise un verbe qu'elle ne peut pas utiliser",
+    "other": "l'interface de ce plugin est écartée : elle utilise un verbe qui n'est pas déclaré ou qu'elle ne peut pas utiliser"
+  },
+  {
+    "id": "approval.request_not_waiting",
+    "description": "Une session ou un opérateur a répondu à une demande d'outil qui n'attend plus de réponse, parce qu'elle a déjà reçu une réponse ou que son délai est passé, Request la nomme",
+    "other": "aucune demande « {{.Request}} » n'attend de réponse : elle a peut-être déjà reçu une réponse, ou le délai est passé"
+  },
+  {
+    "id": "session.not_checkpointable",
+    "description": "Une session n'a pas de points de contrôle parce qu'elle ne tourne dans aucun worktree propre, est un scratch ou tourne sur un autre hôte, Name nomme la session",
+    "other": "la session « {{.Name}} » n'a pas de points de contrôle : elle ne tourne dans aucun worktree propre, est un scratch ou tourne sur un autre hôte"
+  },
+  {
+    "id": "session.choice_refused",
+    "description": "Un choix fait sur une session que la session n'a pas pris, Name nomme la session",
+    "other": "la session « {{.Name}} » n'a pas pris ce choix"
+  },
+  {
+    "id": "approval.pick_malformed",
+    "description": "Une session a envoyé une réponse à une demande d'outil qui ne se lit pas comme une réponse, Name nomme la session",
+    "other": "la session « {{.Name}} » a envoyé une réponse mal formée à une demande d'outil"
+  },
+  {
+    "id": "approval.pick_not_owned",
+    "description": "Une session a tenté de répondre à une demande d'outil qui appartient à une autre session, Name nomme la session qui a tenté",
+    "other": "la session « {{.Name}} » ne peut pas répondre à cette demande d'outil : elle appartient à une autre session"
+  },
+  {
+    "id": "approve.ask_unauthenticated",
+    "description": "Un appelant a demandé une approbation sans détenir le jeton d'approbation de la session qu'il nomme, Name est cette session",
+    "other": "l'appelant ne détient pas le jeton d'approbation de la session « {{.Name}} », il ne peut donc pas demander une approbation pour elle"
+  },
+  {
+    "id": "mcp.header_unauthenticated",
+    "description": "Un appelant a demandé les en-têtes MCP sans détenir le jeton de la session qu'il nomme, Name est cette session",
+    "other": "l'appelant ne détient pas le jeton de la session « {{.Name}} », il ne peut donc pas lire les en-têtes MCP pour elle"
+  },
+  {
+    "id": "mcp.header_not_yours",
+    "description": "Les en-têtes MCP sont refusés pour un serveur qui n'est pas un serveur OAuth de la personne de la session, ou qui n'est pas connecté, Name est le serveur",
+    "other": "le serveur MCP « {{.Name}} » n'est pas connecté pour cette session, il n'a donc aucun en-tête à donner"
+  },
+  {
+    "id": "mcp.header_unavailable",
+    "description": "Aucun en-tête MCP n'est donné parce que le fournisseur d'un serveur OAuth n'a pas répondu à temps, Name est le serveur",
+    "other": "aucun en-tête pour le serveur MCP « {{.Name}} » : son fournisseur n'a pas répondu à temps, réessayez plus tard"
+  },
+  {
+    "id": "mcp.header_insecure",
+    "description": "Les en-têtes MCP sont refusés pour un serveur joint en HTTP simple, qui recevrait le jeton, Name est le serveur",
+    "other": "le serveur MCP « {{.Name}} » est joint en HTTP simple, il recevrait le jeton : aucun jeton ne lui est donné, utilisez une adresse https"
+  },
+  {
+    "id": "account.token_refused",
+    "description": "Une session n'a pas démarré parce que le backend a refusé le jeton de sa connexion, expiré ou révoqué ; Name est cette connexion, Command est la commande de configuration du backend",
+    "other": "la session n'a pas démarré : le backend a refusé le jeton de la connexion « {{.Name}} » (expiré ou révoqué). Recréez-le avec `{{.Command}}`, puis lancez `herrscher connection add {{.Name}} --token`."
+  },
+  {
+    "id": "account.token_exhausted",
+    "description": "Une session n'a pas démarré parce que le compte de sa connexion n'a plus de quota dans sa fenêtre en cours ; Name est cette connexion",
+    "other": "la session n'a pas démarré : le compte de la connexion « {{.Name}} » n'a plus de quota dans sa fenêtre en cours. Attendez la réinitialisation, ou faites d'une autre connexion la connexion par défaut avec `herrscher connection default <connexion>`."
+  },
+  {
     "id": "account.fallback",
     "description": "Account fallback notice",
     "other": "la nouvelle session démarre sur {{.To}} : {{.From}} n'a plus de quota"
@@ -239,6 +324,16 @@
     "id": "account.no_quota",
     "description": "Account fallback notice",
     "other": "aucun compte {{.Backend}} n'a de quota disponible, la session garde {{.Account}}"
+  },
+  {
+    "id": "agent.vendor_down",
+    "description": "Agent fallback notice: the provider is down and the session starts on the fallback model",
+    "other": "le fournisseur {{.Vendor}} est en panne, la nouvelle session démarre sur {{.Model}}, le modèle de repli de son agent"
+  },
+  {
+    "id": "agent.fallback_down",
+    "description": "Agent fallback notice: the provider and the fallback provider are both down",
+    "other": "le fournisseur {{.Vendor}} est en panne, et {{.FallbackVendor}}, celui du modèle de repli, aussi : la nouvelle session garde le modèle de son agent"
   },
   {
     "id": "turn.interrupted",

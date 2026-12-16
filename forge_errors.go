@@ -19,6 +19,8 @@ var (
 	ErrForgeWrongHost = errors.New("repository is on another forge host")
 	// ErrForgeNotModified reports that the pull request or the issue listing has not changed since the revision the caller holds.
 	ErrForgeNotModified = errors.New("not modified since the revision given")
+	// ErrForgeWriteRefused reports a review, a line comment or a merge the forge refused as invalid, when no more precise error of this package names the cause.
+	ErrForgeWriteRefused = errors.New("forge refused the write as invalid")
 	// ErrFeedRefused reports that the forge refused the event feed of a pull request, either at open or mid-stream as the Err of the last [PullRequestSignal].
 	ErrFeedRefused = errors.New("pull request event feed refused by the forge")
 	// ErrInvalidForgeHost reports text that names no forge host.
@@ -48,6 +50,20 @@ var (
 	ErrEmptyIssueTitle = errors.New("an issue needs a title")
 	// ErrEmptyComment reports a comment with no text.
 	ErrEmptyComment = errors.New("a comment needs a text")
+	// ErrInvalidReviewVerdict reports a review verdict outside its closed set.
+	ErrInvalidReviewVerdict = errors.New("review verdict is outside its closed set")
+	// ErrReviewBodyRequired reports a review that asks for changes or leaves a comment with no text.
+	ErrReviewBodyRequired = errors.New("a review that asks for changes or comments needs a text")
+	// ErrInvalidDiffPath reports a path that is not a relative path inside the repository.
+	ErrInvalidDiffPath = errors.New("not a relative path inside the repository")
+	// ErrInvalidDiffLine reports a diff line below 1.
+	ErrInvalidDiffLine = errors.New("a diff line is a number from 1")
+	// ErrInvalidDiffSide reports a diff side outside left and right.
+	ErrInvalidDiffSide = errors.New("a diff side is left or right")
+	// ErrMergeMethodRefused reports a merge method other than the merge commit, the only one the contract offers.
+	ErrMergeMethodRefused = errors.New("the contract merges only by merge commit")
+	// ErrHeadMoved is wrapped by the error of a merge, a review or a line comment refused because the head of the pull request is no longer the commit the action named.
+	ErrHeadMoved = errors.New("the pull request head moved since the action was asked for")
 	// ErrInvalidForgeLogin reports text that names no forge login.
 	ErrInvalidForgeLogin = errors.New("not a forge login")
 	// ErrInvalidIssueQuery reports an issue query whose state, sort or direction is outside its closed set.
@@ -71,7 +87,7 @@ func (e *ForgeRateLimitedError) Error() string {
 	return "forge rate limit reached, resets at " + e.Reset.UTC().Format(time.RFC3339)
 }
 
-// ForgeMergeRefusedError reports that the forge refused to merge a pull request.
+// ForgeMergeRefusedError reports a merge the forge refused with the state it reports, a refusal with no state being ErrForgeWriteRefused.
 type ForgeMergeRefusedError struct {
 	State MergeState
 }

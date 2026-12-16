@@ -10,6 +10,7 @@ const (
 	ContextDelegation   ContextPart = "delegation"
 	ContextCapabilities ContextPart = "capabilities"
 	ContextIdentity     ContextPart = "identity"
+	ContextTurn         ContextPart = "turn"
 	// ContextSelfTools is the declarations of the herrscher MCP server a session gets, which the vendor sends with every turn.
 	ContextSelfTools ContextPart = "self_tools"
 )

@@ -223,6 +223,44 @@ const (
 	CodeSessionProjectSet
 	// CodeAccessRefused reports that the host refused the access asked for, Reason being the refusal and the remedy that lifts it.
 	CodeAccessRefused
+	// CodeAgentVendorDown reports that the provider Vendor is down, so a new session of an agent starts on Model, the fallback model of the agent.
+	CodeAgentVendorDown
+	// CodeAgentFallbackDown reports that the provider Vendor is down and so is FallbackVendor, the provider of the fallback model, so a new session keeps the model of its agent.
+	CodeAgentFallbackDown
+	// CodeHealthInterfaceDeclaration reports that the plugin interface named by the check is left out: its ui.json is not a valid declaration.
+	CodeHealthInterfaceDeclaration
+	// CodeHealthInterfaceIcon reports that the plugin interface named by the check is left out: one of its icons is not a checked icon of the plugin.
+	CodeHealthInterfaceIcon
+	// CodeHealthInterfaceText reports that the plugin interface named by the check is left out: one of its texts is not a key of the plugin catalog.
+	CodeHealthInterfaceText
+	// CodeHealthInterfaceCatalog reports that the plugin interface named by the check is left out: the catalog of its plugin is unreadable or too large.
+	CodeHealthInterfaceCatalog
+	// CodeHealthInterfaceVerb reports that the plugin interface named by the check is left out: it runs or reads a verb that is not declared or that its plugin may not use.
+	CodeHealthInterfaceVerb
+	// CodeRequestNotWaiting reports that the tool request Request is no longer waiting for an answer: it was already answered or its deadline passed.
+	CodeRequestNotWaiting
+	// CodeChoiceRefused reports that the session Name did not take the choice made on it.
+	CodeChoiceRefused
+	// CodeSessionNotCheckpointable reports that the session Name has no checkpoints: it runs in no worktree of its own, is a scratch session, or runs on another host.
+	CodeSessionNotCheckpointable
+	// CodeApprovalPickMalformed reports that the session Name sent an answer to a tool request that does not read as one.
+	CodeApprovalPickMalformed
+	// CodeApprovalPickNotOwned reports that the session Name tried to answer a tool request that belongs to another session.
+	CodeApprovalPickNotOwned
+	// CodeApproveAskUnauthenticated reports that the caller does not hold the approval token of the session Name, so it cannot ask for an approval on its behalf.
+	CodeApproveAskUnauthenticated
+	// CodeMCPHeaderUnauthenticated reports that the caller does not hold the token of the session Name, so it cannot read the MCP headers on its behalf.
+	CodeMCPHeaderUnauthenticated
+	// CodeMCPHeaderNotYours reports that the MCP server Name is not an OAuth server of the session's person, or is not signed in, so it has no headers to give.
+	CodeMCPHeaderNotYours
+	// CodeMCPHeaderUnavailable reports that the provider of the OAuth MCP server Name did not answer in time, so no header is given.
+	CodeMCPHeaderUnavailable
+	// CodeMCPHeaderInsecure reports that the MCP server Name is reached over plain HTTP, which would receive the token, so no token is given to it.
+	CodeMCPHeaderInsecure
+	// CodeAccountTokenRefused reports that the backend refused the token of the connection Name, which has expired or was revoked, Command being the setup command of the backend.
+	CodeAccountTokenRefused
+	// CodeAccountTokenExhausted reports that the account of the connection Name has no quota left in its current window, so the session did not start.
+	CodeAccountTokenExhausted
 )
 
 // Codes returns every code, in declaration order.
@@ -254,6 +292,10 @@ func Codes() []Code {
 		CodeConnectorNotice, CodeConnectorWithdrawStuck, CodeOperatorPostUndrawn,
 		CodeMemoryRestored, CodeSkillApproved, CodeSkillRevoked,
 		CodeProjectNoRepo, CodeSessionProjectSet, CodeAccessRefused,
+		CodeAgentVendorDown, CodeAgentFallbackDown,
+		CodeHealthInterfaceDeclaration, CodeHealthInterfaceIcon, CodeHealthInterfaceText, CodeHealthInterfaceCatalog, CodeHealthInterfaceVerb,
+		CodeRequestNotWaiting, CodeChoiceRefused, CodeSessionNotCheckpointable,
+		CodeApprovalPickMalformed, CodeApprovalPickNotOwned, CodeApproveAskUnauthenticated, CodeMCPHeaderUnauthenticated, CodeMCPHeaderNotYours, CodeMCPHeaderUnavailable, CodeMCPHeaderInsecure, CodeAccountTokenRefused, CodeAccountTokenExhausted,
 	}
 }
 
@@ -470,6 +512,44 @@ func (c Code) Key() string {
 		return "session.project_set"
 	case CodeAccessRefused:
 		return "session.access_refused"
+	case CodeAgentVendorDown:
+		return "agent.vendor_down"
+	case CodeAgentFallbackDown:
+		return "agent.fallback_down"
+	case CodeHealthInterfaceDeclaration:
+		return "health.interface_declaration"
+	case CodeHealthInterfaceIcon:
+		return "health.interface_icon"
+	case CodeHealthInterfaceText:
+		return "health.interface_text"
+	case CodeHealthInterfaceCatalog:
+		return "health.interface_catalog"
+	case CodeHealthInterfaceVerb:
+		return "health.interface_verb"
+	case CodeRequestNotWaiting:
+		return "approval.request_not_waiting"
+	case CodeChoiceRefused:
+		return "session.choice_refused"
+	case CodeSessionNotCheckpointable:
+		return "session.not_checkpointable"
+	case CodeApprovalPickMalformed:
+		return "approval.pick_malformed"
+	case CodeApprovalPickNotOwned:
+		return "approval.pick_not_owned"
+	case CodeApproveAskUnauthenticated:
+		return "approve.ask_unauthenticated"
+	case CodeMCPHeaderUnauthenticated:
+		return "mcp.header_unauthenticated"
+	case CodeMCPHeaderNotYours:
+		return "mcp.header_not_yours"
+	case CodeMCPHeaderUnavailable:
+		return "mcp.header_unavailable"
+	case CodeMCPHeaderInsecure:
+		return "mcp.header_insecure"
+	case CodeAccountTokenRefused:
+		return "account.token_refused"
+	case CodeAccountTokenExhausted:
+		return "account.token_exhausted"
 	}
 	return "code." + strconv.FormatUint(uint64(c), 10)
 }
@@ -486,8 +566,14 @@ func (c Code) params() (map[string]ArgKind, bool) {
 		return map[string]ArgKind{"Settings": ArgText}, true
 	case CodeCompactUnavailable, CodeAccessRefused:
 		return map[string]ArgKind{wireReason: ArgText}, true
+	case CodeAgentVendorDown:
+		return map[string]ArgKind{"Vendor": ArgText, "Model": ArgText}, true
+	case CodeAgentFallbackDown:
+		return map[string]ArgKind{"Vendor": ArgText, "FallbackVendor": ArgText}, true
 	case CodeAddressPlaintextRefused:
 		return map[string]ArgKind{"Address": ArgText}, true
+	case CodeHealthInterfaceDeclaration, CodeHealthInterfaceIcon, CodeHealthInterfaceText, CodeHealthInterfaceCatalog, CodeHealthInterfaceVerb:
+		return nil, true
 	case CodeNodeMerged, CodeCompacted,
 		CodeCompactTimeoutInvalid, CodeCompactInstructionRefused, CodeCompactNoThread, CodeTurnInterrupted, CodeResumeLost:
 		return nil, true
@@ -530,6 +616,14 @@ func (c Code) params() (map[string]ArgKind, bool) {
 		return map[string]ArgKind{repoParam: ArgText, projectParam: ArgText}, true
 	case CodeSessionProjectSet:
 		return map[string]ArgKind{nameParam: ArgText, projectParam: ArgText}, true
+	case CodeRequestNotWaiting:
+		return map[string]ArgKind{"Request": ArgText}, true
+	case CodeChoiceRefused, CodeSessionNotCheckpointable:
+		return map[string]ArgKind{nameParam: ArgText}, true
+	case CodeApprovalPickMalformed, CodeApprovalPickNotOwned, CodeApproveAskUnauthenticated, CodeMCPHeaderUnauthenticated, CodeMCPHeaderNotYours, CodeMCPHeaderUnavailable, CodeMCPHeaderInsecure, CodeAccountTokenExhausted:
+		return map[string]ArgKind{nameParam: ArgText}, true
+	case CodeAccountTokenRefused:
+		return map[string]ArgKind{nameParam: ArgText, commandParam: ArgText}, true
 	case CodeRepoAmbiguous:
 		return map[string]ArgKind{projectParam: ArgText, "Repos": ArgText}, true
 	case CodeHealthRemedyRun:

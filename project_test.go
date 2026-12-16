@@ -13,6 +13,7 @@ func TestProjectInfoWireShape(t *testing.T) {
 	}{
 		{"with repositories", ProjectInfo{Name: "acme", Repos: []string{"api", "web"}}, `{"name":"acme","repos":["api","web"]}`},
 		{"no repository writes an array", ProjectInfo{Name: "acme"}, `{"name":"acme","repos":[]}`},
+		{"abbreviation is written", ProjectInfo{Name: "herrscher", Abbrev: "HR", Repos: []string{"herrscher"}}, `{"name":"herrscher","abbrev":"HR","repos":["herrscher"]}`},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {

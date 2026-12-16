@@ -480,6 +480,16 @@ func TestRenderNoticeInEachLanguage(t *testing.T) {
 			"aucun compte alpha n'a de quota disponible, la session garde work",
 		},
 		{
+			Notice{Code: CodeAgentVendorDown, Args: []Arg{Text("Vendor", "alpha"), Text("Model", "gw-1")}},
+			"the alpha provider is down, the new session starts on gw-1, the fallback model of its agent",
+			"le fournisseur alpha est en panne, la nouvelle session démarre sur gw-1, le modèle de repli de son agent",
+		},
+		{
+			Notice{Code: CodeAgentFallbackDown, Args: []Arg{Text("Vendor", "alpha"), Text("FallbackVendor", "beta")}},
+			"the alpha provider is down and so is beta, the provider of the fallback model: the new session keeps the model of its agent",
+			"le fournisseur alpha est en panne, et beta, celui du modèle de repli, aussi : la nouvelle session garde le modèle de son agent",
+		},
+		{
 			Notice{Code: CodeAddressPlaintextRefused, Args: []Arg{Text("Address", "10.0.0.1:80")}},
 			"plaintext connection to 10.0.0.1:80 refused: TLS is required outside loopback",
 			"connexion en clair vers 10.0.0.1:80 refusée : le TLS est requis hors boucle locale",
@@ -859,6 +869,91 @@ func TestRenderNoticeInEachLanguage(t *testing.T) {
 			"la session est en lecture seule : demandez à l'opérateur de l'ouvrir",
 			"la session est en lecture seule : demandez à l'opérateur de l'ouvrir",
 		},
+		{
+			Notice{Code: CodeHealthInterfaceDeclaration},
+			"the interface of this plugin is left out: its ui.json is not valid",
+			"l'interface de ce plugin est écartée : son ui.json n'est pas valide",
+		},
+		{
+			Notice{Code: CodeHealthInterfaceIcon},
+			"the interface of this plugin is left out: one of its icons is not a checked icon of the plugin",
+			"l'interface de ce plugin est écartée : une de ses icônes n'est pas une icône vérifiée du plugin",
+		},
+		{
+			Notice{Code: CodeHealthInterfaceText},
+			"the interface of this plugin is left out: one of its texts is missing from the plugin catalog",
+			"l'interface de ce plugin est écartée : un de ses textes manque au catalogue du plugin",
+		},
+		{
+			Notice{Code: CodeHealthInterfaceCatalog},
+			"the interface of this plugin is left out: the plugin catalog is unreadable or too large",
+			"l'interface de ce plugin est écartée : le catalogue du plugin est illisible ou trop lourd",
+		},
+		{
+			Notice{Code: CodeHealthInterfaceVerb},
+			"the interface of this plugin is left out: it uses a verb that is not declared or that it may not use",
+			"l'interface de ce plugin est écartée : elle utilise un verbe qui n'est pas déclaré ou qu'elle ne peut pas utiliser",
+		},
+		{
+			Notice{Code: CodeRequestNotWaiting, Args: []Arg{Text("Request", "abc123")}},
+			"no request \"abc123\" is waiting: it may have been answered, or timed out",
+			"aucune demande « abc123 » n'attend de réponse : elle a peut-être déjà reçu une réponse, ou le délai est passé",
+		},
+		{
+			Notice{Code: CodeSessionNotCheckpointable, Args: []Arg{Text("Name", "api")}},
+			`session "api" has no checkpoints: it runs in no worktree of its own, is a scratch session, or runs on another host`,
+			"la session « api » n'a pas de points de contrôle : elle ne tourne dans aucun worktree propre, est un scratch ou tourne sur un autre hôte",
+		},
+		{
+			Notice{Code: CodeChoiceRefused, Args: []Arg{Text("Name", "api")}},
+			"the session \"api\" did not take this choice",
+			"la session « api » n'a pas pris ce choix",
+		},
+		{
+			Notice{Code: CodeApprovalPickMalformed, Args: []Arg{Text("Name", "api")}},
+			"session \"api\" sent a malformed answer to a tool request",
+			"la session « api » a envoyé une réponse mal formée à une demande d'outil",
+		},
+		{
+			Notice{Code: CodeApprovalPickNotOwned, Args: []Arg{Text("Name", "api")}},
+			"session \"api\" cannot answer this tool request: it belongs to another session",
+			"la session « api » ne peut pas répondre à cette demande d'outil : elle appartient à une autre session",
+		},
+		{
+			Notice{Code: CodeApproveAskUnauthenticated, Args: []Arg{Text("Name", "api")}},
+			"the caller does not hold the approval token of session \"api\", so it cannot ask for an approval on its behalf",
+			"l'appelant ne détient pas le jeton d'approbation de la session « api », il ne peut donc pas demander une approbation pour elle",
+		},
+		{
+			Notice{Code: CodeMCPHeaderUnauthenticated, Args: []Arg{Text("Name", "api")}},
+			"the caller does not hold the token of session \"api\", so it cannot read the MCP headers on its behalf",
+			"l'appelant ne détient pas le jeton de la session « api », il ne peut donc pas lire les en-têtes MCP pour elle",
+		},
+		{
+			Notice{Code: CodeMCPHeaderNotYours, Args: []Arg{Text("Name", "api")}},
+			"the MCP server \"api\" is not signed in for this session, so it has no headers to give",
+			"le serveur MCP « api » n'est pas connecté pour cette session, il n'a donc aucun en-tête à donner",
+		},
+		{
+			Notice{Code: CodeMCPHeaderUnavailable, Args: []Arg{Text("Name", "api")}},
+			"no header for the MCP server \"api\", its provider did not answer in time, try again later",
+			"aucun en-tête pour le serveur MCP « api » : son fournisseur n'a pas répondu à temps, réessayez plus tard",
+		},
+		{
+			Notice{Code: CodeMCPHeaderInsecure, Args: []Arg{Text("Name", "api")}},
+			"the MCP server \"api\" is reached over plain HTTP, so no token is given to it, use an https address",
+			"le serveur MCP « api » est joint en HTTP simple, il recevrait le jeton : aucun jeton ne lui est donné, utilisez une adresse https",
+		},
+		{
+			Notice{Code: CodeAccountTokenRefused, Args: []Arg{Text("Name", "api"), Text("Command", "herrscher-setup")}},
+			"the backend refused the token of connection \"api\", which has expired or was revoked, so the session did not start: recreate it with `herrscher-setup`, then run `herrscher connection add api --token`",
+			"la session n'a pas démarré : le backend a refusé le jeton de la connexion « api » (expiré ou révoqué). Recréez-le avec `herrscher-setup`, puis lancez `herrscher connection add api --token`.",
+		},
+		{
+			Notice{Code: CodeAccountTokenExhausted, Args: []Arg{Text("Name", "api")}},
+			"the account of connection \"api\" has no quota left in its current window, so the session did not start: wait for the window to reset, or make another connection the default with `herrscher connection default <connection>`",
+			"la session n'a pas démarré : le compte de la connexion « api » n'a plus de quota dans sa fenêtre en cours. Attendez la réinitialisation, ou faites d'une autre connexion la connexion par défaut avec `herrscher connection default <connexion>`.",
+		},
 	}
 	listed := make([]Code, 0, len(cases))
 	for _, tc := range cases {
@@ -1124,6 +1219,25 @@ func TestCodeValuesAreFrozen(t *testing.T) {
 		CodeProjectNoRepo:                    103,
 		CodeSessionProjectSet:                104,
 		CodeAccessRefused:                    105,
+		CodeAgentVendorDown:                  106,
+		CodeAgentFallbackDown:                107,
+		CodeHealthInterfaceDeclaration:       108,
+		CodeHealthInterfaceIcon:              109,
+		CodeHealthInterfaceText:              110,
+		CodeHealthInterfaceCatalog:           111,
+		CodeHealthInterfaceVerb:              112,
+		CodeRequestNotWaiting:                113,
+		CodeChoiceRefused:                    114,
+		CodeSessionNotCheckpointable:         115,
+		CodeApprovalPickMalformed:            116,
+		CodeApprovalPickNotOwned:             117,
+		CodeApproveAskUnauthenticated:        118,
+		CodeMCPHeaderUnauthenticated:         119,
+		CodeMCPHeaderNotYours:                120,
+		CodeMCPHeaderUnavailable:             121,
+		CodeMCPHeaderInsecure:                122,
+		CodeAccountTokenRefused:              123,
+		CodeAccountTokenExhausted:            124,
 	}
 	if len(frozen) != len(Codes()) {
 		t.Fatalf("%d codes frozen, %d listed: every code needs its frozen value", len(frozen), len(Codes()))

@@ -86,7 +86,8 @@ it is absent.
 | Port | File | Kind | What it does |
 |---|---|---|---|
 | `RequiredChecksSource` | `forge.go` | optional, on a `Forge` | `RequiredChecks(ctx, repo, branch)` returns the `RequiredCheck`s (each built by `NewRequiredCheck`, with a name and an optional app `AppID`) that the rulesets, then the branch protection, of the branch require. A read that fails wraps `ErrRequiredChecksUnknown`, which a host reads as pending, never as an empty list. It lets a host wait for a required check that has not been created yet |
-| `Forge` | `forge.go` | required | `Manifest`, `Connection` (login, token source, permissions, rate limit), `Repositories` (the repositories the account can read, paged), the pull request verbs `OpenPullRequest`, `PullRequest`, `MergePullRequest`, `Checks`, `ReviewThreads`, `ReplyToThread`, the CI verb `JobLog` (the tail of a job's log, bounded by `maxBytes`) and `Issue`. One implementation per forge (GitHub, GitLab, Forgejo) |
+| `Forge` | `forge.go` | required | `Manifest`, `Connection` (login, token source, permissions, rate limit), `Repositories` (the repositories the account can read, paged), the pull request verbs `OpenPullRequest`, `PullRequest`, `Checks`, `ReviewThreads`, `ReplyToThread`, the CI verb `JobLog` (the tail of a job's log, bounded by `maxBytes`) and `Issue`. One implementation per forge (GitHub, GitLab, Forgejo) |
+| `PullRequestLister` | `forge_open_pulls.go` | optional, on a `Forge` | `OpenPullRequests(ctx, repo, page)` lists the open pull requests of a repository, paged, as `PullRequestSummary` values. It returns `ErrForgeWrongHost` for a repository on another host and `ErrInvalidPageLimit` for a page limit below 0 or above `MaxPageLimit` |
 
 ### Connectors
 
@@ -98,10 +99,15 @@ it is absent.
 
 | Port | File | What it does |
 |---|---|---|
-| `Forge` | `forge.go` | the operations of one forge host: its `Manifest` and `Connection`, the repositories the account can read (`Repositories`, paged), the access a token has to a repository, pull requests (open, read, merge), checks and their job logs, review threads, and issues. Paged reads take a `PageRequest` and return a `Page`; the event stream of pull requests is the optional `PullRequestFeed` interface, found by a type assertion, so a plugin without it still satisfies `Forge`. The revision of an issue listing is the optional `ConditionalIssues` interface, whose `IssuesSince` returns an `IssueListing` and `ErrForgeNotModified` for an unchanged listing, for the same reason. The feed works in process only: the host compiles the plugin that serves a forge into its own binary, and no wire transport carries it. A method on a repository of another host returns `ErrForgeWrongHost`, which the `forgetest` package checks for every method |
+| `ForgeReviewer` | `forge_review.go` | the optional verbs of a forge that moves a pull request through review: `MarkReadyForReview` (a draft becomes ready), `SubmitReview` (a `ReviewSubmission` built by `NewReviewSubmission(ref, head, verdict, body)`, which takes the head the review was read at and refuses a zero head, a verdict outside its closed set and a body with no text for `request_changes` or `comment`; a head that moved before the plugin reads it just ahead of the write gives `ErrHeadMoved`, and one that moves after that read leaves the review on the commit it names), `CommentOnLine` (a `LineComment` built by `NewLineComment(ref, head, path, line, side, body)`, anchored to the head it was read at, a relative path, a line from 1 and a `DiffSide`; a head that moved before that same read gives `ErrHeadMoved`), `ResolveThread` (a `ThreadRef`), and `MergeAtHead` (a `PullRequestMerge` built by `NewPullRequestMerge`, which offers only the merge commit and guards it by the head the merge names, a moved head giving `ErrHeadMoved`). A write the forge refuses as invalid, with no more precise sentinel naming the cause, gives `ErrForgeWriteRefused`, and a merge it refuses with a state gives `ForgeMergeRefusedError`. The plugin calls `Validate` on a `ReviewSubmission`, a `LineComment` or a `PullRequestMerge` before it acts on it, and `Validate` refuses the zero value. Found by a type assertion, as `PullRequestFeed` is, so a plugin without them still satisfies `Forge`. `MergeAtHead` is the only merge the contract offers: `Forge` no longer declares `MergePullRequest`, and a plugin that still has the method keeps compiling |
+| `Forge` | `forge.go` | the operations of one forge host: its `Manifest` and `Connection`, the repositories the account can read (`Repositories`, paged), the access a token has to a repository, pull requests (open, read), checks and their job logs, review threads, and issues. Paged reads take a `PageRequest` and return a `Page`; the event stream of pull requests is the optional `PullRequestFeed` interface, found by a type assertion, so a plugin without it still satisfies `Forge`. The revision of an issue listing is the optional `ConditionalIssues` interface, whose `IssuesSince` returns an `IssueListing` and `ErrForgeNotModified` for an unchanged listing, for the same reason. The feed works in process only: the host compiles the plugin that serves a forge into its own binary, and no wire transport carries it. A method on a repository of another host returns `ErrForgeWrongHost`, which the `forgetest` package checks for every method |
 | `ForgeCredentials` | `forge.go` | `Token(ctx, host)` returns the `ForgeToken` for a `ForgeHost`, `Invalidate(ctx, host)` drops it after a 401. The host owns the secrets; a forge plugin never stores a token |
 | `ForgeDeclaration`, `IssueWebhook`, `IssueAnnouncement`, `ErrInvalidIssueWebhook` | `forge_declaration.go` | what a forge plugin declares beside its `Forge` port, set on `Plugin.ForgeDeclaration`: the name the forge shows under (`Name`), the git config key that names its account (`IdentityKey`), and the webhook it posts issue events to. `IssueWebhook` names the route the host serves, the event, delivery and signature headers, the signature prefix (the digest is HMAC-SHA256 of the body under the host's secret), and a `Parse` that reads one delivery into an `IssueAnnouncement`, or reports that the delivery announces nothing. `Validate` refuses a webhook missing any of its parts, and a route that is not a plain path (a leading `/`, safe segments, no `..`, no ServeMux pattern) with `ErrInvalidIssueWebhook` |
 | `SetupDeclaration`, `SetupScreen`, `SetupMode`, `SetupField`, `SetupCheck`, `SetupProbe`, `SetupResult`, `SetupMessage`, `ValidateSetup` | `setup_declaration.go` | how a plugin shows in the host's setup, set on `Plugin.Setup`: the module that installs it, its description, its place in its category, whether it is recommended, the screen that configures it and the trial of its CLI. The host draws the screen, saves the fields, runs the checks and bounds them in time. A check receives only the fields it names in `Reads`, through a `SetupProbe` that also lends it an HTTP GET and a command runner. Every text is a key of the plugin's own catalog, which `ValidateSetup` verifies at startup with the rest of the declaration |
+| `UICatalog`, `UICatalogBundle`, `UIMessage` | `protocol/protocol.go` | the answer of `ui catalog --json`: the messages of the catalog of each plugin the client gets, in one language, with their plural forms. See [Interface contributed by a plugin](#interface-contributed-by-a-plugin) |
+| `UIBundle`, `UIDeclaration`, `UIBlock`, `UIBinding`, `UIAction`, `UIIcon`, `LoadUI`, `ValidateUI`, `UIBundle.CheckVerbs`, `UIVerb`, `UIReach` (`UIReachAll`, `UIReachPlugins`, `UIReachNone`, `UIReach.All`), `Builder.Reach` | `ui_declaration.go`, `ui_validate.go`, `ui_icon.go`, `ui_reach.go` | what a plugin adds to a client's interface, read from its own `ui` folder set on `Plugin.UI`. See [Interface contributed by a plugin](#interface-contributed-by-a-plugin) |
+| `SettingKind`, `SettingChoice`, `ValidateSettings` | `plugin_settings.go` | how a client edits each setting of `Manifest.Config`: its label, group, kind, choices, and whether it needs a restart or is advanced |
+| `Plurals`, `Messages` | `i18n/messages.go` | the messages of a catalog read from its sources in one language, each with the plural forms go-i18n reads from it, without rendering |
 | `SecretShape` | `secret_shape.go` | a token form a plugin issues, set on `Plugin.SecretShapes`: its fixed `Prefix`, then at least sixteen letters, digits, underscores or hyphens. `Registry.SecretShapes` collects the shapes of every registered plugin, so the host masks the tokens of each plugin it has built in and of no other |
 | `ConnectorHooks`, `ConnectorTool`, `TextView`, `TextRenderer`, `ConnectorScope` | `connector_hooks.go` | what a connector does outside its operations, each optional and set by `Connector.WithHooks`: `Holds` (its own files in `ConnectorConfig.Dir` already name an instance, so the host refuses an add before asking), `Forget` (removes what it keeps of an instance when the operator removes it) and `Tool` (the command it drives, for the health of the host) and `Notify` (the `OperatorNotice`s it has due, polled every `NotifyEvery`, which the host posts to the operator in each operator's language, rendered from the plugin's own catalog keys). `Operation.WithText` binds a `TextRenderer` (`Connector.Text` returns `ErrNoText` for an operation without one) that turns the JSON data of a call into the text a human reads, with the plugin's own catalog keys; `--json` still prints the data. `ConnectorScope` is one entry of the answer the host gives itself to a read that declares a scoped path, called at the root of an instance that exposes scopes |
 | `ConnectorSecrets` | `connector_secret.go` | `Secret(ctx, key)` returns a `ConnectorSecret` the host stored at sign in, only for a key the instance's kind declares secret (`ErrUndeclaredSecret` otherwise, enforced by `Connector.Build`). `Replace(ctx, key, secret)` writes back a secret the service rotated, only under a key the kind declares as a secret setting. An OAuth kind reads its access token under `ConnectorAccessToken` and never replaces it; the host keeps and refreshes the refresh token |
@@ -140,16 +146,20 @@ it is absent.
 | `ForgeRepo`, `NewForgeRepo`, `ForgeRepoFields`, `ErrInvalidCloneURL` | `forge_repo.go` | a repository a forge lists for the account: its reference, its https clone URL, its description (invalid UTF-8 replaced, then cut to 1024 bytes on a rune boundary), whether it is private and whether it is archived, and its default branch as a `BranchName` (the zero value when the forge gives none). Built only by `NewForgeRepo` from a `ForgeRepoFields`, which refuses a repository off the forge host, and a clone URL that is not an https URL naming that same repository or that `ParseRepoRef` refuses (longer than 512 bytes). A plugin skips a repository it refuses, and a forge served under a base path is not supported |
 | `BranchName`, `ParseBranchName`, `ErrInvalidBranchName` | `forge_refs.go` | a git branch name, checked against the rules of `git check-ref-format --branch`, plus two rules of this package: not `@` alone, and at most 255 bytes. Built only by `ParseBranchName`; the zero value names no branch, and `IsZero` reports it. The error does not repeat the text |
 | `ForgeHost`, `ParseForgeHost`, `ErrInvalidForgeHost`, `ForgeRepoRef`, `ParseRepoRef`, `ErrInvalidRepoRef`, `RequireRepoHost`, `ErrForgeWrongHost` | `forge_host.go`, `forge_repo.go` | a checked forge host (an ASCII DNS name, lowercased, with an optional port that is the web and API port), and a checked repository (host, namespace, name), built only by `ParseRepoRef` from `host/namespace/name`, an https URL, an ssh:// URL or a `git@` address. An ssh:// port is dropped, and port 443 is dropped from every host, so `github.com:443` and `github.com` are the same host. `RequireRepoHost` refuses the zero host or repository, and one that belongs to another host. `==` on a `ForgeRepoRef` is case-sensitive, so match repositories with `SameRepo` |
+| `ReviewSubmission`, `NewReviewSubmission`, `ReviewVerdict` (with `ReviewVerdictApprove`, `ReviewVerdictRequestChanges` and `ReviewVerdictComment`), `LineComment`, `NewLineComment`, `DiffSide` (with `DiffSideLeft` and `DiffSideRight`), `PullRequestMerge`, `NewPullRequestMerge`, `ErrInvalidReviewVerdict`, `ErrReviewBodyRequired`, `ErrInvalidDiffPath`, `ErrInvalidDiffLine`, `ErrInvalidDiffSide`, `ErrMergeMethodRefused`, `ErrHeadMoved` | `forge_review.go`, `forge_states.go`, `forge_errors.go` | the review verbs of `ForgeReviewer`. A verdict and a diff side are closed sets whose zero value is outside them, and their `String` prints the raw number of a value they do not name. A review that asks for changes or comments needs a body with text, and a comment needs a relative path inside the repository, a line from 1 and a side. A review and a comment each carry the head commit they were read at, which a zero head refuses with `ErrInvalidCommitSHA`, and the plugin returns `ErrHeadMoved` instead of acting for one whose head moved before it reads the head just ahead of the write, a head that moves after that read leaving the review or comment on the commit it names. Each of the three has a `Validate` method that refuses the zero value and every invalid field with these sentinels, and the constructors call it. A `PullRequestMerge` is only ever `MergeMethodMerge`: squash and rebase are refused with `ErrMergeMethodRefused`, and a validated merge never carries a zero head |
 | `PullRequestRef`, `NewPullRequestRef`, `IssueRef`, `NewIssueRef`, `JobRef`, `NewJobRef`, `ThreadRef`, `NewThreadRef`, `ErrInvalidRef`, `ForgeLogin`, `ParseForgeLogin`, `ErrInvalidForgeLogin`, `ErrInvalidIssueQuery`, `ErrUnsupportedIssueFilter`, `IssueListing`, `IssueListingRevision`, `IssueListingETag`, `ConditionalIssues`, `PullRequestDraft`, `PullRequest` (with `Checks` and `LatestReview`), `ReviewID`, `PullRequestFeed`, `PullRequestSignal`, `RequiredChecksSource`, `RequiredCheck`, `NewRequiredCheck`, `Check` (with `AppID` and `Attempt`), `ReviewThread`, `ReviewComment`, `Issue`, `IssueQuery`, `ForgeActor`, `ForgeConnection`, `ForgeRateLimit`, `Revision`, `CommitSHA`, `ParseCommitSHA`, `ErrInvalidCommitSHA` | `forge.go`, `forge_refs.go`, `forge_commit.go` | the values a `Forge` takes and returns. A reference is built only by its `New…` constructor, which refuses a zero repository or a non-positive number. A `Check`'s conclusion is read through `Check.Concluded`, and an `IssueQuery` reads its state through `IssueQuery.Listed`, where the zero state lists open issues, and `IssueQuery.Validate` refuses a state, sort or direction outside its closed set. The zero query filters nothing; a `ForgeLogin` is built only by `ParseForgeLogin`, and its zero value names no account. A `CommitSHA` is 40 or 64 lowercase hex digits. A `LatestReview` is a `ReviewID`, compared for equality only; an empty one proves nothing, since the forge reports it both when there is no review and when it reports no reviews, and a host cannot tell the two apart |
 | `PullRequestState`, `PullRequestEventKind`, `ChecksState` (with `ChecksUnknown`, the zero value), `SummarizeChecks`, `SummarizeRequiredChecks` and `RequiredChecksSummary` (with `ErrRequiredChecksUnknown` in `forge_errors.go`), `MergeMethod`, `MergeState`, `CheckStatus`, `CheckConclusion` (with `ConclusionOther`), `AuthorAssociation`, `IssueState` (with `IssueStateUnknown`, the zero value), `IssueSort` and `SortDirection` (both with a `default` zero value), `RepoPermission` | `forge_states.go`, `forge_checks.go`, `forge_issue_query.go` | the closed sets of a forge: a pull request's state, a merge method and the merge state the forge reports, a check's status and conclusion, an author's association, an issue's state (unknown, open or closed), and an account's permission on a repository. Each `String` prints the raw number of a value it does not name, except `TokenSource` and the zero `IssueState`, which print `unknown`. `SummarizeChecks` reads a list of `Check`s as one `ChecksState`: an empty list is `none`, a failed check outranks an action-required one, an action-required one outranks a pending one, and a pending one outranks a pass. `SummarizeRequiredChecks` reads the checks against the requirements a branch has: only the checks a requirement matches count, a required name no check matches is `pending`, a requirement with an `AppID` accepts only that app's check, and when the requirements cannot be read, the `RequiredChecksSummary` returns `pending` (or failed or action required when a check says so) with a `Cause` wrapping `ErrRequiredChecksUnknown`, so a host shows the cause and bounds its wait. A requirement with an empty name is an error matching `ErrEmptyRequiredCheckName`. `SummarizeChecks` counts every check it is given, re-runs included, as published. `SummarizeRequiredChecks` reads only the latest attempt of each name and app, with or without requirements, so the two differ on a re-run; of two runs with the same attempt, the more severe one is read. `NewRequiredCheck` refuses an empty name with `ErrEmptyRequiredCheckName`. Its godoc maps each check conclusion to its state. A check whose conclusion is `action_required` reads as `action_required`, which a host shows as a check waiting for a human action, never as a failure; `other` reads as `failed` |
-| `ErrForgeNotConnected`, `ErrForgeUnauthorized`, `ErrForgeForbidden`, `ErrForgeNotFound`, `ErrForgeNotModified`, `ErrFeedRefused`, `ErrRequiredChecksUnknown`, `ErrEmptyRequiredCheckName`, `ForgeRateLimitedError`, `ForgeMergeRefusedError` | `forge_errors.go` | the failures a caller tells apart on a forge: no credential, refused credential, missing permission, nothing under the reference, an unchanged resource, a refused event feed, the requirements of a branch that cannot be read, a required check with no name, a rate limit that carries its reset time (or says it is unknown), and a merge the forge refused with the state it reports |
+| `ToolAccess`, `ToolAccesses`, `ParseToolAccess`, `ErrUnknownToolAccess` | `session_tool_access.go` | the closed set of levels a session's tools run at, from `read_only` to `unrestricted`. Its text form is the wire word, and a word or value that names no level is refused with `ErrUnknownToolAccess` |
+| `Foot` | `foot.go` | what the foot of the session sidebar shows: `SpendToday`, the cost since the start of the local calendar day, and `LinkedPerson`, the name of the person linked to the connection, omitted when no person is linked |
+| `ErrForgeNotConnected`, `ErrForgeUnauthorized`, `ErrForgeForbidden`, `ErrForgeNotFound`, `ErrForgeNotModified`, `ErrForgeWriteRefused`, `ErrFeedRefused`, `ErrRequiredChecksUnknown`, `ErrEmptyRequiredCheckName`, `ForgeRateLimitedError`, `ForgeMergeRefusedError` | `forge_errors.go` | the failures a caller tells apart on a forge: no credential, refused credential, missing permission, nothing under the reference, an unchanged resource, a write the forge refused as invalid, a refused event feed, the requirements of a branch that cannot be read, a required check with no name, a rate limit that carries its reset time (or says it is unknown), and a merge the forge refused with the state it reports |
 | `ConnectorName`, `ParseConnectorName`, `ScopedPath`, `ParseScopedPath`, `ErrInvalidConnectorWord`, `ErrInvalidScopedPath` | `connector_path.go` | an instance name (1 to 32 lowercase letters, digits, `-` or `_`) and a checked path inside an instance: relative, UTF-8 kept byte for byte (so canonically equivalent spellings, such as NFC and NFD, and look-alikes such as a Latin and a Cyrillic a, stay distinct paths, as a byte-exact service like S3 needs), at most 1024 bytes, no empty, `.` or `..` segment, no backslash, control, invisible or format character. `Within` stops at a segment boundary. Neither refusal repeats the text |
 | `Effect` (`EffectRead`, `EffectWrite`, `EffectSend`, `EffectAdmin`), `ParamRole` (`ParamTarget`, `ParamScopedPath`, `ParamLocalSource`, `ParamLocalSink`, `ParamValue`), `OperationCall`, `OperationOutput`, `BoundStream`, `ConnectorConfig`, `ConnectorFactory` | `connector.go`, `connector_stream.go` | what an operation does and what each of its parameters names, the checked call a plugin receives (target, paths, values, sources as readers, cap), what it returns (JSON data and an optional stream), and the bound a stream gets |
 | `SignIn` (`SignInNone`, `SignInKeys`, `SignInOAuth`, `SignInInteractive`), `ConnectorKind`, `ConnectorSetting`, `OAuthEndpoint`, `InteractiveSignIn`, `SignInRun`, `SignInTerminal`, `ConnectorSecret`, `NewConnectorSecret` | `connector_signin.go`, `connector_secret.go` | how the operator connects an instance of each kind, the settings it takes and which are secret, and a secret that never prints through fmt or JSON. An interactive kind may keep its credential in `ConnectorConfig.Dir` and declare no secret; a `SignInOnly` secret is asked by the host and handed to the sign in through `SignInRun.Secrets`, never stored; a `Linked` kind's sign in also runs in the daemon, handing each link to `SignInRun.Link`, which the host posts to the operator alone; `SignInRun.Claim` refuses a name taken while the sign in waited. The OAuth client registration belongs to the plugin: `OAuthEndpoint` carries its `ClientID`, or names in `ClientIDSetting` the required, non-secret setting where the operator gives the client ID of the instance, and, when the provider needs one, a `PublicClientSecret`, public by design for an installed application. An interactive kind that renews its tokens sets `Renewal` (a token URL over https and a client, no authorisation URL) and returns a `ConnectorGrant` with `Tokens`: the host keeps the refresh token and expiry, lends the plugin only the access token, and renews it at `RenewalEndpoint`, where `HostSetting` names the non-secret setting whose forge host replaces the host of the token URL; a kind that does not renew returns no `Tokens` |
 | `ErrConnectorNotFound`, `ErrConnectorUnauthorized`, `ErrConnectorForbidden`, `ErrConnectorUnsent`, `ErrConnectorTooLarge`, `ErrUnknownOperation`, `ErrUnknownConnectorKind`, `ErrWrongInstance`, `ErrUndeclaredStream`, `ErrMissingParam`, `ErrReservedFamily`, `ErrFamilyTaken`, `ConnectorDeclarationError` and its reasons, `ErrProposableEffect`, `ErrOccupationWindow`, `OccupationWindow`, `Occupation`, `OccupationOriginSchedule`, `OperationCall.Occupations`, `OperationCall.OccupationsCapped` | `connector_errors.go`, `connector.go` | the failures a host tells apart on a connector call, a write that never left the machine among them, the refusals of a declaration, each located by kind, operation and parameter, and the occupations the host hands an operation that declares a window: a scheduled run with its title and origin, and whether the host stopped listing before the end of the window |
 | `PageRequest`, `PageCursor`, `Page`, `MaxPageLimit`, `ErrInvalidPageLimit` | `forge_page.go` | a paged read: a cursor, a limit from 0 to `MaxPageLimit`, and the page that returns the items and the next cursor |
 | `MaxJobLogBytes`, `ValidateLogLimit`, `ErrInvalidLogLimit` | `forge_refs.go` | the largest log tail `Forge.JobLog` returns, and the check of a requested size against it |
-| `CheckRefusesForeignHost`, `CheckListsRepositories`, `CheckPullRequestFeed`, `CheckConditionalIssuesRefusesInvalidInput`, `CheckConditionalIssuesBindsRevisions` | `forgetest/` | test support, imported from `_test.go` files only: `CheckRefusesForeignHost` calls every method of a `Forge` that takes a repository, pull request, job, thread or issue with a reference on a foreign host, and fails the test unless each returns `ErrForgeWrongHost`. When the forge also implements `IssueWriter`, `RequiredChecksSource` or `ConditionalIssues`, their methods are called the same way, with the branch `main` and an empty since for `IssuesSince`. `CheckListsRepositories` pages through `Repositories` one item at a time and fails unless a limit outside `MaxPageLimit` is refused with `ErrInvalidPageLimit`, a valid page returns no error, the listing ends with an empty `Next` within 100 pages, and every repository is on the host given. Each page gets ten seconds, a call that ignores its context fails at that deadline, and the whole walk gets two minutes, after which it fails naming the budget. `CheckPullRequestFeed` opens the `PullRequestFeed` of a pull request, cancels it, and fails unless the channel closes within ten seconds of the cancellation and every signal is well formed, with an error signal, if any, the last before the close. A refusal at open passes. A valid signal sent after the cancellation is accepted, and the check does not prove that no new signal follows once the cancellation has been observed nor that no send blocks, so a plugin proves those in its own tests, along with the path of a stream that fails mid-stream, which the check cannot make fail. Its tests run the exported check under `testing/synctest`, so the timeouts are checked against simulated time. `CheckConditionalIssuesRefusesInvalidInput` fails unless an `IssueQuery` outside its closed sets returns `ErrInvalidIssueQuery` and a limit outside its range returns `ErrInvalidPageLimit`. `CheckConditionalIssuesBindsRevisions` fails when the revision of one query, or of one page, is accepted by another, and when a revision of another read gives `ErrForgeNotModified` instead of the listing. A plugin runs these checks and both others against its forge in its own tests |
+| `Definition`, `Family`, `Command`, `Sub`, `Build`, `Leaf`, `Role` (`Viewer`, `Member`, `Operator`, `Owner`), `LowerRole`, `Agents` (`AgentsRun`, `AgentsAsk`, `AgentsNever`), `Reach` (`ReachOwner`, `ReachOf`), `Shared`, `NodeError` and the `Err*` sentinels of `Build` | `command_tree.go`, `command_tree_errors.go` | the command tree a plugin declares: families, commands and subcommands inheriting their role, agents answer, reach and access, and `Build` checking every node into the flat list of leaves, or refusing with the node that breaks an invariant |
+| `CheckRefusesForeignHost`, `CheckListsRepositories`, `CheckPullRequestFeed`, `CheckConditionalIssuesRefusesInvalidInput`, `CheckConditionalIssuesBindsRevisions`, `CheckReviewerRefusesInvalidInput`, `CheckReviewerAnchorsOnHead` | `forgetest/` | test support, imported from `_test.go` files only: `CheckRefusesForeignHost` calls every method of a `Forge` that takes a repository, pull request, job, thread or issue with a reference on a foreign host, and fails the test unless each returns `ErrForgeWrongHost`. When the forge also implements `IssueWriter`, `RequiredChecksSource` or `ConditionalIssues`, their methods are called the same way, with the branch `main` and an empty since for `IssuesSince`. `CheckListsRepositories` pages through `Repositories` one item at a time and fails unless a limit outside `MaxPageLimit` is refused with `ErrInvalidPageLimit`, a valid page returns no error, the listing ends with an empty `Next` within 100 pages, and every repository is on the host given. Each page gets ten seconds, a call that ignores its context fails at that deadline, and the whole walk gets two minutes, after which it fails naming the budget. `CheckPullRequestFeed` opens the `PullRequestFeed` of a pull request, cancels it, and fails unless the channel closes within ten seconds of the cancellation and every signal is well formed, with an error signal, if any, the last before the close. A refusal at open passes. A valid signal sent after the cancellation is accepted, and the check does not prove that no new signal follows once the cancellation has been observed nor that no send blocks, so a plugin proves those in its own tests, along with the path of a stream that fails mid-stream, which the check cannot make fail. Its tests run the exported check under `testing/synctest`, so the timeouts are checked against simulated time. `CheckConditionalIssuesRefusesInvalidInput` fails unless an `IssueQuery` outside its closed sets returns `ErrInvalidIssueQuery` and a limit outside its range returns `ErrInvalidPageLimit`. `CheckConditionalIssuesBindsRevisions` fails when the revision of one query, or of one page, is accepted by another, and when a revision of another read gives `ErrForgeNotModified` instead of the listing. `CheckReviewerRefusesInvalidInput` calls `SubmitReview`, `CommentOnLine` and `MergeAtHead` of a `ForgeReviewer` with their zero values and fails unless each returns `ErrInvalidRef`. `CheckReviewerAnchorsOnHead` takes a `ReviewTarget`, an open pull request whose diff holds a line of a file on the right side, and reads its head through the `Forge`. It fails unless a review, a line comment and a merge anchored on that head succeed and the pull request ends merged, and unless the same three anchored on another head each return `ErrHeadMoved` and leave the head, state, latest review and thread count of the pull request as they were. Each page of the thread listing gets ten seconds, the listing ends within 100 pages, and the whole listing of one read gets two minutes, after which the check fails naming the budget. The merge runs last, so the target must be a pull request the plugin's tests own. A merge with a method other than merge never reaches a forge, since `NewPullRequestMerge` refuses it, and a zero commit is refused by the constructors before a forge sees it, so these checks cannot test those refusals; the contracts package tests cover the constructors. A plugin runs these checks against its forge in its own tests, and skips the reviewer checks when its forge does not implement `ForgeReviewer` |
 | `CheckConnectorDeclarations`, `CheckConnectorKeepsSecrets`, `CheckConnectorStreamUnblocks`, `CheckConnectorHonoursCancel`, `CheckConnectorError`, `Invocation` | `connectortest/` | test support, imported from `_test.go` files only: a connector's declarations pass `Validate`; no canary secret lent to an instance, nor a secret the plugin writes back with `Replace`, comes back as is, in hex or in any base64 alphabet at any byte alignment (so inside an HTTP Basic header too) in the data, the stream or the error of a call, and the check fails when given no invocation, a kind with no secret, or calls that read no secret; a written back secret shorter than 16 bytes is not searched for, since it matches ordinary text; the plugin's own stream, called directly and not through the host's bound, lets a Read under way return, and its Close return, within ten seconds once the context is cancelled and the stream closed; a call with a context already cancelled returns within ten seconds; a failing call returns the typed failure the test names. The example connector `notes`, in `example_connector_test.go`, runs every check but the secret one, since its kind has no secret |
 | `RequireRefusalWithoutEcho`, `RequireBareSentinel`, `RequireNoSecretFragment`, `Probe` | `echotest/` | test support, imported from `_test.go` files only: the checks that a refusal does not echo the input it refuses, by a run of four bytes, and that a bare sentinel carries no text added to it |
 
@@ -170,6 +180,14 @@ ports left nil.
 
 `Manifest.Config []Setting` declares each env-bound setting. `Resolve` builds a
 validated `PluginConfig` and fails startup naming every missing required key.
+
+A setting may also describe how a client edits it: `Label` and `Group` are keys
+of the plugin's catalog, `Kind` is one of `SettingKinds()` (text, url, path,
+number, duration, bool, choice, multi, secret), `Choices` lists the values of a
+choice or multi setting with the key that names each, `Restart` says the plugin
+reads it only when it starts and `Advanced` hides it until asked. A secret has no
+default and is kept by the host's vault, never shown back. `ValidateSettings`
+checks all of it at startup. A setting that describes nothing is a text field.
 
 `Manifest.Status` is the plugin's own maturity claim: `StatusLive` (the zero
 value), `StatusWIP`, `StatusExperimental` or `StatusDeprecated`. It is
@@ -193,6 +211,100 @@ The host calls it apart from the port factory, so a gateway that never
 instantiates for want of a token still ships its playbook. A factory that returns
 an error installs nothing, which is how a plugin declines on a machine that lacks
 the tool its playbook describes.
+
+## Interface contributed by a plugin
+
+A plugin adds to a client's interface only what it declares in its own `ui`
+folder, embedded in the plugin and set on `Plugin.UI`. A plugin without one adds
+nothing. The host and the clients never name a plugin: they draw what the folder
+declares, the same way for every plugin, and the client's own screens go through
+the same registry.
+
+```
+ui/
+  ui.json        the UIDeclaration
+  icons/*.svg    the plugin's own icons
+```
+
+`ui.json` fills any of the places of the interface: `rail` entries, `views`,
+`settings` pages, `panels` on a session, instance, account or approval, `menus`
+items on those objects, `palette` actions, `status` items, `notices` categories,
+home `widgets`, and `editors`, the editors a person may open a session's
+worktree in. A screen is a tree of `UIBlock` of a closed set of types
+(stack, columns, tabs, split, list, table, fields, card, stat, timeline,
+markdown, diff, form, empty, notice, button, link, code). A client runs no code
+of a plugin: a block reads its data through a `UIBinding`, the argv of a read
+only verb whose JSON output it selects with a JSON pointer, and an action either
+runs a verb of the plugin or opens one of its views. Every write is therefore a
+verb, with its access, roles and approvals.
+
+The rules `LoadUI` enforces when the host loads a plugin:
+
+- every identifier is the plugin's kind, a dot, then lowercase letters, digits,
+  dots and hyphens, and is declared once;
+- every text is a key of the plugin's catalog, which the plugin checks in every
+  language with `i18ntest.Check`;
+- an icon is a file of `icons/` or the name of an icon of the client's own set,
+  and a person may replace any icon in their interface profile;
+- `brand`, when set, is the file of `icons/` that is the plugin's own mark: a client draws it in the colours of the file wherever it shows the plugin, and falls back to a neutral icon when it has none;
+- an icon file is a plain SVG: the shapes of an icon only, no script, no
+  handler, no style, no entity, and no reference outside the file: an `href`
+  or a `url()` names a fragment of the icon itself, and no backslash is
+  accepted, so no escape can rebuild a remote URL. At most 32 KiB, 128 icons;
+- a param is a literal or a reference within reach: `$view.<param>` in a view,
+  `$row/<pointer>` under a list, table or timeline, `$object/<pointer>` in a
+  panel or a menu;
+- a link is an https URL or a reference within reach. The declaration cannot
+  see the value of a reference, so a client that resolves one opens only an
+  absolute https URL and refuses any other value;
+- a binding refreshes on the named events it lists and, when it sets
+  `everySeconds`, every N seconds, N being from 5 to 86400 (one day);
+- an editor's `editor` is one name of the closed set `UIEditorName` (`code`,
+  `codium`, `cursor`, `zed`, `subl`, `idea`, `goland`, `webstorm`, `pycharm`),
+  declared once; the host shows that editor's own name and logo, resolves its
+  command and launches it on the worktree folder without a shell, and a plugin
+  gives no label, icon, command, path or argument for it, only an `id`, the
+  `editor` and an optional `description` key of its catalog;
+- `ui.json` is at most 256 KiB, a screen at most 8 blocks deep and 1024 blocks
+  in all, and an unknown field is refused.
+
+A plugin that declares `editors`, or a rail `description`, needs a host on this
+contract version: an older host decodes `ui.json` with `DisallowUnknownFields`
+and refuses those fields.
+
+Each verb declares which plugin interfaces may use it, its `UIReach`, set with
+`Builder.Reach`: `UIReachAll()` every plugin, `UIReachPlugins(kinds...)` the
+plugins named by kind, `UIReachNone()` none, and the zero value the owning plugin
+alone. A verb of no plugin (native) with the zero reach is therefore usable by no
+interface, and a native read a client should show declares `UIReachAll()`.
+`UIReach.All` tells a host whether a reach is exactly `UIReachAll()`, for a caller
+that is no plugin, such as an app a person wrote.
+
+Once the plugin's instance has contributed its verbs, the host calls
+`UIBundle.CheckVerbs(verbs)` with one `UIVerb` per verb it knows: its argv, the
+kind of the plugin that contributes it (empty for a native verb), its reach and
+whether it only reads. An action runs only a verb whose reach allows the plugin,
+and a binding reads only a read only verb whose reach allows it. A verb that the
+reach refuses matches `ErrUIReach`, an undeclared one `ErrUIVerb`, a write read
+by a binding `ErrUIWrite`. `protocol.UIContributions` is the list of bundles a
+client receives.
+
+The texts of those bundles are keys, so a client also reads the catalogs of the
+same plugins with `ui catalog --json`, which answers a `protocol.UICatalog`: one
+`UICatalogBundle` per plugin that `ui contributions` serves, with its messages in
+the language of the caller (`CommandRequest.Lang`, or the daemon's own when the
+caller gives none). Each `UIMessage` carries the go-i18n text of every CLDR plural
+form the message defines, `Other` always, and the client fills the placeholders
+such as `{{.Name}}` itself. The producing daemon fills a key missing in the
+requested language with its English text, so a bundle of a language with no file
+of its own carries the English messages. `i18n.Messages` reads only the file of
+the language asked and returns nothing from another one, so it does not do that
+fill, and it refuses a message without an `Other` form with
+`ErrMessageWithoutOther`.
+
+How a person arranges all of it (order, hidden entries, replaced icons, layouts)
+is their interface profile. The daemon keeps it as an opaque value per person
+and never reads it, so its format belongs to the client.
 
 ## Files a backend renders
 
@@ -329,11 +441,32 @@ it at creation. A session whose base the host did not record has the empty strin
 which is omitted from the wire (`omitempty`), so the schema does not require the key.
 A consumer that meets the empty value falls back to its own estimate of the base.
 
+`SessionInfo.LastTs` is the instant of the session's last transcript event. It is
+omitted (`omitempty`) when the host has not read one, and a consumer that meets the
+absent key shows no activity time.
+
+`SessionInfo.BranchCommits` is the number of commits the session's branch holds
+beyond its base, and `SessionInfo.MessageCount` the number of messages (user and
+assistant) in its transcript. An assistant turn with no text, such as one made only
+of tool calls, is not a message, and neither are notice or system entries. Both are
+pointers so that zero stays distinct from unknown: a nil value is omitted from the
+wire, a pointer to zero is written as `0`. The host caps `BranchCommits` at its own
+git walk limit: the cap value means that many or more, and the host documents the
+figure.
+
 `SessionInfo.Host`, `SessionInfo.Branch` and `SessionInfo.Account` are the host the
 session runs on, the git branch its worktree has checked out, and its account
 profile. Each is omitted from the wire (`omitempty`) when empty, which means this
 machine, no readable branch, and the default profile. A consumer that meets an
 empty value reads it as the default, never as an error.
+
+`SessionInfo.LaunchedAt` is the instant the session was launched, as RFC 3339 text,
+and is omitted (`omitempty`) when the host does not know it. `SessionInfo.ToolAccess` is the level its tools run at, a
+`ToolAccess` that marshals to `read_only`, `ask`, `accept_edits`, `allowlist` or
+`unrestricted`. It is omitted when the session has no approval mode, and a consumer
+that meets an unknown word fails with `ErrUnknownToolAccess` rather than guessing.
+
+`Foot.SpendToday` is the cost of the calendar day, from local midnight of the host, and is a figure apart from the spend of the last 24 hours. `Foot.LinkedPerson` is the name of the person linked to the connection, omitted (`omitempty`) when none is linked; it is the name a person gave herrscher, never a Discord display name.
 
 `Event.Origin` names the gateway or surface an input event came from. It is omitted
 when the producer does not know it, and a consumer that meets the empty value treats
@@ -459,7 +592,7 @@ whose `FailClosed` makes a failing command deny the call, the agent's
 model), `SessionMCPEnv` (the variable through which the backend takes the path
 of the session's own MCP configuration, the OAuth servers the host relays; empty
 when the CLI reads none, and the host then writes no such file) and `Transcripts` (a `TranscriptFormat` that locates the CLI's
-transcripts and gives a `TranscriptReader` per file, which emits `TokenEvent`s). Three more ports hold what is specific to
+transcripts and gives a `TranscriptReader` per file, which emits `TokenEvent`s and copies any part of a line it keeps, since the host reuses the line once `Line` returns). Three more ports hold what is specific to
 one CLI's files: `Conversations` (a `ConversationFormat`, with which the host
 moves and forks a conversation), `MCPConfig` (an `MCPConfigFormat`, for a CLI
 whose MCP servers are not in JSON) and `ShellSettings` (the hooks and rules a
@@ -976,28 +1109,8 @@ contracts.
 Messages a human reads are named by a code, not by a sentence. The host emits
 `Notice{Code, Args}` and the front end renders it.
 
-- `Code` is a closed `uint16` enum: `CodeSessionNotFound`, `CodeSessionExists`,
-  `CodeUnknownAgent`, `CodeSessionCreated`, `CodeSessionClosed`, `CodeUnexpected`,
-  `CodeSettingInvalid`, `CodeSettingMissing`, `CodeNodeMerged`, `CodeCompactUnavailable`,
-  `CodeCompacted`, `CodeAddressPlaintextRefused`, the compaction reasons
-  `CodeCompactTimeoutInvalid`, `CodeCompactInstructionRefused` and `CodeCompactNoThread`,
-  and the session, agent and host codes `CodeSessionLimit`, `CodeNoHome`,
-  `CodeNoHostRegistered`, `CodeServiceControlUnavailable`, `CodeModelRequired`,
-  `CodeExplicitCmdRefused`, `CodeInvalidValue`, `CodeSharedAgent`,
-  `CodeUnknownApprovalMode`, `CodeAgentExists`, `CodeAgentInvalidName`,
-  `CodeAgentNotFound`, `CodeUnsupportedHomeType`, the generic `CodeEntityNotFound` and
-  `CodeEntityUnknown`, `CodeScheduleNotFound`, `CodeChannelKindUnder`,
-  `CodeChannelKindHome`, `CodeInvalidValueHint`, `CodeSessionCloseDirty`, and the
-  health codes `CodeHealthConnected`, `CodeHealthSignedInAs`, `CodeHealthNotLoggedIn`,
-  `CodeHealthRateLimited`, `CodeHealthCredentialsRefused`, `CodeHealthUnreachable`,
-  `CodeHealthEnvMissing`, `CodeHealthRemedyRun`, `CodeHealthRemedyEnvRestart` and
-  `CodeHealthRepoAccessUnreadable`, and the account codes `CodeAccountFallback`
-  and `CodeAccountNoQuota`, and the transcript notice codes `CodeTurnInterrupted`
-  and `CodeResumeLost`, the MCP sign in and token ceiling codes `CodeMCPSignInRequired`,
-  `CodeMCPSignInExpired` and `CodeTurnTokenCeiling`, and the connector sign in codes
-  `CodeConnectorSignIn`, `CodeConnectorSignInOAuth`, `CodeConnectorSignInLinkStays` and
-  `CodeConnectorReconnect`.
-  `Code.Key()` returns its catalog key (`session.not_found`, ...) through an
+- `Code` is a closed `uint16` enum, each constant listed with its value in the table
+  below. `Code.Key()` returns its catalog key (`session.not_found`, ...) through an
   exhaustive switch; a value outside the list returns its raw number, `code.N`.
   `Codes()` lists every code, and a test scans the whole `uint16` range, so a
   constant named in `Key` or `params` but missing from `Codes()` fails the suite.
@@ -1198,75 +1311,132 @@ notice reads its key and its arguments from `Notice.Code` and `Notice.Args`
 (`Arg.Name()`, `Arg.Kind()`, `Arg.Value()`), so a code it does not know still shows its
 key and its arguments, never an empty message. The table lists every code.
 
-| Key | Code | Arguments | Meaning |
-|---|---|---|---|
-| `session.not_found` | `CodeSessionNotFound` | `Name` |  |
-| `session.exists` | `CodeSessionExists` | `Name` | CodeSessionExists reports that a session named Name already exists. |
-| `agent.unknown` | `CodeUnknownAgent` | `Name` | CodeUnknownAgent reports that no agent is named Name. |
-| `session.created` | `CodeSessionCreated` | `Name` | CodeSessionCreated reports that the session Name was created and is live. |
-| `session.closed` | `CodeSessionClosed` | `Name` | CodeSessionClosed reports that the session Name was closed. |
-| `internal.unexpected` | `CodeUnexpected` | `Detail` | CodeUnexpected reports a failure that has no code of its own. |
-| `setting.invalid` | `CodeSettingInvalid` | `Setting`, `Value` | CodeSettingInvalid reports that the setting Setting holds the value Value, which it does not accept. |
-| `setting.missing` | `CodeSettingMissing` | `Settings` | CodeSettingMissing reports that the settings named in Settings must be set. |
-| `node.merged` | `CodeNodeMerged` | - | CodeNodeMerged reports that a node is folded into an umbrella and must be detached before it can be restored. |
-| `compact.unavailable` | `CodeCompactUnavailable` | `Reason` | CodeCompactUnavailable reports that a context compaction cannot run. |
-| `compaction.done` | `CodeCompacted` | - | CodeCompacted reports that the context of the session was compacted. |
-| `address.plaintext_refused` | `CodeAddressPlaintextRefused` | `Address` | CodeAddressPlaintextRefused reports that a plaintext connection to Address was refused, because Address is not a loopback address and TLS is not set. |
-| `compact.timeout_invalid` | `CodeCompactTimeoutInvalid` | - | CodeCompactTimeoutInvalid reports that the compaction timeout is not a positive duration. |
-| `compact.instruction_refused` | `CodeCompactInstructionRefused` | - | CodeCompactInstructionRefused reports that the backend cannot take an instruction for a compaction. |
-| `compact.no_thread` | `CodeCompactNoThread` | - | CodeCompactNoThread reports that no turn has run yet, so there is no context to compact. |
-| `session.limit` | `CodeSessionLimit` | `Count (count)` | CodeSessionLimit reports that no session can be created because Count sessions already run. |
-| `home.missing` | `CodeNoHome` | - | CodeNoHome reports that a session cannot be created before a home channel is set. |
-| `host.none_registered` | `CodeNoHostRegistered` | - | CodeNoHostRegistered reports that a remote host is requested but none is registered. |
-| `service.control_unavailable` | `CodeServiceControlUnavailable` | - | CodeServiceControlUnavailable reports that the host cannot control its own service. |
-| `model.required` | `CodeModelRequired` | - | CodeModelRequired reports that a session under the gateway-only route policy names no model. |
-| `cmd.explicit_refused` | `CodeExplicitCmdRefused` | - | CodeExplicitCmdRefused reports that a session names a cmd under the gateway-only route policy. |
-| `value.invalid` | `CodeInvalidValue` | `Field`, `Value` | CodeInvalidValue reports that the value Value is malformed or out of range for the field Field. |
-| `agent.shared_refused` | `CodeSharedAgent` | `Agent` | CodeSharedAgent reports that the agent Agent cannot run in a session that shares the main checkout. |
-| `approval.mode_unknown` | `CodeUnknownApprovalMode` | `Mode` | CodeUnknownApprovalMode reports that the approval mode Mode is not one the host knows. |
-| `agent.exists` | `CodeAgentExists` | `Name` | CodeAgentExists reports that an agent named Name already exists. |
-| `agent.invalid_name` | `CodeAgentInvalidName` | `Name` | CodeAgentInvalidName reports that Name is not a usable agent name. |
-| `agent.not_found` | `CodeAgentNotFound` | `Name` | CodeAgentNotFound reports that no agent is named Name. |
-| `home.type_unsupported` | `CodeUnsupportedHomeType` | `Type` | CodeUnsupportedHomeType reports that the home channel kind Type cannot host sessions. |
-| `entity.not_found` | `CodeEntityNotFound` | `Kind`, `Name` | CodeEntityNotFound reports that no Kind named Name exists. |
-| `entity.unknown` | `CodeEntityUnknown` | `Kind`, `Name` | CodeEntityUnknown reports that Name is not a known Kind. |
-| `schedule.not_found` | `CodeScheduleNotFound` | `Name` | CodeScheduleNotFound reports that no schedule is named Name. |
-| `channel.kind_under` | `CodeChannelKindUnder` | `Channel (ref)`, `Kind` | CodeChannelKindUnder reports that the channel Channel has the kind Kind, which cannot hold an under placement. |
-| `channel.kind_home` | `CodeChannelKindHome` | `Channel (ref)`, `Kind` | CodeChannelKindHome reports that the channel Channel has the kind Kind, which cannot be the home. |
-| `value.invalid_hint` | `CodeInvalidValueHint` | `Field`, `Hint`, `Value` | CodeInvalidValueHint reports that the value Value is malformed or out of range for the field Field, and that Hint says why. |
-| `session.close_dirty` | `CodeSessionCloseDirty` | `Name` | CodeSessionCloseDirty reports that the session Name was not closed, because its worktree holds uncommitted changes. |
-| `health.connected` | `CodeHealthConnected` | - | CodeHealthConnected reports that the account is logged in and answered the check. |
-| `health.signed_in_as` | `CodeHealthSignedInAs` | `Name` | CodeHealthSignedInAs reports that the service answered as the identity Name, such as a bot name. |
-| `health.not_logged_in` | `CodeHealthNotLoggedIn` | - | CodeHealthNotLoggedIn reports that the account is not logged in. |
-| `health.rate_limited` | `CodeHealthRateLimited` | - | CodeHealthRateLimited reports that the vendor answered with a rate limit. |
-| `health.credentials_refused` | `CodeHealthCredentialsRefused` | - | CodeHealthCredentialsRefused reports that the service refused the credentials it was given. |
-| `health.unreachable` | `CodeHealthUnreachable` | `Reason` | CodeHealthUnreachable reports that the service could not be reached. |
-| `health.env_missing` | `CodeHealthEnvMissing` | `Name` | CodeHealthEnvMissing reports that the environment variable Name is not set. |
-| `health.remedy_run` | `CodeHealthRemedyRun` | `Command` | CodeHealthRemedyRun tells the operator to run the command Command, shown as it is. |
-| `health.remedy_env_restart` | `CodeHealthRemedyEnvRestart` | `Name` | CodeHealthRemedyEnvRestart tells the operator to add the variable Name to the service environment and restart the service. |
-| `account.fallback` | `CodeAccountFallback` | `From`, `To` | CodeAccountFallback reports that a new session starts on To instead of From, whose quota is spent. |
-| `account.no_quota` | `CodeAccountNoQuota` | `Account`, `Backend` | CodeAccountNoQuota reports that no account of Backend has quota left, so the session keeps Account. |
-| `turn.interrupted` | `CodeTurnInterrupted` | - | CodeTurnInterrupted reports a session turn that ended without a reply. |
-| `session.resume_lost` | `CodeResumeLost` | - | CodeResumeLost reports that the earlier conversation of the session could not be resumed, so the turn runs on a new session without its context. |
-| `health.repo_access_unreadable` | `CodeHealthRepoAccessUnreadable` | `Reason`, `Repo` | CodeHealthRepoAccessUnreadable reports that the permission on the repository Repo could not be read. |
-| `project.not_found` | `CodeProjectNotFound` | `Name` | CodeProjectNotFound reports that no project is named Name. |
-| `project.exists` | `CodeProjectExists` | `Name` | CodeProjectExists reports that a project named Name already exists. |
-| `project.no_repo` | `CodeProjectNoRepo` | `Name` | CodeProjectNoRepo reports that the project Name holds no repository yet, so no session can be placed in it. |
-| `session.project_set` | `CodeSessionProjectSet` | `Name`, `Project` | CodeSessionProjectSet reports that the session Name is now in the project Project. |
-| `repo.not_in_project` | `CodeRepoNotInProject` | `Project`, `Repo` | CodeRepoNotInProject reports that the repository Repo does not belong to the project Project. |
-| `repo.ambiguous` | `CodeRepoAmbiguous` | `Project`, `Repos` | CodeRepoAmbiguous reports that the project Project has several repositories, so Repos must be chosen one of them. |
-| `repo.not_found` | `CodeRepoNotFound` | `Name` | CodeRepoNotFound reports that no repository is named Name in the workspace. |
-| `turn.mcp_signin_required` | `CodeMCPSignInRequired` | `Command`, `Name` | CodeMCPSignInRequired reports that the turn waits until the OAuth MCP server Name is signed in again, and that Command signs it in. |
-| `turn.mcp_signin_expired` | `CodeMCPSignInExpired` | `Names` | CodeMCPSignInExpired reports that the OAuth MCP servers Names were not signed in again in time, so the turn was cancelled. |
-| `turn.token_ceiling` | `CodeTurnTokenCeiling` | `Margin`, `Spent` | CodeTurnTokenCeiling reports that the turn was interrupted at the token ceiling after Spent tokens, Margin being the headroom it had left. |
-| `connector.sign_in` | `CodeConnectorSignIn` | `Family`, `Instance`, `Kind`, `Link` | CodeConnectorSignIn reports that a session asked to connect the instance Instance of the connector family Family, of kind Kind, and that the operator must sign in at Link. |
-| `connector.sign_in_oauth` | `CodeConnectorSignInOAuth` | `Family`, `Instance`, `Kind`, `Link` | CodeConnectorSignInOAuth reports that a session asked to connect the instance Instance of the connector family Family, of kind Kind, and that the operator must sign in at Link through the provider's OAuth page. |
-| `connector.sign_in_link_stays` | `CodeConnectorSignInLinkStays` | `Family`, `Instance` | CodeConnectorSignInLinkStays reports that the sign in of the instance Instance of the family Family ended, but the message that carried its link could not be removed. |
-| `connector.reconnect` | `CodeConnectorReconnect` | `Family`, `Instance`, `Kind` | CodeConnectorReconnect reports that the provider refused to renew the access of the instance Instance of the family Family, of kind Kind, which must be signed in again. |
-| `connector.notice` | `CodeConnectorNotice` | `Text` | CodeConnectorNotice relays the text a connector wrote for the operator, at most 1000 characters. |
-| `connector.withdraw_stuck` | `CodeConnectorWithdrawStuck` | `Family`, `Instance` | CodeConnectorWithdrawStuck reports that the reminder of the instance Instance of the connector family Family could not be withdrawn after several refusals in a row. |
-| `operator.post_undrawn` | `CodeOperatorPostUndrawn` | `Family` | CodeOperatorPostUndrawn reports that a post for the operator of the connector family Family could not be withdrawn after repeated refusals and is no longer tracked. |
-| `session.access_refused` | `CodeAccessRefused` | `Reason` | CodeAccessRefused reports that the host refused the access asked for, Reason being the refusal and the remedy that lifts it. |
+| Value | Key | Code | Arguments | Meaning |
+|---|---|---|---|---|
+| 1 | `session.not_found` | `CodeSessionNotFound` | `Name` | CodeSessionNotFound reports that no session carries the name Name. |
+| 2 | `session.exists` | `CodeSessionExists` | `Name` | CodeSessionExists reports that a session named Name already exists. |
+| 3 | `agent.unknown` | `CodeUnknownAgent` | `Name` | CodeUnknownAgent reports that no agent is named Name. |
+| 4 | `session.created` | `CodeSessionCreated` | `Name` | CodeSessionCreated reports that the session Name was created and is live. |
+| 5 | `session.closed` | `CodeSessionClosed` | `Name` | CodeSessionClosed reports that the session Name was closed. |
+| 6 | `internal.unexpected` | `CodeUnexpected` | `Detail` | CodeUnexpected reports a failure that has no code of its own. |
+| 7 | `setting.invalid` | `CodeSettingInvalid` | `Setting`, `Value` | CodeSettingInvalid reports that the setting Setting holds the value Value, which it does not accept. |
+| 8 | `setting.missing` | `CodeSettingMissing` | `Settings` | CodeSettingMissing reports that the settings named in Settings must be set. |
+| 9 | `node.merged` | `CodeNodeMerged` | - | CodeNodeMerged reports that a node is folded into an umbrella and must be detached before it can be restored. |
+| 10 | `compact.unavailable` | `CodeCompactUnavailable` | `Reason` | CodeCompactUnavailable reports that a context compaction cannot run. |
+| 11 | `compaction.done` | `CodeCompacted` | - | CodeCompacted reports that the context of the session was compacted. |
+| 12 | `address.plaintext_refused` | `CodeAddressPlaintextRefused` | `Address` | CodeAddressPlaintextRefused reports that a plaintext connection to Address was refused, because Address is not a loopback address and TLS is not set. |
+| 13 | `compact.timeout_invalid` | `CodeCompactTimeoutInvalid` | - | CodeCompactTimeoutInvalid reports that the compaction timeout is not a positive duration. |
+| 14 | `compact.instruction_refused` | `CodeCompactInstructionRefused` | - | CodeCompactInstructionRefused reports that the backend cannot take an instruction for a compaction. |
+| 15 | `compact.no_thread` | `CodeCompactNoThread` | - | CodeCompactNoThread reports that no turn has run yet, so there is no context to compact. |
+| 16 | `session.limit` | `CodeSessionLimit` | `Count (count)` | CodeSessionLimit reports that no session can be created because Count sessions already run. |
+| 17 | `home.missing` | `CodeNoHome` | - | CodeNoHome reports that a session cannot be created before a home channel is set. |
+| 18 | `host.none_registered` | `CodeNoHostRegistered` | - | CodeNoHostRegistered reports that a remote host is requested but none is registered. |
+| 19 | `service.control_unavailable` | `CodeServiceControlUnavailable` | - | CodeServiceControlUnavailable reports that the host cannot control its own service. |
+| 20 | `model.required` | `CodeModelRequired` | - | CodeModelRequired reports that a session under the gateway-only route policy names no model. |
+| 21 | `cmd.explicit_refused` | `CodeExplicitCmdRefused` | - | CodeExplicitCmdRefused reports that a session names a cmd under the gateway-only route policy. |
+| 22 | `value.invalid` | `CodeInvalidValue` | `Field`, `Value` | CodeInvalidValue reports that the value Value is malformed or out of range for the field Field. |
+| 23 | `agent.shared_refused` | `CodeSharedAgent` | `Agent` | CodeSharedAgent reports that the agent Agent cannot run in a session that shares the main checkout. |
+| 24 | `approval.mode_unknown` | `CodeUnknownApprovalMode` | `Mode` | CodeUnknownApprovalMode reports that the approval mode Mode is not one the host knows. |
+| 25 | `agent.exists` | `CodeAgentExists` | `Name` | CodeAgentExists reports that an agent named Name already exists. |
+| 26 | `agent.invalid_name` | `CodeAgentInvalidName` | `Name` | CodeAgentInvalidName reports that Name is not a usable agent name. |
+| 27 | `agent.not_found` | `CodeAgentNotFound` | `Name` | CodeAgentNotFound reports that no agent is named Name. |
+| 28 | `home.type_unsupported` | `CodeUnsupportedHomeType` | `Type` | CodeUnsupportedHomeType reports that the home channel kind Type cannot host sessions. |
+| 29 | `entity.not_found` | `CodeEntityNotFound` | `Kind`, `Name` | CodeEntityNotFound reports that no Kind named Name exists. |
+| 30 | `entity.unknown` | `CodeEntityUnknown` | `Kind`, `Name` | CodeEntityUnknown reports that Name is not a known Kind. |
+| 31 | `schedule.not_found` | `CodeScheduleNotFound` | `Name` | CodeScheduleNotFound reports that no schedule is named Name. |
+| 32 | `channel.kind_under` | `CodeChannelKindUnder` | `Channel (ref)`, `Kind` | CodeChannelKindUnder reports that the channel Channel has the kind Kind, which cannot hold an under placement. |
+| 33 | `channel.kind_home` | `CodeChannelKindHome` | `Channel (ref)`, `Kind` | CodeChannelKindHome reports that the channel Channel has the kind Kind, which cannot be the home. |
+| 34 | `value.invalid_hint` | `CodeInvalidValueHint` | `Field`, `Value`, `Hint` | CodeInvalidValueHint reports that the value Value is malformed or out of range for the field Field, and that Hint says why. |
+| 35 | `session.close_dirty` | `CodeSessionCloseDirty` | `Name` | CodeSessionCloseDirty reports that the session Name was not closed, because its worktree holds uncommitted changes. |
+| 36 | `health.connected` | `CodeHealthConnected` | - | CodeHealthConnected reports that the account is logged in and answered the check. |
+| 37 | `health.signed_in_as` | `CodeHealthSignedInAs` | `Name` | CodeHealthSignedInAs reports that the service answered as the identity Name, such as a bot name. |
+| 38 | `health.not_logged_in` | `CodeHealthNotLoggedIn` | - | CodeHealthNotLoggedIn reports that the account is not logged in. |
+| 39 | `health.rate_limited` | `CodeHealthRateLimited` | - | CodeHealthRateLimited reports that the vendor answered with a rate limit. |
+| 40 | `health.credentials_refused` | `CodeHealthCredentialsRefused` | - | CodeHealthCredentialsRefused reports that the service refused the credentials it was given. |
+| 41 | `health.unreachable` | `CodeHealthUnreachable` | `Reason` | CodeHealthUnreachable reports that the service could not be reached. |
+| 42 | `health.env_missing` | `CodeHealthEnvMissing` | `Name` | CodeHealthEnvMissing reports that the environment variable Name is not set. |
+| 43 | `health.remedy_run` | `CodeHealthRemedyRun` | `Command` | CodeHealthRemedyRun tells the operator to run the command Command, shown as it is. |
+| 44 | `health.remedy_env_restart` | `CodeHealthRemedyEnvRestart` | `Name` | CodeHealthRemedyEnvRestart tells the operator to add the variable Name to the service environment and restart the service. |
+| 45 | `account.fallback` | `CodeAccountFallback` | `From`, `To` | CodeAccountFallback reports that a new session starts on To instead of From, whose quota is spent. |
+| 46 | `account.no_quota` | `CodeAccountNoQuota` | `Backend`, `Account` | CodeAccountNoQuota reports that no account of Backend has quota left, so the session keeps Account. |
+| 47 | `turn.interrupted` | `CodeTurnInterrupted` | - | CodeTurnInterrupted reports a session turn that ended without a reply. |
+| 48 | `session.resume_lost` | `CodeResumeLost` | - | CodeResumeLost reports that the earlier conversation of the session could not be resumed, so the turn runs on a new session without its context. |
+| 49 | `health.repo_access_unreadable` | `CodeHealthRepoAccessUnreadable` | `Repo`, `Reason` | CodeHealthRepoAccessUnreadable reports that the permission on the repository Repo could not be read. |
+| 50 | `project.not_found` | `CodeProjectNotFound` | `Name` | CodeProjectNotFound reports that no project is named Name. |
+| 51 | `project.exists` | `CodeProjectExists` | `Name` | CodeProjectExists reports that a project named Name already exists. |
+| 52 | `repo.not_in_project` | `CodeRepoNotInProject` | `Repo`, `Project` | CodeRepoNotInProject reports that the repository Repo does not belong to the project Project. |
+| 53 | `repo.ambiguous` | `CodeRepoAmbiguous` | `Project`, `Repos` | CodeRepoAmbiguous reports that the project Project has several repositories, so Repos must be chosen one of them. |
+| 54 | `repo.not_found` | `CodeRepoNotFound` | `Name` | CodeRepoNotFound reports that no repository is named Name in the workspace. |
+| 55 | `turn.mcp_signin_required` | `CodeMCPSignInRequired` | `Name`, `Command` | CodeMCPSignInRequired reports that the turn waits until the OAuth MCP server Name is signed in again, and that Command signs it in. |
+| 56 | `turn.mcp_signin_expired` | `CodeMCPSignInExpired` | `Names` | CodeMCPSignInExpired reports that the OAuth MCP servers Names were not signed in again in time, so the turn was cancelled. |
+| 57 | `turn.token_ceiling` | `CodeTurnTokenCeiling` | `Spent`, `Margin` | CodeTurnTokenCeiling reports that the turn was interrupted at the token ceiling after Spent tokens, Margin being the headroom it had left. |
+| 58 | `connector.sign_in` | `CodeConnectorSignIn` | `Family`, `Instance`, `Kind`, `Link` | CodeConnectorSignIn reports that a session asked to connect the instance Instance of the connector family Family, of kind Kind, and that the operator must sign in at Link. |
+| 59 | `connector.sign_in_oauth` | `CodeConnectorSignInOAuth` | `Family`, `Instance`, `Kind`, `Link` | CodeConnectorSignInOAuth reports that a session asked to connect the instance Instance of the connector family Family, of kind Kind, and that the operator must sign in at Link through the provider's OAuth page. |
+| 60 | `connector.sign_in_link_stays` | `CodeConnectorSignInLinkStays` | `Family`, `Instance` | CodeConnectorSignInLinkStays reports that the sign in of the instance Instance of the family Family ended, but the message that carried its link could not be removed. |
+| 61 | `connector.reconnect` | `CodeConnectorReconnect` | `Family`, `Instance`, `Kind` | CodeConnectorReconnect reports that the provider refused to renew the access of the instance Instance of the family Family, of kind Kind, which must be signed in again. |
+| 62 | `session.pr_merged` | `CodeSessionPRMerged` | `Name`, `Number` | CodeSessionPRMerged reports that the pull request of the session Name was merged, Number being its number. |
+| 63 | `session.pr_closed` | `CodeSessionPRClosed` | `Name`, `Number` | CodeSessionPRClosed reports that the pull request of the session Name was closed without merging, Number being its number. |
+| 64 | `session.prepare_failed` | `CodeSessionPrepareFailed` | `Name`, `Detail` | CodeSessionPrepareFailed reports that the session Name did not start because its remote host could not be prepared, Detail being the cause. |
+| 65 | `session.launch_failed` | `CodeSessionLaunchFailed` | `Name`, `Detail` | CodeSessionLaunchFailed reports that the session Name did not start because its bridge could not be launched, Detail being the cause. |
+| 66 | `selftools.refused` | `CodeSelfToolsRefused` | `Subject`, `Detail` | CodeSelfToolsRefused reports that the session asked for the self tool call Subject and that the operator refused it, Detail being the reason. |
+| 67 | `selftools.ran_asked` | `CodeSelfToolsRanAsked` | `Subject` | CodeSelfToolsRanAsked reports that the session ran the self tool call Subject, allowed by the operator. |
+| 68 | `selftools.ran_steward` | `CodeSelfToolsRanSteward` | `Subject` | CodeSelfToolsRanSteward reports that the session ran the self tool call Subject as its steward. |
+| 69 | `selftools.ran_direct` | `CodeSelfToolsRanDirect` | `Subject` | CodeSelfToolsRanDirect reports that the session ran the self tool call Subject directly. |
+| 70 | `selftools.failed_asked` | `CodeSelfToolsFailedAsked` | `Subject`, `Detail` | CodeSelfToolsFailedAsked reports that the session ran the self tool call Subject, allowed by the operator, and that it failed with Detail. |
+| 71 | `selftools.failed_steward` | `CodeSelfToolsFailedSteward` | `Subject`, `Detail` | CodeSelfToolsFailedSteward reports that the session ran the self tool call Subject as its steward, and that it failed with Detail. |
+| 72 | `selftools.failed_direct` | `CodeSelfToolsFailedDirect` | `Subject`, `Detail` | CodeSelfToolsFailedDirect reports that the session ran the self tool call Subject directly, and that it failed with Detail. |
+| 73 | `daemon.env_requested` | `CodeDaemonEnvRequested` | `Key`, `Reason` | CodeDaemonEnvRequested reports that the session asks the operator to set Key in the settings file of the daemon, Reason being the session's own explanation. |
+| 74 | `connector.link_unrecorded` | `CodeConnectorLinkUnrecorded` | - | CodeConnectorLinkUnrecorded reports that a sign in link was sent to the operator but its entry in the ledger of posts could not be written. |
+| 75 | `operator.ledger_unreadable` | `CodeOperatorLedgerUnreadable` | `Family` | CodeOperatorLedgerUnreadable reports that the ledger of posts for the operator of the connector family Family is unreadable, so its sign in is refused. |
+| 76 | `connector.add_requested` | `CodeConnectorAddRequested` | `Family`, `Instance`, `Kind`, `Command` | CodeConnectorAddRequested reports that the session asks the operator to connect the instance Instance of the connector family Family, of kind Kind, and that Command connects it from a terminal. |
+| 77 | `daemon.restart_resumed` | `CodeDaemonRestartResumed` | - | CodeDaemonRestartResumed reports that the daemon is back after a restart the operator asked for, so the session carries on with its task. |
+| 78 | `session.banner.worktree` | `CodeSessionBannerWorktree` | `Name`, `Project`, `Repo`, `Path`, `Branch`, `Command` | CodeSessionBannerWorktree reports the new session's greeting with its isolated worktree. |
+| 79 | `session.banner.worktree_model` | `CodeSessionBannerWorktreeModel` | `Name`, `Project`, `Repo`, `Path`, `Branch`, `Command`, `Model` | CodeSessionBannerWorktreeModel greets a new session with its isolated worktree and the model it runs. |
+| 80 | `session.banner.shared` | `CodeSessionBannerShared` | `Name`, `Project`, `Repo`, `Command` | CodeSessionBannerShared greets a new session that runs on the main checkout. |
+| 81 | `session.banner.shared_model` | `CodeSessionBannerSharedModel` | `Name`, `Project`, `Repo`, `Command`, `Model` | CodeSessionBannerSharedModel greets a new session that runs on the main checkout and the model it runs. |
+| 82 | `session.banner.not_git` | `CodeSessionBannerNotGit` | `Name`, `Project`, `Repo`, `Command` | CodeSessionBannerNotGit greets a new session whose directory is not a git repository. |
+| 83 | `session.banner.not_git_model` | `CodeSessionBannerNotGitModel` | `Name`, `Project`, `Repo`, `Command`, `Model` | CodeSessionBannerNotGitModel greets a new session whose directory is not a git repository and the model it runs. |
+| 84 | `session.mcp_profile` | `CodeSessionMCPProfile` | `Role`, `Kept`, `Dropped` | CodeSessionMCPProfile tells which MCP servers the profile of the session's role loads and which it leaves out. |
+| 85 | `session.mcp_profile.kept_none` | `CodeSessionMCPProfileKeptNone` | `Role`, `Dropped` | CodeSessionMCPProfileKeptNone tells that the profile of the session's role loads no MCP server and which it leaves out. |
+| 86 | `session.mcp_profile.dropped_none` | `CodeSessionMCPProfileDroppedNone` | `Role`, `Kept` | CodeSessionMCPProfileDroppedNone tells which MCP servers the profile of the session's role loads and that it leaves none out. |
+| 87 | `session.mcp_profile.none` | `CodeSessionMCPProfileNone` | `Role` | CodeSessionMCPProfileNone tells that the profile of the session's role loads and leaves out no MCP server. |
+| 88 | `session.base_ignored` | `CodeSessionBaseIgnored` | `Ref` | CodeSessionBaseIgnored reports that the requested base was not applied to a session that has its own worktree. |
+| 89 | `session.base_ignored_shared` | `CodeSessionBaseIgnoredShared` | `Ref` | CodeSessionBaseIgnoredShared reports that the requested base is ignored because the session is shared. |
+| 90 | `session.workdir_gone` | `CodeSessionWorkdirGone` | `Name`, `Detail` | CodeSessionWorkdirGone reports that the session Name is paused and its bridge did not start because its folder is gone, Detail giving the missing path. |
+| 91 | `session.banner.no_repo_worktree` | `CodeSessionBannerNoRepoWorktree` | `Name`, `Command`, `Path`, `Branch` | CodeSessionBannerNoRepoWorktree reports the greeting of a new session with no project and its isolated worktree. |
+| 92 | `session.banner.no_repo_worktree_model` | `CodeSessionBannerNoRepoWorktreeModel` | `Name`, `Command`, `Path`, `Branch`, `Model` | CodeSessionBannerNoRepoWorktreeModel greets a new session with no project, its isolated worktree and the model it runs. |
+| 93 | `session.banner.no_repo_shared` | `CodeSessionBannerNoRepoShared` | `Name`, `Command` | CodeSessionBannerNoRepoShared greets a new session with no project that runs on the main checkout. |
+| 94 | `session.banner.no_repo_shared_model` | `CodeSessionBannerNoRepoSharedModel` | `Name`, `Command`, `Model` | CodeSessionBannerNoRepoSharedModel greets a new session with no project that runs on the main checkout and the model it runs. |
+| 95 | `session.banner.no_repo_not_git` | `CodeSessionBannerNoRepoNotGit` | `Name`, `Command` | CodeSessionBannerNoRepoNotGit greets a new session with no project whose directory is not a git repository. |
+| 96 | `session.banner.no_repo_not_git_model` | `CodeSessionBannerNoRepoNotGitModel` | `Name`, `Command`, `Model` | CodeSessionBannerNoRepoNotGitModel greets a new session with no project whose directory is not a git repository and the model it runs. |
+| 97 | `connector.notice` | `CodeConnectorNotice` | `Text` | CodeConnectorNotice relays the text a connector wrote for the operator, Text being that text in the operator language, at most 1000 characters. |
+| 98 | `connector.withdraw_stuck` | `CodeConnectorWithdrawStuck` | `Family`, `Instance` | CodeConnectorWithdrawStuck reports that the reminder of the instance Instance of the connector family Family could not be withdrawn after several refusals in a row, so it stays visible and is not posted again. |
+| 99 | `operator.post_undrawn` | `CodeOperatorPostUndrawn` | `Family` | CodeOperatorPostUndrawn reports that a post for the operator of the connector family Family could not be withdrawn after repeated refusals, and that the ledger no longer tracks it. |
+| 100 | `memory.restored` | `CodeMemoryRestored` | `Key` | CodeMemoryRestored reports that the memory node Key was reactivated. |
+| 101 | `skill.approved` | `CodeSkillApproved` | `Key` | CodeSkillApproved reports that the skill Key is approved for sharing with the project's other agents. |
+| 102 | `skill.revoked` | `CodeSkillRevoked` | `Key` | CodeSkillRevoked reports that the approval of the skill Key was cleared. |
+| 103 | `project.no_repo` | `CodeProjectNoRepo` | `Name` | CodeProjectNoRepo reports that the project Name holds no repository yet, so no session can be placed in it. |
+| 104 | `session.project_set` | `CodeSessionProjectSet` | `Name`, `Project` | CodeSessionProjectSet reports that the session Name is now in the project Project. |
+| 105 | `session.access_refused` | `CodeAccessRefused` | `Reason` | CodeAccessRefused reports that the host refused the access asked for, Reason being the refusal and the remedy that lifts it. |
+| 106 | `agent.vendor_down` | `CodeAgentVendorDown` | `Vendor`, `Model` | CodeAgentVendorDown reports that the provider Vendor is down, so a new session of an agent starts on Model, the fallback model of the agent. |
+| 107 | `agent.fallback_down` | `CodeAgentFallbackDown` | `Vendor`, `FallbackVendor` | CodeAgentFallbackDown reports that the provider Vendor is down and so is FallbackVendor, the provider of the fallback model, so a new session keeps the model of its agent. |
+| 108 | `health.interface_declaration` | `CodeHealthInterfaceDeclaration` | - | CodeHealthInterfaceDeclaration reports that the plugin interface named by the check is left out: its ui.json is not a valid declaration. |
+| 109 | `health.interface_icon` | `CodeHealthInterfaceIcon` | - | CodeHealthInterfaceIcon reports that the plugin interface named by the check is left out: one of its icons is not a checked icon of the plugin. |
+| 110 | `health.interface_text` | `CodeHealthInterfaceText` | - | CodeHealthInterfaceText reports that the plugin interface named by the check is left out: one of its texts is not a key of the plugin catalog. |
+| 111 | `health.interface_catalog` | `CodeHealthInterfaceCatalog` | - | CodeHealthInterfaceCatalog reports that the plugin interface named by the check is left out: the catalog of its plugin is unreadable or too large. |
+| 112 | `health.interface_verb` | `CodeHealthInterfaceVerb` | - | CodeHealthInterfaceVerb reports that the plugin interface named by the check is left out: it runs or reads a verb that is not declared or that its plugin may not use. |
+| 113 | `approval.request_not_waiting` | `CodeRequestNotWaiting` | `Request` | CodeRequestNotWaiting reports that the tool request Request is no longer waiting for an answer: it was already answered or its deadline passed. |
+| 114 | `session.choice_refused` | `CodeChoiceRefused` | `Name` | CodeChoiceRefused reports that the session Name did not take the choice made on it. |
+| 115 | `session.not_checkpointable` | `CodeSessionNotCheckpointable` | `Name` | CodeSessionNotCheckpointable reports that the session Name has no checkpoints: it runs in no worktree of its own, is a scratch session, or runs on another host. |
+| 116 | `approval.pick_malformed` | `CodeApprovalPickMalformed` | `Name` | CodeApprovalPickMalformed reports that the session Name sent an answer to a tool request that does not read as one. |
+| 117 | `approval.pick_not_owned` | `CodeApprovalPickNotOwned` | `Name` | CodeApprovalPickNotOwned reports that the session Name tried to answer a tool request that belongs to another session. |
+| 118 | `approve.ask_unauthenticated` | `CodeApproveAskUnauthenticated` | `Name` | CodeApproveAskUnauthenticated reports that the caller does not hold the approval token of the session Name, so it cannot ask for an approval on its behalf. |
+| 119 | `mcp.header_unauthenticated` | `CodeMCPHeaderUnauthenticated` | `Name` | CodeMCPHeaderUnauthenticated reports that the caller does not hold the token of the session Name, so it cannot read the MCP headers on its behalf. |
+| 120 | `mcp.header_not_yours` | `CodeMCPHeaderNotYours` | `Name` | CodeMCPHeaderNotYours reports that the MCP server Name is not an OAuth server of the session's person, or is not signed in, so it has no headers to give. |
+| 121 | `mcp.header_unavailable` | `CodeMCPHeaderUnavailable` | `Name` | CodeMCPHeaderUnavailable reports that the provider of the OAuth MCP server Name did not answer in time, so no header is given. |
+| 122 | `mcp.header_insecure` | `CodeMCPHeaderInsecure` | `Name` | CodeMCPHeaderInsecure reports that the MCP server Name is reached over plain HTTP, which would receive the token, so no token is given to it. |
+| 123 | `account.token_refused` | `CodeAccountTokenRefused` | `Name`, `Command` | CodeAccountTokenRefused reports that the backend refused the token of the connection Name, which has expired or was revoked, Command being the setup command of the backend. |
+| 124 | `account.token_exhausted` | `CodeAccountTokenExhausted` | `Name` | CodeAccountTokenExhausted reports that the account of the connection Name has no quota left in its current window, so the session did not start. |
 
 Log lines, CLI syntax and flags, protocol markers and the prompts sent to agents
 are not translated. They stay in English.

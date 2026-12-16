@@ -10,6 +10,7 @@ type Cmd struct {
 	Run      func(ctx context.Context, in Input) (Result, error)
 	ReadOnly bool
 	Access   Access
+	UIReach  UIReach
 }
 
 // Param is one declared input.
@@ -72,6 +73,9 @@ func (b *Builder) Access(resource Resource, level Level) *Builder {
 
 // Reads declares the command read only and returns the builder for chaining.
 func (b *Builder) Reads() *Builder { b.c.ReadOnly = true; return b }
+
+// Reach declares which plugin interfaces may use the command and returns the builder for chaining.
+func (b *Builder) Reach(reach UIReach) *Builder { b.c.UIReach = reach; return b }
 
 // Do sets the handler and returns the finished Cmd.
 func (b *Builder) Do(fn func(ctx context.Context, in Input) (Result, error)) Cmd {

@@ -19,11 +19,11 @@ func (f listingForge) IssuesSince(context.Context, contracts.ForgeRepoRef, contr
 func TestCheckRefusesForeignHostAlsoChecksTheConditionalListingOfAForgeThatHasIt(t *testing.T) {
 	rec := &recorder{}
 	checkRefusesForeignHost(rec, listingForge{}, foreignRepo(t), callTimeout)
-	if len(rec.failures) != 11 {
-		t.Fatalf("forgetful listing forge reported %d failures, want the ten reads and IssuesSince: %q", len(rec.failures), rec.failures)
+	if len(rec.failures) != forgeReads+1 {
+		t.Fatalf("forgetful listing forge reported %d failures, want every read and IssuesSince: %q", len(rec.failures), rec.failures)
 	}
-	if !strings.Contains(rec.failures[10], "IssuesSince") {
-		t.Fatalf("last failure %q does not name IssuesSince", rec.failures[10])
+	if !strings.Contains(rec.failures[forgeReads], "IssuesSince") {
+		t.Fatalf("last failure %q does not name IssuesSince", rec.failures[forgeReads])
 	}
 	CheckRefusesForeignHost(t, listingForge{fakeForge: fakeForge{refuses: true}}, foreignRepo(t))
 }

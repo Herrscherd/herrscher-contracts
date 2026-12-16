@@ -340,3 +340,61 @@ func (p RepoPermission) String() string {
 	}
 	return fmt.Sprintf("RepoPermission(%d)", int(p))
 }
+
+// ReviewVerdict is the verdict a review gives a pull request.
+type ReviewVerdict int
+
+const (
+	// ReviewVerdictApprove approves the pull request.
+	ReviewVerdictApprove ReviewVerdict = iota + 1
+	// ReviewVerdictRequestChanges asks the author for changes before the pull request merges.
+	ReviewVerdictRequestChanges
+	// ReviewVerdictComment leaves comments without approving or asking for changes.
+	ReviewVerdictComment
+)
+
+// String renders the verdict as its short name.
+func (v ReviewVerdict) String() string {
+	switch v {
+	case ReviewVerdictApprove:
+		return "approve"
+	case ReviewVerdictRequestChanges:
+		return "request_changes"
+	case ReviewVerdictComment:
+		return "comment"
+	}
+	return fmt.Sprintf("ReviewVerdict(%d)", int(v))
+}
+
+func (v ReviewVerdict) known() bool {
+	return v == ReviewVerdictApprove || v == ReviewVerdictRequestChanges || v == ReviewVerdictComment
+}
+
+func (v ReviewVerdict) needsBody() bool {
+	return v == ReviewVerdictRequestChanges || v == ReviewVerdictComment
+}
+
+// DiffSide is the side of a diff a line is read from: the base of the change or its head.
+type DiffSide int
+
+const (
+	// DiffSideLeft is the base side of the diff, where removed lines stand.
+	DiffSideLeft DiffSide = iota + 1
+	// DiffSideRight is the head side of the diff, where added and unchanged lines stand.
+	DiffSideRight
+)
+
+// String renders the side as its short name.
+func (s DiffSide) String() string {
+	switch s {
+	case DiffSideLeft:
+		return "left"
+	case DiffSideRight:
+		return "right"
+	}
+	return fmt.Sprintf("DiffSide(%d)", int(s))
+}
+
+func (s DiffSide) known() bool {
+	return s == DiffSideLeft || s == DiffSideRight
+}

@@ -67,6 +67,11 @@ func TestClosedTypeStringsNameEachValue(t *testing.T) {
 		{"permission write", PermissionWrite, "write"},
 		{"permission maintain", PermissionMaintain, "maintain"},
 		{"permission admin", PermissionAdmin, "admin"},
+		{"review verdict approve", ReviewVerdictApprove, "approve"},
+		{"review verdict request changes", ReviewVerdictRequestChanges, "request_changes"},
+		{"review verdict comment", ReviewVerdictComment, "comment"},
+		{"diff side left", DiffSideLeft, "left"},
+		{"diff side right", DiffSideRight, "right"},
 	}
 	for _, tt := range tests {
 		if got := tt.got.String(); got != tt.want {
@@ -90,6 +95,8 @@ func TestClosedTypeStringsPrintTheRawNumberOfAnUnknownValue(t *testing.T) {
 		{AuthorAssociation(9), "AuthorAssociation(9)"},
 		{IssueState(9), "IssueState(9)"},
 		{RepoPermission(9), "RepoPermission(9)"},
+		{ReviewVerdict(9), "ReviewVerdict(9)"},
+		{DiffSide(9), "DiffSide(9)"},
 	}
 	for _, tt := range tests {
 		if got := tt.got.String(); got != tt.want {

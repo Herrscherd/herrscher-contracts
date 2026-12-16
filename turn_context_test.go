@@ -1,0 +1,64 @@
+package contracts
+
+import (
+	"encoding/json"
+	"testing"
+)
+
+func fullTurnContext() TurnContext {
+	return TurnContext{
+		Place:        TurnPlace{Platform: "Discord", PlatformKind: "discord", Server: "herrscher", Room: "general", RoomKind: RoomChannel},
+		Speaker:      TurnSpeaker{Name: "jane", ID: "42"},
+		Shared:       true,
+		Opening:      true,
+		Capabilities: []string{"dm", "reactions"},
+		Recent:       []TurnMessage{{Author: "leo", Text: "hello"}},
+		Quoted:       &TurnMessage{Author: "leo", Text: "earlier"},
+		Playbook:     "pr-job",
+	}
+}
+
+func TestTurnContextKeepsItsWire(t *testing.T) {
+	want := Event{T: "input", Who: "jane", Text: "salut", Turn: func() *TurnContext { turn := fullTurnContext(); return &turn }()}
+	raw, err := json.Marshal(want)
+	if err != nil {
+		t.Fatalf("json.Marshal() error = %v", err)
+	}
+	const wire = `{"t":"input","who":"jane","text":"salut","turn":{"place":{"platform":"Discord","platform_kind":"discord","server":"herrscher","room":"general","room_kind":"channel"},"speaker":{"name":"jane","id":"42"},"shared":true,"opening":true,"capabilities":["dm","reactions"],"recent":[{"author":"leo","text":"hello"}],"quoted":{"author":"leo","text":"earlier"},"playbook":"pr-job"}}`
+	if string(raw) != wire {
+		t.Fatalf("wire JSON:\n got %s\nwant %s", raw, wire)
+	}
+	got, err := DecodeEvent(raw)
+	if err != nil {
+		t.Fatalf("DecodeEvent() error = %v", err)
+	}
+	again, err := json.Marshal(got)
+	if err != nil {
+		t.Fatalf("json.Marshal() error = %v", err)
+	}
+	if string(again) != wire {
+		t.Fatalf("decoded then re-encoded turn:\n got %s\nwant %s", again, wire)
+	}
+}
+
+func TestTurnContextOmitsWhatItDoesNotKnow(t *testing.T) {
+	raw, err := json.Marshal(Event{T: "input", Turn: &TurnContext{Speaker: TurnSpeaker{Name: "jane"}}})
+	if err != nil {
+		t.Fatalf("json.Marshal() error = %v", err)
+	}
+	const wire = `{"t":"input","turn":{"place":{},"speaker":{"name":"jane"}}}`
+	if string(raw) != wire {
+		t.Fatalf("wire JSON:\n got %s\nwant %s", raw, wire)
+	}
+}
+
+func TestEventWithoutTurnHasNoTurnKey(t *testing.T) {
+	raw, err := json.Marshal(Event{T: "input", Text: "salut"})
+	if err != nil {
+		t.Fatalf("json.Marshal() error = %v", err)
+	}
+	const wire = `{"t":"input","text":"salut"}`
+	if string(raw) != wire {
+		t.Fatalf("wire JSON:\n got %s\nwant %s", raw, wire)
+	}
+}

@@ -694,6 +694,9 @@
           },
           "type": "array"
         },
+        "turn": {
+          "$ref": "#/$defs/TurnContext"
+        },
         "session_incarnation": {
           "type": "string"
         },
@@ -953,6 +956,14 @@
         "Account": {
           "type": "string"
         },
+        "BranchCommits": {
+          "type": "integer",
+          "description": "Commits the session's branch holds beyond its base, capped by the host: the cap value means that many or more."
+        },
+        "MessageCount": {
+          "type": "integer",
+          "description": "User and assistant messages in the session's transcript. Assistant turns with no text, such as those made only of tool calls, and notice or system entries are not counted."
+        },
         "Archived": {
           "type": "boolean"
         },
@@ -961,6 +972,12 @@
         },
         "LastTs": {
           "type": "string"
+        },
+        "LaunchedAt": {
+          "type": "string"
+        },
+        "ToolAccess": {
+          "$ref": "#/$defs/ToolAccess"
         },
         "ContextTokens": {
           "type": "integer"
@@ -993,7 +1010,6 @@
         "Dir",
         "Archived",
         "Resumable",
-        "LastTs",
         "ContextTokens",
         "AutoCompactPercent",
         "ContextWindow",
@@ -1068,6 +1084,16 @@
         "state"
       ]
     },
+    "ToolAccess": {
+      "type": "string",
+      "enum": [
+        "read_only",
+        "ask",
+        "accept_edits",
+        "allowlist",
+        "unrestricted"
+      ]
+    },
     "ToolCall": {
       "properties": {
         "id": {
@@ -1109,11 +1135,641 @@
         "failed"
       ]
     },
+    "TurnContext": {
+      "properties": {
+        "place": {
+          "$ref": "#/$defs/TurnPlace"
+        },
+        "speaker": {
+          "$ref": "#/$defs/TurnSpeaker"
+        },
+        "shared": {
+          "type": "boolean"
+        },
+        "opening": {
+          "type": "boolean"
+        },
+        "capabilities": {
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "recent": {
+          "items": {
+            "$ref": "#/$defs/TurnMessage"
+          },
+          "type": "array"
+        },
+        "quoted": {
+          "$ref": "#/$defs/TurnMessage"
+        },
+        "playbook": {
+          "type": "string"
+        }
+      },
+      "additionalProperties": false,
+      "type": "object",
+      "required": [
+        "place",
+        "speaker"
+      ]
+    },
+    "TurnMessage": {
+      "properties": {
+        "author": {
+          "type": "string"
+        },
+        "text": {
+          "type": "string"
+        }
+      },
+      "additionalProperties": false,
+      "type": "object",
+      "required": [
+        "author",
+        "text"
+      ]
+    },
     "TurnOutcome": {
       "type": "string",
       "enum": [
         "failed",
         "interrupted"
+      ]
+    },
+    "TurnPlace": {
+      "properties": {
+        "platform": {
+          "type": "string"
+        },
+        "platform_kind": {
+          "type": "string"
+        },
+        "server": {
+          "type": "string"
+        },
+        "room": {
+          "type": "string"
+        },
+        "room_kind": {
+          "type": "string"
+        }
+      },
+      "additionalProperties": false,
+      "type": "object"
+    },
+    "TurnSpeaker": {
+      "properties": {
+        "name": {
+          "type": "string"
+        },
+        "id": {
+          "type": "string"
+        }
+      },
+      "additionalProperties": false,
+      "type": "object"
+    },
+    "UIAction": {
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "label": {
+          "type": "string"
+        },
+        "icon": {
+          "type": "string"
+        },
+        "run": {
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "opens": {
+          "type": "string"
+        },
+        "params": {
+          "additionalProperties": {
+            "type": "string"
+          },
+          "type": "object"
+        },
+        "confirm": {
+          "type": "string"
+        },
+        "tone": {
+          "type": "string"
+        }
+      },
+      "additionalProperties": false,
+      "type": "object",
+      "required": [
+        "label"
+      ]
+    },
+    "UIBinding": {
+      "properties": {
+        "verb": {
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "params": {
+          "additionalProperties": {
+            "type": "string"
+          },
+          "type": "object"
+        },
+        "select": {
+          "type": "string"
+        },
+        "refresh": {
+          "$ref": "#/$defs/UIRefresh"
+        }
+      },
+      "additionalProperties": false,
+      "type": "object",
+      "required": [
+        "verb",
+        "refresh"
+      ]
+    },
+    "UIBlock": {
+      "properties": {
+        "type": {
+          "type": "string"
+        },
+        "title": {
+          "type": "string"
+        },
+        "text": {
+          "type": "string"
+        },
+        "empty": {
+          "type": "string"
+        },
+        "icon": {
+          "type": "string"
+        },
+        "tone": {
+          "type": "string"
+        },
+        "href": {
+          "type": "string"
+        },
+        "bind": {
+          "$ref": "#/$defs/UIBinding"
+        },
+        "fields": {
+          "items": {
+            "$ref": "#/$defs/UIField"
+          },
+          "type": "array"
+        },
+        "actions": {
+          "items": {
+            "$ref": "#/$defs/UIAction"
+          },
+          "type": "array"
+        },
+        "children": {
+          "items": {
+            "$ref": "#/$defs/UIBlock"
+          },
+          "type": "array"
+        }
+      },
+      "additionalProperties": false,
+      "type": "object",
+      "required": [
+        "type"
+      ]
+    },
+    "UIBundle": {
+      "properties": {
+        "kind": {
+          "type": "string"
+        },
+        "declaration": {
+          "$ref": "#/$defs/UIDeclaration"
+        },
+        "icons": {
+          "additionalProperties": {
+            "type": "string"
+          },
+          "type": "object"
+        }
+      },
+      "additionalProperties": false,
+      "type": "object",
+      "required": [
+        "kind",
+        "declaration"
+      ]
+    },
+    "UICatalog": {
+      "items": {
+        "$ref": "#/$defs/UICatalogBundle"
+      },
+      "type": "array"
+    },
+    "UICatalogBundle": {
+      "properties": {
+        "kind": {
+          "type": "string"
+        },
+        "language": {
+          "type": "string"
+        },
+        "messages": {
+          "additionalProperties": {
+            "$ref": "#/$defs/UIMessage"
+          },
+          "type": "object"
+        }
+      },
+      "additionalProperties": false,
+      "type": "object",
+      "required": [
+        "kind",
+        "language",
+        "messages"
+      ]
+    },
+    "UIContributions": {
+      "items": {
+        "$ref": "#/$defs/UIBundle"
+      },
+      "type": "array"
+    },
+    "UIDeclaration": {
+      "properties": {
+        "brand": {
+          "type": "string"
+        },
+        "rail": {
+          "items": {
+            "$ref": "#/$defs/UIRailEntry"
+          },
+          "type": "array"
+        },
+        "views": {
+          "items": {
+            "$ref": "#/$defs/UIView"
+          },
+          "type": "array"
+        },
+        "settings": {
+          "items": {
+            "$ref": "#/$defs/UISettingsPage"
+          },
+          "type": "array"
+        },
+        "panels": {
+          "items": {
+            "$ref": "#/$defs/UIPanel"
+          },
+          "type": "array"
+        },
+        "menus": {
+          "items": {
+            "$ref": "#/$defs/UIMenuItem"
+          },
+          "type": "array"
+        },
+        "palette": {
+          "items": {
+            "$ref": "#/$defs/UIAction"
+          },
+          "type": "array"
+        },
+        "status": {
+          "items": {
+            "$ref": "#/$defs/UIStatusItem"
+          },
+          "type": "array"
+        },
+        "notices": {
+          "items": {
+            "$ref": "#/$defs/UINoticeCategory"
+          },
+          "type": "array"
+        },
+        "widgets": {
+          "items": {
+            "$ref": "#/$defs/UIWidget"
+          },
+          "type": "array"
+        },
+        "editors": {
+          "items": {
+            "$ref": "#/$defs/UIEditor"
+          },
+          "type": "array"
+        }
+      },
+      "additionalProperties": false,
+      "type": "object"
+    },
+    "UIEditor": {
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "description": {
+          "type": "string"
+        },
+        "editor": {
+          "$ref": "#/$defs/UIEditorName"
+        }
+      },
+      "additionalProperties": false,
+      "type": "object",
+      "required": [
+        "id",
+        "editor"
+      ]
+    },
+    "UIEditorName": {
+      "type": "string",
+      "enum": [
+        "code",
+        "codium",
+        "cursor",
+        "zed",
+        "subl",
+        "idea",
+        "goland",
+        "webstorm",
+        "pycharm"
+      ]
+    },
+    "UIField": {
+      "properties": {
+        "label": {
+          "type": "string"
+        },
+        "path": {
+          "type": "string"
+        },
+        "format": {
+          "type": "string"
+        }
+      },
+      "additionalProperties": false,
+      "type": "object",
+      "required": [
+        "path"
+      ]
+    },
+    "UIMenuItem": {
+      "properties": {
+        "object": {
+          "type": "string"
+        },
+        "action": {
+          "$ref": "#/$defs/UIAction"
+        }
+      },
+      "additionalProperties": false,
+      "type": "object",
+      "required": [
+        "object",
+        "action"
+      ]
+    },
+    "UIMessage": {
+      "properties": {
+        "zero": {
+          "type": "string"
+        },
+        "one": {
+          "type": "string"
+        },
+        "two": {
+          "type": "string"
+        },
+        "few": {
+          "type": "string"
+        },
+        "many": {
+          "type": "string"
+        },
+        "other": {
+          "type": "string",
+          "minLength": 1
+        }
+      },
+      "additionalProperties": false,
+      "type": "object",
+      "required": [
+        "other"
+      ]
+    },
+    "UINoticeCategory": {
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "label": {
+          "type": "string"
+        },
+        "icon": {
+          "type": "string"
+        },
+        "tone": {
+          "type": "string"
+        }
+      },
+      "additionalProperties": false,
+      "type": "object",
+      "required": [
+        "id",
+        "label"
+      ]
+    },
+    "UIPanel": {
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "title": {
+          "type": "string"
+        },
+        "icon": {
+          "type": "string"
+        },
+        "object": {
+          "type": "string"
+        },
+        "root": {
+          "$ref": "#/$defs/UIBlock"
+        }
+      },
+      "additionalProperties": false,
+      "type": "object",
+      "required": [
+        "id",
+        "title",
+        "object",
+        "root"
+      ]
+    },
+    "UIRailEntry": {
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "label": {
+          "type": "string"
+        },
+        "description": {
+          "type": "string"
+        },
+        "icon": {
+          "type": "string"
+        },
+        "order": {
+          "type": "integer"
+        },
+        "badge": {
+          "$ref": "#/$defs/UIBinding"
+        },
+        "opens": {
+          "type": "string"
+        }
+      },
+      "additionalProperties": false,
+      "type": "object",
+      "required": [
+        "id",
+        "label",
+        "opens"
+      ]
+    },
+    "UIRefresh": {
+      "properties": {
+        "onEvents": {
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "everySeconds": {
+          "type": "integer"
+        }
+      },
+      "additionalProperties": false,
+      "type": "object"
+    },
+    "UISettingsPage": {
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "title": {
+          "type": "string"
+        },
+        "icon": {
+          "type": "string"
+        },
+        "order": {
+          "type": "integer"
+        },
+        "settings": {
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "root": {
+          "$ref": "#/$defs/UIBlock"
+        }
+      },
+      "additionalProperties": false,
+      "type": "object",
+      "required": [
+        "id",
+        "title"
+      ]
+    },
+    "UIStatusItem": {
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "label": {
+          "type": "string"
+        },
+        "icon": {
+          "type": "string"
+        },
+        "bind": {
+          "$ref": "#/$defs/UIBinding"
+        },
+        "opens": {
+          "type": "string"
+        }
+      },
+      "additionalProperties": false,
+      "type": "object",
+      "required": [
+        "id",
+        "label",
+        "bind"
+      ]
+    },
+    "UIView": {
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "title": {
+          "type": "string"
+        },
+        "params": {
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "root": {
+          "$ref": "#/$defs/UIBlock"
+        }
+      },
+      "additionalProperties": false,
+      "type": "object",
+      "required": [
+        "id",
+        "title",
+        "root"
+      ]
+    },
+    "UIWidget": {
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "title": {
+          "type": "string"
+        },
+        "icon": {
+          "type": "string"
+        },
+        "root": {
+          "$ref": "#/$defs/UIBlock"
+        }
+      },
+      "additionalProperties": false,
+      "type": "object",
+      "required": [
+        "id",
+        "title",
+        "root"
       ]
     }
   },
@@ -1130,6 +1786,14 @@
     {
       "direction": "daemon to client, the ok field of a command given session list --json",
       "name": "SessionList"
+    },
+    {
+      "direction": "daemon to client, the ok field of a command given ui contributions --json",
+      "name": "UIContributions"
+    },
+    {
+      "direction": "daemon to client, the ok field of a command given ui catalog --json",
+      "name": "UICatalog"
     },
     {
       "direction": "client to daemon, events socket, optional first line",

@@ -4,7 +4,6 @@ import (
 	"errors"
 	"fmt"
 	"regexp"
-	"slices"
 	"strings"
 	"time"
 )
@@ -54,9 +53,5 @@ func validRoute(route string) bool {
 	if !routePattern.MatchString(route) {
 		return false
 	}
-	return !slices.ContainsFunc(strings.Split(route, "/"), isDotSegment)
-}
-
-func isDotSegment(segment string) bool {
-	return segment == "." || segment == ".."
+	return pathFault(strings.TrimPrefix(route, "/")) == ""
 }

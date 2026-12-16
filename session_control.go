@@ -74,24 +74,30 @@ type CreateSession struct {
 
 // SessionInfo is a read-only view of a hub session.
 type SessionInfo struct {
-	Name               string             `json:"Name"`
-	Incarnation        string             `json:"Incarnation"`
-	ChannelID          string             `json:"ChannelID"`
-	Type               string             `json:"Type"`
-	Gateways           []string           `json:"Gateways"`
-	Backend            string             `json:"Backend"`
-	Model              string             `json:"Model"`
-	Effort             string             `json:"Effort"`
-	Project            string             `json:"Project"`
-	Repo               string             `json:"Repo,omitempty"`
-	Dir                string             `json:"Dir"`
-	Base               string             `json:"Base,omitempty"`
-	Host               string             `json:"Host,omitempty"`
-	Branch             string             `json:"Branch,omitempty"`
-	Account            string             `json:"Account,omitempty"`
+	Name        string   `json:"Name"`
+	Incarnation string   `json:"Incarnation"`
+	ChannelID   string   `json:"ChannelID"`
+	Type        string   `json:"Type"`
+	Gateways    []string `json:"Gateways"`
+	Backend     string   `json:"Backend"`
+	Model       string   `json:"Model"`
+	Effort      string   `json:"Effort"`
+	Project     string   `json:"Project"`
+	Repo        string   `json:"Repo,omitempty"`
+	Dir         string   `json:"Dir"`
+	Base        string   `json:"Base,omitempty"`
+	Host        string   `json:"Host,omitempty"`
+	Branch      string   `json:"Branch,omitempty"`
+	Account     string   `json:"Account,omitempty"`
+	// BranchCommits is the branch's commit count beyond its base, capped by the host.
+	BranchCommits *int `json:"BranchCommits,omitempty" jsonschema_description:"Commits the session's branch holds beyond its base, capped by the host: the cap value means that many or more."`
+	// MessageCount is the transcript's user and assistant message count.
+	MessageCount       *int               `json:"MessageCount,omitempty" jsonschema_description:"User and assistant messages in the session's transcript. Assistant turns with no text, such as those made only of tool calls, and notice or system entries are not counted."`
 	Archived           bool               `json:"Archived"`
 	Resumable          bool               `json:"Resumable"`
-	LastTs             string             `json:"LastTs"`
+	LastTs             string             `json:"LastTs,omitempty"`
+	LaunchedAt         string             `json:"LaunchedAt,omitempty"`
+	ToolAccess         ToolAccess         `json:"ToolAccess,omitempty"`
 	ContextTokens      int                `json:"ContextTokens"`
 	AutoCompactPercent int                `json:"AutoCompactPercent"`
 	ContextWindow      int                `json:"ContextWindow"`

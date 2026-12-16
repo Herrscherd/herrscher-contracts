@@ -36,6 +36,7 @@ type Event struct {
 	Resume             string             `json:"resume,omitempty"`
 	Project            string             `json:"project,omitempty"`
 	Attachments        []string           `json:"attachments,omitempty"`
+	Turn               *TurnContext       `json:"turn,omitempty"`
 	SessionIncarnation string             `json:"session_incarnation,omitempty"`
 	TurnID             string             `json:"turn_id,omitempty"`
 	Agent              string             `json:"agent,omitempty"`
@@ -69,7 +70,7 @@ func eventWireFields() []string {
 	return []string{
 		"t", "who", "origin", "text", "notice", "value", "done", "outcome", "cost", "tokens", "tokens_in",
 		"cache_read", "cache_create", "models", "injected", "resume", "project",
-		"attachments", "session_incarnation", "turn_id", "agent",
+		"attachments", "turn", "session_incarnation", "turn_id", "agent",
 		"coordination", "todos", "subagent", "tool_call",
 	}
 }
