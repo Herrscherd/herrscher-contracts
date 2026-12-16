@@ -15,8 +15,11 @@ func Alternatives(lang Language, items []string) string {
 }
 
 func (l Language) alternativeWord() string {
-	if l == French {
+	switch l {
+	case English:
+		return "or"
+	case French:
 		return "ou"
 	}
-	return "or"
+	return ""
 }
