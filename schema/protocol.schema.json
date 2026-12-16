@@ -956,6 +956,14 @@
         "Account": {
           "type": "string"
         },
+        "BranchCommits": {
+          "type": "integer",
+          "description": "Commits the session's branch holds beyond its base, capped by the host: the cap value means that many or more."
+        },
+        "MessageCount": {
+          "type": "integer",
+          "description": "User and assistant messages in the session's transcript. Assistant turns with no text, such as those made only of tool calls, and notice or system entries are not counted."
+        },
         "Archived": {
           "type": "boolean"
         },
@@ -1002,7 +1010,6 @@
         "Dir",
         "Archived",
         "Resumable",
-        "LastTs",
         "ContextTokens",
         "AutoCompactPercent",
         "ContextWindow",
