@@ -2,6 +2,7 @@ package contracts
 
 import (
 	"encoding/json"
+	"strings"
 	"testing"
 )
 
@@ -74,6 +75,31 @@ func TestEventJSONPreservesTurnIdentity(t *testing.T) {
 	if got.T != want.T || got.Text != want.Text || got.Done != want.Done ||
 		got.SessionIncarnation != want.SessionIncarnation || got.TurnID != want.TurnID || got.Agent != want.Agent {
 		t.Fatalf("turn identity was not preserved:\n got %+v\nwant %+v", got, want)
+	}
+}
+
+func TestEventDelegatedIsOmittedWhenFalseAndRoundTripsWhenTrue(t *testing.T) {
+	legacy, err := json.Marshal(Event{T: "human", Who: "alice", Text: "hi"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if strings.Contains(string(legacy), `"delegated"`) {
+		t.Fatalf("a false delegated must be omitted: %s", legacy)
+	}
+
+	encoded, err := json.Marshal(Event{T: "human", Who: "lead", Text: "inventory the clients", Delegated: true})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(string(encoded), `"delegated":true`) {
+		t.Fatalf("delegated is missing from the wire: %s", encoded)
+	}
+	got, err := DecodeEvent(encoded)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !got.Delegated {
+		t.Fatalf("delegated did not survive the round trip: %+v", got)
 	}
 }
 
