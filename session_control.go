@@ -89,6 +89,7 @@ type SessionInfo struct {
 	Host        string   `json:"Host,omitempty"`
 	Branch      string   `json:"Branch,omitempty"`
 	Account     string   `json:"Account,omitempty"`
+	Title       string   `json:"Title,omitempty"`
 	// BranchCommits is the branch's commit count beyond its base, capped by the host.
 	BranchCommits *int `json:"BranchCommits,omitempty" jsonschema_description:"Commits the session's branch holds beyond its base, capped by the host: the cap value means that many or more."`
 	// MessageCount is the transcript's user and assistant message count.
