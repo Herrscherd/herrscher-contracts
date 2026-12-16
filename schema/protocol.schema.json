@@ -956,6 +956,12 @@
         "Account": {
           "type": "string"
         },
+        "BranchCommits": {
+          "type": "integer"
+        },
+        "MessageCount": {
+          "type": "integer"
+        },
         "Archived": {
           "type": "boolean"
         },
@@ -996,7 +1002,6 @@
         "Dir",
         "Archived",
         "Resumable",
-        "LastTs",
         "ContextTokens",
         "AutoCompactPercent",
         "ContextWindow",

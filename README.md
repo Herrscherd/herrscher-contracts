@@ -439,6 +439,17 @@ it at creation. A session whose base the host did not record has the empty strin
 which is omitted from the wire (`omitempty`), so the schema does not require the key.
 A consumer that meets the empty value falls back to its own estimate of the base.
 
+`SessionInfo.LastTs` is the instant of the session's last transcript event. It is
+omitted (`omitempty`) when the host has not read one, and a consumer that meets the
+absent key shows no activity time.
+
+`SessionInfo.BranchCommits` is the number of commits the session's branch holds
+beyond its base, and `SessionInfo.MessageCount` the number of messages (user and
+assistant) in its transcript. Both are pointers so that zero stays distinct from
+unknown: a nil value is omitted from the wire, a pointer to zero is written as `0`.
+The host caps `BranchCommits` at the git walk limit it uses for session commit
+lists, so a larger value reads as that limit.
+
 `SessionInfo.Host`, `SessionInfo.Branch` and `SessionInfo.Account` are the host the
 session runs on, the git branch its worktree has checked out, and its account
 profile. Each is omitted from the wire (`omitempty`) when empty, which means this

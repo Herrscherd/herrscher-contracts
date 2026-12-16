@@ -89,9 +89,11 @@ type SessionInfo struct {
 	Host               string             `json:"Host,omitempty"`
 	Branch             string             `json:"Branch,omitempty"`
 	Account            string             `json:"Account,omitempty"`
+	BranchCommits      *int               `json:"BranchCommits,omitempty"`
+	MessageCount       *int               `json:"MessageCount,omitempty"`
 	Archived           bool               `json:"Archived"`
 	Resumable          bool               `json:"Resumable"`
-	LastTs             string             `json:"LastTs"`
+	LastTs             string             `json:"LastTs,omitempty"`
 	ContextTokens      int                `json:"ContextTokens"`
 	AutoCompactPercent int                `json:"AutoCompactPercent"`
 	ContextWindow      int                `json:"ContextWindow"`
