@@ -28,7 +28,7 @@ func uiCatalogFS(t *testing.T) fstest.MapFS {
 
 func uiDeclaration() UIDeclaration {
 	return UIDeclaration{
-		Rail: []UIRailEntry{{ID: "drive.rail", Label: "drive.rail", Icon: "drive.svg", Opens: "drive.files", Badge: &UIBinding{Verb: []string{"drive", "pending"}}}},
+		Rail: []UIRailEntry{{ID: "drive.rail", Label: "drive.rail", Description: "drive.open", Icon: "drive.svg", Opens: "drive.files", Badge: &UIBinding{Verb: []string{"drive", "pending"}}}},
 		Views: []UIView{{
 			ID: "drive.files", Title: "drive.files", Params: []string{"folder"},
 			Root: UIBlock{Type: BlockStack, Children: []UIBlock{{
@@ -49,6 +49,7 @@ func uiDeclaration() UIDeclaration {
 		Status:   []UIStatusItem{{ID: "drive.status", Label: "drive.sync", Bind: UIBinding{Verb: []string{"drive", "pending"}}, Opens: "drive.files"}},
 		Notices:  []UINoticeCategory{{ID: "drive.conflicts", Label: "drive.sync", Tone: UIToneDanger}},
 		Widgets:  []UIWidget{{ID: "drive.widget", Title: "drive.files", Root: UIBlock{Type: BlockStat, Bind: &UIBinding{Verb: []string{"drive", "pending"}}}}},
+		Editors:  []UIEditor{{ID: "drive.editor", Label: "drive.open", Icon: "drive.svg", Open: []string{"code", "--reuse-window"}}},
 	}
 }
 
@@ -134,6 +135,12 @@ func TestValidateUIRefusesEachBrokenPart(t *testing.T) {
 		"icon file not shipped":           {func(d *UIDeclaration) { d.Rail[0].Icon = "other.svg" }, ErrUIIcon},
 		"icon name with a path":           {func(d *UIDeclaration) { d.Rail[0].Icon = "../x" }, ErrUIIcon},
 		"rail opening no view":            {func(d *UIDeclaration) { d.Rail[0].Opens = "drive.none" }, ErrUIOpens},
+		"rail description of no catalog":  {func(d *UIDeclaration) { d.Rail[0].Description = "drive.nope" }, ErrUIText},
+		"editor without a command":        {func(d *UIDeclaration) { d.Editors[0].Open = nil }, ErrUIEditor},
+		"editor with a path as command":   {func(d *UIDeclaration) { d.Editors[0].Open = []string{"/usr/bin/code"} }, ErrUIEditor},
+		"editor with an empty argument":   {func(d *UIDeclaration) { d.Editors[0].Open = []string{"code", ""} }, ErrUIEditor},
+		"editor with too many arguments":  {func(d *UIDeclaration) { d.Editors[0].Open = []string{"code", "a", "b", "c", "d", "e", "f", "g", "h"} }, ErrUIEditor},
+		"editor of no catalog":            {func(d *UIDeclaration) { d.Editors[0].Label = "drive.nope" }, ErrUIText},
 		"open with an unknown param":      {func(d *UIDeclaration) { d.Palette[0].Params = map[string]string{"x": "1"} }, ErrUIOpens},
 		"unknown block":                   {func(d *UIDeclaration) { view(d).Type = "iframe" }, ErrUIBlock},
 		"leaf holding blocks":             {func(d *UIDeclaration) { d.Views[0].Root.Children[1].Children = []UIBlock{{Type: BlockEmpty}} }, ErrUIBlock},

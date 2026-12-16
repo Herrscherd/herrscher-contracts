@@ -32,6 +32,7 @@ var (
 	ErrUIBinding     = errors.New("ui binding has no verb or refreshes too often")
 	ErrUILink        = errors.New("ui link is not an https URL or a reference, or is on a block that is not a link")
 	ErrUISetting     = errors.New("ui settings page lists a setting the manifest does not declare")
+	ErrUIEditor      = errors.New("ui editor opens nothing: open must be a command name and non-empty arguments, at most 8 words in all")
 )
 
 // Errors returned by UIBundle.CheckVerbs, matched with errors.Is.
@@ -52,6 +53,8 @@ const (
 	uiViewReference       = "$view."
 	uiRowReference        = "$row/"
 	uiObjectReference     = "$object/"
+	uiMaxEditorWords      = 8
+	uiMaxEditorArgLength  = 256
 )
 
 // ValidateUI checks the ui folder a plugin declares, nil included, wrapping the matching sentinel error when it is refused.
@@ -154,7 +157,7 @@ func (c *uiCheck) declaration(declaration *UIDeclaration) error {
 		}
 		c.views[view.ID] = view.Params
 	}
-	steps := []func(*UIDeclaration) error{c.brand, c.rail, c.viewScreens, c.settingsPages, c.panels, c.menus, c.palette, c.status, c.notices, c.widgets}
+	steps := []func(*UIDeclaration) error{c.brand, c.rail, c.viewScreens, c.settingsPages, c.panels, c.menus, c.palette, c.status, c.notices, c.widgets, c.editors}
 	for _, step := range steps {
 		if err := step(declaration); err != nil {
 			return err
@@ -177,6 +180,9 @@ func viewParams(view *UIView) error {
 func (c *uiCheck) rail(declaration *UIDeclaration) error {
 	for _, entry := range declaration.Rail {
 		if err := c.element(entry.ID, entry.Label, entry.Icon); err != nil {
+			return err
+		}
+		if err := c.texts.allow("rail "+entry.ID, entry.Description); err != nil {
 			return err
 		}
 		if err := c.opens(entry.Opens, nil); err != nil {
@@ -300,6 +306,30 @@ func (c *uiCheck) widgets(declaration *UIDeclaration) error {
 		}
 		if err := c.screen(&widget.Root, uiScope{}); err != nil {
 			return fmt.Errorf("widget %q: %w", widget.ID, err)
+		}
+	}
+	return nil
+}
+
+func (c *uiCheck) editors(declaration *UIDeclaration) error {
+	for _, editor := range declaration.Editors {
+		if err := c.element(editor.ID, editor.Label, editor.Icon); err != nil {
+			return err
+		}
+		if err := checkEditorOpen(editor.Open); err != nil {
+			return fmt.Errorf("editor %q: %w", editor.ID, err)
+		}
+	}
+	return nil
+}
+
+func checkEditorOpen(argv []string) error {
+	if len(argv) == 0 || len(argv) > uiMaxEditorWords || !validUIName(argv[0], "._-") {
+		return ErrUIEditor
+	}
+	for _, word := range argv[1:] {
+		if word == "" || len(word) > uiMaxEditorArgLength {
+			return ErrUIEditor
 		}
 	}
 	return nil

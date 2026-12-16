@@ -1441,10 +1441,42 @@
             "$ref": "#/$defs/UIWidget"
           },
           "type": "array"
+        },
+        "editors": {
+          "items": {
+            "$ref": "#/$defs/UIEditor"
+          },
+          "type": "array"
         }
       },
       "additionalProperties": false,
       "type": "object"
+    },
+    "UIEditor": {
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "label": {
+          "type": "string"
+        },
+        "icon": {
+          "type": "string"
+        },
+        "open": {
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        }
+      },
+      "additionalProperties": false,
+      "type": "object",
+      "required": [
+        "id",
+        "label",
+        "open"
+      ]
     },
     "UIField": {
       "properties": {
@@ -1563,6 +1595,9 @@
           "type": "string"
         },
         "label": {
+          "type": "string"
+        },
+        "description": {
           "type": "string"
         },
         "icon": {

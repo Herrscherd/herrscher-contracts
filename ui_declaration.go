@@ -25,16 +25,26 @@ type UIDeclaration struct {
 	Status   []UIStatusItem     `json:"status,omitempty"`
 	Notices  []UINoticeCategory `json:"notices,omitempty"`
 	Widgets  []UIWidget         `json:"widgets,omitempty"`
+	Editors  []UIEditor         `json:"editors,omitempty"`
 }
 
-// UIRailEntry is an entry of the client's rail. Opens is the identifier of a view of the same plugin, and Badge, when set, reads the number shown on the entry.
+// UIRailEntry is an entry of the client's rail. Description, when set, is a key of the plugin's catalog shown under the label. Opens is the identifier of a view of the same plugin, and Badge, when set, reads the number shown on the entry.
 type UIRailEntry struct {
-	ID    string     `json:"id"`
-	Label string     `json:"label"`
-	Icon  UIIcon     `json:"icon,omitempty"`
-	Order int        `json:"order,omitempty"`
-	Badge *UIBinding `json:"badge,omitempty"`
-	Opens string     `json:"opens"`
+	ID          string     `json:"id"`
+	Label       string     `json:"label"`
+	Description string     `json:"description,omitempty"`
+	Icon        UIIcon     `json:"icon,omitempty"`
+	Order       int        `json:"order,omitempty"`
+	Badge       *UIBinding `json:"badge,omitempty"`
+	Opens       string     `json:"opens"`
+}
+
+// UIEditor is an editor a person may open a session's worktree in. Open is the argv the daemon runs with the folder as its last argument: its first word is a command name, and the daemon lists the editors whose command it finds on the machine.
+type UIEditor struct {
+	ID    string   `json:"id"`
+	Label string   `json:"label"`
+	Icon  UIIcon   `json:"icon,omitempty"`
+	Open  []string `json:"open"`
 }
 
 // UIView is a screen of the plugin. Params names the values the view is opened with, which its bindings read as $view.<name>.

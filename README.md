@@ -226,7 +226,7 @@ ui/
 `ui.json` fills any of the places of the interface: `rail` entries, `views`,
 `settings` pages, `panels` on a session, instance, account or approval, `menus`
 items on those objects, `palette` actions, `status` items, `notices` categories
-and home `widgets`. A screen is a tree of `UIBlock` of a closed set of types
+home `widgets`, and `editors`, the editors a person may open a session's worktree in: the daemon lists those whose command it finds. A screen is a tree of `UIBlock` of a closed set of types
 (stack, columns, tabs, split, list, table, fields, card, stat, timeline,
 markdown, diff, form, empty, notice, button, link, code). A client runs no code
 of a plugin: a block reads its data through a `UIBinding`, the argv of a read
