@@ -3,6 +3,8 @@ package contracts
 import (
 	"context"
 	"errors"
+	"fmt"
+	"strings"
 	"testing"
 	"time"
 )
@@ -321,8 +323,12 @@ func TestNativePathTaken(t *testing.T) {
 		t.Fatal(err)
 	}
 	again := Family(nodeName(t, "a"), RoleViewer, Leaf(nodeName(t, "b"), EffectRead, nop))
-	if err := tree.Insert(Native(), again); !errors.Is(err, ErrPathTaken) {
+	err := tree.Insert(Native(), again)
+	if !errors.Is(err, ErrPathTaken) {
 		t.Errorf("same native path: %v, want ErrPathTaken", err)
+	}
+	if !strings.Contains(fmt.Sprint(err), "command a b:") {
+		t.Errorf("same native path: %v, want it to name the command a b", err)
 	}
 }
 
