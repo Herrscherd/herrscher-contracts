@@ -19,6 +19,7 @@ type Param struct {
 	Help          string
 	Required      bool
 	ValueRequired bool
+	Shown         Shown
 }
 
 // Input is the parsed, format-agnostic invocation handed to a handler.
@@ -52,7 +53,7 @@ func (b *Builder) Help(key string) *Builder { b.c.Help = key; return b }
 // Param declares a parameter the command accepts, with the catalog key of its help text and whether the caller must supply it.
 func (b *Builder) Param(name, helpKey string, required bool) *Builder {
 	b.c.Params = append(b.c.Params, Param{
-		Name: name, Help: helpKey, Required: required, ValueRequired: required,
+		Name: name, Help: helpKey, Required: required, ValueRequired: required, Shown: ShownPlain,
 	})
 	return b
 }
@@ -60,7 +61,7 @@ func (b *Builder) Param(name, helpKey string, required bool) *Builder {
 // ValueParam declares a parameter that requires a value whenever it is supplied.
 func (b *Builder) ValueParam(name, helpKey string, required bool) *Builder {
 	b.c.Params = append(b.c.Params, Param{
-		Name: name, Help: helpKey, Required: required, ValueRequired: true,
+		Name: name, Help: helpKey, Required: required, ValueRequired: true, Shown: ShownPlain,
 	})
 	return b
 }

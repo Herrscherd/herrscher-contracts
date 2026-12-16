@@ -1,5 +1,10 @@
 package contracts
 
+import (
+	"errors"
+	"fmt"
+)
+
 // Resource names what a verb touches. A plugin names its own: the host gives two, a connection and a folder.
 type Resource string
 
@@ -10,15 +15,61 @@ const (
 )
 
 // Level is how far a verb reaches into the resource it touches.
-type Level string
+type Level uint8
 
-// Levels lists how far a verb may reach into its resource.
+// The four levels, from the least to the most reach.
 const (
-	LevelRead  Level = "lire"
-	LevelWrite Level = "écrire"
-	LevelSend  Level = "envoyer"
-	LevelAdmin Level = "administrer"
+	LevelRead Level = iota + 1
+	LevelWrite
+	LevelSend
+	LevelAdmin
 )
+
+// ErrUnknownLevel reports a level name that is none of the four levels.
+var ErrUnknownLevel = errors.New("unknown level")
+
+var levelNames = map[Level]string{
+	LevelRead:  "lire",
+	LevelWrite: "écrire",
+	LevelSend:  "envoyer",
+	LevelAdmin: "administrer",
+}
+
+// ParseLevel returns the level named by its French text, and an error wrapping ErrUnknownLevel for any other text.
+func ParseLevel(name string) (Level, error) {
+	for level, text := range levelNames {
+		if text == name {
+			return level, nil
+		}
+	}
+	return 0, fmt.Errorf("%w: %q", ErrUnknownLevel, name)
+}
+
+// String renders the level as its French text.
+func (l Level) String() string {
+	if !l.known() {
+		return fmt.Sprintf("Level(%d)", uint8(l))
+	}
+	return levelNames[l]
+}
+
+// MarshalText encodes the level as its French text, and refuses a value that is not one of the four levels.
+func (l Level) MarshalText() ([]byte, error) {
+	if !l.known() {
+		return nil, fmt.Errorf("%w: %s", ErrUnknownLevel, l)
+	}
+	return []byte(levelNames[l]), nil
+}
+
+// UnmarshalText decodes the French text of a level and refuses any other text.
+func (l *Level) UnmarshalText(text []byte) error {
+	parsed, err := ParseLevel(string(text))
+	if err != nil {
+		return err
+	}
+	*l = parsed
+	return nil
+}
 
 // Access is the declaration of one verb: the resource it touches and the level it reaches.
 type Access struct {
@@ -51,7 +102,7 @@ func (e Effect) Level() Level {
 	case EffectAdmin:
 		return LevelAdmin
 	}
-	return ""
+	return 0
 }
 
 // Access is the access an operation declares: the resource it names and the level its effect implies.
