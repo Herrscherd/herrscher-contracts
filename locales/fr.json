@@ -123,7 +123,7 @@
   {
     "id": "approval.mode_unknown",
     "description": "Un mode d'approbation est hors des modes connus de l'hôte",
-    "other": "mode d'approbation inconnu {{.Mode}} : ask, accept-edits, plan, auto, bypass ou strict"
+    "other": "mode d'approbation inconnu {{.Mode}} : {{.Modes}}"
   },
   {
     "id": "agent.exists",
@@ -163,12 +163,12 @@
   {
     "id": "channel.kind_under",
     "description": "Un salon d'un type inadapté est donné comme emplacement d'une session",
-    "other": "le salon {{.Channel}} est de type {{.Kind}} : « under » doit être une catégorie ou un forum (pour lancer une session dans une conversation existante, passez channel_id)"
+    "other": "le salon {{.Channel}} est de type {{.Kind}} : « under » doit être de type {{.Kinds}} (pour lancer une session dans une conversation existante, passez channel_id)"
   },
   {
     "id": "channel.kind_home",
     "description": "Un salon d'un type inadapté est défini comme accueil",
-    "other": "le salon {{.Channel}} est de type {{.Kind}} : l'accueil doit être une catégorie ou un forum"
+    "other": "le salon {{.Channel}} est de type {{.Kind}} : l'accueil doit être de type {{.Kinds}}"
   },
   {
     "id": "value.invalid_hint",

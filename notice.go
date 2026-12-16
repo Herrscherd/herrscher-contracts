@@ -59,7 +59,7 @@ const (
 	CodeInvalidValue
 	// CodeSharedAgent reports that the agent Agent cannot run in a session that shares the main checkout.
 	CodeSharedAgent
-	// CodeUnknownApprovalMode reports that the approval mode Mode is not one the host knows.
+	// CodeUnknownApprovalMode reports that the approval mode Mode is not one the host knows, and that Modes lists the modes it knows.
 	CodeUnknownApprovalMode
 	// CodeAgentExists reports that an agent named Name already exists.
 	CodeAgentExists
@@ -75,9 +75,9 @@ const (
 	CodeEntityUnknown
 	// CodeScheduleNotFound reports that no schedule is named Name.
 	CodeScheduleNotFound
-	// CodeChannelKindUnder reports that the channel Channel has the kind Kind, which cannot hold an under placement.
+	// CodeChannelKindUnder reports that the channel Channel has the kind Kind, which cannot hold an under placement, and that Kinds lists the kinds that can.
 	CodeChannelKindUnder
-	// CodeChannelKindHome reports that the channel Channel has the kind Kind, which cannot be the home.
+	// CodeChannelKindHome reports that the channel Channel has the kind Kind, which cannot be the home, and that Kinds lists the kinds that can.
 	CodeChannelKindHome
 	// CodeInvalidValueHint reports that the value Value is malformed or out of range for the field Field, and that Hint says why.
 	CodeInvalidValueHint
@@ -587,7 +587,7 @@ func (c Code) params() (map[string]ArgKind, bool) {
 	case CodeSharedAgent:
 		return map[string]ArgKind{"Agent": ArgText}, true
 	case CodeUnknownApprovalMode:
-		return map[string]ArgKind{"Mode": ArgText}, true
+		return map[string]ArgKind{"Mode": ArgText, modesParam: ArgList}, true
 	case CodeAgentExists, CodeAgentInvalidName, CodeAgentNotFound:
 		return map[string]ArgKind{nameParam: ArgText}, true
 	case CodeUnsupportedHomeType:
@@ -596,8 +596,10 @@ func (c Code) params() (map[string]ArgKind, bool) {
 		return map[string]ArgKind{kindParam: ArgText, nameParam: ArgText}, true
 	case CodeScheduleNotFound:
 		return map[string]ArgKind{nameParam: ArgText}, true
-	case CodeChannelKindUnder, CodeChannelKindHome:
-		return map[string]ArgKind{"Channel": ArgRef, kindParam: ArgText}, true
+	case CodeChannelKindUnder:
+		return map[string]ArgKind{"Channel": ArgRef, kindParam: ArgText, kindsParam: ArgList}, true
+	case CodeChannelKindHome:
+		return map[string]ArgKind{"Channel": ArgRef, kindParam: ArgText, kindsParam: ArgList}, true
 	case CodeInvalidValueHint:
 		return map[string]ArgKind{"Field": ArgText, valueParam: ArgText, "Hint": ArgText}, true
 	case CodeSessionCloseDirty:
@@ -745,6 +747,8 @@ const (
 	ArgCount
 	// ArgRef is the identifier of a platform object, such as a channel.
 	ArgRef
+	// ArgList is an ordered list of texts that the text shows as alternatives, such as the kinds a placement accepts.
+	ArgList
 )
 
 const countName = "Count"
@@ -758,6 +762,8 @@ const (
 	instanceParam     = "Instance"
 	keptParam         = "Kept"
 	kindParam         = "Kind"
+	kindsParam        = "Kinds"
+	modesParam        = "Modes"
 	modelParam        = "Model"
 	nameParam         = "Name"
 	numberParam       = "Number"
@@ -792,13 +798,18 @@ func Ref(name, id string) Arg {
 	return Arg{name: name, kind: ArgRef, value: id}
 }
 
+// List returns the list argument named name, whose values the text shows as alternatives: "a, b or c" in English.
+func List(name string, values []string) Arg {
+	return Arg{name: name, kind: ArgList, value: slices.Clone(values)}
+}
+
 // Name returns the name the text refers to the argument by.
 func (a Arg) Name() string { return a.name }
 
 // Kind returns the kind the argument was built with.
 func (a Arg) Kind() ArgKind { return a.kind }
 
-// Value returns the string of a text or ref argument, the int of a count, or the json.RawMessage of an argument whose kind is unknown; that value is not comparable with ==.
+// Value returns the string of a text or ref argument, the int of a count, the []string of a list, or the json.RawMessage of an argument whose kind is unknown; that value is not comparable with ==.
 func (a Arg) Value() any { return a.value }
 
 func (a Arg) checkKind() error {
@@ -810,7 +821,7 @@ func (a Arg) checkKind() error {
 
 func (a Arg) param() (any, bool) {
 	switch a.kind {
-	case ArgText, ArgRef, ArgCount:
+	case ArgText, ArgRef, ArgCount, ArgList:
 		return a.value, true
 	}
 	return nil, false
@@ -905,6 +916,9 @@ func (n Notice) params() (map[string]any, error) {
 }
 
 func (n Notice) checkText(value any) error {
+	if list, isList := value.([]string); isList && len(list) == 0 {
+		return fmt.Errorf("code %q: list of no value: %w", n.Code.Key(), ErrNoticeArgs)
+	}
 	if n.Code == CodeConnectorNotice && !connectorNoticeTextFits(value) {
 		return fmt.Errorf("code %q: text of %d characters, between 1 and %d allowed: %w", n.Code.Key(), utf8.RuneCountInString(fmt.Sprint(value)), maxConnectorNoticeText, ErrNoticeArgs)
 	}

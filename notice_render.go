@@ -52,5 +52,14 @@ func (r *Renderer) Render(lang i18n.Language, notice Notice) (string, error) {
 	if !catalog.Has(key) {
 		return "", fmt.Errorf("code %q: %w", key, ErrMissingMessage)
 	}
-	return catalog.Message(lang, key, params)
+	return catalog.Message(lang, key, alternativesIn(lang, params))
+}
+
+func alternativesIn(lang i18n.Language, params map[string]any) map[string]any {
+	for name, value := range params {
+		if values, isList := value.([]string); isList {
+			params[name] = i18n.Alternatives(lang, values)
+		}
+	}
+	return params
 }

@@ -134,7 +134,7 @@ func encodeValue(value any) ([]byte, error) {
 
 func decodeValue(arg *Arg, raw json.RawMessage) error {
 	if isNullOrAbsent(raw) {
-		if arg.kind == ArgText || arg.kind == ArgCount || arg.kind == ArgRef {
+		if arg.kind == ArgText || arg.kind == ArgCount || arg.kind == ArgRef || arg.kind == ArgList {
 			return fmt.Errorf("%w: a value is required for kind %d", ErrNoticeArgs, arg.kind)
 		}
 		return nil
@@ -155,6 +155,15 @@ func decodeValue(arg *Arg, raw json.RawMessage) error {
 			return nameWrongArgJSONType(err, ErrNoticeArgs)
 		}
 		arg.value = count
+	case ArgList:
+		var values []string
+		if err := json.Unmarshal(raw, &values); err != nil {
+			return nameWrongArgJSONType(err, ErrNoticeArgs)
+		}
+		if len(values) == 0 {
+			return fmt.Errorf("%w: a list of kind %d holds no value", ErrNoticeArgs, arg.kind)
+		}
+		arg.value = values
 	default:
 		arg.value = append(json.RawMessage(nil), raw...)
 	}

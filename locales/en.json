@@ -123,7 +123,7 @@
   {
     "id": "approval.mode_unknown",
     "description": "An approval mode is outside the modes the host knows",
-    "other": "unknown approval mode {{.Mode}}: ask, accept-edits, plan, auto, bypass or strict"
+    "other": "unknown approval mode {{.Mode}}: {{.Modes}}"
   },
   {
     "id": "agent.exists",
@@ -163,12 +163,12 @@
   {
     "id": "channel.kind_under",
     "description": "A channel of an unsuitable kind is given as the placement of a session",
-    "other": "channel {{.Channel}} is {{.Kind}}: under must be a category or forum (to run in an existing conversation, pass channel_id)"
+    "other": "channel {{.Channel}} is {{.Kind}}: under must be of kind {{.Kinds}} (to run in an existing conversation, pass channel_id)"
   },
   {
     "id": "channel.kind_home",
     "description": "A channel of an unsuitable kind is set as the home",
-    "other": "channel {{.Channel}} is {{.Kind}}: home must be a category or forum"
+    "other": "channel {{.Channel}} is {{.Kind}}: home must be of kind {{.Kinds}}"
   },
   {
     "id": "value.invalid_hint",

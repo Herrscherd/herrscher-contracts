@@ -116,6 +116,8 @@ func argOfKind(name string, kind ArgKind) Arg {
 		return Ref(name, "123")
 	case ArgText:
 		return Text(name, "x")
+	case ArgList:
+		return List(name, []string{"x"})
 	}
 	return Arg{}
 }
@@ -311,7 +313,7 @@ func TestArgConstructorsKeepNameKindAndValue(t *testing.T) {
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
-			if tc.arg.Name() != tc.want || tc.arg.Kind() != tc.kind || tc.arg.Value() != tc.value {
+			if tc.arg.Name() != tc.want || tc.arg.Kind() != tc.kind || !sameValue(tc.arg.Value(), tc.value) {
 				t.Fatalf("arg = %q %d %v, want %q %d %v", tc.arg.Name(), tc.arg.Kind(), tc.arg.Value(), tc.want, tc.kind, tc.value)
 			}
 		})
@@ -440,14 +442,14 @@ func TestRenderNoticeInEachLanguage(t *testing.T) {
 			"planification « x » introuvable",
 		},
 		{
-			Notice{Code: CodeChannelKindUnder, Args: []Arg{Ref("Channel", "123"), Text("Kind", "voice")}},
-			"channel 123 is voice: under must be a category or forum (to run in an existing conversation, pass channel_id)",
-			"le salon 123 est de type voice : « under » doit être une catégorie ou un forum (pour lancer une session dans une conversation existante, passez channel_id)",
+			Notice{Code: CodeChannelKindUnder, Args: []Arg{Ref("Channel", "123"), Text("Kind", "voice"), List("Kinds", []string{"category", "forum"})}},
+			"channel 123 is voice: under must be of kind category or forum (to run in an existing conversation, pass channel_id)",
+			"le salon 123 est de type voice : « under » doit être de type category ou forum (pour lancer une session dans une conversation existante, passez channel_id)",
 		},
 		{
-			Notice{Code: CodeChannelKindHome, Args: []Arg{Ref("Channel", "123"), Text("Kind", "voice")}},
-			"channel 123 is voice: home must be a category or forum",
-			"le salon 123 est de type voice : l'accueil doit être une catégorie ou un forum",
+			Notice{Code: CodeChannelKindHome, Args: []Arg{Ref("Channel", "123"), Text("Kind", "voice"), List("Kinds", []string{"category", "forum"})}},
+			"channel 123 is voice: home must be of kind category or forum",
+			"le salon 123 est de type voice : l'accueil doit être de type category ou forum",
 		},
 		{
 			Notice{Code: CodeInvalidValueHint, Args: []Arg{Text("Field", "terminal_only"), Text("Value", "maybe"), Text("Hint", "use true or false")}},
@@ -665,7 +667,7 @@ func TestRenderNoticeInEachLanguage(t *testing.T) {
 			"skills/x révoqué (une promotion déjà faite reste ; défaites-la avec `memory unlink` puis `memory restore`)",
 		},
 		{
-			Notice{Code: CodeUnknownApprovalMode, Args: []Arg{Text("Mode", "yolo")}},
+			Notice{Code: CodeUnknownApprovalMode, Args: []Arg{Text("Mode", "yolo"), List("Modes", []string{"ask", "accept-edits", "plan", "auto", "bypass", "strict"})}},
 			"unknown approval mode yolo: ask, accept-edits, plan, auto, bypass or strict",
 			"mode d'approbation inconnu yolo : ask, accept-edits, plan, auto, bypass ou strict",
 		},

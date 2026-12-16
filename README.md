@@ -1123,13 +1123,16 @@ Messages a human reads are named by a code, not by a sentence. The host emits
   the compaction reasons, which carry no argument. `CodeSessionLimit` takes `Count`,
   a `Count` argument that selects the plural form. `CodeInvalidValue` takes `Field`
   and `Value`, `CodeSharedAgent` takes `Agent`, `CodeUnknownApprovalMode` takes
-  `Mode`, `CodeAgentExists`, `CodeAgentInvalidName` and `CodeAgentNotFound` take
+  `Mode` and `Modes`, a `List` of the modes the host knows, `CodeAgentExists`, `CodeAgentInvalidName` and `CodeAgentNotFound` take
   `Name`, and `CodeUnsupportedHomeType` takes `Type`. `CodeEntityNotFound` and
   `CodeEntityUnknown` take `Kind` and `Name`, where `Kind` is shown as it is: the
   French texts read `{Kind} « Name » introuvable` and
   `valeur inconnue pour {Kind} : « Name »`. `CodeScheduleNotFound` takes `Name`,
-  `CodeChannelKindUnder` and `CodeChannelKindHome` take `Channel`, a `Ref`, and
-  `Kind`, and `CodeInvalidValueHint` takes `Field`, `Value` and `Hint`; `Hint` is a
+  `CodeChannelKindUnder` takes `Channel`, a `Ref`, `Kind`, and `Kinds`, a `List` of
+  the kinds that can hold an under placement, shown as alternatives ("a, b or c" in
+  English, "a, b ou c" in French). `CodeChannelKindHome` takes `Channel`, a `Ref`,
+  `Kind`, and `Kinds`, a `List` of the kinds that can be the home, shown the same
+  way. `CodeInvalidValueHint` takes `Field`, `Value` and `Hint`; `Hint` is a
   text the caller composes and is shown as it is, so it is not translated.
   Among the health codes, `CodeHealthSignedInAs` takes `Name`,
   `CodeHealthUnreachable` takes `Reason`, `CodeHealthEnvMissing` and
@@ -1336,7 +1339,7 @@ key and its arguments, never an empty message. The table lists every code.
 | 21 | `cmd.explicit_refused` | `CodeExplicitCmdRefused` | - | CodeExplicitCmdRefused reports that a session names a cmd under the gateway-only route policy. |
 | 22 | `value.invalid` | `CodeInvalidValue` | `Field`, `Value` | CodeInvalidValue reports that the value Value is malformed or out of range for the field Field. |
 | 23 | `agent.shared_refused` | `CodeSharedAgent` | `Agent` | CodeSharedAgent reports that the agent Agent cannot run in a session that shares the main checkout. |
-| 24 | `approval.mode_unknown` | `CodeUnknownApprovalMode` | `Mode` | CodeUnknownApprovalMode reports that the approval mode Mode is not one the host knows. |
+| 24 | `approval.mode_unknown` | `CodeUnknownApprovalMode` | `Mode`, `Modes (list)` | CodeUnknownApprovalMode reports that the approval mode Mode is not one the host knows. |
 | 25 | `agent.exists` | `CodeAgentExists` | `Name` | CodeAgentExists reports that an agent named Name already exists. |
 | 26 | `agent.invalid_name` | `CodeAgentInvalidName` | `Name` | CodeAgentInvalidName reports that Name is not a usable agent name. |
 | 27 | `agent.not_found` | `CodeAgentNotFound` | `Name` | CodeAgentNotFound reports that no agent is named Name. |
@@ -1344,8 +1347,8 @@ key and its arguments, never an empty message. The table lists every code.
 | 29 | `entity.not_found` | `CodeEntityNotFound` | `Kind`, `Name` | CodeEntityNotFound reports that no Kind named Name exists. |
 | 30 | `entity.unknown` | `CodeEntityUnknown` | `Kind`, `Name` | CodeEntityUnknown reports that Name is not a known Kind. |
 | 31 | `schedule.not_found` | `CodeScheduleNotFound` | `Name` | CodeScheduleNotFound reports that no schedule is named Name. |
-| 32 | `channel.kind_under` | `CodeChannelKindUnder` | `Channel (ref)`, `Kind` | CodeChannelKindUnder reports that the channel Channel has the kind Kind, which cannot hold an under placement. |
-| 33 | `channel.kind_home` | `CodeChannelKindHome` | `Channel (ref)`, `Kind` | CodeChannelKindHome reports that the channel Channel has the kind Kind, which cannot be the home. |
+| 32 | `channel.kind_under` | `CodeChannelKindUnder` | `Channel (ref)`, `Kind`, `Kinds (list)` | CodeChannelKindUnder reports that the channel Channel has the kind Kind, which cannot hold an under placement, and that Kinds lists the kinds that can. |
+| 33 | `channel.kind_home` | `CodeChannelKindHome` | `Channel (ref)`, `Kind`, `Kinds (list)` | CodeChannelKindHome reports that the channel Channel has the kind Kind, which cannot be the home, and that Kinds lists the kinds that can. |
 | 34 | `value.invalid_hint` | `CodeInvalidValueHint` | `Field`, `Value`, `Hint` | CodeInvalidValueHint reports that the value Value is malformed or out of range for the field Field, and that Hint says why. |
 | 35 | `session.close_dirty` | `CodeSessionCloseDirty` | `Name` | CodeSessionCloseDirty reports that the session Name was not closed, because its worktree holds uncommitted changes. |
 | 36 | `health.connected` | `CodeHealthConnected` | - | CodeHealthConnected reports that the account is logged in and answered the check. |
@@ -1480,6 +1483,13 @@ The next release is one breaking release: every change below lands together.
 - `NoticeSink` is additive and optional. A gateway that implements
   `Notify(ctx, conv, lang, notice)` receives the notice and its language. Without
   it, `Degrade` renders the notice as text.
+- Three codes take a `List` argument that replaces a set of values their text
+  copied: `CodeChannelKindUnder` and `CodeChannelKindHome` take `Kinds`, and
+  `CodeUnknownApprovalMode` takes `Modes`. Their texts no longer name the values.
+  Each argument is now required and non-empty, so a notice built without it is
+  refused by `Render` and by the decoder. The consumers to update are the host
+  emitter, which must send each list from the single source that holds its values, and the Discord and Telegram
+  gateways, which copy these texts and must render them through this module.
 
 Messages that have no code yet, successes included, get codes from the shared
 catalog as their module migrates to codes. Until a message has its code, its text
