@@ -509,6 +509,40 @@ func TestParamDeclarationsDoNotShareTheirSlice(t *testing.T) {
 	}
 }
 
+func TestMarksDoNotWriteTheSharedDeclarations(t *testing.T) {
+	marks := []struct {
+		name  string
+		leaf  func(LeafNode) LeafNode
+		build func(*Builder) *Builder
+		want  Shown
+	}{
+		{"secret", LeafNode.Secret, (*Builder).Secret, ShownSecret},
+		{"credential url", LeafNode.CredentialURL, (*Builder).CredentialURL, ShownCredentialURL},
+		{"command line", LeafNode.CommandLine, (*Builder).CommandLine, ShownCommand},
+	}
+	run := func(context.Context, Input) (Result, error) { return Result{}, nil }
+	for _, mark := range marks {
+		t.Run(mark.name, func(t *testing.T) {
+			base := Leaf(nodeName(t, "a"), EffectRead, nop).Param("name", "h", true)
+			marked := mark.leaf(base)
+			if base.params[0].Shown != ShownPlain {
+				t.Errorf("shared leaf base shown = %v, want plain", base.params[0].Shown)
+			}
+			if marked.params[0].Shown != mark.want {
+				t.Errorf("marked leaf shown = %v, want %v", marked.params[0].Shown, mark.want)
+			}
+			shared := New("x", "y").Param("name", "h", true)
+			copied := *shared
+			if _, err := mark.build(&copied).Do(run); err != nil {
+				t.Fatal(err)
+			}
+			if shared.c.Params[0].Shown != ShownPlain {
+				t.Errorf("shared builder shown = %v, want plain", shared.c.Params[0].Shown)
+			}
+		})
+	}
+}
+
 func TestShownOutsideItsClosedTypeIsRefused(t *testing.T) {
 	for _, shown := range []Shown{0, 9} {
 		leaf := Leaf(nodeName(t, "b"), EffectRead, nop).Role(RoleViewer).Param("name", "h", false)
