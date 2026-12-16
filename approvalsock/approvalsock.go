@@ -354,6 +354,11 @@ func roundTrip(connection net.Conn, line []byte, requestID string) (contracts.Ap
 	if errors.Is(writeErr, os.ErrDeadlineExceeded) {
 		return contracts.ApprovalAnswer{}, writeErr
 	}
+	if writeErr != nil {
+		if err := connection.SetReadDeadline(time.Now().Add(readAfterFailedWriteDeadline)); err != nil {
+			return contracts.ApprovalAnswer{}, errors.Join(writeErr, fmt.Errorf("set approval read deadline: %w", err))
+		}
+	}
 	answer, err := readAnswer(connection)
 	if err != nil {
 		return contracts.ApprovalAnswer{}, errors.Join(writeErr, err)
