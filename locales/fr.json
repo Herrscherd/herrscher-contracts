@@ -168,7 +168,7 @@
   {
     "id": "channel.kind_home",
     "description": "Un salon d'un type inadapté est défini comme accueil",
-    "other": "le salon {{.Channel}} est de type {{.Kind}} : l'accueil doit être une catégorie ou un forum"
+    "other": "le salon {{.Channel}} est de type {{.Kind}} : l'accueil doit être de type {{.Kinds}}"
   },
   {
     "id": "value.invalid_hint",

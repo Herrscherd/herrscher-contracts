@@ -447,9 +447,9 @@ func TestRenderNoticeInEachLanguage(t *testing.T) {
 			"le salon 123 est de type voice : « under » doit être de type category ou forum (pour lancer une session dans une conversation existante, passez channel_id)",
 		},
 		{
-			Notice{Code: CodeChannelKindHome, Args: []Arg{Ref("Channel", "123"), Text("Kind", "voice")}},
-			"channel 123 is voice: home must be a category or forum",
-			"le salon 123 est de type voice : l'accueil doit être une catégorie ou un forum",
+			Notice{Code: CodeChannelKindHome, Args: []Arg{Ref("Channel", "123"), Text("Kind", "voice"), List("Kinds", []string{"category", "forum"})}},
+			"channel 123 is voice: home must be of kind category or forum",
+			"le salon 123 est de type voice : l'accueil doit être de type category ou forum",
 		},
 		{
 			Notice{Code: CodeInvalidValueHint, Args: []Arg{Text("Field", "terminal_only"), Text("Value", "maybe"), Text("Hint", "use true or false")}},

@@ -168,7 +168,7 @@
   {
     "id": "channel.kind_home",
     "description": "A channel of an unsuitable kind is set as the home",
-    "other": "channel {{.Channel}} is {{.Kind}}: home must be a category or forum"
+    "other": "channel {{.Channel}} is {{.Kind}}: home must be of kind {{.Kinds}}"
   },
   {
     "id": "value.invalid_hint",

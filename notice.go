@@ -77,7 +77,7 @@ const (
 	CodeScheduleNotFound
 	// CodeChannelKindUnder reports that the channel Channel has the kind Kind, which cannot hold an under placement, and that Kinds lists the kinds that can.
 	CodeChannelKindUnder
-	// CodeChannelKindHome reports that the channel Channel has the kind Kind, which cannot be the home.
+	// CodeChannelKindHome reports that the channel Channel has the kind Kind, which cannot be the home, and that Kinds lists the kinds that can.
 	CodeChannelKindHome
 	// CodeInvalidValueHint reports that the value Value is malformed or out of range for the field Field, and that Hint says why.
 	CodeInvalidValueHint
@@ -599,7 +599,7 @@ func (c Code) params() (map[string]ArgKind, bool) {
 	case CodeChannelKindUnder:
 		return map[string]ArgKind{"Channel": ArgRef, kindParam: ArgText, kindsParam: ArgList}, true
 	case CodeChannelKindHome:
-		return map[string]ArgKind{"Channel": ArgRef, kindParam: ArgText}, true
+		return map[string]ArgKind{"Channel": ArgRef, kindParam: ArgText, kindsParam: ArgList}, true
 	case CodeInvalidValueHint:
 		return map[string]ArgKind{"Field": ArgText, valueParam: ArgText, "Hint": ArgText}, true
 	case CodeSessionCloseDirty:

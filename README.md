@@ -1130,8 +1130,9 @@ Messages a human reads are named by a code, not by a sentence. The host emits
   `valeur inconnue pour {Kind} : « Name »`. `CodeScheduleNotFound` takes `Name`,
   `CodeChannelKindUnder` takes `Channel`, a `Ref`, `Kind`, and `Kinds`, a `List` of
   the kinds that can hold an under placement, shown as alternatives ("a, b or c" in
-  English, "a, b ou c" in French). `CodeChannelKindHome` takes `Channel`, a `Ref`, and
-  `Kind`, and `CodeInvalidValueHint` takes `Field`, `Value` and `Hint`; `Hint` is a
+  English, "a, b ou c" in French). `CodeChannelKindHome` takes `Channel`, a `Ref`,
+  `Kind`, and `Kinds`, a `List` of the kinds that can be the home, shown the same
+  way. `CodeInvalidValueHint` takes `Field`, `Value` and `Hint`; `Hint` is a
   text the caller composes and is shown as it is, so it is not translated.
   Among the health codes, `CodeHealthSignedInAs` takes `Name`,
   `CodeHealthUnreachable` takes `Reason`, `CodeHealthEnvMissing` and
@@ -1347,7 +1348,7 @@ key and its arguments, never an empty message. The table lists every code.
 | 30 | `entity.unknown` | `CodeEntityUnknown` | `Kind`, `Name` | CodeEntityUnknown reports that Name is not a known Kind. |
 | 31 | `schedule.not_found` | `CodeScheduleNotFound` | `Name` | CodeScheduleNotFound reports that no schedule is named Name. |
 | 32 | `channel.kind_under` | `CodeChannelKindUnder` | `Channel (ref)`, `Kind`, `Kinds (list)` | CodeChannelKindUnder reports that the channel Channel has the kind Kind, which cannot hold an under placement, and that Kinds lists the kinds that can. |
-| 33 | `channel.kind_home` | `CodeChannelKindHome` | `Channel (ref)`, `Kind` | CodeChannelKindHome reports that the channel Channel has the kind Kind, which cannot be the home. |
+| 33 | `channel.kind_home` | `CodeChannelKindHome` | `Channel (ref)`, `Kind`, `Kinds (list)` | CodeChannelKindHome reports that the channel Channel has the kind Kind, which cannot be the home, and that Kinds lists the kinds that can. |
 | 34 | `value.invalid_hint` | `CodeInvalidValueHint` | `Field`, `Value`, `Hint` | CodeInvalidValueHint reports that the value Value is malformed or out of range for the field Field, and that Hint says why. |
 | 35 | `session.close_dirty` | `CodeSessionCloseDirty` | `Name` | CodeSessionCloseDirty reports that the session Name was not closed, because its worktree holds uncommitted changes. |
 | 36 | `health.connected` | `CodeHealthConnected` | - | CodeHealthConnected reports that the account is logged in and answered the check. |
