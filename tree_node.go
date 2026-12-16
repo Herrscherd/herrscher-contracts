@@ -40,17 +40,16 @@ func (d Definition) over(parent Definition) Definition {
 }
 
 type leafFacts struct {
-	self              optional[bool]
-	sessionRefusal    optional[string]
-	lifecycle         optional[bool]
-	unnamed           optional[bool]
-	restarts          optional[bool]
-	answers           optional[bool]
-	wait              optional[time.Duration]
-	exitIsVerdict     optional[bool]
-	humanDecides      optional[func([]string) bool]
-	core              optional[bool]
-	shownWithoutParam bool
+	self           optional[bool]
+	sessionRefusal optional[string]
+	lifecycle      optional[bool]
+	unnamed        optional[bool]
+	restarts       optional[bool]
+	answers        optional[bool]
+	wait           optional[time.Duration]
+	exitIsVerdict  optional[bool]
+	humanDecides   optional[func([]string) bool]
+	core           optional[bool]
 }
 
 // Command is a node a family takes as a child: a group or a leaf.
@@ -80,7 +79,7 @@ type LeafNode struct {
 	name   Name
 	effect Effect
 	help   string
-	params []Param
+	params paramSet
 	run    func(context.Context, Input) (Result, error)
 }
 
@@ -265,13 +264,13 @@ func (l LeafNode) Help(key string) LeafNode { l.help = key; return l }
 
 // Param declares a parameter the leaf accepts, with its catalog key and whether it is required.
 func (l LeafNode) Param(name, helpKey string, required bool) LeafNode {
-	l.params = withParam(l.params, newParam(name, helpKey, required, required))
+	l.params = l.params.with(newParam(name, helpKey, required, required))
 	return l
 }
 
 // ValueParam declares a parameter that needs a value whenever it is supplied.
 func (l LeafNode) ValueParam(name, helpKey string, required bool) LeafNode {
-	l.params = withParam(l.params, newParam(name, helpKey, required, true))
+	l.params = l.params.with(newParam(name, helpKey, required, true))
 	return l
 }
 
@@ -285,11 +284,6 @@ func (l LeafNode) CredentialURL() LeafNode { return l.shown(ShownCredentialURL) 
 func (l LeafNode) CommandLine() LeafNode { return l.shown(ShownCommand) }
 
 func (l LeafNode) shown(shown Shown) LeafNode {
-	params, marked := markLast(l.params, shown)
-	if !marked {
-		l.leaf.shownWithoutParam = true
-		return l
-	}
-	l.params = params
+	l.params = l.params.mark(shown)
 	return l
 }

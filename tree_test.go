@@ -498,14 +498,14 @@ func TestNameRefusesEmptyAndInvalidText(t *testing.T) {
 
 func TestParamDeclarationsDoNotShareTheirSlice(t *testing.T) {
 	base := Leaf(nodeName(t, "a"), EffectRead, nop)
-	base.params = append(make([]Param, 0, 4), newParam("first", "h", false, false))
+	base.params.list = append(make([]Param, 0, 4), newParam("first", "h", false, false))
 	left := base.Param("left", "h", false)
 	right := base.ValueParam("right", "h", false)
-	if len(base.params) != 1 || base.params[0].Name != "first" {
-		t.Fatalf("base params = %+v, want only first", base.params)
+	if len(base.params.list) != 1 || base.params.list[0].Name != "first" {
+		t.Fatalf("base params = %+v, want only first", base.params.list)
 	}
-	if left.params[1].Name != "left" || right.params[1].Name != "right" || !right.params[1].ValueRequired {
-		t.Errorf("left = %+v, right = %+v", left.params, right.params)
+	if left.params.list[1].Name != "left" || right.params.list[1].Name != "right" || !right.params.list[1].ValueRequired {
+		t.Errorf("left = %+v, right = %+v", left.params.list, right.params.list)
 	}
 }
 
@@ -525,19 +525,19 @@ func TestMarksDoNotWriteTheSharedDeclarations(t *testing.T) {
 		t.Run(mark.name, func(t *testing.T) {
 			base := Leaf(nodeName(t, "a"), EffectRead, nop).Param("name", "h", true)
 			marked := mark.leaf(base)
-			if base.params[0].Shown != ShownPlain {
-				t.Errorf("shared leaf base shown = %v, want plain", base.params[0].Shown)
+			if base.params.list[0].Shown != ShownPlain {
+				t.Errorf("shared leaf base shown = %v, want plain", base.params.list[0].Shown)
 			}
-			if marked.params[0].Shown != mark.want {
-				t.Errorf("marked leaf shown = %v, want %v", marked.params[0].Shown, mark.want)
+			if marked.params.list[0].Shown != mark.want {
+				t.Errorf("marked leaf shown = %v, want %v", marked.params.list[0].Shown, mark.want)
 			}
 			shared := New("x", "y").Param("name", "h", true)
 			copied := *shared
 			if _, err := mark.build(&copied).Do(run); err != nil {
 				t.Fatal(err)
 			}
-			if shared.c.Params[0].Shown != ShownPlain {
-				t.Errorf("shared builder shown = %v, want plain", shared.c.Params[0].Shown)
+			if shared.params.list[0].Shown != ShownPlain {
+				t.Errorf("shared builder shown = %v, want plain", shared.params.list[0].Shown)
 			}
 		})
 	}
@@ -546,7 +546,7 @@ func TestMarksDoNotWriteTheSharedDeclarations(t *testing.T) {
 func TestShownOutsideItsClosedTypeIsRefused(t *testing.T) {
 	for _, shown := range []Shown{0, 9} {
 		leaf := Leaf(nodeName(t, "b"), EffectRead, nop).Role(RoleViewer).Param("name", "h", false)
-		leaf.params[0].Shown = shown
+		leaf.params.list[0].Shown = shown
 		if err := mountErr(t, Native(), leaf); !errors.Is(err, ErrOverride) {
 			t.Errorf("shown %d: %v, want ErrOverride", shown, err)
 		}

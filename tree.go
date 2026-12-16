@@ -142,7 +142,7 @@ func (m MountedLeaf) Facts() Facts {
 		Announced:      def.announced.value,
 		Plugins:        def.plugins.value,
 		Contributed:    m.mounted.contributed,
-		Params:         slices.Clone(leaf.params),
+		Params:         slices.Clone(leaf.params.list),
 		Self:           leaf.leaf.self.value,
 		Lifecycle:      leaf.leaf.lifecycle.value,
 		Unnamed:        leaf.leaf.unnamed.value,
@@ -231,10 +231,10 @@ func checkLeafShape(leaf LeafNode) error {
 		return ErrShape
 	case !leaf.effect.Level().known():
 		return ErrEffect
-	case leaf.leaf.shownWithoutParam:
+	case leaf.params.markWithoutParam:
 		return ErrParam
 	}
-	for _, param := range leaf.params {
+	for _, param := range leaf.params.list {
 		if !param.Shown.known() {
 			return fmt.Errorf("%w: shown", ErrOverride)
 		}
