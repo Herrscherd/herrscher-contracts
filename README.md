@@ -137,7 +137,6 @@ it is absent.
 | `ErrInvalidApproval` | `approval.go` | the refusal of an `ApprovalRequest` or `ApprovalAnswer` field of the wrong JSON type, named by its wire name, and of an `ApprovalAnswer` whose `Decision` names no decision |
 | `HealthState`, `WorstHealth`, `ProbeAccess`, `ProbeReport`, `HealthProber` | `health.go` | the outcome of a health check (`ok`, `degraded`, `down`, `off`, `unknown`), the account it checks, and the plugin level function that runs it |
 | `LimitWindow`, `Limit`, `LimitReport`, `LimitReader`, `ErrLimitsUnavailable`, `ModelUsage` | `limits.go` | the vendor usage limits of an account (`five-hour`, `weekly`, `monthly`), the plan the vendor names, the plugin level function that reads them, and the usage of one model within a turn |
-| `AccountProjects` | `provider_projects.go` | how many projects use one vendor account (`Vendor`, `Account`): `ProjectCount`, omitted at zero, is the number the provider settings show on the account |
 | `ContextPart`, `ContextMemory`, `ContextSkills`, `ContextDelegation`, `ContextCapabilities`, `ContextIdentity`, `InjectedPart` | `context_part.go` | the blocks the host writes into the context of every turn and the estimated size of each, carried by `Event.Injected` on the terminal reply |
 | `ModelReadable` | `attachment_readable.go` | whether the host hands an inbound `Attachment` to a model (an image, a text file, a PDF, JSON, XML, TOML or YAML), read from its type or, without one, its extension. A gateway that stages files itself checks it before downloading |
 | `OutboundFile`, `ValidateOutboundFile`, `ErrInvalidOutboundFile` | `backend.go` | a file a backend rendered to disk (`Path` inside the turn's `Prompt.Outbox`, `Name`, `ContentType`), and the check the host runs before a gateway gets it |
@@ -575,8 +574,6 @@ sentinel error.
 `ParseProfileName` is the only way to a `ProfileName`. It refuses the reserved
 name `native`, which means no override at all, so the zero value of a profile
 field is the native login.
-
-`AccountProjects.ProjectCount` counts the projects that use a vendor account, and is omitted (`omitempty`) when it is zero. A project uses an account when one of its sessions runs on that vendor and account profile. The host fills it from the registered projects and never reads a transcript for it.
 
 ### Health and limits
 
