@@ -699,6 +699,17 @@ field. A `tool_call` refused inside the event keeps `ErrInvalidToolCall`, a
 document that is not valid JSON is returned as its `*json.SyntaxError`, and a
 `null` decodes to the zero `Event`.
 
+`Event.Delegated` (JSON `delegated`, omitted when false) is true on a `human`
+frame whose turn is a task that a parent agent handed to a sub-agent with
+`Delegate`, so a client shows it as the parent's work and not as a person's. It is
+false for a gateway turn, a seed and a handoff. An absent `delegated` is the
+historic JSON: a reader that predates the field sees every `human` frame as before,
+and a producer that leaves the field false emits the same bytes as before.
+
+`Event.AtMillis` (JSON `at_ms`, omitted when zero) is the instant of the event in
+milliseconds since the Unix epoch, set when the host publishes it. An absent `at_ms`
+is an event the host did not stamp.
+
 A type that embeds `Event` must decode its `Event` with `DecodeEvent` too, then
 read its own envelope fields apart. It never receives a promoted
 `UnmarshalJSON`, because `Event` defines none. `json.Unmarshal` into an `Event`
