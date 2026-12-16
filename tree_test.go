@@ -518,3 +518,29 @@ func TestShownOutsideItsClosedTypeIsRefused(t *testing.T) {
 		}
 	}
 }
+
+func TestTreeCopiesDoNotShareTheirInsertions(t *testing.T) {
+	var base Tree
+	for _, name := range []string{"a", "b", "c"} {
+		if err := base.Insert(Native(), Leaf(nodeName(t, name), EffectRead, nop).Role(RoleViewer)); err != nil {
+			t.Fatal(err)
+		}
+	}
+	original := base
+	copied := base
+	if err := original.Insert(Native(), Leaf(nodeName(t, "x"), EffectRead, nop).Role(RoleViewer)); err != nil {
+		t.Fatal(err)
+	}
+	if err := copied.Insert(Native(), Leaf(nodeName(t, "y"), EffectRead, nop).Role(RoleViewer)); err != nil {
+		t.Fatal(err)
+	}
+	if _, _, ok := original.Lookup([]string{"x"}); !ok {
+		t.Error("original lost its own leaf x after the copy inserted y")
+	}
+	if _, _, ok := original.Lookup([]string{"y"}); ok {
+		t.Error("original sees leaf y inserted in its copy")
+	}
+	if _, _, ok := copied.Lookup([]string{"x"}); ok {
+		t.Error("copy sees leaf x inserted in the original")
+	}
+}
