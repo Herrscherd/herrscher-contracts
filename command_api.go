@@ -2,9 +2,7 @@ package contracts
 
 import (
 	"context"
-	"fmt"
 	"slices"
-	"strings"
 )
 
 // Cmd is the one neutral command concept the platform exposes.
@@ -99,7 +97,7 @@ func (b *Builder) Reach(reach UIReach) *Builder { b.c.UIReach = reach; return b 
 // Do sets the handler and returns the finished Cmd, or ErrParam naming the command when a mark named no declared parameter.
 func (b *Builder) Do(run func(ctx context.Context, in Input) (Result, error)) (Cmd, error) {
 	if b.params.markWithoutParam {
-		return Cmd{}, fmt.Errorf("command %s: %w", strings.Join(b.c.Path, " "), ErrParam)
+		return Cmd{}, commandError(b.c.Path, ErrParam)
 	}
 	b.c.Params = b.params.list
 	b.c.Run = run

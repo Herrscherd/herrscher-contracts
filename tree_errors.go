@@ -1,6 +1,10 @@
 package contracts
 
-import "errors"
+import (
+	"errors"
+	"fmt"
+	"strings"
+)
 
 // ErrNoRole reports a command whose effective role is absent or RoleNone, or a family without one.
 var ErrNoRole = errors.New("command has no role")
@@ -46,3 +50,7 @@ var ErrPluginPathOverlap = errors.New("plugin command path overlaps a native com
 
 // ErrPluginFamily reports a contributed command under a native family that does not open its plugins.
 var ErrPluginFamily = errors.New("plugins may not contribute under this family")
+
+func commandError(path []string, err error) error {
+	return fmt.Errorf("command %s: %w", strings.Join(path, " "), err)
+}
