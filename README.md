@@ -445,10 +445,11 @@ absent key shows no activity time.
 
 `SessionInfo.BranchCommits` is the number of commits the session's branch holds
 beyond its base, and `SessionInfo.MessageCount` the number of messages (user and
-assistant) in its transcript. Both are pointers so that zero stays distinct from
+assistant) in its transcript. An assistant turn with no text, such as one made only
+of tool calls, is not a message. Both are pointers so that zero stays distinct from
 unknown: a nil value is omitted from the wire, a pointer to zero is written as `0`.
 The host caps `BranchCommits` at the git walk limit it uses for session commit
-lists, so a larger value reads as that limit.
+lists: `50` means 50 or more, and the schema says so.
 
 `SessionInfo.Host`, `SessionInfo.Branch` and `SessionInfo.Account` are the host the
 session runs on, the git branch its worktree has checked out, and its account

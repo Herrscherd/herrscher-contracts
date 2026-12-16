@@ -74,23 +74,25 @@ type CreateSession struct {
 
 // SessionInfo is a read-only view of a hub session.
 type SessionInfo struct {
-	Name               string             `json:"Name"`
-	Incarnation        string             `json:"Incarnation"`
-	ChannelID          string             `json:"ChannelID"`
-	Type               string             `json:"Type"`
-	Gateways           []string           `json:"Gateways"`
-	Backend            string             `json:"Backend"`
-	Model              string             `json:"Model"`
-	Effort             string             `json:"Effort"`
-	Project            string             `json:"Project"`
-	Repo               string             `json:"Repo,omitempty"`
-	Dir                string             `json:"Dir"`
-	Base               string             `json:"Base,omitempty"`
-	Host               string             `json:"Host,omitempty"`
-	Branch             string             `json:"Branch,omitempty"`
-	Account            string             `json:"Account,omitempty"`
-	BranchCommits      *int               `json:"BranchCommits,omitempty"`
-	MessageCount       *int               `json:"MessageCount,omitempty"`
+	Name        string   `json:"Name"`
+	Incarnation string   `json:"Incarnation"`
+	ChannelID   string   `json:"ChannelID"`
+	Type        string   `json:"Type"`
+	Gateways    []string `json:"Gateways"`
+	Backend     string   `json:"Backend"`
+	Model       string   `json:"Model"`
+	Effort      string   `json:"Effort"`
+	Project     string   `json:"Project"`
+	Repo        string   `json:"Repo,omitempty"`
+	Dir         string   `json:"Dir"`
+	Base        string   `json:"Base,omitempty"`
+	Host        string   `json:"Host,omitempty"`
+	Branch      string   `json:"Branch,omitempty"`
+	Account     string   `json:"Account,omitempty"`
+	// BranchCommits is the number of commits the branch holds beyond its base, counted up to 50: 50 means 50 or more.
+	BranchCommits *int `json:"BranchCommits,omitempty" jsonschema_description:"Commits the session's branch holds beyond its base, counted up to 50. 50 means 50 or more."`
+	// MessageCount is the number of user and assistant messages in the transcript, an assistant turn with no text excluded.
+	MessageCount       *int               `json:"MessageCount,omitempty" jsonschema_description:"User and assistant messages in the session's transcript. An assistant turn with no text, such as one made only of tool calls, is not counted."`
 	Archived           bool               `json:"Archived"`
 	Resumable          bool               `json:"Resumable"`
 	LastTs             string             `json:"LastTs,omitempty"`

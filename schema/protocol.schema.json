@@ -957,10 +957,12 @@
           "type": "string"
         },
         "BranchCommits": {
-          "type": "integer"
+          "type": "integer",
+          "description": "Commits the session's branch holds beyond its base, counted up to 50. 50 means 50 or more."
         },
         "MessageCount": {
-          "type": "integer"
+          "type": "integer",
+          "description": "User and assistant messages in the session's transcript. An assistant turn with no text, such as one made only of tool calls, is not counted."
         },
         "Archived": {
           "type": "boolean"
