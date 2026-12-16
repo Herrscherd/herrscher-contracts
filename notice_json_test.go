@@ -263,6 +263,20 @@ func TestNoticeJSONRefusesAMissingValueOfAKnownKind(t *testing.T) {
 		`{"code":16,"args":[{"name":"Count","kind":2,"value":null}]}`,
 		`{"code":32,"args":[{"name":"Channel","kind":3}]}`,
 		`{"code":32,"args":[{"name":"Channel","kind":3,"value":null}]}`,
+		`{"code":32,"args":[{"name":"Channel","kind":3,"value":"chan-9"},{"name":"Kinds","kind":4}]}`,
+	}
+	for _, raw := range tests {
+		var got Notice
+		if err := json.Unmarshal([]byte(raw), &got); !errors.Is(err, ErrNoticeArgs) {
+			t.Fatalf("unmarshal %s: err = %v, want ErrNoticeArgs", raw, err)
+		}
+	}
+}
+
+func TestNoticeJSONRefusesAnEmptyList(t *testing.T) {
+	tests := []string{
+		`{"code":32,"args":[{"name":"Channel","kind":3,"value":"chan-9"},{"name":"Kinds","kind":4,"value":[]}]}`,
+		`{"code":32,"args":[{"name":"Channel","kind":3,"value":"chan-9"},{"name":"Kinds","kind":4,"value":null}]}`,
 	}
 	for _, raw := range tests {
 		var got Notice

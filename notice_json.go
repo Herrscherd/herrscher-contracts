@@ -160,6 +160,9 @@ func decodeValue(arg *Arg, raw json.RawMessage) error {
 		if err := json.Unmarshal(raw, &values); err != nil {
 			return nameWrongArgJSONType(err, ErrNoticeArgs)
 		}
+		if len(values) == 0 {
+			return fmt.Errorf("%w: a list of kind %d holds no value", ErrNoticeArgs, arg.kind)
+		}
 		arg.value = values
 	default:
 		arg.value = append(json.RawMessage(nil), raw...)
