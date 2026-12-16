@@ -20,7 +20,7 @@ func richEvent() Event {
 		Injected: []InjectedPart{{Part: ContextMemory, Tokens: 120}},
 		Resume:   "resume-1", Project: "acme", Attachments: []string{"shot.png"},
 		Turn:               &TurnContext{Place: TurnPlace{Platform: "Discord", PlatformKind: "discord", Server: "herrscher", Room: "general", RoomKind: RoomChannel}, Speaker: TurnSpeaker{Name: "alice", ID: "42"}, Shared: true, Opening: true, Capabilities: []string{"dm"}, Recent: []TurnMessage{{Author: "bob", Text: "hi"}}, Quoted: &TurnMessage{Author: "bob", Text: "earlier"}, Playbook: "pr-job"},
-		SessionIncarnation: "session-42-v3", TurnID: "turn-8f31", Agent: "reviewer",
+		SessionIncarnation: "session-42-v3", TurnID: "turn-8f31", Agent: "reviewer", Delegated: true,
 		Coordination: &CoordinationEvent{Kind: "delegated", SourceSession: "lead", Agent: "roblox-scripter"},
 		Todos:        []TodoItem{{Text: "write the test", State: "doing"}},
 		Subagent:     &Subagent{ID: "sub-1", Name: "scout", Kind: "explore", State: "active"},

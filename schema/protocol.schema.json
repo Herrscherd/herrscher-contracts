@@ -706,6 +706,9 @@
         "agent": {
           "type": "string"
         },
+        "delegated": {
+          "type": "boolean"
+        },
         "coordination": {
           "$ref": "#/$defs/CoordinationEvent"
         },
