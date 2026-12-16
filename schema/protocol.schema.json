@@ -965,6 +965,12 @@
         "LastTs": {
           "type": "string"
         },
+        "LaunchedAt": {
+          "type": "string"
+        },
+        "ToolAccess": {
+          "$ref": "#/$defs/ToolAccess"
+        },
         "ContextTokens": {
           "type": "integer"
         },
@@ -1069,6 +1075,16 @@
       "required": [
         "text",
         "state"
+      ]
+    },
+    "ToolAccess": {
+      "type": "string",
+      "enum": [
+        "read_only",
+        "ask",
+        "accept_edits",
+        "allowlist",
+        "unrestricted"
       ]
     },
     "ToolCall": {

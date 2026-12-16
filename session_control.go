@@ -92,6 +92,8 @@ type SessionInfo struct {
 	Archived           bool               `json:"Archived"`
 	Resumable          bool               `json:"Resumable"`
 	LastTs             string             `json:"LastTs"`
+	LaunchedAt         string             `json:"LaunchedAt,omitempty"`
+	ToolAccess         ToolAccess         `json:"ToolAccess,omitempty"`
 	ContextTokens      int                `json:"ContextTokens"`
 	AutoCompactPercent int                `json:"AutoCompactPercent"`
 	ContextWindow      int                `json:"ContextWindow"`
