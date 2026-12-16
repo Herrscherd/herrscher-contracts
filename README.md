@@ -132,6 +132,7 @@ it is absent.
 | `History`, `HistoryMessage`, `HistoryCall`, `HistoryRole`, `HistoryEdit`, `PruneAction`, `PruneOutcome`, `ValidateHistoryEdits` | `history.go` | a session's conversation as a stage reads it, and the edits that prune its tool calls |
 | `ToolCall`, `ToolCallState`, `ToolCallStates`, `ParseToolCallState`, `ErrUnknownToolCallState`, `ErrInvalidToolCall` | `tool_call.go` | one transition of a tool call (`started`, `succeeded` or `failed`) under the same `ID` for its start and finish, the closed set of states, and the check that refuses a malformed call on the wire |
 | `BackendKindTool`, `BackendKindToolDone`, `BackendEvent.ValidateToolCall` | `backend.go`, `tool_call.go` | the kinds that start and finish a tool call, and the check of the call's shape against its kind |
+| `SessionIssue`, `ErrInvalidSessionIssue` | `session_control.go` | the issue a session was opened for, with the task boxes its body holds (`Number`, `Checked`, `Total`), and the refusal of an issue whose `Number` is not above zero or whose `Checked` is negative or above `Total`, on encoding and on decoding alike |
 | `DecodeEvent`, `ErrInvalidEvent` | `event.go` | the entry point that decodes an `Event` from its JSON, and the refusal of a field of the wrong type, named by its wire name, and of an outcome that names no turn outcome |
 | `TurnOutcome`, `TurnFailed`, `TurnInterrupted`, `ParseTurnOutcome`, `ErrUnknownTurnOutcome` | `turn_outcome.go` | how a turn ended when it did not complete (`failed` or `interrupted`), carried by `Event.Outcome` on the terminal reply. The empty outcome is a completed turn. Any other text is refused, and the refusal never repeats it |
 | `ErrInvalidApproval` | `approval.go` | the refusal of an `ApprovalRequest` or `ApprovalAnswer` field of the wrong JSON type, named by its wire name, and of an `ApprovalAnswer` whose `Decision` names no decision |
@@ -425,7 +426,7 @@ its own size.
 which is omitted from the wire (`omitzero`) and decodes back to the zero value, so
 the schema does not require the key. Encoded on its own, the zero value is `null`,
 and decoding `null` gives the zero value back. Any other value must have a `Number`
-above zero and a known `State`, and the same rule applies when encoding and when
+above zero, a known `State` and known `Checks`, and the same rule applies when encoding and when
 decoding: a value that breaks it fails with `ErrInvalidSessionPullRequest`. A field
 of the wrong JSON type, such as a numeric `State` or a quoted `Number`, is not a
 break of that rule: decoding returns the `encoding/json` error as is. Decoding
@@ -435,6 +436,30 @@ refuses an unknown state, so `json.Marshal` fails for the whole `SessionInfo` li
 (fail closed) rather than send a pull request without its state. The producer must
 only fill valid values, the states listed above with a positive `Number`: the host
 guarantees it never fills an invalid one.
+
+`SessionPullRequest.Checks` is the state of the checks on the pull request's head
+commit, a `ChecksState`. It is the one field of the session wire written as text
+rather than as the integer its type encodes to: the key is `Checks`, with `"none"`,
+`"pending"`, `"passed"`, `"failed"` or `"action_required"`, and it is omitted from
+the wire while the state is `unknown`. This exception keeps `ChecksState` itself
+without a JSON method, so its integer encoding stays: the daemon persists the state
+as an integer in its own state (`core/internal/state/state.go`). Decoding an absent
+key reads `unknown`. A present key must name one of the states above: an empty
+string, `null` and any other text are refused with `ErrInvalidSessionPullRequest`
+matching `ErrUnknownChecksState`, and encoding a value that names no state is
+refused the same way. Any new state added to `ChecksState` breaks the decoding of
+clients built before it, which refuse the text they do not know, as `PullRequestState`
+does for its own states.
+
+`SessionInfo.Issue` is the issue the session was opened for, as a `SessionIssue`:
+its `Number`, the `Checked` task boxes its body ticks and the `Total` of its task
+boxes. It is omitted from the wire (`omitzero`) when the session has no issue, so the
+schema does not require the key. Any other value must have a `Number` above zero and
+a `Checked` from 0 to `Total`, both included, and the same rule applies when encoding
+and when decoding: a value that breaks it fails with `ErrInvalidSessionIssue`.
+`Checked` equal to `Total` is valid, every box ticked. A `Total` of 0 is valid too,
+for an issue whose body holds no task box: a frontend then shows only the `Number`.
+The host guarantees it never fills an invalid value.
 
 `SessionInfo.Base` is the branch the session was created from, as the host recorded
 it at creation. A session whose base the host did not record has the empty string,
