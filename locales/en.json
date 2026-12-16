@@ -256,6 +256,66 @@
     "other": "the interface of this plugin is left out: it uses a verb that is not declared or that it may not use"
   },
   {
+    "id": "approval.request_not_waiting",
+    "description": "A session or an operator answered a tool request that is no longer waiting, because it was already answered or its deadline passed, Request names it",
+    "other": "no request \"{{.Request}}\" is waiting: it may have been answered, or timed out"
+  },
+  {
+    "id": "session.not_checkpointable",
+    "description": "A session has no checkpoints because it runs in no worktree of its own, is a scratch session, or runs on another host, Name names the session",
+    "other": "session \"{{.Name}}\" has no checkpoints: it runs in no worktree of its own, is a scratch session, or runs on another host"
+  },
+  {
+    "id": "session.choice_refused",
+    "description": "A choice made on a session that the session did not take, Name names the session",
+    "other": "the session \"{{.Name}}\" did not take this choice"
+  },
+  {
+    "id": "approval.pick_malformed",
+    "description": "A session sent an answer to a tool request that does not read as one, Name names the session that sent it",
+    "other": "session \"{{.Name}}\" sent a malformed answer to a tool request"
+  },
+  {
+    "id": "approval.pick_not_owned",
+    "description": "A session tried to answer a tool request that belongs to another session, Name names the session that tried",
+    "other": "session \"{{.Name}}\" cannot answer this tool request: it belongs to another session"
+  },
+  {
+    "id": "approve.ask_unauthenticated",
+    "description": "A caller asked for an approval without holding the approval token of the session it names, Name is that session",
+    "other": "the caller does not hold the approval token of session \"{{.Name}}\", so it cannot ask for an approval on its behalf"
+  },
+  {
+    "id": "mcp.header_unauthenticated",
+    "description": "A caller asked for the MCP headers without holding the token of the session it names, Name is that session",
+    "other": "the caller does not hold the token of session \"{{.Name}}\", so it cannot read the MCP headers on its behalf"
+  },
+  {
+    "id": "mcp.header_not_yours",
+    "description": "MCP headers are refused for a server that is not an OAuth server of the session's person, or that is not signed in, Name is the server",
+    "other": "the MCP server \"{{.Name}}\" is not signed in for this session, so it has no headers to give"
+  },
+  {
+    "id": "mcp.header_unavailable",
+    "description": "No MCP header is given because the provider of an OAuth server did not answer in time, Name is the server",
+    "other": "no header for the MCP server \"{{.Name}}\", its provider did not answer in time, try again later"
+  },
+  {
+    "id": "mcp.header_insecure",
+    "description": "MCP headers are refused for a server reached over plain HTTP, which would receive the token, Name is the server",
+    "other": "the MCP server \"{{.Name}}\" is reached over plain HTTP, so no token is given to it, use an https address"
+  },
+  {
+    "id": "account.token_refused",
+    "description": "A session did not start because the backend refused the token of its connection, which has expired or was revoked; Name is that connection, Command is the setup command of the backend",
+    "other": "the backend refused the token of connection \"{{.Name}}\", which has expired or was revoked, so the session did not start: recreate it with `{{.Command}}`, then run `herrscher connection add {{.Name}} --token`"
+  },
+  {
+    "id": "account.token_exhausted",
+    "description": "A session did not start because the account of its connection has no quota left in its current window; Name is that connection",
+    "other": "the account of connection \"{{.Name}}\" has no quota left in its current window, so the session did not start: wait for the window to reset, or make another connection the default with `herrscher connection default <connection>`"
+  },
+  {
     "id": "account.fallback",
     "description": "Account fallback notice",
     "other": "the new session starts on {{.To}}: {{.From}} has no quota left"

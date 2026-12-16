@@ -67,9 +67,11 @@ func (s Status) String() string {
 	return string(s)
 }
 
-// Manifest is what a plugin announces about itself.
+// Manifest is what a plugin announces about itself. DisplayName is the name a client shows for the plugin, such as Discord, and Logo is the stable identifier of its logo, such as discord; both are empty when the plugin declares none, and the client then keeps its own fallback.
 type Manifest struct {
 	Kind            string
+	DisplayName     string
+	Logo            string
 	Category        Category
 	Capabilities    Capabilities
 	Status          Status

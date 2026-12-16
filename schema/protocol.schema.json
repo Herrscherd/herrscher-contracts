@@ -956,6 +956,14 @@
         "Account": {
           "type": "string"
         },
+        "BranchCommits": {
+          "type": "integer",
+          "description": "Commits the session's branch holds beyond its base, capped by the host: the cap value means that many or more."
+        },
+        "MessageCount": {
+          "type": "integer",
+          "description": "User and assistant messages in the session's transcript. Assistant turns with no text, such as those made only of tool calls, and notice or system entries are not counted."
+        },
         "Archived": {
           "type": "boolean"
         },
@@ -964,6 +972,12 @@
         },
         "LastTs": {
           "type": "string"
+        },
+        "LaunchedAt": {
+          "type": "string"
+        },
+        "ToolAccess": {
+          "$ref": "#/$defs/ToolAccess"
         },
         "ContextTokens": {
           "type": "integer"
@@ -996,7 +1010,6 @@
         "Dir",
         "Archived",
         "Resumable",
-        "LastTs",
         "ContextTokens",
         "AutoCompactPercent",
         "ContextWindow",
@@ -1069,6 +1082,16 @@
       "required": [
         "text",
         "state"
+      ]
+    },
+    "ToolAccess": {
+      "type": "string",
+      "enum": [
+        "read_only",
+        "ask",
+        "accept_edits",
+        "allowlist",
+        "unrestricted"
       ]
     },
     "ToolCall": {
@@ -1385,6 +1408,9 @@
     },
     "UIDeclaration": {
       "properties": {
+        "brand": {
+          "type": "string"
+        },
         "rail": {
           "items": {
             "$ref": "#/$defs/UIRailEntry"
@@ -1438,10 +1464,49 @@
             "$ref": "#/$defs/UIWidget"
           },
           "type": "array"
+        },
+        "editors": {
+          "items": {
+            "$ref": "#/$defs/UIEditor"
+          },
+          "type": "array"
         }
       },
       "additionalProperties": false,
       "type": "object"
+    },
+    "UIEditor": {
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "description": {
+          "type": "string"
+        },
+        "editor": {
+          "$ref": "#/$defs/UIEditorName"
+        }
+      },
+      "additionalProperties": false,
+      "type": "object",
+      "required": [
+        "id",
+        "editor"
+      ]
+    },
+    "UIEditorName": {
+      "type": "string",
+      "enum": [
+        "code",
+        "codium",
+        "cursor",
+        "zed",
+        "subl",
+        "idea",
+        "goland",
+        "webstorm",
+        "pycharm"
+      ]
     },
     "UIField": {
       "properties": {
@@ -1560,6 +1625,9 @@
           "type": "string"
         },
         "label": {
+          "type": "string"
+        },
+        "description": {
           "type": "string"
         },
         "icon": {
