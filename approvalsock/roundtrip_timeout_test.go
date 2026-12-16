@@ -11,7 +11,9 @@ import (
 type stalledWriteConn struct {
 	net.Conn
 
-	release chan struct{}
+	release      chan struct{}
+	writeErr     error
+	readDeadline time.Time
 }
 
 func (c *stalledWriteConn) SetWriteDeadline(time.Time) error {
@@ -19,12 +21,27 @@ func (c *stalledWriteConn) SetWriteDeadline(time.Time) error {
 }
 
 func (c *stalledWriteConn) Write([]byte) (int, error) {
-	return 0, &net.OpError{Op: "write", Net: "unix", Err: os.ErrDeadlineExceeded}
+	return 0, c.writeErr
+}
+
+func (c *stalledWriteConn) SetReadDeadline(deadline time.Time) error {
+	c.readDeadline = deadline
+	return nil
 }
 
 func (c *stalledWriteConn) Read([]byte) (int, error) {
-	<-c.release
-	return 0, net.ErrClosed
+	if c.readDeadline.IsZero() {
+		<-c.release
+		return 0, net.ErrClosed
+	}
+	timer := time.NewTimer(time.Until(c.readDeadline))
+	defer timer.Stop()
+	select {
+	case <-timer.C:
+		return 0, &net.OpError{Op: "read", Net: "unix", Err: os.ErrDeadlineExceeded}
+	case <-c.release:
+		return 0, net.ErrClosed
+	}
 }
 
 func (c *stalledWriteConn) Close() error {
@@ -33,7 +50,7 @@ func (c *stalledWriteConn) Close() error {
 }
 
 func TestAWriteTimeoutEndsTheExchangeWithoutReadingTheAnswer(t *testing.T) {
-	conn := &stalledWriteConn{release: make(chan struct{})}
+	conn := &stalledWriteConn{release: make(chan struct{}), writeErr: &net.OpError{Op: "write", Net: "unix", Err: os.ErrDeadlineExceeded}}
 	t.Cleanup(func() {
 		if err := conn.Close(); err != nil {
 			t.Errorf("close stalled connection: %v", err)
