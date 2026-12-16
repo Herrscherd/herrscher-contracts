@@ -96,3 +96,36 @@ func unixConn(fd int, name string) (net.Conn, error) {
 	conn, err := net.FileConn(file)
 	return conn, errors.Join(err, file.Close())
 }
+
+func TestAWriteErrorIsKeptWhenTheAnswerIsUnreadable(t *testing.T) {
+	pair, err := syscall.Socketpair(syscall.AF_UNIX, syscall.SOCK_STREAM, 0)
+	if err != nil {
+		t.Fatalf("socketpair: %v", err)
+	}
+	client, err := unixConn(pair[0], "client")
+	if err != nil {
+		t.Fatalf("client conn: %v", err)
+	}
+	t.Cleanup(func() {
+		if closeErr := client.Close(); closeErr != nil {
+			t.Errorf("close client: %v", closeErr)
+		}
+	})
+	server, err := unixConn(pair[1], "server")
+	if err != nil {
+		t.Fatalf("server conn: %v", err)
+	}
+	if _, err = server.Write([]byte("not json\n")); err != nil {
+		t.Fatalf("write unreadable answer: %v", err)
+	}
+	if err = closeConnection(server); err != nil {
+		t.Fatalf("close server: %v", err)
+	}
+	request, err := encodeLine(contracts.ApprovalRequest{ID: "extra", Protocol: protocol.Version})
+	if err != nil {
+		t.Fatalf("encode request: %v", err)
+	}
+	if _, err = roundTrip(client, request, "extra"); !errors.Is(err, syscall.EPIPE) {
+		t.Fatalf("roundTrip error = %v; want the EPIPE of the request write kept beside the unreadable answer", err)
+	}
+}
