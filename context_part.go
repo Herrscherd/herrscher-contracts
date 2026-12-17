@@ -1,5 +1,11 @@
 package contracts
 
+import (
+	"encoding/json"
+	"errors"
+	"fmt"
+)
+
 // ContextPart names a block the host writes into the context of every turn, beside the prompt of the vendor it drives.
 type ContextPart string
 
@@ -15,8 +21,70 @@ const (
 	ContextSelfTools ContextPart = "self_tools"
 )
 
-// InjectedPart is the estimated size of one block the host injected into a turn.
+// InjectedPart is the estimated size of one block the host injected into a turn, and the number of entries it carries when it is a list.
 type InjectedPart struct {
 	Part   ContextPart `json:"part"`
 	Tokens int         `json:"tokens"`
+	// Items is the number of entries the block carries, one recalled memory each for the memory block; nil when the host gives no count, zero for a list left empty.
+	Items *int `json:"items,omitempty"`
+}
+
+// ErrInvalidInjectedPart is returned when an injected block has a field of the wrong JSON type or a number out of range.
+var ErrInvalidInjectedPart = errors.New("invalid injected part")
+
+// ErrNegativeInjectedItems is returned when a block reports a negative number of entries.
+var ErrNegativeInjectedItems = errors.New("negative injected item count")
+
+type injectedPartWire InjectedPart
+
+// MarshalJSON writes the part as its wire form, refusing a count below zero with [ErrNegativeInjectedItems].
+func (p InjectedPart) MarshalJSON() ([]byte, error) {
+	if err := p.validate(); err != nil {
+		return nil, err
+	}
+	return json.Marshal(injectedPartWire(p))
+}
+
+// UnmarshalJSON decodes a part and refuses an item count below zero with [ErrNegativeInjectedItems].
+func (p *InjectedPart) UnmarshalJSON(data []byte) error {
+	var decoded injectedPartWire
+	if err := json.Unmarshal(data, &decoded); err != nil {
+		if typeErr, ok := errors.AsType[*json.UnmarshalTypeError](err); ok {
+			return injectedPartTypeError{typeErr: typeErr}
+		}
+		return err
+	}
+	candidate := InjectedPart(decoded)
+	if err := candidate.validate(); err != nil {
+		return err
+	}
+	*p = candidate
+	return nil
+}
+
+func (p InjectedPart) validate() error {
+	if p.Items != nil && *p.Items < 0 {
+		return fmt.Errorf("%w: %d", ErrNegativeInjectedItems, *p.Items)
+	}
+	return nil
+}
+
+type injectedPartTypeError struct {
+	typeErr *json.UnmarshalTypeError
+}
+
+func (e injectedPartTypeError) Error() string {
+	return e.named().Error()
+}
+
+func (e injectedPartTypeError) Unwrap() error {
+	return e.named()
+}
+
+func (e injectedPartTypeError) named() error {
+	return nameWrongJSONType(e.typeErr, ErrInvalidInjectedPart, "part", injectedPartWireFields())
+}
+
+func injectedPartWireFields() []string {
+	return []string{"part", "tokens", "items"}
 }

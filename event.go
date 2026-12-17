@@ -60,8 +60,11 @@ func DecodeEvent(data []byte) (Event, error) {
 		if errors.Is(err, ErrUnknownTurnOutcome) {
 			return Event{}, unknownWireOutcome(ErrInvalidEvent, "outcome")
 		}
-		if errors.Is(err, ErrNoticeArgs) {
+		if errors.Is(err, ErrNoticeArgs) || errors.Is(err, ErrNegativeInjectedItems) {
 			return Event{}, fmt.Errorf("%w: %w", ErrInvalidEvent, err)
+		}
+		if wrongPart, ok := errors.AsType[injectedPartTypeError](err); ok {
+			return Event{}, fmt.Errorf("%w: %w", ErrInvalidEvent, wireTypeError(ErrInvalidInjectedPart, "injected", wrongPart.typeErr))
 		}
 		return Event{}, nameWrongJSONType(err, ErrInvalidEvent, "event", eventWireFields())
 	}

@@ -759,6 +759,9 @@
         },
         "tokens": {
           "type": "integer"
+        },
+        "items": {
+          "type": "integer"
         }
       },
       "additionalProperties": false,
