@@ -196,8 +196,8 @@ func (r RequiredCheck) matches(check Check) bool {
 }
 
 func (r RequiredCheck) metBy(checks []Check) bool {
-	for _, check := range checks {
-		if r.matches(check) {
+	for i := range checks {
+		if r.matches(checks[i]) {
 			return true
 		}
 	}
@@ -206,10 +206,10 @@ func (r RequiredCheck) metBy(checks []Check) bool {
 
 func matchedBy(checks []Check, required []RequiredCheck) []Check {
 	matched := make([]Check, 0, len(checks))
-	for _, check := range checks {
+	for i := range checks {
 		for _, requirement := range required {
-			if requirement.matches(check) {
-				matched = append(matched, check)
+			if requirement.matches(checks[i]) {
+				matched = append(matched, checks[i])
 				break
 			}
 		}
@@ -225,20 +225,21 @@ type checkRun struct {
 func latestAttempts(checks []Check) []Check {
 	index := make(map[checkRun]int, len(checks))
 	latest := make([]Check, 0, len(checks))
-	for _, check := range checks {
+	for i := range checks {
+		check := &checks[i]
 		if check.Name == "" {
-			latest = append(latest, check)
+			latest = append(latest, *check)
 			continue
 		}
 		run := checkRun{name: check.Name, appID: check.AppID}
 		position, seen := index[run]
 		if !seen {
 			index[run] = len(latest)
-			latest = append(latest, check)
+			latest = append(latest, *check)
 			continue
 		}
-		if supersedes(check, latest[position]) {
-			latest[position] = check
+		if supersedes(*check, latest[position]) {
+			latest[position] = *check
 		}
 	}
 	return latest
