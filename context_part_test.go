@@ -2,6 +2,7 @@ package contracts
 
 import (
 	"encoding/json"
+	"errors"
 	"testing"
 )
 
@@ -22,7 +23,7 @@ func TestEventInjectedPartsKeepTheirWire(t *testing.T) {
 	if err != nil {
 		t.Fatalf("DecodeEvent() error = %v", err)
 	}
-	if len(got.Injected) != 2 || got.Injected[0] != want.Injected[0] || got.Injected[1] != want.Injected[1] {
+	if len(got.Injected) != 2 || !sameInjectedPart(got.Injected[0], want.Injected[0]) || !sameInjectedPart(got.Injected[1], want.Injected[1]) {
 		t.Fatalf("decoded injected = %+v, want %+v", got.Injected, want.Injected)
 	}
 }
@@ -32,7 +33,7 @@ func TestDecodeEventKeepsAnInjectedPartItDoesNotKnow(t *testing.T) {
 	if err != nil {
 		t.Fatalf("DecodeEvent() error = %v", err)
 	}
-	if len(got.Injected) != 1 || got.Injected[0] != (InjectedPart{Part: "routines", Tokens: 80}) {
+	if len(got.Injected) != 1 || !sameInjectedPart(got.Injected[0], InjectedPart{Part: "routines", Tokens: 80}) {
 		t.Fatalf("decoded injected = %+v, want the unknown part kept", got.Injected)
 	}
 }
@@ -65,9 +66,35 @@ func TestInjectedPartItemsWire(t *testing.T) {
 			if err := json.Unmarshal([]byte(tc.wire), &got); err != nil {
 				t.Fatalf("json.Unmarshal() error = %v", err)
 			}
-			if got.Part != tc.value.Part || got.Tokens != tc.value.Tokens || !sameSize(got.Items, tc.value.Items) {
+			if !sameInjectedPart(got, tc.value) {
 				t.Fatalf("decoded = %+v, want %+v", got, tc.value)
 			}
 		})
 	}
+}
+
+func TestInjectedPartRefusesANegativeItemCount(t *testing.T) {
+	tests := []struct {
+		name string
+		wire string
+	}{
+		{name: "a negative count in an event", wire: `{"t":"reply","injected":[{"part":"memory","tokens":1,"items":-3}]}`},
+		{name: "a count of minus one", wire: `{"t":"reply","injected":[{"part":"memory","tokens":1,"items":-1}]}`},
+	}
+	for _, tc := range tests {
+		t.Run(tc.name, func(t *testing.T) {
+			_, err := DecodeEvent([]byte(tc.wire))
+			if !errors.Is(err, ErrNegativeInjectedItems) {
+				t.Fatalf("DecodeEvent() = %v, want ErrNegativeInjectedItems", err)
+			}
+			var part InjectedPart
+			if err := json.Unmarshal([]byte(`{"part":"memory","tokens":1,"items":-1}`), &part); !errors.Is(err, ErrNegativeInjectedItems) {
+				t.Fatalf("json.Unmarshal() = %v, want ErrNegativeInjectedItems", err)
+			}
+		})
+	}
+}
+
+func sameInjectedPart(a, b InjectedPart) bool {
+	return a.Part == b.Part && a.Tokens == b.Tokens && sameSize(a.Items, b.Items)
 }
