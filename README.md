@@ -80,7 +80,7 @@ it is absent.
 | `MemoryVerb` | `memory_verb.go` | optional, on a `Plugin` | a verb the plugin offers over the memory the host opens for the operator when it runs: `Cmd` (path, parameters, help, access) and `Run`, which receives that `Memory` |
 | `TurnReactor` | `turn_reactor.go` | optional | `React` handles in-band memory markers and strips them |
 | `MessageContext` | `message_context.go` | optional | `ContextFor` recalls the background for the message being answered, within a token cap |
-| `CountedContext` | `counted_context.go` | optional | `ContextWithItems` and `ContextForWithItems` return the text of `Context` or `ContextFor` with the nodes it was written from; a node counts once as soon as one of its lines is in the text, so a host counts the memories it injects. An orchestrator without this capability gives an unknown count (`Items` absent), since the host falls back to `Context` or `ContextFor` |
+| `CountedContext` | `counted_context.go` | optional | `ContextWithItems` and `ContextForWithItems` return the text of `Context` or `ContextFor` with the nodes it was written from; a node counts once as soon as one of its lines is in the text, so a host can count the memories it injects. An orchestrator without this capability gives an unknown count (`Items` absent), since a host is expected to fall back to `Context` or `ContextFor` |
 
 ### Code forge
 
