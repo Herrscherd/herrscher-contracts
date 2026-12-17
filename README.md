@@ -684,19 +684,20 @@ totals stand alone.
 
 `Event.Injected` sizes every block the host composes into the turn's context
 (`memory`, `skills`, `delegation`, `capabilities`, `identity`), each an
-`InjectedPart` whose `items` is `0` for a block that carries no entry, carried on the terminal reply
-(`done`) like `Models`. A reply with the list measured its turn, a reply without
-it did not. The sizes are estimates the host makes from the text it wrote, not
-counts reported by the vendor. `Items` counts the entries of a block that is a
-list. Only `memory` fills it for now, and an entry there is one recalled memory.
-A part that is not a list, and a host that predates the field, leave `items`
-absent: a reader takes that as an unknown count, and `0` as a block that
-carries no entry. A reader keeps a part it does not know under its wire name, so a host
-that injects a new block never makes a reader refuse the event. A wrong JSON
-type in `injected` is refused like in any other field, under `ErrInvalidEvent` and
-naming `injected`. A negative `items` is refused with `ErrNegativeInjectedItems`
-under `ErrInvalidEvent` too, a negative `tokens` with `ErrNegativeInjectedTokens`
-under `ErrInvalidEvent`, and an encoder refuses either before it writes anything.
+`InjectedPart` whose `items` is `0` for a block that carries no entry, carried
+on the terminal reply (`done`) like `Models`. A reply with the list measured its
+turn, a reply without it did not. The sizes are estimates the host makes from
+the text it wrote, not counts reported by the vendor. `Items` counts the entries
+of a block that is a list. Only `memory` fills it for now, and an entry there is
+one recalled memory. A part that is not a list, and a host that predates the
+field, leave `items` absent: a reader takes that as an unknown count, and `0` as
+a block that carries no entry. A reader keeps a part it does not know under its
+wire name, so a host that injects a new block never makes a reader refuse the
+event. A wrong JSON type in `injected` is refused like in any other field, under
+`ErrInvalidEvent` and naming `injected`. A negative `items` is refused with
+`ErrNegativeInjectedItems` under `ErrInvalidEvent` too, a negative `tokens` with
+`ErrNegativeInjectedTokens` under `ErrInvalidEvent`, and an encoder refuses
+either before it writes anything.
 
 From v0.39.0 on, `Event.Outcome` (`TurnOutcome`) says how a turn ended when it
 did not complete:

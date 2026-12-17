@@ -78,7 +78,7 @@ func TestInjectedPartWire(t *testing.T) {
 		wire  string
 	}{
 		{name: "an absent count is unknown", value: InjectedPart{Part: ContextSkills, Tokens: 340}, wire: `{"part":"skills","tokens":340}`},
-		{name: "a present zero is an empty list", value: InjectedPart{Part: ContextMemory, Tokens: 120, Items: sizeOf(0)}, wire: `{"part":"memory","tokens":120,"items":0}`},
+		{name: "a present zero is a block with no entry", value: InjectedPart{Part: ContextMemory, Tokens: 120, Items: sizeOf(0)}, wire: `{"part":"memory","tokens":120,"items":0}`},
 		{name: "a counted list keeps its items", value: InjectedPart{Part: ContextMemory, Tokens: 120, Items: sizeOf(12)}, wire: `{"part":"memory","tokens":120,"items":12}`},
 		{name: "an empty block costs no tokens", value: InjectedPart{Part: ContextTurn, Tokens: 0}, wire: `{"part":"turn","tokens":0}`},
 	}
