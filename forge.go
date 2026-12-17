@@ -109,14 +109,16 @@ type PullRequestSignal struct {
 
 // Check is one status of a commit: check runs and commit statuses are both mapped onto Check.
 type Check struct {
-	Name       string
-	Commit     CommitSHA
-	Status     CheckStatus
-	Conclusion CheckConclusion
-	URL        string
-	Job        *JobRef
-	AppID      int64
-	Attempt    int64
+	Name        string
+	Commit      CommitSHA
+	Status      CheckStatus
+	Conclusion  CheckConclusion
+	URL         string
+	Job         *JobRef
+	AppID       int64
+	Attempt     int64
+	StartedAt   time.Time
+	CompletedAt time.Time
 }
 
 // RequiredCheck is a check that a branch requires to merge: its name, and the AppID of the app or integration that must report it.
@@ -150,6 +152,14 @@ func (c Check) Concluded() (CheckConclusion, bool) {
 		return ConclusionNone, false
 	}
 	return c.Conclusion, true
+}
+
+// Duration returns the time from the start of a check to its completion, and true when both instants are known and the completion does not precede the start.
+func (c Check) Duration() (time.Duration, bool) {
+	if c.StartedAt.IsZero() || c.CompletedAt.IsZero() || c.CompletedAt.Before(c.StartedAt) {
+		return 0, false
+	}
+	return c.CompletedAt.Sub(c.StartedAt), true
 }
 
 // ReviewThread is a conversation anchored to a line of a pull request's diff.
