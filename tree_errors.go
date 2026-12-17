@@ -27,6 +27,9 @@ var ErrOverride = errors.New("command property set to a value outside its type")
 // ErrParam reports a parameter mark without a declared parameter before it, or a parameter with an unknown mark.
 var ErrParam = errors.New("command parameter mark has no parameter")
 
+// ErrBound reports a command declared with a negative bound.
+var ErrBound = errors.New("command bound is negative")
+
 // ErrSelf reports a self leaf whose role is not viewer.
 var ErrSelf = errors.New("self command must be viewer")
 

@@ -3,7 +3,11 @@ package contracts
 import (
 	"context"
 	"slices"
+	"time"
 )
+
+// DefaultBound is how long a command may take to answer when its declaration sets no Bound.
+const DefaultBound = time.Minute
 
 // Cmd is the one neutral command concept the platform exposes.
 type Cmd struct {
@@ -14,6 +18,15 @@ type Cmd struct {
 	ReadOnly bool
 	Access   Access
 	UIReach  UIReach
+	Bound    time.Duration
+}
+
+// BoundOrDefault returns the longest time the command may take to answer, DefaultBound when its declaration sets none.
+func (c Cmd) BoundOrDefault() time.Duration {
+	if c.Bound == 0 {
+		return DefaultBound
+	}
+	return c.Bound
 }
 
 // Param is one declared input.
@@ -94,10 +107,16 @@ func (b *Builder) Reads() *Builder { b.c.ReadOnly = true; return b }
 // Reach declares which plugin interfaces may use the command and returns the builder for chaining.
 func (b *Builder) Reach(reach UIReach) *Builder { b.c.UIReach = reach; return b }
 
-// Do sets the handler and returns the finished Cmd, or ErrParam naming the command when a mark named no declared parameter.
+// Bound declares the longest time the command may take to answer, zero keeping DefaultBound.
+func (b *Builder) Bound(d time.Duration) *Builder { b.c.Bound = d; return b }
+
+// Do sets the handler and returns the finished Cmd, or ErrParam naming the command when a mark named no declared parameter, or ErrBound when its bound is negative.
 func (b *Builder) Do(run func(ctx context.Context, in Input) (Result, error)) (Cmd, error) {
 	if b.params.markWithoutParam {
 		return Cmd{}, commandError(b.c.Path, ErrParam)
+	}
+	if b.c.Bound < 0 {
+		return Cmd{}, commandError(b.c.Path, ErrBound)
 	}
 	b.c.Params = b.params.list
 	b.c.Run = run
