@@ -82,7 +82,7 @@ func (e injectedPartTypeError) Unwrap() error {
 }
 
 func (e injectedPartTypeError) named() error {
-	return nameWrongJSONType(e.typeErr, ErrInvalidInjectedPart, "injected part", injectedPartWireFields())
+	return nameWrongJSONType(e.typeErr, ErrInvalidInjectedPart, "part", injectedPartWireFields())
 }
 
 func injectedPartWireFields() []string {

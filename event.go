@@ -64,7 +64,7 @@ func DecodeEvent(data []byte) (Event, error) {
 			return Event{}, fmt.Errorf("%w: %w", ErrInvalidEvent, err)
 		}
 		if wrongPart, ok := errors.AsType[injectedPartTypeError](err); ok {
-			return Event{}, nameWrongJSONType(wrongPart.typeErr, ErrInvalidEvent, "injected", nil)
+			return Event{}, fmt.Errorf("%w: %w", ErrInvalidEvent, wireTypeError(ErrInvalidInjectedPart, "injected", wrongPart.typeErr))
 		}
 		return Event{}, nameWrongJSONType(err, ErrInvalidEvent, "event", eventWireFields())
 	}

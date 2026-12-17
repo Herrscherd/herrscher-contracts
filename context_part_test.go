@@ -41,6 +41,12 @@ func TestDecodeEventKeepsAnInjectedPartItDoesNotKnow(t *testing.T) {
 
 func TestDecodeEventNamesAWrongInjectedTypeByItsWireName(t *testing.T) {
 	_, err := DecodeEvent([]byte(`{"t":"reply","injected":[{"part":"memory","tokens":"many"}]}`))
+	if !errors.Is(err, ErrInvalidEvent) {
+		t.Fatalf("error = %v, want it to match ErrInvalidEvent", err)
+	}
+	if !errors.Is(err, ErrInvalidInjectedPart) {
+		t.Fatalf("error = %v, want it to match ErrInvalidInjectedPart", err)
+	}
 	requireNamedWireType(t, err, ErrInvalidEvent, "injected")
 }
 
@@ -50,6 +56,18 @@ func TestInjectedPartDecodedAloneNamesItsWrongField(t *testing.T) {
 	requireNamedWireType(t, err, ErrInvalidInjectedPart, "tokens")
 	if msg := err.Error(); strings.Contains(msg, "injected.") || strings.Contains(msg, "injectedPartWire") {
 		t.Fatalf("message %q exposes the event path or the internal wire type", msg)
+	}
+}
+
+func TestInjectedPartWhollyWrongTypeNamesThePart(t *testing.T) {
+	var part InjectedPart
+	err := json.Unmarshal([]byte(`"x"`), &part)
+	if !errors.Is(err, ErrInvalidInjectedPart) {
+		t.Fatalf("error = %v, want it to match ErrInvalidInjectedPart", err)
+	}
+	const want = "invalid injected part: part has the wrong JSON type"
+	if got := err.Error(); got != want {
+		t.Fatalf("message = %q, want %q", got, want)
 	}
 }
 
