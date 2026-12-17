@@ -2,6 +2,7 @@ package contracts
 
 import (
 	"context"
+	"strings"
 	"testing"
 )
 
@@ -24,18 +25,26 @@ func TestCountedContextIsAbsentFromAnOrchestratorThatOnlyDigests(t *testing.T) {
 	}
 }
 
-func TestCountedContextReturnsTheTextWithItsNodes(t *testing.T) {
+func TestCountedContextExposesBothMethodsWithTheirNodes(t *testing.T) {
 	var orch Orchestrator = countedRecall{}
 	counted, ok := orch.(CountedContext)
 	if !ok {
 		t.Fatal("an orchestrator with the item counts does not satisfy CountedContext")
 	}
 	text, nodes := counted.ContextWithItems(context.Background())
-	if text != "digest" || len(nodes) != 2 {
-		t.Fatalf("ContextWithItems = %q, %d nodes, want the digest with 2 nodes", text, len(nodes))
+	if text != "digest" || nodeKeys(nodes) != "a,b" {
+		t.Fatalf("ContextWithItems = %q with nodes %q, want the digest with nodes a,b", text, nodeKeys(nodes))
 	}
 	text, nodes = counted.ContextForWithItems(context.Background(), "deploy", 300)
-	if text != "recalled for deploy" || len(nodes) != 1 {
-		t.Fatalf("ContextForWithItems = %q, %d nodes, want the recall with 1 node", text, len(nodes))
+	if text != "recalled for deploy" || nodeKeys(nodes) != "c" {
+		t.Fatalf("ContextForWithItems = %q with nodes %q, want the recall with node c", text, nodeKeys(nodes))
 	}
+}
+
+func nodeKeys(nodes []Node) string {
+	keys := make([]string, 0, len(nodes))
+	for _, node := range nodes {
+		keys = append(keys, node.Key)
+	}
+	return strings.Join(keys, ",")
 }
