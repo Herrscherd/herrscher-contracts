@@ -80,6 +80,7 @@ it is absent.
 | `MemoryVerb` | `memory_verb.go` | optional, on a `Plugin` | a verb the plugin offers over the memory the host opens for the operator when it runs: `Cmd` (path, parameters, help, access) and `Run`, which receives that `Memory` |
 | `TurnReactor` | `turn_reactor.go` | optional | `React` handles in-band memory markers and strips them |
 | `MessageContext` | `message_context.go` | optional | `ContextFor` recalls the background for the message being answered, within a token cap |
+| `CountedContext` | `counted_context.go` | optional | `ContextWithItems` and `ContextForWithItems` return the text of `Context` or `ContextFor` with the nodes it was written from; a node counts once as soon as one of its lines is in the text, so a host can count the memories it injects. An orchestrator without this capability gives an unknown count (`Items` absent), since a host is expected to fall back to `Context` or `ContextFor` |
 
 ### Code forge
 
@@ -138,7 +139,7 @@ it is absent.
 | `ErrInvalidApproval` | `approval.go` | the refusal of an `ApprovalRequest` or `ApprovalAnswer` field of the wrong JSON type, named by its wire name, and of an `ApprovalAnswer` whose `Decision` names no decision |
 | `HealthState`, `WorstHealth`, `ProbeAccess`, `ProbeReport`, `HealthProber` | `health.go` | the outcome of a health check (`ok`, `degraded`, `down`, `off`, `unknown`), the account it checks, and the plugin level function that runs it |
 | `LimitWindow`, `Limit`, `LimitReport`, `LimitReader`, `ErrLimitsUnavailable`, `ModelUsage` | `limits.go` | the vendor usage limits of an account (`five-hour`, `weekly`, `monthly`), the plan the vendor names, the plugin level function that reads them, and the usage of one model within a turn |
-| `ContextPart`, `ContextMemory`, `ContextSkills`, `ContextDelegation`, `ContextCapabilities`, `ContextIdentity`, `InjectedPart`, `ErrInvalidInjectedPart`, `ErrNegativeInjectedItems`, `ErrNegativeInjectedTokens` | `context_part.go` | the blocks the host writes into the context of every turn, the estimated size of each and, for a block that is a list, the number of entries it carries (`Items`, absent when the host gives no count, `0` for a list left empty), carried by `Event.Injected` on the terminal reply. An `Items` below zero is refused both when a part is encoded and when it is decoded, with `ErrNegativeInjectedItems`, and so is a `Tokens` below zero, with `ErrNegativeInjectedTokens`; a wrong JSON type in a part is refused with `ErrInvalidInjectedPart` |
+| `ContextPart`, `ContextMemory`, `ContextSkills`, `ContextDelegation`, `ContextCapabilities`, `ContextIdentity`, `InjectedPart`, `ErrInvalidInjectedPart`, `ErrNegativeInjectedItems`, `ErrNegativeInjectedTokens` | `context_part.go` | the blocks the host writes into the context of every turn, the estimated size of each and, for a block that is a list, the number of entries it carries (`Items`, the number of entries the block carries, absent when the host gives no count and `0` when the block carries none, its frame kept), carried by `Event.Injected` on the terminal reply. An `Items` below zero is refused both when a part is encoded and when it is decoded, with `ErrNegativeInjectedItems`, and so is a `Tokens` below zero, with `ErrNegativeInjectedTokens`; a wrong JSON type in a part is refused with `ErrInvalidInjectedPart` |
 | `ModelReadable` | `attachment_readable.go` | whether the host hands an inbound `Attachment` to a model (an image, a text file, a PDF, JSON, XML, TOML or YAML), read from its type or, without one, its extension. A gateway that stages files itself checks it before downloading |
 | `OutboundFile`, `ValidateOutboundFile`, `ErrInvalidOutboundFile` | `backend.go` | a file a backend rendered to disk (`Path` inside the turn's `Prompt.Outbox`, `Name`, `ContentType`), and the check the host runs before a gateway gets it |
 | `CompactStats`, `CompactOutcome`, `CompactOutcomes`, `ParseCompactOutcome`, `ErrUnknownCompactOutcome`, `ErrNegativeCompactCount` | `compact_stats.go` | what a compaction stage measured for `herrscher usage`, its outcome (`done`, `short`, `failed`, `dry_run`, `skipped`), and the check `CompactStats.Validate` runs on its outcome and counts |
@@ -683,19 +684,20 @@ totals stand alone.
 
 `Event.Injected` sizes every block the host composes into the turn's context
 (`memory`, `skills`, `delegation`, `capabilities`, `identity`), each an
-`InjectedPart` with `0` for a block left empty, carried on the terminal reply
-(`done`) like `Models`. A reply with the list measured its turn, a reply without
-it did not. The sizes are estimates the host makes from the text it wrote, not
-counts reported by the vendor. `Items` counts the entries of a block that is a
-list. Only `memory` fills it for now, and an entry there is one recalled memory.
-A part that is not a list, and a host that predates the field, leave `items`
-absent: a reader takes that as an unknown count, and `0` as a list that was
-empty. A reader keeps a part it does not know under its wire name, so a host
-that injects a new block never makes a reader refuse the event. A wrong JSON
-type in `injected` is refused like in any other field, under `ErrInvalidEvent` and
-naming `injected`. A negative `items` is refused with `ErrNegativeInjectedItems`
-under `ErrInvalidEvent` too, a negative `tokens` with `ErrNegativeInjectedTokens`
-under `ErrInvalidEvent`, and an encoder refuses either before it writes anything.
+`InjectedPart` whose `items` is `0` for a block that carries no entry, carried
+on the terminal reply (`done`) like `Models`. A reply with the list measured its
+turn, a reply without it did not. The sizes are estimates the host makes from
+the text it wrote, not counts reported by the vendor. `Items` counts the entries
+of a block that is a list. Only `memory` fills it for now, and an entry there is
+one recalled memory. A part that is not a list, and a host that predates the
+field, leave `items` absent: a reader takes that as an unknown count, and `0` as
+a block that carries no entry. A reader keeps a part it does not know under its
+wire name, so a host that injects a new block never makes a reader refuse the
+event. A wrong JSON type in `injected` is refused like in any other field, under
+`ErrInvalidEvent` and naming `injected`. A negative `items` is refused with
+`ErrNegativeInjectedItems` under `ErrInvalidEvent` too, a negative `tokens` with
+`ErrNegativeInjectedTokens` under `ErrInvalidEvent`, and an encoder refuses
+either before it writes anything.
 
 From v0.39.0 on, `Event.Outcome` (`TurnOutcome`) says how a turn ended when it
 did not complete:

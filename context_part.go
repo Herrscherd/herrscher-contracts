@@ -25,7 +25,7 @@ const (
 type InjectedPart struct {
 	Part   ContextPart `json:"part"`
 	Tokens int         `json:"tokens" jsonschema:"minimum=0"`
-	// Items is the number of entries the block carries, one recalled memory each for the memory block; nil when the host gives no count, zero for a list left empty.
+	// Items is the number of entries the block carries, one recalled memory each for the memory block; nil when the host gives no count, zero when the block carries none, even though it keeps its frame.
 	Items *int `json:"items,omitempty" jsonschema:"minimum=0"`
 }
 
