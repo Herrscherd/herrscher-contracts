@@ -19,6 +19,7 @@ func TestCheckDurationNeedsAStartAndACompletionNotPreceding(t *testing.T) {
 		{"no completion is unknown", Check{StartedAt: start}, 0, false},
 		{"neither instant is unknown", Check{}, 0, false},
 		{"completion before start is unknown", Check{StartedAt: start, CompletedAt: start.Add(-time.Second)}, 0, false},
+		{"no completion is unknown even when the start precedes year one", Check{StartedAt: time.Date(0, time.December, 31, 23, 0, 0, 0, time.UTC)}, 0, false},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
