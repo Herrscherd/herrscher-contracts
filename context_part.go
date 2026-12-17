@@ -29,30 +29,62 @@ type InjectedPart struct {
 	Items *int `json:"items,omitempty"`
 }
 
+// ErrInvalidInjectedPart is returned when an injected block has a field of the wrong JSON type or a number out of range.
+var ErrInvalidInjectedPart = errors.New("invalid injected part")
+
 // ErrNegativeInjectedItems is returned when a block reports a negative number of entries.
 var ErrNegativeInjectedItems = errors.New("negative injected item count")
 
 type injectedPartWire InjectedPart
+
+// MarshalJSON writes the part as its wire form, refusing a count below zero with [ErrNegativeInjectedItems].
+func (p InjectedPart) MarshalJSON() ([]byte, error) {
+	if err := p.validate(); err != nil {
+		return nil, err
+	}
+	return json.Marshal(injectedPartWire(p))
+}
 
 // UnmarshalJSON decodes a part and refuses an item count below zero with [ErrNegativeInjectedItems].
 func (p *InjectedPart) UnmarshalJSON(data []byte) error {
 	var decoded injectedPartWire
 	if err := json.Unmarshal(data, &decoded); err != nil {
 		if typeErr, ok := errors.AsType[*json.UnmarshalTypeError](err); ok {
-			typeErr.Field = joinWirePath("injected", typeErr.Field)
+			return injectedPartTypeError{typeErr: typeErr}
 		}
 		return err
 	}
-	if decoded.Items != nil && *decoded.Items < 0 {
-		return fmt.Errorf("%w: %d", ErrNegativeInjectedItems, *decoded.Items)
+	candidate := InjectedPart(decoded)
+	if err := candidate.validate(); err != nil {
+		return err
 	}
-	*p = InjectedPart(decoded)
+	*p = candidate
 	return nil
 }
 
-func joinWirePath(parent, child string) string {
-	if child == "" {
-		return parent
+func (p InjectedPart) validate() error {
+	if p.Items != nil && *p.Items < 0 {
+		return fmt.Errorf("%w: %d", ErrNegativeInjectedItems, *p.Items)
 	}
-	return parent + "." + child
+	return nil
+}
+
+type injectedPartTypeError struct {
+	typeErr *json.UnmarshalTypeError
+}
+
+func (e injectedPartTypeError) Error() string {
+	return e.named().Error()
+}
+
+func (e injectedPartTypeError) Unwrap() error {
+	return e.named()
+}
+
+func (e injectedPartTypeError) named() error {
+	return nameWrongJSONType(e.typeErr, ErrInvalidInjectedPart, "injected part", injectedPartWireFields())
+}
+
+func injectedPartWireFields() []string {
+	return []string{"part", "tokens", "items"}
 }
