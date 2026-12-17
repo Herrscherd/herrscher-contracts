@@ -109,6 +109,7 @@ func TestInjectedPartRefusesANegativeCounts(t *testing.T) {
 		part     string
 		event    string
 		sentinel error
+		notWant  error
 	}{
 		{
 			name:     "an item count of minus three",
@@ -116,6 +117,7 @@ func TestInjectedPartRefusesANegativeCounts(t *testing.T) {
 			part:     `{"part":"memory","tokens":1,"items":-3}`,
 			event:    `{"t":"reply","injected":[{"part":"memory","tokens":1,"items":-3}]}`,
 			sentinel: ErrNegativeInjectedItems,
+			notWant:  ErrNegativeInjectedTokens,
 		},
 		{
 			name:     "an item count of minus one",
@@ -123,6 +125,7 @@ func TestInjectedPartRefusesANegativeCounts(t *testing.T) {
 			part:     `{"part":"memory","tokens":1,"items":-1}`,
 			event:    `{"t":"reply","injected":[{"part":"memory","tokens":1,"items":-1}]}`,
 			sentinel: ErrNegativeInjectedItems,
+			notWant:  ErrNegativeInjectedTokens,
 		},
 		{
 			name:     "a token size of minus one",
@@ -130,6 +133,7 @@ func TestInjectedPartRefusesANegativeCounts(t *testing.T) {
 			part:     `{"part":"memory","tokens":-1}`,
 			event:    `{"t":"reply","injected":[{"part":"memory","tokens":-1}]}`,
 			sentinel: ErrNegativeInjectedTokens,
+			notWant:  ErrNegativeInjectedItems,
 		},
 		{
 			name:     "a token size of minus two hundred with a counted list",
@@ -137,23 +141,27 @@ func TestInjectedPartRefusesANegativeCounts(t *testing.T) {
 			part:     `{"part":"memory","tokens":-200,"items":2}`,
 			event:    `{"t":"reply","injected":[{"part":"memory","tokens":-200,"items":2}]}`,
 			sentinel: ErrNegativeInjectedTokens,
+			notWant:  ErrNegativeInjectedItems,
 		},
 	}
 	for _, tc := range tests {
 		t.Run(tc.name, func(t *testing.T) {
-			if _, err := json.Marshal(tc.value); !errors.Is(err, tc.sentinel) {
-				t.Fatalf("json.Marshal() = %v, want %v", err, tc.sentinel)
+			matchesOnly := func(err error) bool {
+				return errors.Is(err, tc.sentinel) && !errors.Is(err, tc.notWant)
 			}
-			if _, err := json.Marshal(Event{T: "reply", Done: true, Injected: []InjectedPart{tc.value}}); !errors.Is(err, tc.sentinel) {
-				t.Fatalf("json.Marshal(event) = %v, want %v", err, tc.sentinel)
+			if _, err := json.Marshal(tc.value); !matchesOnly(err) {
+				t.Fatalf("json.Marshal() = %v, want %v and not %v", err, tc.sentinel, tc.notWant)
+			}
+			if _, err := json.Marshal(Event{T: "reply", Done: true, Injected: []InjectedPart{tc.value}}); !matchesOnly(err) {
+				t.Fatalf("json.Marshal(event) = %v, want %v and not %v", err, tc.sentinel, tc.notWant)
 			}
 			var part InjectedPart
-			if err := json.Unmarshal([]byte(tc.part), &part); !errors.Is(err, tc.sentinel) {
-				t.Fatalf("json.Unmarshal() = %v, want %v", err, tc.sentinel)
+			if err := json.Unmarshal([]byte(tc.part), &part); !matchesOnly(err) {
+				t.Fatalf("json.Unmarshal() = %v, want %v and not %v", err, tc.sentinel, tc.notWant)
 			}
 			_, err := DecodeEvent([]byte(tc.event))
-			if !errors.Is(err, ErrInvalidEvent) || !errors.Is(err, tc.sentinel) {
-				t.Fatalf("DecodeEvent() = %v, want ErrInvalidEvent and %v", err, tc.sentinel)
+			if !errors.Is(err, ErrInvalidEvent) || !matchesOnly(err) {
+				t.Fatalf("DecodeEvent() = %v, want ErrInvalidEvent, %v and not %v", err, tc.sentinel, tc.notWant)
 			}
 		})
 	}

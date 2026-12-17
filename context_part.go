@@ -26,7 +26,7 @@ type InjectedPart struct {
 	Part   ContextPart `json:"part"`
 	Tokens int         `json:"tokens" jsonschema:"minimum=0"`
 	// Items is the number of entries the block carries, one recalled memory each for the memory block; nil when the host gives no count, zero for a list left empty.
-	Items *int `json:"items,omitempty"`
+	Items *int `json:"items,omitempty" jsonschema:"minimum=0"`
 }
 
 // ErrInvalidInjectedPart is returned when an injected block has a field of the wrong JSON type or a number out of range.
