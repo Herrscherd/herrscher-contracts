@@ -24,7 +24,7 @@ const (
 // InjectedPart is the estimated size of one block the host injected into a turn, and the number of entries it carries when it is a list.
 type InjectedPart struct {
 	Part   ContextPart `json:"part"`
-	Tokens int         `json:"tokens"`
+	Tokens int         `json:"tokens" jsonschema:"minimum=0"`
 	// Items is the number of entries the block carries, one recalled memory each for the memory block; nil when the host gives no count, zero for a list left empty.
 	Items *int `json:"items,omitempty"`
 }
@@ -35,9 +35,12 @@ var ErrInvalidInjectedPart = errors.New("invalid injected part")
 // ErrNegativeInjectedItems is returned when a block reports a negative number of entries.
 var ErrNegativeInjectedItems = errors.New("negative injected item count")
 
+// ErrNegativeInjectedTokens is returned when a block reports a negative token size.
+var ErrNegativeInjectedTokens = errors.New("negative injected token count")
+
 type injectedPartWire InjectedPart
 
-// MarshalJSON writes the part as its wire form, refusing a count below zero with [ErrNegativeInjectedItems].
+// MarshalJSON writes the part as its wire form, refusing a count or a size below zero with [ErrNegativeInjectedItems] or [ErrNegativeInjectedTokens].
 func (p InjectedPart) MarshalJSON() ([]byte, error) {
 	if err := p.validate(); err != nil {
 		return nil, err
@@ -45,7 +48,7 @@ func (p InjectedPart) MarshalJSON() ([]byte, error) {
 	return json.Marshal(injectedPartWire(p))
 }
 
-// UnmarshalJSON decodes a part and refuses an item count below zero with [ErrNegativeInjectedItems].
+// UnmarshalJSON decodes a part and refuses an item count or a token size below zero with [ErrNegativeInjectedItems] or [ErrNegativeInjectedTokens].
 func (p *InjectedPart) UnmarshalJSON(data []byte) error {
 	var decoded injectedPartWire
 	if err := json.Unmarshal(data, &decoded); err != nil {
@@ -65,6 +68,9 @@ func (p *InjectedPart) UnmarshalJSON(data []byte) error {
 func (p InjectedPart) validate() error {
 	if p.Items != nil && *p.Items < 0 {
 		return fmt.Errorf("%w: %d", ErrNegativeInjectedItems, *p.Items)
+	}
+	if p.Tokens < 0 {
+		return fmt.Errorf("%w: %d", ErrNegativeInjectedTokens, p.Tokens)
 	}
 	return nil
 }
