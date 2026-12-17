@@ -758,10 +758,12 @@
           "type": "string"
         },
         "tokens": {
-          "type": "integer"
+          "type": "integer",
+          "minimum": 0
         },
         "items": {
-          "type": "integer"
+          "type": "integer",
+          "minimum": 0
         }
       },
       "additionalProperties": false,

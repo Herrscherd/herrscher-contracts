@@ -71,7 +71,7 @@ func TestInjectedPartWhollyWrongTypeNamesThePart(t *testing.T) {
 	}
 }
 
-func TestInjectedPartItemsWire(t *testing.T) {
+func TestInjectedPartWire(t *testing.T) {
 	tests := []struct {
 		name  string
 		value InjectedPart
@@ -80,6 +80,7 @@ func TestInjectedPartItemsWire(t *testing.T) {
 		{name: "an absent count is unknown", value: InjectedPart{Part: ContextSkills, Tokens: 340}, wire: `{"part":"skills","tokens":340}`},
 		{name: "a present zero is an empty list", value: InjectedPart{Part: ContextMemory, Tokens: 120, Items: sizeOf(0)}, wire: `{"part":"memory","tokens":120,"items":0}`},
 		{name: "a counted list keeps its items", value: InjectedPart{Part: ContextMemory, Tokens: 120, Items: sizeOf(12)}, wire: `{"part":"memory","tokens":120,"items":12}`},
+		{name: "an empty block costs no tokens", value: InjectedPart{Part: ContextTurn, Tokens: 0}, wire: `{"part":"turn","tokens":0}`},
 	}
 	for _, tc := range tests {
 		t.Run(tc.name, func(t *testing.T) {
@@ -101,47 +102,68 @@ func TestInjectedPartItemsWire(t *testing.T) {
 	}
 }
 
-func TestInjectedPartRefusesANegativeItemCount(t *testing.T) {
+func TestInjectedPartRefusesANegativeCounts(t *testing.T) {
 	tests := []struct {
-		name  string
-		value InjectedPart
-		part  string
-		event string
+		name     string
+		value    InjectedPart
+		part     string
+		event    string
+		sentinel error
+		notWant  error
 	}{
 		{
-			name:  "a count of minus three",
-			value: InjectedPart{Part: ContextMemory, Tokens: 1, Items: sizeOf(-3)},
-			part:  `{"part":"memory","tokens":1,"items":-3}`,
-			event: `{"t":"reply","injected":[{"part":"memory","tokens":1,"items":-3}]}`,
+			name:     "an item count of minus three",
+			value:    InjectedPart{Part: ContextMemory, Tokens: 1, Items: sizeOf(-3)},
+			part:     `{"part":"memory","tokens":1,"items":-3}`,
+			event:    `{"t":"reply","injected":[{"part":"memory","tokens":1,"items":-3}]}`,
+			sentinel: ErrNegativeInjectedItems,
+			notWant:  ErrNegativeInjectedTokens,
 		},
 		{
-			name:  "a count of minus one",
-			value: InjectedPart{Part: ContextMemory, Tokens: 1, Items: sizeOf(-1)},
-			part:  `{"part":"memory","tokens":1,"items":-1}`,
-			event: `{"t":"reply","injected":[{"part":"memory","tokens":1,"items":-1}]}`,
+			name:     "an item count of minus one",
+			value:    InjectedPart{Part: ContextMemory, Tokens: 1, Items: sizeOf(-1)},
+			part:     `{"part":"memory","tokens":1,"items":-1}`,
+			event:    `{"t":"reply","injected":[{"part":"memory","tokens":1,"items":-1}]}`,
+			sentinel: ErrNegativeInjectedItems,
+			notWant:  ErrNegativeInjectedTokens,
+		},
+		{
+			name:     "a token size of minus one",
+			value:    InjectedPart{Part: ContextMemory, Tokens: -1},
+			part:     `{"part":"memory","tokens":-1}`,
+			event:    `{"t":"reply","injected":[{"part":"memory","tokens":-1}]}`,
+			sentinel: ErrNegativeInjectedTokens,
+			notWant:  ErrNegativeInjectedItems,
+		},
+		{
+			name:     "a token size of minus two hundred with a counted list",
+			value:    InjectedPart{Part: ContextMemory, Tokens: -200, Items: sizeOf(2)},
+			part:     `{"part":"memory","tokens":-200,"items":2}`,
+			event:    `{"t":"reply","injected":[{"part":"memory","tokens":-200,"items":2}]}`,
+			sentinel: ErrNegativeInjectedTokens,
+			notWant:  ErrNegativeInjectedItems,
 		},
 	}
 	for _, tc := range tests {
 		t.Run(tc.name, func(t *testing.T) {
-			if _, err := json.Marshal(tc.value); !errors.Is(err, ErrNegativeInjectedItems) {
-				t.Fatalf("json.Marshal() = %v, want ErrNegativeInjectedItems", err)
+			matchesOnly := func(err error) bool {
+				return errors.Is(err, tc.sentinel) && !errors.Is(err, tc.notWant)
+			}
+			if _, err := json.Marshal(tc.value); !matchesOnly(err) {
+				t.Fatalf("json.Marshal() = %v, want %v and not %v", err, tc.sentinel, tc.notWant)
+			}
+			if _, err := json.Marshal(Event{T: "reply", Done: true, Injected: []InjectedPart{tc.value}}); !matchesOnly(err) {
+				t.Fatalf("json.Marshal(event) = %v, want %v and not %v", err, tc.sentinel, tc.notWant)
 			}
 			var part InjectedPart
-			if err := json.Unmarshal([]byte(tc.part), &part); !errors.Is(err, ErrNegativeInjectedItems) {
-				t.Fatalf("json.Unmarshal() = %v, want ErrNegativeInjectedItems", err)
+			if err := json.Unmarshal([]byte(tc.part), &part); !matchesOnly(err) {
+				t.Fatalf("json.Unmarshal() = %v, want %v and not %v", err, tc.sentinel, tc.notWant)
 			}
 			_, err := DecodeEvent([]byte(tc.event))
-			if !errors.Is(err, ErrInvalidEvent) || !errors.Is(err, ErrNegativeInjectedItems) {
-				t.Fatalf("DecodeEvent() = %v, want ErrInvalidEvent and ErrNegativeInjectedItems", err)
+			if !errors.Is(err, ErrInvalidEvent) || !matchesOnly(err) {
+				t.Fatalf("DecodeEvent() = %v, want ErrInvalidEvent, %v and not %v", err, tc.sentinel, tc.notWant)
 			}
 		})
-	}
-}
-
-func TestEventRefusesAnInjectedPartWithANegativeCountOnEncode(t *testing.T) {
-	event := Event{T: "reply", Done: true, Injected: []InjectedPart{{Part: ContextMemory, Tokens: 1, Items: sizeOf(-3)}}}
-	if _, err := json.Marshal(event); !errors.Is(err, ErrNegativeInjectedItems) {
-		t.Fatalf("json.Marshal(event) = %v, want ErrNegativeInjectedItems", err)
 	}
 }
 
