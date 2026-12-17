@@ -19,4 +19,6 @@ const (
 type InjectedPart struct {
 	Part   ContextPart `json:"part"`
 	Tokens int         `json:"tokens"`
+	// Items is the number of entries the block carries, zero when the block is not a list.
+	Items int `json:"items,omitempty"`
 }
