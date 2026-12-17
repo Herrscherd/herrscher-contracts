@@ -206,10 +206,10 @@ func (r RequiredCheck) metBy(checks []Check) bool {
 
 func matchedBy(checks []Check, required []RequiredCheck) []Check {
 	matched := make([]Check, 0, len(checks))
-	for i := range checks {
+	for index := range checks {
 		for _, requirement := range required {
-			if requirement.matches(checks[i]) {
-				matched = append(matched, checks[i])
+			if requirement.matches(checks[index]) {
+				matched = append(matched, checks[index])
 				break
 			}
 		}
@@ -274,8 +274,8 @@ func severity(state ChecksState) int {
 
 func rankChecks(checks []Check) ChecksState {
 	summary := ChecksPassed
-	for _, check := range checks {
-		switch checkState(check) {
+	for i := range checks {
+		switch checkState(checks[i]) {
 		case ChecksFailed:
 			return ChecksFailed
 		case ChecksActionRequired:
