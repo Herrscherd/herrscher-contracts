@@ -80,6 +80,7 @@ it is absent.
 | `MemoryVerb` | `memory_verb.go` | optional, on a `Plugin` | a verb the plugin offers over the memory the host opens for the operator when it runs: `Cmd` (path, parameters, help, access) and `Run`, which receives that `Memory` |
 | `TurnReactor` | `turn_reactor.go` | optional | `React` handles in-band memory markers and strips them |
 | `MessageContext` | `message_context.go` | optional | `ContextFor` recalls the background for the message being answered, within a token cap |
+| `CountedContext` | `counted_context.go` | optional | `ContextWithItems` and `ContextForWithItems` return the text of `Context` or `ContextFor` with the nodes it was written from, so a host counts the memories it injects |
 
 ### Code forge
 
