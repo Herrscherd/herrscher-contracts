@@ -48,8 +48,9 @@ func TestInjectedPartItemsWire(t *testing.T) {
 		value InjectedPart
 		wire  string
 	}{
-		{name: "zero items is omitted", value: InjectedPart{Part: ContextSkills, Tokens: 340}, wire: `{"part":"skills","tokens":340}`},
-		{name: "a counted block keeps its items", value: InjectedPart{Part: ContextMemory, Tokens: 120, Items: 12}, wire: `{"part":"memory","tokens":120,"items":12}`},
+		{name: "an absent count is unknown", value: InjectedPart{Part: ContextSkills, Tokens: 340}, wire: `{"part":"skills","tokens":340}`},
+		{name: "a present zero is an empty list", value: InjectedPart{Part: ContextMemory, Tokens: 120, Items: sizeOf(0)}, wire: `{"part":"memory","tokens":120,"items":0}`},
+		{name: "a counted list keeps its items", value: InjectedPart{Part: ContextMemory, Tokens: 120, Items: sizeOf(12)}, wire: `{"part":"memory","tokens":120,"items":12}`},
 	}
 	for _, tc := range tests {
 		t.Run(tc.name, func(t *testing.T) {
@@ -64,19 +65,9 @@ func TestInjectedPartItemsWire(t *testing.T) {
 			if err := json.Unmarshal([]byte(tc.wire), &got); err != nil {
 				t.Fatalf("json.Unmarshal() error = %v", err)
 			}
-			if got != tc.value {
+			if got.Part != tc.value.Part || got.Tokens != tc.value.Tokens || !sameSize(got.Items, tc.value.Items) {
 				t.Fatalf("decoded = %+v, want %+v", got, tc.value)
 			}
 		})
-	}
-}
-
-func TestInjectedPartWithoutItemsDecodesAsZero(t *testing.T) {
-	var got InjectedPart
-	if err := json.Unmarshal([]byte(`{"part":"memory","tokens":120}`), &got); err != nil {
-		t.Fatalf("json.Unmarshal() error = %v", err)
-	}
-	if got != (InjectedPart{Part: ContextMemory, Tokens: 120}) {
-		t.Fatalf("decoded = %+v, want items zero", got)
 	}
 }

@@ -138,7 +138,7 @@ it is absent.
 | `ErrInvalidApproval` | `approval.go` | the refusal of an `ApprovalRequest` or `ApprovalAnswer` field of the wrong JSON type, named by its wire name, and of an `ApprovalAnswer` whose `Decision` names no decision |
 | `HealthState`, `WorstHealth`, `ProbeAccess`, `ProbeReport`, `HealthProber` | `health.go` | the outcome of a health check (`ok`, `degraded`, `down`, `off`, `unknown`), the account it checks, and the plugin level function that runs it |
 | `LimitWindow`, `Limit`, `LimitReport`, `LimitReader`, `ErrLimitsUnavailable`, `ModelUsage` | `limits.go` | the vendor usage limits of an account (`five-hour`, `weekly`, `monthly`), the plan the vendor names, the plugin level function that reads them, and the usage of one model within a turn |
-| `ContextPart`, `ContextMemory`, `ContextSkills`, `ContextDelegation`, `ContextCapabilities`, `ContextIdentity`, `InjectedPart` | `context_part.go` | the blocks the host writes into the context of every turn, the estimated size of each and, for a block that is a list such as the memory recall, the number of entries it carries (`Items`, omitted when zero), carried by `Event.Injected` on the terminal reply |
+| `ContextPart`, `ContextMemory`, `ContextSkills`, `ContextDelegation`, `ContextCapabilities`, `ContextIdentity`, `InjectedPart` | `context_part.go` | the blocks the host writes into the context of every turn, the estimated size of each and, for a block that is a list, the number of entries it carries (`Items`, absent when the host gives no count, `0` for a list left empty), carried by `Event.Injected` on the terminal reply |
 | `ModelReadable` | `attachment_readable.go` | whether the host hands an inbound `Attachment` to a model (an image, a text file, a PDF, JSON, XML, TOML or YAML), read from its type or, without one, its extension. A gateway that stages files itself checks it before downloading |
 | `OutboundFile`, `ValidateOutboundFile`, `ErrInvalidOutboundFile` | `backend.go` | a file a backend rendered to disk (`Path` inside the turn's `Prompt.Outbox`, `Name`, `ContentType`), and the check the host runs before a gateway gets it |
 | `CompactStats`, `CompactOutcome`, `CompactOutcomes`, `ParseCompactOutcome`, `ErrUnknownCompactOutcome`, `ErrNegativeCompactCount` | `compact_stats.go` | what a compaction stage measured for `herrscher usage`, its outcome (`done`, `short`, `failed`, `dry_run`, `skipped`), and the check `CompactStats.Validate` runs on its outcome and counts |
@@ -686,9 +686,13 @@ totals stand alone.
 `InjectedPart` with `0` for a block left empty, carried on the terminal reply
 (`done`) like `Models`. A reply with the list measured its turn, a reply without
 it did not. The sizes are estimates the host makes from the text it wrote, not
-counts reported by the vendor. A reader keeps a part it does not know under its
-wire name, so a host that injects a new block never makes a reader refuse the
-event. A wrong JSON type in `injected` is refused like in any other field.
+counts reported by the vendor. `Items` counts the entries of a block that is a
+list. Only `memory` fills it for now, and an entry there is one recalled memory.
+A part that is not a list, and a host that predates the field, leave `items`
+absent: a reader takes that as an unknown count, and `0` as a list that was
+empty. A reader keeps a part it does not know under its wire name, so a host
+that injects a new block never makes a reader refuse the event. A wrong JSON
+type in `injected` is refused like in any other field.
 
 From v0.39.0 on, `Event.Outcome` (`TurnOutcome`) says how a turn ended when it
 did not complete:
