@@ -1509,6 +1509,7 @@ key and its arguments, never an empty message. The table lists every code.
 | 126 | `quota.low` | `CodeQuotaLow` | `Backend`, `Account`, `Percent` | CodeQuotaLow reports that the account Account of the backend Backend has used Percent percent of its quota in the current window. |
 | 127 | `skill.pending` | `CodeSkillPending` | `Key` | CodeSkillPending reports that the skill Key was learned and waits for its validation before it is shared. |
 | 128 | `session.checks_red` | `CodeSessionChecksRed` | `Name`, `Number` | CodeSessionChecksRed reports that the checks of the pull request Number of the session Name are red. |
+| 129 | `mcp.import_tracked` | `CodeMCPImportTracked` | `From` | CodeMCPImportTracked reports that the MCP import from the file From was refused: git tracks it and the import did not trust it. |
 
 Log lines, CLI syntax and flags, protocol markers and the prompts sent to agents
 are not translated. They stay in English.

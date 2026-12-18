@@ -331,6 +331,11 @@
     "other": "la compétence « {{.Key}} » a été apprise et attend votre validation avant d'être partagée"
   },
   {
+    "id": "mcp.import_tracked",
+    "description": "Refus d'un import MCP depuis un fichier suivi par git, sans l'option de confiance ; From est le fichier",
+    "other": "{{.From}} est suivi par git : il peut porter une commande exécutée au prochain lancement. Relisez-le, puis relancez l'import avec --trust-tracked"
+  },
+  {
     "id": "session.checks_red",
     "description": "Les contrôles de la pull request d'une session sont en échec ; Name est cette session et Number cette pull request",
     "other": "les contrôles de la pull request n° {{.Number}} de la session « {{.Name}} » sont en échec"
