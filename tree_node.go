@@ -53,6 +53,10 @@ type leafFacts struct {
 	core           optional[bool]
 }
 
+func (f leafFacts) effectiveBound() time.Duration {
+	return f.bound.or(some(DefaultBound)).value
+}
+
 // Command is a node a family takes as a child: a group or a leaf.
 type Command interface{ command() }
 
@@ -242,7 +246,7 @@ func (l LeafNode) Restarts(restarts bool) LeafNode { l.leaf.restarts = some(rest
 // Answers marks a leaf that answers a pending approval.
 func (l LeafNode) Answers(answers bool) LeafNode { l.leaf.answers = some(answers); return l }
 
-// Wait sets how long the child process of a host verb may run.
+// Wait sets how long the child process of a host verb may run, which must not exceed the leaf's bound or DefaultBound when it sets none.
 func (l LeafNode) Wait(wait time.Duration) LeafNode { l.leaf.wait = some(wait); return l }
 
 // Bound sets the longest time the leaf may take to answer, which must be positive; a leaf that sets none takes DefaultBound.

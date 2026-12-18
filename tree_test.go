@@ -484,7 +484,7 @@ func TestHumanDecidesCallsThePredicate(t *testing.T) {
 }
 
 func TestWaitAndVerdictAreLeafProperties(t *testing.T) {
-	leaf := Leaf(nodeName(t, "b"), EffectRead, nop).Role(RoleViewer).Wait(15 * time.Minute).ExitIsVerdict(true)
+	leaf := Leaf(nodeName(t, "b"), EffectRead, nop).Role(RoleViewer).Wait(15 * time.Minute).Bound(15 * time.Minute).ExitIsVerdict(true)
 	facts := mountOne(t, Native(), leaf, "b").Facts()
 	if facts.Wait != 15*time.Minute || !facts.ExitIsVerdict {
 		t.Errorf("wait %v, verdict %v", facts.Wait, facts.ExitIsVerdict)
@@ -520,6 +520,27 @@ func TestLeafBoundThatIsNotPositiveIsRefused(t *testing.T) {
 		leaf := Leaf(nodeName(t, "b"), EffectRead, nop).Role(RoleViewer).Bound(bound)
 		if err := mountErr(t, Native(), leaf); !errors.Is(err, ErrBound) {
 			t.Errorf("Bound(%v): Insert error = %v, want ErrBound", bound, err)
+		}
+	}
+}
+
+func TestLeafBoundMustCoverItsWait(t *testing.T) {
+	cases := []struct {
+		name    string
+		leaf    LeafNode
+		refused bool
+	}{
+		{"wait beyond DefaultBound without bound", Leaf(nodeName(t, "b"), EffectRead, nop).Wait(DefaultBound + time.Second), true},
+		{"wait within DefaultBound without bound", Leaf(nodeName(t, "b"), EffectRead, nop).Wait(DefaultBound), false},
+		{"wait beyond the bound", Leaf(nodeName(t, "b"), EffectRead, nop).Wait(15 * time.Minute).Bound(14 * time.Minute), true},
+		{"wait equal to the bound", Leaf(nodeName(t, "b"), EffectRead, nop).Wait(15 * time.Minute).Bound(15 * time.Minute), false},
+		{"wait below the bound", Leaf(nodeName(t, "b"), EffectRead, nop).Wait(5 * time.Minute).Bound(15 * time.Minute), false},
+		{"bound without wait", Leaf(nodeName(t, "b"), EffectRead, nop).Bound(time.Second), false},
+	}
+	for _, tc := range cases {
+		err := mountErr(t, Native(), tc.leaf.Role(RoleViewer))
+		if refused := errors.Is(err, ErrBound); refused != tc.refused || (!tc.refused && err != nil) {
+			t.Errorf("%s: Insert error = %v, want refused %v", tc.name, err, tc.refused)
 		}
 	}
 }

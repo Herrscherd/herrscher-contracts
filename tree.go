@@ -149,7 +149,7 @@ func (m MountedLeaf) Facts() Facts {
 		Restarts:       leaf.leaf.restarts.value,
 		Answers:        leaf.leaf.answers.value,
 		Wait:           leaf.leaf.wait.value,
-		Bound:          leaf.leaf.bound.or(some(DefaultBound)).value,
+		Bound:          leaf.leaf.effectiveBound(),
 		ExitIsVerdict:  leaf.leaf.exitIsVerdict.value,
 		SessionRefusal: leaf.leaf.sessionRefusal.value,
 		RoleRefusal:    def.roleRefusal.value,
@@ -235,6 +235,8 @@ func checkLeafShape(leaf LeafNode) error {
 	case leaf.params.markWithoutParam:
 		return ErrParam
 	case leaf.leaf.bound.set && leaf.leaf.bound.value <= 0:
+		return ErrBound
+	case leaf.leaf.wait.set && leaf.leaf.wait.value > leaf.leaf.effectiveBound():
 		return ErrBound
 	}
 	for _, param := range leaf.params.list {
