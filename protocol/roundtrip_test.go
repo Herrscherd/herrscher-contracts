@@ -413,6 +413,7 @@ func eventExamples() []any {
 		stamp(contracts.Event{T: protocol.EventAbandoned}),
 		stamp(contracts.Event{T: protocol.EventClosed, Value: protocol.ClosedRenamed, Text: "bob"}),
 		stamp(contracts.Event{T: protocol.EventNotice, Text: "session created"}),
+		stamp(contracts.Event{T: protocol.EventNotice, Notice: &contracts.Notice{Code: contracts.CodeTurnInterrupted}}),
 		stamp(contracts.Event{T: protocol.EventProject, Project: "acme", Notice: &contracts.Notice{Code: contracts.CodeSessionProjectSet, Args: []contracts.Arg{contracts.Text("Name", "api"), contracts.Text("Project", "acme")}}}),
 		stamp(contracts.Event{T: protocol.EventBackendNotice, Value: "42"}),
 		stamp(contracts.Event{T: protocol.EventInput, Who: "terminal", Text: "apply them"}),

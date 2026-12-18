@@ -1217,14 +1217,15 @@ Messages a human reads are named by a code, not by a sentence. The host emits
   uses for a compaction notice. A notice without arguments is `{"code":47}`,
   such as `CodeTurnInterrupted`. Otherwise it is
   `{"code":1,"args":[{"name":"Name","kind":1,"value":"lead"}]}`, where `kind` is
-  1 for `Text`, 2 for `Count` and 3 for `Ref`, and `Arg` encodes alone in the
+  1 for `Text`, 2 for `Count`, 3 for `Ref` and 4 for `List`, and `Arg` encodes alone in the
   same shape. The decoder reads that form and the v0.30.0 form
   (`{"Code":1,"Args":[{}]}`), ignores unknown fields and keeps a code outside
   `Codes` for `Renderer` to refuse. Such a code is not invalid on the wire: a host
   newer than the client may send it, so the schema does not list the codes as an
-  enum. `x-notice-codes` only tells a client whether its contracts know a code. A value of kind 1 to 3 that is absent,
-  `null` or of the wrong JSON type is refused with `ErrNoticeArgs`; `null` is
-  reserved for the zero argument (kind 0). A wrong JSON type or a number out of
+  enum. `x-notice-codes` only tells a client whether its contracts know a code. A
+  value of kind 1 to 4 that is absent, `null` or of the wrong JSON type is refused
+  with `ErrNoticeArgs`, and so is an empty list of kind 4; `null` is reserved for
+  the zero argument (kind 0). A wrong JSON type or a number out of
   range in a notice, `args` itself included, is refused with `ErrNoticeArgs` by
   the rule of `DecodeEvent`, named `code` or `args`, the wire field, with
   `has the wrong JSON type` or `is out of range`, and never the Go type or the

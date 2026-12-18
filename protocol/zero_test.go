@@ -26,6 +26,7 @@ func TestZeroValuesOfEveryOutputMessageHaveTheFieldsTheSchemaRequires(t *testing
 		{"SessionList (one zero session)", "SessionList", protocol.SessionList{contracts.SessionInfo{}}},
 		{"CommandResponse", "CommandResponse", protocol.CommandResponse{}},
 		{"MenuPayload", "MenuPayload", protocol.MenuPayload{}},
+		{"Notice (no argument)", "Notice", contracts.Notice{Code: contracts.CodeTurnInterrupted}},
 		{"CompactionDone (no notice)", "CompactionDone", protocol.CompactionDone{Trigger: contracts.TriggerManual}},
 		{"CompactionFailure (no notice, no reason)", "CompactionFailure", protocol.CompactionFailure{Trigger: contracts.TriggerManual}},
 		{"OutboundFrame", "OutboundFrame", protocol.OutboundFrame{}},

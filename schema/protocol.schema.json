@@ -1814,8 +1814,7 @@
       "additionalProperties": false,
       "type": "object",
       "required": [
-        "code",
-        "args"
+        "code"
       ]
     },
     "OutboundFile": {
@@ -2283,8 +2282,7 @@
       "additionalProperties": false,
       "type": "object",
       "required": [
-        "verb",
-        "refresh"
+        "verb"
       ]
     },
     "UIBlock": {

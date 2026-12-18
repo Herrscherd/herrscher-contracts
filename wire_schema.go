@@ -27,18 +27,25 @@ func namedProperties(entries ...namedSchema) *jsonschema.Schema {
 	required := make([]string, 0, len(entries))
 	for _, entry := range entries {
 		props.Set(entry.name, entry.schema)
-		required = append(required, entry.name)
+		if !entry.optional {
+			required = append(required, entry.name)
+		}
 	}
 	return &jsonschema.Schema{Type: "object", Required: required, Properties: props, AdditionalProperties: jsonschema.FalseSchema}
 }
 
 type namedSchema struct {
-	name   string
-	schema *jsonschema.Schema
+	name     string
+	schema   *jsonschema.Schema
+	optional bool
 }
 
 func field(name string, schema *jsonschema.Schema) namedSchema {
 	return namedSchema{name: name, schema: schema}
+}
+
+func optionalField(name string, schema *jsonschema.Schema) namedSchema {
+	return namedSchema{name: name, schema: schema, optional: true}
 }
 
 func integerRange(minimum, maximum string) *jsonschema.Schema {
@@ -120,6 +127,11 @@ func (ToolCall) JSONSchemaExtend(schema *jsonschema.Schema) {
 	schema.Required = slices.DeleteFunc(schema.Required, func(name string) bool { return name == "at" })
 }
 
+// JSONSchemaExtend leaves Refresh out of the required fields: a binding writes it only when it is set, as its omitzero tag says.
+func (UIBinding) JSONSchemaExtend(schema *jsonschema.Schema) {
+	schema.Required = slices.DeleteFunc(schema.Required, func(name string) bool { return name == "refresh" })
+}
+
 // JSONSchemaExtend leaves PullRequest and Issue out of the required fields: a session writes them only when it has them, as their omitzero tags say.
 func (SessionInfo) JSONSchemaExtend(schema *jsonschema.Schema) {
 	schema.Required = slices.DeleteFunc(schema.Required, func(name string) bool { return name == "PullRequest" || name == "Issue" })
@@ -160,7 +172,7 @@ func (n Notice) JSONSchema() *jsonschema.Schema {
 	args := &jsonschema.Schema{Type: "array", MaxItems: uint64Pointer(maxNoticeSchemaArgs), Items: Arg{}.JSONSchema()}
 	return namedProperties(
 		field("code", integerRange("0", maxNoticeSchemaCode)),
-		field("args", args),
+		optionalField("args", args),
 	)
 }
 
