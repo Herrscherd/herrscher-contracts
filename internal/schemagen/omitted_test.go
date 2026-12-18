@@ -23,7 +23,6 @@ type sourceTypes struct {
 	types      map[string]ast.Expr
 	custom     map[string]bool
 	marshalers map[string]bool
-	packages   map[string]string
 	names      map[string]string
 	scopes     map[string]importTable
 }
@@ -35,7 +34,6 @@ func newSourceTypes() sourceTypes {
 		types:      make(map[string]ast.Expr),
 		custom:     make(map[string]bool),
 		marshalers: make(map[string]bool),
-		packages:   make(map[string]string),
 		names:      make(map[string]string),
 		scopes:     make(map[string]importTable),
 	}
@@ -62,7 +60,9 @@ var (
 	errUnresolvedType   = errors.New("type does not resolve to a declaration in the scanned packages")
 	errCyclicType       = errors.New("type declarations form a cycle with no type at its end")
 	errAliasedImport    = errors.New("an import is renamed to a name no scanned package has: import the package under its own name")
-	errUnknownQualifier = errors.New("a qualifier names no import of its file: an import takes the last segment of its path as its name, which differs from the name its package declares here, so declare the type in a scanned package")
+	errUnaliasedImport  = errors.New("a scanned package is imported without alias under a name other than its package clause: import it under its clause name")
+	errMissingImport    = errors.New("a qualifier names no import of its file: import the package it names under its clause name")
+	errSharedClause     = errors.New("two scanned packages declare the same package clause: a qualifier cannot name one of them")
 	errForeignImport    = errors.New("a name refers to an import that is not a scanned package: import the scanned package by its own path, or declare the type in a scanned package")
 	errContainerShape   = errors.New("a hand-written JSONSchema on a slice or a map has no wire struct: write it on a predeclared scalar or on a struct literal declared in wireForms")
 	errGenericShape     = errors.New("a hand-written JSONSchema on a generic instance has no wire struct: write it on a predeclared scalar or on a struct literal declared in wireForms")
@@ -196,8 +196,9 @@ func readSourceTypes(t *testing.T, scanned ...scannedDir) sourceTypes {
 	}
 	source := newSourceTypes()
 	for index, file := range files {
-		source.packages[file.Name.Name] = importPaths[index]
-		source.names[importPaths[index]] = file.Name.Name
+		if err := source.indexPackage(importPaths[index], file.Name.Name); err != nil {
+			t.Fatalf("%s: %v", paths[index], err)
+		}
 	}
 	for index, file := range files {
 		if err := source.collect(file); err != nil {
@@ -205,6 +206,23 @@ func readSourceTypes(t *testing.T, scanned ...scannedDir) sourceTypes {
 		}
 	}
 	return source
+}
+
+func (source sourceTypes) indexPackage(importPath, clause string) error {
+	if other, taken := source.pathNamed(clause); taken && other != importPath {
+		return fmt.Errorf("%s and %s both declare package %s: %w", other, importPath, clause, errSharedClause)
+	}
+	source.names[importPath] = clause
+	return nil
+}
+
+func (source sourceTypes) pathNamed(clause string) (string, bool) {
+	for importPath, name := range source.names {
+		if name == clause {
+			return importPath, true
+		}
+	}
+	return "", false
 }
 
 func isProductionGoFile(entry os.DirEntry) bool {
@@ -246,7 +264,7 @@ func (source sourceTypes) refuseAliasedImports(file *ast.File) error {
 			continue
 		}
 		importedPath := importPathOf(spec)
-		scannedPath, scanned := source.packages[name]
+		scannedPath, scanned := source.pathNamed(name)
 		switch {
 		case scanned && importedPath != scannedPath:
 			return fmt.Errorf("%s imports %s as %s, the name of the scanned package at %s: %w", file.Name.Name, importedPath, name, scannedPath, errForeignImport)
@@ -460,15 +478,35 @@ func (source sourceTypes) qualifiedDeclaration(owner string, selector *ast.Selec
 	if !isIdent {
 		return "", fmt.Errorf("%s: %w", owner, errUnresolvedType)
 	}
-	importPath, imported := source.scopes[owner][qualifier.Name]
+	imports := source.scopes[owner]
+	importPath, imported := imports[qualifier.Name]
 	if !imported {
-		return "", fmt.Errorf("%s: qualifier %s: %w", owner, qualifier.Name, errUnknownQualifier)
+		return "", source.missingImport(owner, qualifier.Name, imports)
 	}
 	name, scanned := source.names[importPath]
 	if !scanned {
 		return "", nil
 	}
+	if name != qualifier.Name {
+		return "", unaliasedImport(owner, importPath, name)
+	}
 	return declarationKey(name, selector.Sel.Name), nil
+}
+
+func (source sourceTypes) missingImport(owner, qualifier string, imports importTable) error {
+	for _, importPath := range imports {
+		if source.names[importPath] == qualifier {
+			return unaliasedImport(owner, importPath, qualifier)
+		}
+	}
+	if importPath, scanned := source.pathNamed(qualifier); scanned {
+		return fmt.Errorf("%s: qualifier %s has no import of its file, write import %s %q: %w", owner, qualifier, qualifier, importPath, errMissingImport)
+	}
+	return fmt.Errorf("%s: qualifier %s has no import of its file: %w", owner, qualifier, errMissingImport)
+}
+
+func unaliasedImport(owner, importPath, clause string) error {
+	return fmt.Errorf("%s: import %q without alias, write import %s %q: %w", owner, importPath, clause, importPath, errUnaliasedImport)
 }
 
 type omissionChecker struct {
@@ -710,8 +748,9 @@ func TestAliasedImportsAreRefused(t *testing.T) {
 			if err != nil {
 				t.Fatalf("parse: %v", err)
 			}
-			packages := map[string]string{"protocol": scannedProtocol, "contracts": scannedRoot}
-			source := sourceTypes{types: make(map[string]ast.Expr), custom: make(map[string]bool), marshalers: make(map[string]bool), packages: packages}
+			source := newSourceTypes()
+			source.names[scannedProtocol] = "protocol"
+			source.names[scannedRoot] = "contracts"
 			if err := source.refuseAliasedImports(file); !errors.Is(err, test.wantErr) {
 				t.Errorf("refuseAliasedImports = %v, want %v", err, test.wantErr)
 			}
@@ -726,10 +765,12 @@ func TestQualifiersResolveThroughTheirFileImports(t *testing.T) {
 		wantShape typeShape
 		wantErr   error
 	}{
-		{name: "scanned package reached by its path, whose last segment is not its clause name", body: "import \"example.com/scanned/proto\"\n\ntype Arg proto.Kind\n", wantShape: scalarType},
+		{name: "scanned package aliased under its clause name", body: "import protocol \"example.com/scanned/proto\"\n\ntype Arg protocol.Kind\n", wantShape: scalarType},
 		{name: "root imported under its scanned name", body: "import contracts \"example.com/root\"\n\ntype Arg contracts.Level\n", wantShape: scalarType},
-		{name: "foreign package named like a scanned package by its clause, the collision", body: "import \"example.com/foreign/proto\"\n\ntype Arg protocol.Kind\n", wantErr: errUnknownQualifier},
-		{name: "qualifier naming no import", body: "type Arg protocol.Kind\n", wantErr: errUnknownQualifier},
+		{name: "scanned package imported without alias, used under its clause name", body: "import \"example.com/scanned/proto\"\n\ntype Arg protocol.Kind\n", wantErr: errUnaliasedImport},
+		{name: "scanned package imported without alias, used under its last segment", body: "import \"example.com/scanned/proto\"\n\ntype Arg proto.Kind\n", wantErr: errUnaliasedImport},
+		{name: "foreign package named like a scanned package by its clause, the collision", body: "import \"example.com/foreign/proto\"\n\ntype Arg protocol.Kind\n", wantErr: errMissingImport},
+		{name: "qualifier naming no import", body: "type Arg protocol.Kind\n", wantErr: errMissingImport},
 		{name: "foreign package named by its last segment", body: "import \"example.com/foreign/other\"\n\ntype Arg other.Kind\n", wantErr: errForeignImport},
 	}
 	for _, test := range tests {
@@ -743,6 +784,16 @@ func TestQualifiersResolveThroughTheirFileImports(t *testing.T) {
 				t.Errorf("shapeOf(one.Arg) = %v, want %v", shape, test.wantShape)
 			}
 		})
+	}
+}
+
+func TestSharedClauseIsRefused(t *testing.T) {
+	source := newSourceTypes()
+	if err := source.indexPackage("example.com/one", "item"); err != nil {
+		t.Fatalf("index first package: %v", err)
+	}
+	if err := source.indexPackage("example.com/two", "item"); !errors.Is(err, errSharedClause) {
+		t.Errorf("indexPackage of a second package named item = %v, want %v", err, errSharedClause)
 	}
 }
 
