@@ -8,6 +8,7 @@ import (
 	"go/token"
 	"go/types"
 	"os"
+	"path"
 	"path/filepath"
 	"slices"
 	"strings"
@@ -22,7 +23,12 @@ type sourceTypes struct {
 	types      map[string]ast.Expr
 	custom     map[string]bool
 	marshalers map[string]bool
-	packages   map[string]bool
+	packages   map[string]string
+}
+
+type scannedDir struct {
+	dir  string
+	path string
 }
 
 type wireForm struct {
@@ -41,6 +47,7 @@ var (
 	errUnresolvedType   = errors.New("type does not resolve to a declaration in the scanned packages")
 	errCyclicType       = errors.New("type declarations form a cycle with no type at its end")
 	errAliasedImport    = errors.New("an import is renamed to a name no scanned package has: import the package under its own name")
+	errForeignImport    = errors.New("an import takes the name of a scanned package but its path is another package: import the scanned package by its own path, or rename the import to a name no scanned package has")
 	errContainerShape   = errors.New("a hand-written JSONSchema on a slice or a map has no wire struct: write it on a predeclared scalar or on a struct literal declared in wireForms")
 	errGenericShape     = errors.New("a hand-written JSONSchema on a generic instance has no wire struct: write it on a predeclared scalar or on a struct literal declared in wireForms")
 	errUnsupportedShape = errors.New("a hand-written JSONSchema must sit on a predeclared scalar or on a struct literal declared in wireForms")
@@ -75,7 +82,7 @@ func TestOmittableFieldsAreNotRequired(t *testing.T) {
 	if err != nil {
 		t.Fatalf("build schema: %v", err)
 	}
-	source := readSourceTypes(t, "../..", "../../protocol")
+	source := readSourceTypes(t, repoPackages(t, "../..", "../../protocol")...)
 	checker := &omissionChecker{t: t, defs: schema.Definitions, source: source, seen: make(map[string]bool)}
 	for _, msg := range append(messages(), auxiliary()...) {
 		declaration := fmt.Sprintf("%T", msg.value)
@@ -94,7 +101,7 @@ func TestOmittableFieldsAreNotRequired(t *testing.T) {
 }
 
 func TestHandWrittenSchemasHaveAWireForm(t *testing.T) {
-	source := readSourceTypes(t, "../..", "../../protocol")
+	source := readSourceTypes(t, repoPackages(t, "../..", "../../protocol")...)
 	for declaration := range source.custom {
 		if !needsWireForm(t, source, declaration) {
 			continue
@@ -113,32 +120,67 @@ func TestHandWrittenSchemasHaveAWireForm(t *testing.T) {
 	}
 }
 
-func readSourceTypes(t *testing.T, dirs ...string) sourceTypes {
+func repoPackages(t *testing.T, dirs ...string) []scannedDir {
+	t.Helper()
+	module := modulePath(t, "../..")
+	scanned := make([]scannedDir, 0, len(dirs))
+	for _, dir := range dirs {
+		rel, err := filepath.Rel("../..", dir)
+		if err != nil {
+			t.Fatalf("relate %s to the module root: %v", dir, err)
+		}
+		importPath := module
+		if rel != "." {
+			importPath = module + "/" + filepath.ToSlash(rel)
+		}
+		scanned = append(scanned, scannedDir{dir: dir, path: importPath})
+	}
+	return scanned
+}
+
+func modulePath(t *testing.T, root string) string {
+	t.Helper()
+	data, err := os.ReadFile(filepath.Join(root, "go.mod"))
+	if err != nil {
+		t.Fatalf("read go.mod: %v", err)
+	}
+	for _, line := range strings.Split(string(data), "\n") {
+		if module, found := strings.CutPrefix(line, "module "); found {
+			return strings.TrimSpace(module)
+		}
+	}
+	t.Fatalf("%s/go.mod declares no module", root)
+	return ""
+}
+
+func readSourceTypes(t *testing.T, scanned ...scannedDir) sourceTypes {
 	t.Helper()
 	fileSet := token.NewFileSet()
 	var files []*ast.File
 	var paths []string
-	for _, dir := range dirs {
-		entries, err := os.ReadDir(dir)
+	var importPaths []string
+	for _, pkg := range scanned {
+		entries, err := os.ReadDir(pkg.dir)
 		if err != nil {
-			t.Fatalf("read %s: %v", dir, err)
+			t.Fatalf("read %s: %v", pkg.dir, err)
 		}
 		for _, entry := range entries {
 			if !isProductionGoFile(entry) {
 				continue
 			}
-			path := filepath.Join(dir, entry.Name())
-			file, err := parser.ParseFile(fileSet, path, nil, parser.SkipObjectResolution)
+			filePath := filepath.Join(pkg.dir, entry.Name())
+			file, err := parser.ParseFile(fileSet, filePath, nil, parser.SkipObjectResolution)
 			if err != nil {
-				t.Fatalf("parse %s: %v", path, err)
+				t.Fatalf("parse %s: %v", filePath, err)
 			}
 			files = append(files, file)
-			paths = append(paths, path)
+			paths = append(paths, filePath)
+			importPaths = append(importPaths, pkg.path)
 		}
 	}
-	source := sourceTypes{types: make(map[string]ast.Expr), custom: make(map[string]bool), marshalers: make(map[string]bool), packages: make(map[string]bool)}
-	for _, file := range files {
-		source.packages[file.Name.Name] = true
+	source := sourceTypes{types: make(map[string]ast.Expr), custom: make(map[string]bool), marshalers: make(map[string]bool), packages: make(map[string]string)}
+	for index, file := range files {
+		source.packages[file.Name.Name] = importPaths[index]
 	}
 	for index, file := range files {
 		if err := source.collect(file); err != nil {
@@ -171,20 +213,34 @@ func (source sourceTypes) collect(file *ast.File) error {
 
 func (source sourceTypes) refuseAliasedImports(file *ast.File) error {
 	for _, spec := range file.Imports {
-		alias := importAlias(spec)
-		if alias == "" || source.packages[alias] {
+		name := importName(spec)
+		if name == "" {
 			continue
 		}
-		return fmt.Errorf("%s imports %s as %s: %w", file.Name.Name, spec.Path.Value, alias, errAliasedImport)
+		importedPath := importPathOf(spec)
+		scannedPath, scanned := source.packages[name]
+		switch {
+		case scanned && importedPath != scannedPath:
+			return fmt.Errorf("%s imports %s as %s, the name of the scanned package at %s: %w", file.Name.Name, importedPath, name, scannedPath, errForeignImport)
+		case !scanned && spec.Name != nil:
+			return fmt.Errorf("%s imports %s as %s: %w", file.Name.Name, importedPath, name, errAliasedImport)
+		}
 	}
 	return nil
 }
 
-func importAlias(spec *ast.ImportSpec) string {
-	if spec.Name == nil || spec.Name.Name == "_" {
+func importName(spec *ast.ImportSpec) string {
+	if spec.Name == nil {
+		return path.Base(importPathOf(spec))
+	}
+	if spec.Name.Name == "_" {
 		return ""
 	}
 	return spec.Name.Name
+}
+
+func importPathOf(spec *ast.ImportSpec) string {
+	return strings.Trim(spec.Path.Value, "\"`")
 }
 
 func (source sourceTypes) collectTypes(pkg string, decl *ast.GenDecl) {
@@ -258,11 +314,10 @@ func (source sourceTypes) shapeOf(declaration string) (typeShape, error) {
 		case *ast.StructType:
 			return structShape(named), nil
 		case *ast.Ident:
-			next, predeclared := source.identTarget(declaration, expr.Name)
-			if predeclared {
-				return scalarType, nil
+			if universe, err := source.resolvesInUniverse(declaration, expr); universe {
+				return scalarType, err
 			}
-			declaration = next
+			declaration = declarationKey(packageOf(declaration), expr.Name)
 		case *ast.SelectorExpr:
 			pkg, isIdent := expr.X.(*ast.Ident)
 			if !isIdent {
@@ -283,10 +338,17 @@ func structShape(named bool) typeShape {
 	return structLiteral
 }
 
-func (source sourceTypes) identTarget(owner, name string) (string, bool) {
-	next := declarationKey(packageOf(owner), name)
-	_, declaredHere := source.types[next]
-	return next, !declaredHere && isPredeclared(name)
+func (source sourceTypes) resolvesInUniverse(owner string, ident *ast.Ident) (bool, error) {
+	if _, declaredHere := source.types[declarationKey(packageOf(owner), ident.Name)]; declaredHere {
+		return false, nil
+	}
+	if isPredeclared(ident.Name) {
+		return true, nil
+	}
+	if types.Universe.Lookup(ident.Name) != nil {
+		return true, unsupportedShape(owner, ident)
+	}
+	return false, nil
 }
 
 func unsupportedShape(declaration string, expr ast.Expr) error {
@@ -314,8 +376,12 @@ func needsWireForm(t *testing.T, source sourceTypes, declaration string) bool {
 }
 
 func isPredeclared(name string) bool {
-	_, isType := types.Universe.Lookup(name).(*types.TypeName)
-	return isType
+	object, isType := types.Universe.Lookup(name).(*types.TypeName)
+	if !isType {
+		return false
+	}
+	_, isBasic := object.Type().Underlying().(*types.Basic)
+	return isBasic
 }
 
 func typeName(expr ast.Expr) string {
@@ -495,7 +561,7 @@ func TestSourceIndexKeepsSameNameTypesApart(t *testing.T) {
 	second := t.TempDir()
 	writeSourceFile(t, first, "package one\n\ntype Item struct {\n\tName string\n}\n")
 	writeSourceFile(t, second, "package two\n\ntype Item struct {\n\tCount int\n}\n")
-	source := readSourceTypes(t, first, second)
+	source := readSourceTypes(t, scannedDir{dir: first, path: "example.com/one"}, scannedDir{dir: second, path: "example.com/two"})
 	for _, declaration := range []string{"one.Item", "two.Item"} {
 		if _, declared := source.types[declaration]; !declared {
 			t.Fatalf("%s is not indexed: types of one name in two packages collapse into one entry", declaration)
@@ -530,6 +596,10 @@ func TestHandWrittenSchemaShapes(t *testing.T) {
 		{name: "pointer is refused", body: "type Arg *int\n", declaration: "one.Arg", wantErr: errUnsupportedShape},
 		{name: "cycle is refused", body: "type A B\ntype B A\n", declaration: "one.A", wantErr: errCyclicType},
 		{name: "predeclared scalar is a scalar", body: "type Arg string\n", declaration: "one.Arg", wantShape: scalarType},
+		{name: "byte is a scalar", body: "type Arg byte\n", declaration: "one.Arg", wantShape: scalarType},
+		{name: "any is refused", body: "type Arg any\n", declaration: "one.Arg", wantErr: errUnsupportedShape},
+		{name: "error is refused", body: "type Arg error\n", declaration: "one.Arg", wantErr: errUnsupportedShape},
+		{name: "comparable is refused", body: "type Arg comparable\n", declaration: "one.Arg", wantErr: errUnsupportedShape},
 		{name: "struct literal is a struct literal", body: "type Arg struct{ Name string }\n", declaration: "one.Arg", wantShape: structLiteral},
 		{name: "named struct is a named struct", body: "type argFields struct{ Name string }\ntype Arg argFields\n", declaration: "one.Arg", wantShape: namedStruct},
 	}
@@ -555,16 +625,24 @@ func TestGenericReceiverIsHandWritten(t *testing.T) {
 }
 
 func TestAliasedImportsAreRefused(t *testing.T) {
+	const (
+		scannedRoot     = "github.com/Herrscherd/herrscher-contracts"
+		scannedProtocol = "github.com/Herrscherd/herrscher-contracts/protocol"
+	)
 	tests := []struct {
 		name    string
 		imports string
 		wantErr error
 	}{
-		{name: "plain import", imports: `import "example.com/two/protocol"`},
-		{name: "blank import", imports: `import _ "example.com/two/protocol"`},
-		{name: "alias naming a scanned package", imports: `import protocol "example.com/two/protocol"`},
+		{name: "plain import of a scanned package by its path", imports: `import "github.com/Herrscherd/herrscher-contracts/protocol"`},
+		{name: "plain import of a foreign package named like a scanned one", imports: `import "example.com/foreign/protocol"`, wantErr: errForeignImport},
+		{name: "blank import of a foreign package named like a scanned one", imports: `import _ "example.com/foreign/protocol"`},
+		{name: "alias naming a scanned package at its path", imports: `import protocol "github.com/Herrscherd/herrscher-contracts/protocol"`},
+		{name: "alias naming a scanned package at a foreign path", imports: `import protocol "example.com/foreign/protocol"`, wantErr: errForeignImport},
+		{name: "root imported under its scanned name", imports: `import contracts "github.com/Herrscherd/herrscher-contracts"`},
 		{name: "alias naming no scanned package", imports: `import c "example.com/two/protocol"`, wantErr: errAliasedImport},
 		{name: "dot import", imports: `import . "example.com/two/protocol"`, wantErr: errAliasedImport},
+		{name: "plain import of a package with no scanned name", imports: `import "example.com/two/other"`},
 	}
 	for _, test := range tests {
 		t.Run(test.name, func(t *testing.T) {
@@ -572,7 +650,8 @@ func TestAliasedImportsAreRefused(t *testing.T) {
 			if err != nil {
 				t.Fatalf("parse: %v", err)
 			}
-			source := sourceTypes{types: make(map[string]ast.Expr), custom: make(map[string]bool), marshalers: make(map[string]bool), packages: map[string]bool{"protocol": true}}
+			packages := map[string]string{"protocol": scannedProtocol, "contracts": scannedRoot}
+			source := sourceTypes{types: make(map[string]ast.Expr), custom: make(map[string]bool), marshalers: make(map[string]bool), packages: packages}
 			if err := source.refuseAliasedImports(file); !errors.Is(err, test.wantErr) {
 				t.Errorf("refuseAliasedImports = %v, want %v", err, test.wantErr)
 			}
@@ -584,5 +663,5 @@ func sourceOf(t *testing.T, body string) sourceTypes {
 	t.Helper()
 	dir := t.TempDir()
 	writeSourceFile(t, dir, body)
-	return readSourceTypes(t, dir)
+	return readSourceTypes(t, scannedDir{dir: dir, path: "example.com/one"})
 }
