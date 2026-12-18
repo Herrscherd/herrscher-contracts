@@ -316,6 +316,26 @@
     "other": "the account of connection \"{{.Name}}\" has no quota left in its current window, so the session did not start: wait for the window to reset, or make another connection the default with `herrscher connection default <connection>`"
   },
   {
+    "id": "host.offline",
+    "description": "A host that answered its reachability check no longer answers it; Host is that host",
+    "other": "the host \"{{.Host}}\" no longer answers, so its sessions cannot reach it until it is back: check its address and that it is powered on"
+  },
+  {
+    "id": "quota.low",
+    "description": "The account of a backend has used most of its quota in its current window; Backend and Account identify it, Percent is the share used",
+    "other": "the account \"{{.Account}}\" of {{.Backend}} has used {{.Percent}}% of its quota in the current window"
+  },
+  {
+    "id": "skill.pending",
+    "description": "A skill was learned and waits for its validation before it is shared; Key names it",
+    "other": "the skill \"{{.Key}}\" was learned and waits for your validation before it is shared"
+  },
+  {
+    "id": "session.checks_red",
+    "description": "The checks of the pull request of a session are red; Name is that session and Number is that pull request",
+    "other": "the checks of pull request #{{.Number}} of session \"{{.Name}}\" are failing"
+  },
+  {
     "id": "account.fallback",
     "description": "Account fallback notice",
     "other": "the new session starts on {{.To}}: {{.From}} has no quota left"

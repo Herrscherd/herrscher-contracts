@@ -956,6 +956,26 @@ func TestRenderNoticeInEachLanguage(t *testing.T) {
 			"the account of connection \"api\" has no quota left in its current window, so the session did not start: wait for the window to reset, or make another connection the default with `herrscher connection default <connection>`",
 			"la session n'a pas démarré : le compte de la connexion « api » n'a plus de quota dans sa fenêtre en cours. Attendez la réinitialisation, ou faites d'une autre connexion la connexion par défaut avec `herrscher connection default <connexion>`.",
 		},
+		{
+			Notice{Code: CodeHostOffline, Args: []Arg{Text("Host", "build-1")}},
+			"the host \"build-1\" no longer answers, so its sessions cannot reach it until it is back: check its address and that it is powered on",
+			"l'hôte « build-1 » ne répond plus : ses sessions ne peuvent pas l'atteindre tant qu'il n'est pas revenu. Vérifiez son adresse et qu'il est allumé.",
+		},
+		{
+			Notice{Code: CodeQuotaLow, Args: []Arg{Text("Backend", "claude"), Text("Account", "work"), Text("Percent", "90")}},
+			"the account \"work\" of claude has used 90% of its quota in the current window",
+			"le compte « work » de claude a utilisé 90 % de son quota dans la fenêtre en cours",
+		},
+		{
+			Notice{Code: CodeSkillPending, Args: []Arg{Text("Key", "release-notes")}},
+			"the skill \"release-notes\" was learned and waits for your validation before it is shared",
+			"la compétence « release-notes » a été apprise et attend votre validation avant d'être partagée",
+		},
+		{
+			Notice{Code: CodeSessionChecksRed, Args: []Arg{Text("Name", "api"), Text("Number", "7")}},
+			"the checks of pull request #7 of session \"api\" are failing",
+			"les contrôles de la pull request n° 7 de la session « api » sont en échec",
+		},
 	}
 	listed := make([]Code, 0, len(cases))
 	for _, tc := range cases {
@@ -1240,6 +1260,10 @@ func TestCodeValuesAreFrozen(t *testing.T) {
 		CodeMCPHeaderInsecure:                122,
 		CodeAccountTokenRefused:              123,
 		CodeAccountTokenExhausted:            124,
+		CodeHostOffline:                      125,
+		CodeQuotaLow:                         126,
+		CodeSkillPending:                     127,
+		CodeSessionChecksRed:                 128,
 	}
 	if len(frozen) != len(Codes()) {
 		t.Fatalf("%d codes frozen, %d listed: every code needs its frozen value", len(frozen), len(Codes()))
