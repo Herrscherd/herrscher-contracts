@@ -65,6 +65,7 @@ var (
 	errSharedClause     = errors.New("two scanned packages declare the same package clause: a qualifier cannot name one of them")
 	errNameConflict     = errors.New("an import names a scanned package under another name or path: import the scanned package under its clause name at its own path")
 	errForeignImport    = errors.New("an import is not a scanned package: declare the type in a scanned package")
+	errOpaqueType       = errors.New("an opaque wire type has no declaration to read its shape from: a hand-written JSONSchema must sit on a predeclared scalar or on a struct literal declared in wireForms")
 	errContainerShape   = errors.New("a hand-written JSONSchema on a slice or a map has no wire struct: write it on a predeclared scalar or on a struct literal declared in wireForms")
 	errGenericShape     = errors.New("a hand-written JSONSchema on a generic instance has no wire struct: write it on a predeclared scalar or on a struct literal declared in wireForms")
 	errUnsupportedShape = errors.New("a hand-written JSONSchema must sit on a predeclared scalar or on a struct literal declared in wireForms")
@@ -100,27 +101,29 @@ func TestOmittableFieldsAreNotRequired(t *testing.T) {
 		t.Fatalf("build schema: %v", err)
 	}
 	source := readSourceTypes(t, repoPackages(t, "../..", "../../protocol")...)
-	checker := &omissionChecker{t: t, defs: schema.Definitions, source: source, seen: make(map[string]bool)}
+	var declarations []string
 	for _, msg := range append(messages(), auxiliary()...) {
 		declaration := fmt.Sprintf("%T", msg.value)
 		if bareName(declaration) != msg.name {
 			t.Errorf("%s is described by %s, which has another name", msg.name, declaration)
 			continue
 		}
-		expr, ok := source.types[declaration]
-		if !ok {
-			t.Errorf("%s is not a type in the scanned packages", declaration)
-			continue
-		}
-		checker.checkDeclaration(declaration)
-		checker.report(declaration, checker.checkFieldType(declaration, expr))
+		declarations = append(declarations, declaration)
+	}
+	if err = omissionErrors(schema.Definitions, source, declarations); err != nil {
+		t.Error(err)
 	}
 }
 
 func TestHandWrittenSchemasHaveAWireForm(t *testing.T) {
 	source := readSourceTypes(t, repoPackages(t, "../..", "../../protocol")...)
 	for declaration := range source.custom {
-		if !needsWireForm(t, source, declaration) {
+		needed, err := needsWireForm(source, declaration)
+		if err != nil {
+			t.Error(err)
+			continue
+		}
+		if !needed {
 			continue
 		}
 		if _, declared := wireFormOf(declaration); !declared {
@@ -430,18 +433,15 @@ func unsupportedShape(declaration string, expr ast.Expr) error {
 	return fmt.Errorf("%s: %w", declaration, errUnsupportedShape)
 }
 
-func needsWireForm(t *testing.T, source sourceTypes, declaration string) bool {
-	t.Helper()
+func needsWireForm(source sourceTypes, declaration string) (bool, error) {
 	shape, err := source.shapeOf(declaration)
 	if err != nil {
-		t.Error(err)
-		return false
+		return false, err
 	}
 	if shape == namedStruct {
-		t.Errorf("%s is a hand-written schema on a named struct: declare its struct type in place so its wire form is checked", declaration)
-		return false
+		return false, fmt.Errorf("%s is a hand-written schema on a named struct: declare its struct type in place so its wire form is checked", declaration)
 	}
-	return shape == structLiteral
+	return shape == structLiteral, nil
 }
 
 func isPredeclared(name string) bool {
@@ -482,7 +482,11 @@ func (source sourceTypes) declarationOf(owner string, expr ast.Expr) (string, er
 	case *ast.Ident:
 		return declarationKey(packageOf(owner), expr.Name), nil
 	case *ast.SelectorExpr:
-		return source.qualifiedDeclaration(owner, expr)
+		declaration, err := source.qualifiedDeclaration(owner, expr)
+		if errors.Is(err, errOpaqueType) {
+			return "", nil
+		}
+		return declaration, err
 	}
 	return "", nil
 }
@@ -500,7 +504,7 @@ func (source sourceTypes) qualifiedDeclaration(owner string, selector *ast.Selec
 	name, scanned := source.names[importPath]
 	if !scanned {
 		if opaqueWireTypes()[importPath+"."+selector.Sel.Name] {
-			return "", nil
+			return "", fmt.Errorf("%s: qualifier %s imports %q for the opaque type %s.%s: %w", owner, qualifier.Name, importPath, qualifier.Name, selector.Sel.Name, errOpaqueType)
 		}
 		return "", fmt.Errorf("%s: qualifier %s imports %q: %w", owner, qualifier.Name, importPath, errForeignImport)
 	}
@@ -527,79 +531,127 @@ func unaliasedImport(owner, importPath, clause string) error {
 }
 
 type omissionChecker struct {
-	t      *testing.T
 	defs   jsonschema.Definitions
 	source sourceTypes
 	seen   map[string]bool
 }
 
-func (checker *omissionChecker) checkDeclaration(declaration string) {
+func newOmissionChecker(defs jsonschema.Definitions, source sourceTypes) *omissionChecker {
+	return &omissionChecker{defs: defs, source: source, seen: make(map[string]bool)}
+}
+
+func omissionErrors(defs jsonschema.Definitions, source sourceTypes, declarations []string) error {
+	checker := newOmissionChecker(defs, source)
+	var errs []error
+	for _, declaration := range declarations {
+		expr, declared := source.types[declaration]
+		if !declared {
+			errs = append(errs, fmt.Errorf("%s is not a type in the scanned packages", declaration))
+			continue
+		}
+		errs = append(errs, checker.checkDeclaration(declaration), checker.checkFieldType(declaration, expr))
+	}
+	return errors.Join(errs...)
+}
+
+func (checker *omissionChecker) checkDeclaration(declaration string) error {
 	if checker.seen[declaration] {
-		return
+		return nil
 	}
 	checker.seen[declaration] = true
 	expr, declared := checker.source.types[declaration]
 	if !declared {
-		return
+		return nil
 	}
 	name := bareName(declaration)
 	def := checker.defs[name]
 	structType, isStruct := expr.(*ast.StructType)
 	switch {
 	case checker.source.custom[declaration]:
-		checker.checkHandWritten(declaration)
+		return checker.checkHandWritten(declaration)
 	case !isStruct:
-		checker.checkNotAnObject(name, def)
-	case def == nil:
-		if !checker.source.marshalers[declaration] {
-			checker.t.Errorf("%s has no definition in the schema", name)
+		if err := checker.checkForeignAlias(declaration, expr); err != nil {
+			return err
 		}
+		return notAnObject(name, def)
+	case def == nil:
+		if checker.source.marshalers[declaration] {
+			return nil
+		}
+		return fmt.Errorf("%s has no definition in the schema", name)
 	default:
-		checker.checkFields(schemaScope{owner: declaration, definition: name, def: def}, structType)
+		return checker.checkFields(schemaScope{owner: declaration, definition: name, def: def}, structType)
 	}
 }
 
-func (checker *omissionChecker) checkHandWritten(declaration string) {
-	if !needsWireForm(checker.t, checker.source, declaration) {
-		return
+func (checker *omissionChecker) checkForeignAlias(declaration string, expr ast.Expr) error {
+	selector, isSelector := expr.(*ast.SelectorExpr)
+	if !isSelector {
+		return nil
+	}
+	_, err := checker.source.qualifiedDeclaration(declaration, selector)
+	if errors.Is(err, errOpaqueType) {
+		return nil
+	}
+	return err
+}
+
+func (checker *omissionChecker) checkHandWritten(declaration string) error {
+	needed, err := needsWireForm(checker.source, declaration)
+	if err != nil || !needed {
+		return err
 	}
 	form, declared := wireFormOf(declaration)
 	if !declared {
-		return
+		return nil
 	}
 	wireStruct, isStruct := checker.source.types[form.wire].(*ast.StructType)
 	if !isStruct {
-		checker.t.Errorf("%s: its wire form %s is not a struct in the scanned packages", declaration, form.wire)
-		return
+		return fmt.Errorf("%s: its wire form %s is not a struct in the scanned packages", declaration, form.wire)
 	}
-	checker.checkFields(schemaScope{owner: form.wire, definition: bareName(declaration), def: form.schema()}, wireStruct)
+	return checker.checkFields(schemaScope{owner: form.wire, definition: bareName(declaration), def: form.schema()}, wireStruct)
 }
 
-func (checker *omissionChecker) checkNotAnObject(name string, def *jsonschema.Schema) {
+func notAnObject(name string, def *jsonschema.Schema) error {
 	if def != nil && def.Type == "object" {
-		checker.t.Errorf("%s is an object in the schema but not a struct in the scanned packages", name)
+		return fmt.Errorf("%s is an object in the schema but not a struct in the scanned packages", name)
 	}
+	return nil
 }
 
-func (checker *omissionChecker) checkFields(scope schemaScope, structType *ast.StructType) {
+func (checker *omissionChecker) checkFields(scope schemaScope, structType *ast.StructType) error {
+	var errs []error
 	for _, field := range structType.Fields.List {
-		checker.checkField(scope, field)
+		errs = append(errs, checker.checkField(scope, field))
 	}
+	return errors.Join(errs...)
 }
 
-func (checker *omissionChecker) checkField(scope schemaScope, field *ast.Field) {
+func (checker *omissionChecker) checkField(scope schemaScope, field *ast.Field) error {
 	jsonName, omittable := jsonTag(field.Tag)
 	if jsonName == "-" {
-		return
+		return nil
 	}
 	if len(field.Names) == 0 && jsonName == "" {
-		checker.report("field "+fieldLabel(field), checker.checkInlined(scope, field.Type))
-		return
+		return fieldError(field, checker.checkInlined(scope, field.Type))
 	}
+	if !isSerialized(field) {
+		return nil
+	}
+	properties := checkProperties(scope, field, jsonName, omittable)
+	return fieldError(field, errors.Join(properties, checker.checkFieldType(scope.owner, field.Type)))
+}
+
+func isSerialized(field *ast.Field) bool {
+	return len(field.Names) == 0 || slices.ContainsFunc(field.Names, (*ast.Ident).IsExported)
+}
+
+func checkProperties(scope schemaScope, field *ast.Field, jsonName string, omittable bool) error {
 	names := field.Names
 	if len(names) == 0 {
 		names = []*ast.Ident{{Name: typeName(field.Type)}}
 	}
+	var errs []error
 	for _, ident := range names {
 		if !ident.IsExported() {
 			continue
@@ -608,9 +660,16 @@ func (checker *omissionChecker) checkField(scope schemaScope, field *ast.Field) 
 		if property == "" {
 			property = ident.Name
 		}
-		checker.checkProperty(scope, property, omittable)
+		errs = append(errs, omittedButRequired(scope, property, omittable))
 	}
-	checker.report("field "+fieldLabel(field), checker.checkFieldType(scope.owner, field.Type))
+	return errors.Join(errs...)
+}
+
+func fieldError(field *ast.Field, err error) error {
+	if err == nil {
+		return nil
+	}
+	return fmt.Errorf("field %s: %w", fieldLabel(field), err)
 }
 
 func fieldLabel(field *ast.Field) string {
@@ -624,12 +683,6 @@ func fieldLabel(field *ast.Field) string {
 	return strings.Join(labels, ", ")
 }
 
-func (checker *omissionChecker) report(subject string, err error) {
-	if err != nil {
-		checker.t.Errorf("%s: %v", subject, err)
-	}
-}
-
 func (checker *omissionChecker) checkInlined(scope schemaScope, expr ast.Expr) error {
 	declaration, err := checker.source.declarationOf(scope.owner, expr)
 	if err != nil {
@@ -640,8 +693,7 @@ func (checker *omissionChecker) checkInlined(scope schemaScope, expr ast.Expr) e
 		return nil
 	}
 	scope.owner = declaration
-	checker.checkFields(scope, structType)
-	return nil
+	return checker.checkFields(scope, structType)
 }
 
 func (checker *omissionChecker) checkFieldType(owner string, expr ast.Expr) error {
@@ -649,17 +701,17 @@ func (checker *omissionChecker) checkFieldType(owner string, expr ast.Expr) erro
 	if err != nil {
 		return err
 	}
-	if declaration != "" {
-		checker.checkDeclaration(declaration)
+	if declaration == "" {
+		return nil
 	}
-	return nil
+	return checker.checkDeclaration(declaration)
 }
 
-func (checker *omissionChecker) checkProperty(scope schemaScope, property string, omittable bool) {
+func omittedButRequired(scope schemaScope, property string, omittable bool) error {
 	if !omittable || !slices.Contains(scope.def.Required, property) || isDeliberatelyRequired(scope.definition, property) {
-		return
+		return nil
 	}
-	checker.t.Errorf("%s.%s is omitted when empty in Go but required by the schema", scope.definition, property)
+	return fmt.Errorf("%s.%s is omitted when empty in Go but required by the schema", scope.definition, property)
 }
 
 func isDeliberatelyRequired(definition, property string) bool {
@@ -824,7 +876,7 @@ func TestQualifiersResolveThroughTheirFileImports(t *testing.T) {
 	}
 }
 
-func TestFieldsOfUnscannedPackagesAreRefused(t *testing.T) {
+func TestDeclarationOfRefusesUnscannedPackageTypes(t *testing.T) {
 	const foreignImport = "import \"example.com/foreign/bar\"\n\n"
 	const foreignPath = `"example.com/foreign/bar"`
 	tests := []struct {
@@ -857,6 +909,105 @@ func TestFieldsOfUnscannedPackagesAreRefused(t *testing.T) {
 				t.Errorf("declarationOf of %s = %v, want the message to contain %s", test.field, err, test.wantInMessage)
 			}
 		})
+	}
+}
+
+func TestCheckFieldsRefusesUnscannedFields(t *testing.T) {
+	const (
+		imports     = "import (\n\t\"example.com/foreign/bar\"\n\t\"time\"\n)\n\n"
+		foreignPath = `"example.com/foreign/bar"`
+		timePath    = `"time"`
+	)
+	tests := []struct {
+		name          string
+		fields        string
+		wantErr       error
+		wantInMessage []string
+	}{
+		{name: "omitempty field typed by an unscanned package", fields: "Kind bar.Kind `json:\"kind,omitempty\"`", wantErr: errForeignImport, wantInMessage: []string{"Kind", foreignPath}},
+		{name: "omitempty field of a standard package outside the opaque list", fields: "Wait time.Duration `json:\"wait,omitempty\"`", wantErr: errForeignImport, wantInMessage: []string{"Wait", timePath}},
+		{name: "embedded unscanned package type", fields: "bar.Kind", wantErr: errForeignImport, wantInMessage: []string{"Kind", foreignPath}},
+		{name: "two unscanned fields are both reported", fields: "Kind bar.Kind\n\tWait time.Duration", wantErr: errForeignImport, wantInMessage: []string{"Kind", foreignPath, "Wait", timePath}},
+		{name: "unexported untagged field is never serialised", fields: "cache bar.Kind"},
+	}
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			source := qualifiedSource(t, imports+"type Item struct {\n\t"+test.fields+"\n}\n")
+			structType, isStruct := source.types["one.Item"].(*ast.StructType)
+			if !isStruct {
+				t.Fatalf("one.Item is not a struct in the scanned packages")
+			}
+			scope := schemaScope{owner: "one.Item", definition: "Item", def: &jsonschema.Schema{}}
+			err := newOmissionChecker(nil, source).checkFields(scope, structType)
+			if !errors.Is(err, test.wantErr) {
+				t.Fatalf("checkFields of %s = %v, want %v", test.fields, err, test.wantErr)
+			}
+			for _, want := range test.wantInMessage {
+				if !strings.Contains(err.Error(), want) {
+					t.Errorf("checkFields of %s = %v, want the message to contain %s", test.fields, err, want)
+				}
+			}
+		})
+	}
+}
+
+func TestOmissionErrorsCollectEveryDeclaration(t *testing.T) {
+	const (
+		foreignPath = `"example.com/foreign/bar"`
+		timePath    = `"time"`
+	)
+	source := qualifiedSource(t, "import (\n\t\"example.com/foreign/bar\"\n\t\"time\"\n)\n\ntype First struct {\n\tKind bar.Kind `json:\"kind,omitempty\"`\n}\n\ntype Second struct {\n\tWait time.Duration `json:\"wait,omitempty\"`\n}\n")
+	defs := jsonschema.Definitions{"First": &jsonschema.Schema{}, "Second": &jsonschema.Schema{}}
+	err := omissionErrors(defs, source, []string{"one.First", "one.Second"})
+	if !errors.Is(err, errForeignImport) {
+		t.Fatalf("omissionErrors = %v, want %v", err, errForeignImport)
+	}
+	for _, want := range []string{"Kind", foreignPath, "Wait", timePath} {
+		if !strings.Contains(err.Error(), want) {
+			t.Errorf("omissionErrors = %v, want the message to contain %s", err, want)
+		}
+	}
+}
+
+func TestForeignAliasesAreRefused(t *testing.T) {
+	const (
+		aliasImports = "import (\n\t\"example.com/foreign/bar\"\n\t\"time\"\n\tprotocol \"example.com/scanned/proto\"\n)\n\n"
+		foreignPath  = `"example.com/foreign/bar"`
+	)
+	tests := []struct {
+		name          string
+		declaration   string
+		wantErr       error
+		wantInMessage string
+	}{
+		{name: "alias of an unscanned package type", declaration: "type Alias bar.Kind\n", wantErr: errForeignImport, wantInMessage: foreignPath},
+		{name: "alias of an opaque wire type", declaration: "type Alias time.Time\n"},
+		{name: "alias of a scanned package type", declaration: "type Alias protocol.Kind\n"},
+	}
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			source := qualifiedSource(t, aliasImports+test.declaration)
+			err := newOmissionChecker(nil, source).checkDeclaration("one.Alias")
+			if !errors.Is(err, test.wantErr) {
+				t.Fatalf("checkDeclaration(one.Alias) = %v, want %v", err, test.wantErr)
+			}
+			if test.wantInMessage != "" && !strings.Contains(err.Error(), test.wantInMessage) {
+				t.Errorf("checkDeclaration(one.Alias) = %v, want the message to contain %s", err, test.wantInMessage)
+			}
+		})
+	}
+}
+
+func TestOpaqueAliasUnderHandWrittenSchemaNamesTheType(t *testing.T) {
+	source := sourceOf(t, "package one\n\nimport \"time\"\n\ntype Stamp time.Time\n\nfunc (Stamp) JSONSchema() {}\n")
+	err := newOmissionChecker(nil, source).checkDeclaration("one.Stamp")
+	if !errors.Is(err, errOpaqueType) {
+		t.Fatalf("checkDeclaration(one.Stamp) = %v, want %v", err, errOpaqueType)
+	}
+	for _, want := range []string{"one.Stamp", "qualifier time", `imports "time"`, "opaque type time.Time"} {
+		if !strings.Contains(err.Error(), want) {
+			t.Errorf("checkDeclaration(one.Stamp) = %v, want the message to contain %s", err, want)
+		}
 	}
 }
 
