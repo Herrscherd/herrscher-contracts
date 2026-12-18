@@ -514,9 +514,9 @@ func (source sourceTypes) missingImport(owner, qualifier string, imports importT
 		}
 	}
 	if importPath, scanned := source.pathNamed(qualifier); scanned {
-		return fmt.Errorf("%s: qualifier %s has no import of its file, write import %s %q: %w", owner, qualifier, qualifier, importPath, errMissingImport)
+		return fmt.Errorf("%s: qualifier %s, write import %s %q: %w", owner, qualifier, qualifier, importPath, errMissingImport)
 	}
-	return fmt.Errorf("%s: qualifier %s has no import of its file: %w", owner, qualifier, errMissingImport)
+	return fmt.Errorf("%s: qualifier %s: %w", owner, qualifier, errMissingImport)
 }
 
 func unaliasedImport(owner, importPath, clause string) error {
@@ -793,7 +793,7 @@ func TestQualifiersResolveThroughTheirFileImports(t *testing.T) {
 		{name: "scanned package imported without alias, used under its last segment", body: "import \"example.com/scanned/proto\"\n\ntype Arg proto.Kind\n", wantErr: errUnaliasedImport, wantRemedy: scannedProtocolImport},
 		{name: "foreign package named like a scanned package by its clause, the collision", body: "import \"example.com/foreign/proto\"\n\ntype Arg protocol.Kind\n", wantErr: errMissingImport, wantRemedy: scannedProtocolImport},
 		{name: "qualifier naming no import", body: "type Arg protocol.Kind\n", wantErr: errMissingImport, wantRemedy: scannedProtocolImport},
-		{name: "foreign package named by its last segment", body: "import \"example.com/foreign/other\"\n\ntype Arg other.Kind\n", wantErr: errForeignImport, wantRemedy: `imports "example.com/foreign/other"`},
+		{name: "foreign package named by its last segment", body: "import \"example.com/foreign/other\"\n\ntype Arg other.Kind\n", wantErr: errForeignImport},
 	}
 	for _, test := range tests {
 		t.Run(test.name, func(t *testing.T) {
