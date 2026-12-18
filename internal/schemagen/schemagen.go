@@ -159,7 +159,8 @@ func refineApproval(defs jsonschema.Definitions) {
 }
 
 func refineNotice(defs jsonschema.Definitions) {
-	defs["Notice"].Properties.Set("code", noticeCodeSchema())
+	code, _ := defs["Notice"].Properties.Get("code")
+	code.Extras = map[string]any{noticeCodesExtra: noticeCodeList()}
 }
 
 type noticeCode struct {
@@ -168,23 +169,17 @@ type noticeCode struct {
 	Params []string `json:"params"`
 }
 
-func noticeCodeSchema() *jsonschema.Schema {
+func noticeCodeList() []noticeCode {
 	codes := contracts.Codes()
-	enum := make([]any, 0, len(codes))
 	listed := make([]noticeCode, 0, len(codes))
 	for _, code := range codes {
-		enum = append(enum, uint16(code))
 		params := code.Params()
 		if params == nil {
 			params = []string{}
 		}
 		listed = append(listed, noticeCode{Code: uint16(code), Key: code.Key(), Params: params})
 	}
-	return &jsonschema.Schema{
-		Type:   typeInteger,
-		Enum:   enum,
-		Extras: map[string]any{noticeCodesExtra: listed},
-	}
+	return listed
 }
 
 func uint64Pointer(value uint64) *uint64 {

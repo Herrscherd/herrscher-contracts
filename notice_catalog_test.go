@@ -1,8 +1,6 @@
 package contracts
 
 import (
-	"maps"
-	"slices"
 	"testing"
 
 	"github.com/Herrscherd/herrscher-contracts/i18n/i18ntest"
@@ -12,11 +10,10 @@ func declaredParams(t *testing.T) map[string][]string {
 	t.Helper()
 	declared := make(map[string][]string, len(Codes()))
 	for _, code := range Codes() {
-		kinds, known := code.params()
-		if !known {
+		if _, known := code.params(); !known {
 			t.Fatalf("code %q has no declared params", code.Key())
 		}
-		declared[code.Key()] = slices.Sorted(maps.Keys(kinds))
+		declared[code.Key()] = code.Params()
 	}
 	return declared
 }

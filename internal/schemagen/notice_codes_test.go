@@ -13,8 +13,8 @@ type generatedSchema struct {
 		Notice struct {
 			Properties struct {
 				Code struct {
-					Enum  []uint16     `json:"enum"`
-					Codes []noticeCode `json:"x-notice-codes"`
+					Enum  json.RawMessage `json:"enum"`
+					Codes []noticeCode    `json:"x-notice-codes"`
 				} `json:"code"`
 			} `json:"properties"`
 		} `json:"Notice"`
@@ -31,12 +31,12 @@ func TestGeneratedNoticeCodesMatchCodes(t *testing.T) {
 		t.Fatalf("decode generated schema: %v", err)
 	}
 	code := schema.Definitions.Notice.Properties.Code
+	if code.Enum != nil {
+		t.Errorf("Notice.code has an enum: a client would refuse a code its contracts do not list yet")
+	}
 	codes := contracts.Codes()
 	if len(code.Codes) != len(codes) {
 		t.Fatalf("x-notice-codes lists %d codes, contracts.Codes() has %d", len(code.Codes), len(codes))
-	}
-	if len(code.Enum) != len(codes) {
-		t.Fatalf("enum lists %d codes, contracts.Codes() has %d", len(code.Enum), len(codes))
 	}
 	listed := make(map[uint16]noticeCode, len(code.Codes))
 	for _, entry := range code.Codes {
@@ -53,9 +53,6 @@ func TestGeneratedNoticeCodesMatchCodes(t *testing.T) {
 		}
 		if !slices.Equal(entry.Params, value.Params()) {
 			t.Errorf("code %d (%s): params %v, want %v", value, value.Key(), entry.Params, value.Params())
-		}
-		if !slices.Contains(code.Enum, uint16(value)) {
-			t.Errorf("enum lacks code %d (%s)", value, value.Key())
 		}
 	}
 }
