@@ -169,12 +169,16 @@ func modulePath(t *testing.T, root string) string {
 	return ""
 }
 
-func readSourceTypes(t *testing.T, scanned ...scannedDir) sourceTypes {
+type parsedSource struct {
+	path       string
+	importPath string
+	file       *ast.File
+}
+
+func parseScanned(t *testing.T, scanned []scannedDir) []parsedSource {
 	t.Helper()
 	fileSet := token.NewFileSet()
-	var files []*ast.File
-	var paths []string
-	var importPaths []string
+	var parsed []parsedSource
 	for _, pkg := range scanned {
 		entries, err := os.ReadDir(pkg.dir)
 		if err != nil {
@@ -189,20 +193,24 @@ func readSourceTypes(t *testing.T, scanned ...scannedDir) sourceTypes {
 			if err != nil {
 				t.Fatalf("parse %s: %v", filePath, err)
 			}
-			files = append(files, file)
-			paths = append(paths, filePath)
-			importPaths = append(importPaths, pkg.path)
+			parsed = append(parsed, parsedSource{path: filePath, importPath: pkg.path, file: file})
 		}
 	}
+	return parsed
+}
+
+func readSourceTypes(t *testing.T, scanned ...scannedDir) sourceTypes {
+	t.Helper()
+	parsed := parseScanned(t, scanned)
 	source := newSourceTypes()
-	for index, file := range files {
-		if err := source.indexPackage(importPaths[index], file.Name.Name); err != nil {
-			t.Fatalf("%s: %v", paths[index], err)
+	for _, item := range parsed {
+		if err := source.indexPackage(item.importPath, item.file.Name.Name); err != nil {
+			t.Fatalf("%s: %v", item.path, err)
 		}
 	}
-	for index, file := range files {
-		if err := source.collect(file); err != nil {
-			t.Fatalf("%s: %v", paths[index], err)
+	for _, item := range parsed {
+		if err := source.collect(item.file); err != nil {
+			t.Fatalf("%s: %v", item.path, err)
 		}
 	}
 	return source
