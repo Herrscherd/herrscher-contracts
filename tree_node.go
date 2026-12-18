@@ -47,6 +47,7 @@ type leafFacts struct {
 	restarts       optional[bool]
 	answers        optional[bool]
 	wait           optional[time.Duration]
+	bound          optional[time.Duration]
 	exitIsVerdict  optional[bool]
 	humanDecides   optional[func([]string) bool]
 	core           optional[bool]
@@ -243,6 +244,9 @@ func (l LeafNode) Answers(answers bool) LeafNode { l.leaf.answers = some(answers
 
 // Wait sets how long the child process of a host verb may run.
 func (l LeafNode) Wait(wait time.Duration) LeafNode { l.leaf.wait = some(wait); return l }
+
+// Bound sets the longest time the leaf may take to answer, which must be positive; a leaf that sets none takes DefaultBound.
+func (l LeafNode) Bound(bound time.Duration) LeafNode { l.leaf.bound = some(bound); return l }
 
 // ExitIsVerdict marks a leaf whose non zero exit with output is a verdict and not an error.
 func (l LeafNode) ExitIsVerdict(verdict bool) LeafNode {

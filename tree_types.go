@@ -4,6 +4,7 @@ import (
 	"errors"
 	"fmt"
 	"strings"
+	"time"
 	"unicode"
 )
 
@@ -104,6 +105,7 @@ type Spec struct {
 	Effect Effect
 	Access *Access
 	Tool   bool
+	Bound  time.Duration
 }
 
 // SpecParam is one parameter of a Spec.

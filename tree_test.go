@@ -491,6 +491,39 @@ func TestWaitAndVerdictAreLeafProperties(t *testing.T) {
 	}
 }
 
+func TestLeafBoundReachesFactsAndSpecs(t *testing.T) {
+	cases := []struct {
+		name string
+		leaf LeafNode
+		want time.Duration
+	}{
+		{"undeclared", Leaf(nodeName(t, "b"), EffectRead, nop), DefaultBound},
+		{"declared", Leaf(nodeName(t, "b"), EffectRead, nop).Bound(5 * time.Minute), 5 * time.Minute},
+	}
+	for _, tc := range cases {
+		var tree Tree
+		if err := tree.Insert(Native(), Family(nodeName(t, "a"), RoleViewer, tc.leaf)); err != nil {
+			t.Fatalf("%s: Insert: %v", tc.name, err)
+		}
+		mounted, _, _ := tree.Lookup([]string{"a", "b"})
+		if got := mounted.Facts().Bound; got != tc.want {
+			t.Errorf("%s: Facts().Bound = %v, want %v", tc.name, got, tc.want)
+		}
+		if got := tree.Specs()[0].Bound; got != tc.want {
+			t.Errorf("%s: Specs()[0].Bound = %v, want %v", tc.name, got, tc.want)
+		}
+	}
+}
+
+func TestLeafBoundThatIsNotPositiveIsRefused(t *testing.T) {
+	for _, bound := range []time.Duration{0, -time.Second} {
+		leaf := Leaf(nodeName(t, "b"), EffectRead, nop).Role(RoleViewer).Bound(bound)
+		if err := mountErr(t, Native(), leaf); !errors.Is(err, ErrBound) {
+			t.Errorf("Bound(%v): Insert error = %v, want ErrBound", bound, err)
+		}
+	}
+}
+
 func TestNameRefusesEmptyAndInvalidText(t *testing.T) {
 	for _, text := range []string{"", "a b", "a*", "Caps"} {
 		if _, err := ParseName(text); !errors.Is(err, ErrInvalidName) {

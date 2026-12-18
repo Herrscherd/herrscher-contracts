@@ -47,6 +47,7 @@ type Facts struct {
 	Restarts       bool
 	Answers        bool
 	Wait           time.Duration
+	Bound          time.Duration
 	ExitIsVerdict  bool
 	SessionRefusal string
 	RoleRefusal    string
@@ -108,7 +109,7 @@ func (t *Tree) Specs() []Spec {
 	specs := make([]Spec, 0, len(t.leaves))
 	for index := range t.leaves {
 		facts := MountedLeaf{mounted: t.leaves[index]}.Facts()
-		spec := Spec{Path: facts.Path, Help: facts.Help, Effect: facts.Effect, Tool: facts.Tool}
+		spec := Spec{Path: facts.Path, Help: facts.Help, Effect: facts.Effect, Tool: facts.Tool, Bound: facts.Bound}
 		if facts.Resource != "" {
 			spec.Access = &Access{Resource: facts.Resource, Level: facts.Effect.Level()}
 		}
@@ -148,6 +149,7 @@ func (m MountedLeaf) Facts() Facts {
 		Restarts:       leaf.leaf.restarts.value,
 		Answers:        leaf.leaf.answers.value,
 		Wait:           leaf.leaf.wait.value,
+		Bound:          leaf.leaf.bound.or(some(DefaultBound)).value,
 		ExitIsVerdict:  leaf.leaf.exitIsVerdict.value,
 		SessionRefusal: leaf.leaf.sessionRefusal.value,
 		RoleRefusal:    def.roleRefusal.value,
@@ -232,6 +234,8 @@ func checkLeafShape(leaf LeafNode) error {
 		return ErrEffect
 	case leaf.params.markWithoutParam:
 		return ErrParam
+	case leaf.leaf.bound.set && leaf.leaf.bound.value <= 0:
+		return ErrBound
 	}
 	for _, param := range leaf.params.list {
 		if !param.Shown.known() {
