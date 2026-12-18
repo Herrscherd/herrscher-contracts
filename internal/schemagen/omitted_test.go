@@ -555,10 +555,20 @@ func omissionErrors(defs jsonschema.Definitions, source sourceTypes, declaration
 }
 
 func (checker *omissionChecker) checkDeclarationAndType(declaration string, expr ast.Expr) error {
-	if err := checker.checkDeclaration(declaration); err != nil {
-		return err
+	declarationErr := checker.checkDeclaration(declaration)
+	if checker.isUnresolvedQualifier(declaration, expr) {
+		return declarationErr
 	}
-	return checker.checkFieldType(declaration, expr)
+	return errors.Join(declarationErr, checker.checkFieldType(declaration, expr))
+}
+
+func (checker *omissionChecker) isUnresolvedQualifier(declaration string, expr ast.Expr) bool {
+	selector, isSelector := expr.(*ast.SelectorExpr)
+	if !isSelector {
+		return false
+	}
+	_, err := checker.source.qualifiedDeclaration(declaration, selector)
+	return err != nil
 }
 
 func (checker *omissionChecker) checkDeclaration(declaration string) error {
@@ -1036,6 +1046,23 @@ func TestAliasOfUnscannedTypeReportsOnce(t *testing.T) {
 	}
 	if count := strings.Count(err.Error(), errForeignImport.Error()); count != 1 {
 		t.Errorf("omissionErrors of type Alias bar.Kind reports errForeignImport %d times, want once: %v", count, err)
+	}
+}
+
+func TestAliasErrorDoesNotHideItsTargetError(t *testing.T) {
+	source := sourceOf(t, "package one\n\ntype Other struct {\n\tName string `json:\"name,omitempty\"`\n}\n\ntype Alias Other\n")
+	defs := jsonschema.Definitions{
+		"Alias": &jsonschema.Schema{Type: "object"},
+		"Other": &jsonschema.Schema{Type: "object", Required: []string{"name"}},
+	}
+	err := omissionErrors(defs, source, []string{"one.Alias"})
+	if err == nil {
+		t.Fatalf("omissionErrors = nil, want the alias and its target both refused")
+	}
+	for _, want := range []string{"Alias is an object in the schema", "Other.name is omitted when empty"} {
+		if !strings.Contains(err.Error(), want) {
+			t.Errorf("omissionErrors = %v, want the message to contain %s", err, want)
+		}
 	}
 }
 
