@@ -549,9 +549,16 @@ func omissionErrors(defs jsonschema.Definitions, source sourceTypes, declaration
 			errs = append(errs, fmt.Errorf("%s is not a type in the scanned packages", declaration))
 			continue
 		}
-		errs = append(errs, checker.checkDeclaration(declaration), checker.checkFieldType(declaration, expr))
+		errs = append(errs, checker.checkDeclarationAndType(declaration, expr))
 	}
 	return errors.Join(errs...)
+}
+
+func (checker *omissionChecker) checkDeclarationAndType(declaration string, expr ast.Expr) error {
+	if err := checker.checkDeclaration(declaration); err != nil {
+		return err
+	}
+	return checker.checkFieldType(declaration, expr)
 }
 
 func (checker *omissionChecker) checkDeclaration(declaration string) error {
@@ -1018,6 +1025,63 @@ func TestSharedClauseIsRefused(t *testing.T) {
 	}
 	if err := source.indexPackage("example.com/two", "item"); !errors.Is(err, errSharedClause) {
 		t.Errorf("indexPackage of a second package named item = %v, want %v", err, errSharedClause)
+	}
+}
+
+func TestAliasOfUnscannedTypeReportsOnce(t *testing.T) {
+	source := qualifiedSource(t, "import \"example.com/foreign/bar\"\n\ntype Alias bar.Kind\n")
+	err := omissionErrors(jsonschema.Definitions{}, source, []string{"one.Alias"})
+	if !errors.Is(err, errForeignImport) {
+		t.Fatalf("omissionErrors = %v, want %v", err, errForeignImport)
+	}
+	if count := strings.Count(err.Error(), errForeignImport.Error()); count != 1 {
+		t.Errorf("omissionErrors of type Alias bar.Kind reports errForeignImport %d times, want once: %v", count, err)
+	}
+}
+
+type omissionCase struct {
+	name          string
+	definition    string
+	fields        string
+	required      []string
+	wantInMessage string
+}
+
+func TestOmittedButRequiredIsRefused(t *testing.T) {
+	tests := []omissionCase{
+		{name: "omitempty field the schema requires", definition: "Item", fields: "Name string `json:\"name,omitempty\"`", required: []string{"name"}, wantInMessage: "Item.name is omitted when empty"},
+		{name: "same field without omitempty", definition: "Item", fields: "Name string `json:\"name\"`", required: []string{"name"}},
+		{name: "omitempty field the schema does not require", definition: "Item", fields: "Name string `json:\"name,omitempty\"`"},
+		{name: "unexported omitempty field the schema requires", definition: "Item", fields: "name string `json:\"name,omitempty\"`", required: []string{"name"}},
+		{name: "protocol of an approval request is deliberately required", definition: approvalRequestDef, fields: "Protocol string `json:\"protocol,omitempty\"`", required: []string{"protocol"}},
+	}
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			assertOmission(t, test)
+		})
+	}
+}
+
+func assertOmission(t *testing.T, test omissionCase) {
+	t.Helper()
+	source := sourceOf(t, "package one\n\ntype Item struct {\n\t"+test.fields+"\n}\n")
+	structType, isStruct := source.types["one.Item"].(*ast.StructType)
+	if !isStruct {
+		t.Fatalf("one.Item is not a struct in the scanned packages")
+	}
+	scope := schemaScope{owner: "one.Item", definition: test.definition, def: &jsonschema.Schema{Type: "object", Required: test.required}}
+	err := newOmissionChecker(nil, source).checkFields(scope, structType)
+	if test.wantInMessage == "" {
+		if err != nil {
+			t.Fatalf("checkFields of %s = %v, want nil", test.fields, err)
+		}
+		return
+	}
+	if err == nil {
+		t.Fatalf("checkFields of %s = nil, want a refusal", test.fields)
+	}
+	if !strings.Contains(err.Error(), test.wantInMessage) {
+		t.Errorf("checkFields of %s = %v, want the message to contain %s", test.fields, err, test.wantInMessage)
 	}
 }
 
