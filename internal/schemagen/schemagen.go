@@ -18,6 +18,7 @@ const (
 	schemaTitle        = "herrscher protocol"
 	versionExtra       = "x-protocol-version"
 	messagesExtra      = "x-messages"
+	noticeCodesExtra   = "x-notice-codes"
 	approvalRequestDef = "ApprovalRequest"
 	approvalAnswerDef  = "ApprovalAnswer"
 )
@@ -82,6 +83,7 @@ func Build() (*jsonschema.Schema, error) {
 	refineCompactionFailure(defs)
 	refineCursor(defs)
 	refineApproval(defs)
+	refineNotice(defs)
 	return &jsonschema.Schema{
 		Version:     jsonschema.Version,
 		ID:          SchemaID,
@@ -153,6 +155,35 @@ func refineCompactionFailure(defs jsonschema.Definitions) {
 func refineApproval(defs jsonschema.Definitions) {
 	for _, name := range []string{approvalRequestDef, approvalAnswerDef} {
 		defs[name].Properties.Set(protocolField, &jsonschema.Schema{Type: typeInteger, Const: protocol.Version})
+	}
+}
+
+func refineNotice(defs jsonschema.Definitions) {
+	defs["Notice"].Properties.Set("code", noticeCodeSchema())
+}
+
+type noticeCode struct {
+	Code   uint16   `json:"code"`
+	Key    string   `json:"key"`
+	Params []string `json:"params"`
+}
+
+func noticeCodeSchema() *jsonschema.Schema {
+	codes := contracts.Codes()
+	enum := make([]any, 0, len(codes))
+	listed := make([]noticeCode, 0, len(codes))
+	for _, code := range codes {
+		enum = append(enum, uint16(code))
+		params := code.Params()
+		if params == nil {
+			params = []string{}
+		}
+		listed = append(listed, noticeCode{Code: uint16(code), Key: code.Key(), Params: params})
+	}
+	return &jsonschema.Schema{
+		Type:   typeInteger,
+		Enum:   enum,
+		Extras: map[string]any{noticeCodesExtra: listed},
 	}
 }
 
