@@ -74,7 +74,7 @@ func checkFields(t *testing.T, defs jsonschema.Definitions, def *jsonschema.Sche
 	}
 }
 
-func wireName(field reflect.StructField) (name string, omittable bool, inlined bool) {
+func wireName(field reflect.StructField) (name string, omittable, inlined bool) {
 	tag := field.Tag.Get("json")
 	if tag == "-" {
 		return "", false, false
