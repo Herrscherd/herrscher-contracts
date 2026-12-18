@@ -39,7 +39,7 @@ func TestOmittableFieldsAreNotRequired(t *testing.T) {
 
 func readSourceTypes(t *testing.T, dirs ...string) sourceTypes {
 	t.Helper()
-	source := sourceTypes{types: map[string]ast.Expr{}, custom: map[string]bool{}, marshalers: map[string]bool{}}
+	source := sourceTypes{types: make(map[string]ast.Expr), custom: make(map[string]bool), marshalers: make(map[string]bool)}
 	fileSet := token.NewFileSet()
 	for _, dir := range dirs {
 		entries, err := os.ReadDir(dir)
@@ -202,7 +202,7 @@ func isDeliberatelyRequired(definition, property string) bool {
 	return property == "protocol" && (definition == approvalRequestDef || definition == approvalAnswerDef)
 }
 
-func jsonTag(tag *ast.BasicLit) (name string, omittable bool) {
+func jsonTag(tag *ast.BasicLit) (string, bool) {
 	if tag == nil {
 		return "", false
 	}
