@@ -24,6 +24,21 @@ type sourceTypes struct {
 	custom     map[string]bool
 	marshalers map[string]bool
 	packages   map[string]string
+	names      map[string]string
+	scopes     map[string]importTable
+}
+
+type importTable map[string]string
+
+func newSourceTypes() sourceTypes {
+	return sourceTypes{
+		types:      make(map[string]ast.Expr),
+		custom:     make(map[string]bool),
+		marshalers: make(map[string]bool),
+		packages:   make(map[string]string),
+		names:      make(map[string]string),
+		scopes:     make(map[string]importTable),
+	}
 }
 
 type scannedDir struct {
@@ -47,7 +62,8 @@ var (
 	errUnresolvedType   = errors.New("type does not resolve to a declaration in the scanned packages")
 	errCyclicType       = errors.New("type declarations form a cycle with no type at its end")
 	errAliasedImport    = errors.New("an import is renamed to a name no scanned package has: import the package under its own name")
-	errForeignImport    = errors.New("an import takes the name of a scanned package but its path is another package: import the scanned package by its own path, or rename the import to a name no scanned package has")
+	errUnknownQualifier = errors.New("a qualifier names no import of its file: an import takes the last segment of its path as its name, which differs from the name its package declares here, so declare the type in a scanned package")
+	errForeignImport    = errors.New("a name refers to an import that is not a scanned package: import the scanned package by its own path, or declare the type in a scanned package")
 	errContainerShape   = errors.New("a hand-written JSONSchema on a slice or a map has no wire struct: write it on a predeclared scalar or on a struct literal declared in wireForms")
 	errGenericShape     = errors.New("a hand-written JSONSchema on a generic instance has no wire struct: write it on a predeclared scalar or on a struct literal declared in wireForms")
 	errUnsupportedShape = errors.New("a hand-written JSONSchema must sit on a predeclared scalar or on a struct literal declared in wireForms")
@@ -178,9 +194,10 @@ func readSourceTypes(t *testing.T, scanned ...scannedDir) sourceTypes {
 			importPaths = append(importPaths, pkg.path)
 		}
 	}
-	source := sourceTypes{types: make(map[string]ast.Expr), custom: make(map[string]bool), marshalers: make(map[string]bool), packages: make(map[string]string)}
+	source := newSourceTypes()
 	for index, file := range files {
 		source.packages[file.Name.Name] = importPaths[index]
+		source.names[importPaths[index]] = file.Name.Name
 	}
 	for index, file := range files {
 		if err := source.collect(file); err != nil {
@@ -200,15 +217,26 @@ func (source sourceTypes) collect(file *ast.File) error {
 		return err
 	}
 	pkg := file.Name.Name
+	imports := importTableOf(file)
 	for _, decl := range file.Decls {
 		switch decl := decl.(type) {
 		case *ast.GenDecl:
-			source.collectTypes(pkg, decl)
+			source.collectTypes(pkg, imports, decl)
 		case *ast.FuncDecl:
 			source.collectMethod(pkg, decl)
 		}
 	}
 	return nil
+}
+
+func importTableOf(file *ast.File) importTable {
+	table := make(importTable)
+	for _, spec := range file.Imports {
+		if name := importName(spec); name != "" {
+			table[name] = importPathOf(spec)
+		}
+	}
+	return table
 }
 
 func (source sourceTypes) refuseAliasedImports(file *ast.File) error {
@@ -243,13 +271,15 @@ func importPathOf(spec *ast.ImportSpec) string {
 	return strings.Trim(spec.Path.Value, "\"`")
 }
 
-func (source sourceTypes) collectTypes(pkg string, decl *ast.GenDecl) {
+func (source sourceTypes) collectTypes(pkg string, imports importTable, decl *ast.GenDecl) {
 	for _, spec := range decl.Specs {
 		typeSpec, ok := spec.(*ast.TypeSpec)
 		if !ok {
 			continue
 		}
-		source.types[declarationKey(pkg, typeSpec.Name.Name)] = unparen(typeSpec.Type)
+		key := declarationKey(pkg, typeSpec.Name.Name)
+		source.types[key] = unparen(typeSpec.Type)
+		source.scopes[key] = imports
 	}
 }
 
@@ -319,11 +349,11 @@ func (source sourceTypes) shapeOf(declaration string) (typeShape, error) {
 			}
 			declaration = declarationKey(packageOf(declaration), expr.Name)
 		case *ast.SelectorExpr:
-			pkg, isIdent := expr.X.(*ast.Ident)
-			if !isIdent {
-				return scalarType, fmt.Errorf("%s: %w", declaration, errUnresolvedType)
+			next, err := source.scannedSelector(declaration, expr)
+			if err != nil {
+				return scalarType, err
 			}
-			declaration = declarationKey(pkg.Name, expr.Sel.Name)
+			declaration = next
 		default:
 			return scalarType, unsupportedShape(declaration, expr)
 		}
@@ -402,18 +432,43 @@ func typeName(expr ast.Expr) string {
 	return ""
 }
 
-func declarationOf(owner string, expr ast.Expr) (string, bool) {
+func (source sourceTypes) declarationOf(owner string, expr ast.Expr) (string, error) {
 	switch expr := expr.(type) {
 	case *ast.StarExpr:
-		return declarationOf(owner, expr.X)
+		return source.declarationOf(owner, expr.X)
 	case *ast.Ident:
-		return declarationKey(packageOf(owner), expr.Name), true
+		return declarationKey(packageOf(owner), expr.Name), nil
 	case *ast.SelectorExpr:
-		if pkg, isIdent := expr.X.(*ast.Ident); isIdent {
-			return declarationKey(pkg.Name, expr.Sel.Name), true
-		}
+		return source.qualifiedDeclaration(owner, expr)
 	}
-	return "", false
+	return "", nil
+}
+
+func (source sourceTypes) scannedSelector(owner string, selector *ast.SelectorExpr) (string, error) {
+	declaration, err := source.qualifiedDeclaration(owner, selector)
+	if err != nil {
+		return "", err
+	}
+	if declaration == "" {
+		return "", fmt.Errorf("%s: %w", owner, errForeignImport)
+	}
+	return declaration, nil
+}
+
+func (source sourceTypes) qualifiedDeclaration(owner string, selector *ast.SelectorExpr) (string, error) {
+	qualifier, isIdent := selector.X.(*ast.Ident)
+	if !isIdent {
+		return "", fmt.Errorf("%s: %w", owner, errUnresolvedType)
+	}
+	importPath, imported := source.scopes[owner][qualifier.Name]
+	if !imported {
+		return "", fmt.Errorf("%s: qualifier %s: %w", owner, qualifier.Name, errUnknownQualifier)
+	}
+	name, scanned := source.names[importPath]
+	if !scanned {
+		return "", nil
+	}
+	return declarationKey(name, selector.Sel.Name), nil
 }
 
 type omissionChecker struct {
@@ -504,10 +559,7 @@ func (checker *omissionChecker) checkField(scope schemaScope, field *ast.Field) 
 }
 
 func (checker *omissionChecker) checkInlined(scope schemaScope, expr ast.Expr) {
-	declaration, ok := declarationOf(scope.owner, expr)
-	if !ok {
-		return
-	}
+	declaration := checker.declarationAt(scope.owner, expr)
 	structType, isStruct := checker.source.types[declaration].(*ast.StructType)
 	if !isStruct {
 		return
@@ -525,10 +577,18 @@ func (checker *omissionChecker) checkFieldType(owner string, expr ast.Expr) {
 	case *ast.MapType:
 		checker.checkFieldType(owner, expr.Value)
 	case *ast.Ident, *ast.SelectorExpr:
-		if declaration, ok := declarationOf(owner, expr); ok {
+		if declaration := checker.declarationAt(owner, expr); declaration != "" {
 			checker.checkDeclaration(declaration)
 		}
 	}
+}
+
+func (checker *omissionChecker) declarationAt(owner string, expr ast.Expr) string {
+	declaration, err := checker.source.declarationOf(owner, expr)
+	if err != nil {
+		checker.t.Error(err)
+	}
+	return declaration
 }
 
 func (checker *omissionChecker) checkProperty(scope schemaScope, property string, omittable bool) {
@@ -657,6 +717,48 @@ func TestAliasedImportsAreRefused(t *testing.T) {
 			}
 		})
 	}
+}
+
+func TestQualifiersResolveThroughTheirFileImports(t *testing.T) {
+	tests := []struct {
+		name      string
+		body      string
+		wantShape typeShape
+		wantErr   error
+	}{
+		{name: "scanned package reached by its path, whose last segment is not its clause name", body: "import \"example.com/scanned/proto\"\n\ntype Arg proto.Kind\n", wantShape: scalarType},
+		{name: "root imported under its scanned name", body: "import contracts \"example.com/root\"\n\ntype Arg contracts.Level\n", wantShape: scalarType},
+		{name: "foreign package named like a scanned package by its clause, the collision", body: "import \"example.com/foreign/proto\"\n\ntype Arg protocol.Kind\n", wantErr: errUnknownQualifier},
+		{name: "qualifier naming no import", body: "type Arg protocol.Kind\n", wantErr: errUnknownQualifier},
+		{name: "foreign package named by its last segment", body: "import \"example.com/foreign/other\"\n\ntype Arg other.Kind\n", wantErr: errForeignImport},
+	}
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			source := qualifiedSource(t, test.body)
+			shape, err := source.shapeOf("one.Arg")
+			if !errors.Is(err, test.wantErr) {
+				t.Fatalf("shapeOf(one.Arg) error = %v, want %v", err, test.wantErr)
+			}
+			if err == nil && shape != test.wantShape {
+				t.Errorf("shapeOf(one.Arg) = %v, want %v", shape, test.wantShape)
+			}
+		})
+	}
+}
+
+func qualifiedSource(t *testing.T, body string) sourceTypes {
+	t.Helper()
+	root := t.TempDir()
+	proto := t.TempDir()
+	one := t.TempDir()
+	writeSourceFile(t, root, "package contracts\n\ntype Level string\n")
+	writeSourceFile(t, proto, "package protocol\n\ntype Kind string\n")
+	writeSourceFile(t, one, "package one\n\n"+body)
+	return readSourceTypes(t,
+		scannedDir{dir: root, path: "example.com/root"},
+		scannedDir{dir: proto, path: "example.com/scanned/proto"},
+		scannedDir{dir: one, path: "example.com/one"},
+	)
 }
 
 func sourceOf(t *testing.T, body string) sourceTypes {
