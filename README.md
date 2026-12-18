@@ -1222,10 +1222,10 @@ Messages a human reads are named by a code, not by a sentence. The host emits
   (`{"Code":1,"Args":[{}]}`), ignores unknown fields and keeps a code outside
   `Codes` for `Renderer` to refuse. Such a code is not invalid on the wire: a host
   newer than the client may send it, so the schema does not list the codes as an
-  enum. `x-notice-codes` only tells a client whether its contracts know a code. A value of kind 1 to 4 that is absent,
-  `null` or of the wrong JSON type is refused with `ErrNoticeArgs`, and so is a
-  empty list of kind 4; `null` is
-  reserved for the zero argument (kind 0). A wrong JSON type or a number out of
+  enum. `x-notice-codes` only tells a client whether its contracts know a code. A
+  value of kind 1 to 4 that is absent, `null` or of the wrong JSON type is refused
+  with `ErrNoticeArgs`, and so is an empty list of kind 4; `null` is reserved for
+  the zero argument (kind 0). A wrong JSON type or a number out of
   range in a notice, `args` itself included, is refused with `ErrNoticeArgs` by
   the rule of `DecodeEvent`, named `code` or `args`, the wire field, with
   `has the wrong JSON type` or `is out of range`, and never the Go type or the
