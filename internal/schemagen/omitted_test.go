@@ -407,3 +407,26 @@ func jsonTag(tag *ast.BasicLit) (string, bool) {
 	tagOptions := strings.Split(options, ",")
 	return name, slices.Contains(tagOptions, "omitempty") || slices.Contains(tagOptions, "omitzero")
 }
+
+func TestSourceIndexKeepsSameNameTypesApart(t *testing.T) {
+	first := t.TempDir()
+	second := t.TempDir()
+	writeSourceFile(t, first, "package one\n\ntype Item struct {\n\tName string\n}\n")
+	writeSourceFile(t, second, "package two\n\ntype Item struct {\n\tCount int\n}\n")
+	source := readSourceTypes(t, first, second)
+	for _, declaration := range []string{"one.Item", "two.Item"} {
+		if _, declared := source.types[declaration]; !declared {
+			t.Fatalf("%s is not indexed: types of one name in two packages collapse into one entry", declaration)
+		}
+	}
+	if source.types["one.Item"] == source.types["two.Item"] {
+		t.Errorf("one.Item and two.Item share one declaration")
+	}
+}
+
+func writeSourceFile(t *testing.T, dir, body string) {
+	t.Helper()
+	if err := os.WriteFile(filepath.Join(dir, "item.go"), []byte(body), 0o600); err != nil {
+		t.Fatalf("write source: %v", err)
+	}
+}
