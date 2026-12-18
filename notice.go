@@ -261,6 +261,14 @@ const (
 	CodeAccountTokenRefused
 	// CodeAccountTokenExhausted reports that the account of the connection Name has no quota left in its current window, so the session did not start.
 	CodeAccountTokenExhausted
+	// CodeHostOffline reports that the host Host, which answered its reachability check, no longer answers it.
+	CodeHostOffline
+	// CodeQuotaLow reports that the account Account of the backend Backend has used Percent percent of its quota in the current window.
+	CodeQuotaLow
+	// CodeSkillPending reports that the skill Key was learned and waits for its validation before it is shared.
+	CodeSkillPending
+	// CodeSessionChecksRed reports that the checks of the pull request Number of the session Name are red.
+	CodeSessionChecksRed
 )
 
 // Codes returns every code, in declaration order.
@@ -296,6 +304,7 @@ func Codes() []Code {
 		CodeHealthInterfaceDeclaration, CodeHealthInterfaceIcon, CodeHealthInterfaceText, CodeHealthInterfaceCatalog, CodeHealthInterfaceVerb,
 		CodeRequestNotWaiting, CodeChoiceRefused, CodeSessionNotCheckpointable,
 		CodeApprovalPickMalformed, CodeApprovalPickNotOwned, CodeApproveAskUnauthenticated, CodeMCPHeaderUnauthenticated, CodeMCPHeaderNotYours, CodeMCPHeaderUnavailable, CodeMCPHeaderInsecure, CodeAccountTokenRefused, CodeAccountTokenExhausted,
+		CodeHostOffline, CodeQuotaLow, CodeSkillPending, CodeSessionChecksRed,
 	}
 }
 
@@ -550,6 +559,14 @@ func (c Code) Key() string {
 		return "account.token_refused"
 	case CodeAccountTokenExhausted:
 		return "account.token_exhausted"
+	case CodeHostOffline:
+		return "host.offline"
+	case CodeQuotaLow:
+		return "quota.low"
+	case CodeSkillPending:
+		return "skill.pending"
+	case CodeSessionChecksRed:
+		return "session.checks_red"
 	}
 	return "code." + strconv.FormatUint(uint64(c), 10)
 }
@@ -724,8 +741,14 @@ func (c Code) params() (map[string]ArgKind, bool) {
 		return map[string]ArgKind{familyParam: ArgText, instanceParam: ArgText}, true
 	case CodeOperatorPostUndrawn:
 		return map[string]ArgKind{familyParam: ArgText}, true
-	case CodeMemoryRestored, CodeSkillApproved, CodeSkillRevoked:
+	case CodeMemoryRestored, CodeSkillApproved, CodeSkillRevoked, CodeSkillPending:
 		return map[string]ArgKind{"Key": ArgText}, true
+	case CodeHostOffline:
+		return map[string]ArgKind{"Host": ArgText}, true
+	case CodeQuotaLow:
+		return map[string]ArgKind{"Backend": ArgText, "Account": ArgText, "Percent": ArgText}, true
+	case CodeSessionChecksRed:
+		return map[string]ArgKind{nameParam: ArgText, numberParam: ArgText}, true
 	}
 	return nil, false
 }

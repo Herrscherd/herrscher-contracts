@@ -316,6 +316,26 @@
     "other": "la session n'a pas démarré : le compte de la connexion « {{.Name}} » n'a plus de quota dans sa fenêtre en cours. Attendez la réinitialisation, ou faites d'une autre connexion la connexion par défaut avec `herrscher connection default <connexion>`."
   },
   {
+    "id": "host.offline",
+    "description": "Un hôte qui répondait à sa vérification de joignabilité ne répond plus ; Host est cet hôte",
+    "other": "l'hôte « {{.Host}} » ne répond plus : ses sessions ne peuvent pas l'atteindre tant qu'il n'est pas revenu. Vérifiez son adresse et qu'il est allumé."
+  },
+  {
+    "id": "quota.low",
+    "description": "Le compte d'un backend a utilisé la plus grande part de son quota dans sa fenêtre en cours ; Backend et Account l'identifient, Percent est la part utilisée",
+    "other": "le compte « {{.Account}} » de {{.Backend}} a utilisé {{.Percent}} % de son quota dans la fenêtre en cours"
+  },
+  {
+    "id": "skill.pending",
+    "description": "Une compétence a été apprise et attend sa validation avant d'être partagée ; Key la nomme",
+    "other": "la compétence « {{.Key}} » a été apprise et attend votre validation avant d'être partagée"
+  },
+  {
+    "id": "session.checks_red",
+    "description": "Les contrôles de la pull request d'une session sont en échec ; Name est cette session et Number cette pull request",
+    "other": "les contrôles de la pull request n° {{.Number}} de la session « {{.Name}} » sont en échec"
+  },
+  {
     "id": "account.fallback",
     "description": "Account fallback notice",
     "other": "la nouvelle session démarre sur {{.To}} : {{.From}} n'a plus de quota"
