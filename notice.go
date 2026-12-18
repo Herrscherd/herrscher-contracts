@@ -571,6 +571,12 @@ func (c Code) Key() string {
 	return "code." + strconv.FormatUint(uint64(c), 10)
 }
 
+// Params returns the names of the parameters the code takes, sorted by name, or nil when it takes none.
+func (c Code) Params() []string {
+	declared, _ := c.params()
+	return slices.Sorted(maps.Keys(declared))
+}
+
 func (c Code) params() (map[string]ArgKind, bool) {
 	switch c {
 	case CodeSessionNotFound, CodeSessionExists, CodeUnknownAgent, CodeSessionCreated, CodeSessionClosed:
@@ -933,7 +939,7 @@ func (n Notice) params() (map[string]any, error) {
 		params[arg.name] = value
 	}
 	if len(params) != len(declared) {
-		return nil, fmt.Errorf("code %q takes %v, given %v: %w", n.Code.Key(), slices.Sorted(maps.Keys(declared)), slices.Sorted(maps.Keys(params)), ErrNoticeArgs)
+		return nil, fmt.Errorf("code %q takes %v, given %v: %w", n.Code.Key(), n.Code.Params(), slices.Sorted(maps.Keys(params)), ErrNoticeArgs)
 	}
 	return params, nil
 }

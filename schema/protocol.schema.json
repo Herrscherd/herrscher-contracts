@@ -840,7 +840,949 @@
         "code": {
           "type": "integer",
           "maximum": 65535,
-          "minimum": 0
+          "minimum": 0,
+          "x-notice-codes": [
+            {
+              "code": 1,
+              "key": "session.not_found",
+              "params": [
+                "Name"
+              ]
+            },
+            {
+              "code": 2,
+              "key": "session.exists",
+              "params": [
+                "Name"
+              ]
+            },
+            {
+              "code": 3,
+              "key": "agent.unknown",
+              "params": [
+                "Name"
+              ]
+            },
+            {
+              "code": 4,
+              "key": "session.created",
+              "params": [
+                "Name"
+              ]
+            },
+            {
+              "code": 5,
+              "key": "session.closed",
+              "params": [
+                "Name"
+              ]
+            },
+            {
+              "code": 6,
+              "key": "internal.unexpected",
+              "params": [
+                "Detail"
+              ]
+            },
+            {
+              "code": 7,
+              "key": "setting.invalid",
+              "params": [
+                "Setting",
+                "Value"
+              ]
+            },
+            {
+              "code": 8,
+              "key": "setting.missing",
+              "params": [
+                "Settings"
+              ]
+            },
+            {
+              "code": 9,
+              "key": "node.merged",
+              "params": []
+            },
+            {
+              "code": 10,
+              "key": "compact.unavailable",
+              "params": [
+                "Reason"
+              ]
+            },
+            {
+              "code": 11,
+              "key": "compaction.done",
+              "params": []
+            },
+            {
+              "code": 12,
+              "key": "address.plaintext_refused",
+              "params": [
+                "Address"
+              ]
+            },
+            {
+              "code": 13,
+              "key": "compact.timeout_invalid",
+              "params": []
+            },
+            {
+              "code": 14,
+              "key": "compact.instruction_refused",
+              "params": []
+            },
+            {
+              "code": 15,
+              "key": "compact.no_thread",
+              "params": []
+            },
+            {
+              "code": 16,
+              "key": "session.limit",
+              "params": [
+                "Count"
+              ]
+            },
+            {
+              "code": 17,
+              "key": "home.missing",
+              "params": []
+            },
+            {
+              "code": 18,
+              "key": "host.none_registered",
+              "params": []
+            },
+            {
+              "code": 19,
+              "key": "service.control_unavailable",
+              "params": []
+            },
+            {
+              "code": 20,
+              "key": "model.required",
+              "params": []
+            },
+            {
+              "code": 21,
+              "key": "cmd.explicit_refused",
+              "params": []
+            },
+            {
+              "code": 22,
+              "key": "value.invalid",
+              "params": [
+                "Field",
+                "Value"
+              ]
+            },
+            {
+              "code": 23,
+              "key": "agent.shared_refused",
+              "params": [
+                "Agent"
+              ]
+            },
+            {
+              "code": 24,
+              "key": "approval.mode_unknown",
+              "params": [
+                "Mode",
+                "Modes"
+              ]
+            },
+            {
+              "code": 25,
+              "key": "agent.exists",
+              "params": [
+                "Name"
+              ]
+            },
+            {
+              "code": 26,
+              "key": "agent.invalid_name",
+              "params": [
+                "Name"
+              ]
+            },
+            {
+              "code": 27,
+              "key": "agent.not_found",
+              "params": [
+                "Name"
+              ]
+            },
+            {
+              "code": 28,
+              "key": "home.type_unsupported",
+              "params": [
+                "Type"
+              ]
+            },
+            {
+              "code": 29,
+              "key": "entity.not_found",
+              "params": [
+                "Kind",
+                "Name"
+              ]
+            },
+            {
+              "code": 30,
+              "key": "entity.unknown",
+              "params": [
+                "Kind",
+                "Name"
+              ]
+            },
+            {
+              "code": 31,
+              "key": "schedule.not_found",
+              "params": [
+                "Name"
+              ]
+            },
+            {
+              "code": 32,
+              "key": "channel.kind_under",
+              "params": [
+                "Channel",
+                "Kind",
+                "Kinds"
+              ]
+            },
+            {
+              "code": 33,
+              "key": "channel.kind_home",
+              "params": [
+                "Channel",
+                "Kind",
+                "Kinds"
+              ]
+            },
+            {
+              "code": 34,
+              "key": "value.invalid_hint",
+              "params": [
+                "Field",
+                "Hint",
+                "Value"
+              ]
+            },
+            {
+              "code": 35,
+              "key": "session.close_dirty",
+              "params": [
+                "Name"
+              ]
+            },
+            {
+              "code": 36,
+              "key": "health.connected",
+              "params": []
+            },
+            {
+              "code": 37,
+              "key": "health.signed_in_as",
+              "params": [
+                "Name"
+              ]
+            },
+            {
+              "code": 38,
+              "key": "health.not_logged_in",
+              "params": []
+            },
+            {
+              "code": 39,
+              "key": "health.rate_limited",
+              "params": []
+            },
+            {
+              "code": 40,
+              "key": "health.credentials_refused",
+              "params": []
+            },
+            {
+              "code": 41,
+              "key": "health.unreachable",
+              "params": [
+                "Reason"
+              ]
+            },
+            {
+              "code": 42,
+              "key": "health.env_missing",
+              "params": [
+                "Name"
+              ]
+            },
+            {
+              "code": 43,
+              "key": "health.remedy_run",
+              "params": [
+                "Command"
+              ]
+            },
+            {
+              "code": 44,
+              "key": "health.remedy_env_restart",
+              "params": [
+                "Name"
+              ]
+            },
+            {
+              "code": 45,
+              "key": "account.fallback",
+              "params": [
+                "From",
+                "To"
+              ]
+            },
+            {
+              "code": 46,
+              "key": "account.no_quota",
+              "params": [
+                "Account",
+                "Backend"
+              ]
+            },
+            {
+              "code": 47,
+              "key": "turn.interrupted",
+              "params": []
+            },
+            {
+              "code": 48,
+              "key": "session.resume_lost",
+              "params": []
+            },
+            {
+              "code": 49,
+              "key": "health.repo_access_unreadable",
+              "params": [
+                "Reason",
+                "Repo"
+              ]
+            },
+            {
+              "code": 50,
+              "key": "project.not_found",
+              "params": [
+                "Name"
+              ]
+            },
+            {
+              "code": 51,
+              "key": "project.exists",
+              "params": [
+                "Name"
+              ]
+            },
+            {
+              "code": 52,
+              "key": "repo.not_in_project",
+              "params": [
+                "Project",
+                "Repo"
+              ]
+            },
+            {
+              "code": 53,
+              "key": "repo.ambiguous",
+              "params": [
+                "Project",
+                "Repos"
+              ]
+            },
+            {
+              "code": 54,
+              "key": "repo.not_found",
+              "params": [
+                "Name"
+              ]
+            },
+            {
+              "code": 55,
+              "key": "turn.mcp_signin_required",
+              "params": [
+                "Command",
+                "Name"
+              ]
+            },
+            {
+              "code": 56,
+              "key": "turn.mcp_signin_expired",
+              "params": [
+                "Names"
+              ]
+            },
+            {
+              "code": 57,
+              "key": "turn.token_ceiling",
+              "params": [
+                "Margin",
+                "Spent"
+              ]
+            },
+            {
+              "code": 58,
+              "key": "connector.sign_in",
+              "params": [
+                "Family",
+                "Instance",
+                "Kind",
+                "Link"
+              ]
+            },
+            {
+              "code": 59,
+              "key": "connector.sign_in_oauth",
+              "params": [
+                "Family",
+                "Instance",
+                "Kind",
+                "Link"
+              ]
+            },
+            {
+              "code": 60,
+              "key": "connector.sign_in_link_stays",
+              "params": [
+                "Family",
+                "Instance"
+              ]
+            },
+            {
+              "code": 61,
+              "key": "connector.reconnect",
+              "params": [
+                "Family",
+                "Instance",
+                "Kind"
+              ]
+            },
+            {
+              "code": 62,
+              "key": "session.pr_merged",
+              "params": [
+                "Name",
+                "Number"
+              ]
+            },
+            {
+              "code": 63,
+              "key": "session.pr_closed",
+              "params": [
+                "Name",
+                "Number"
+              ]
+            },
+            {
+              "code": 64,
+              "key": "session.prepare_failed",
+              "params": [
+                "Detail",
+                "Name"
+              ]
+            },
+            {
+              "code": 65,
+              "key": "session.launch_failed",
+              "params": [
+                "Detail",
+                "Name"
+              ]
+            },
+            {
+              "code": 66,
+              "key": "selftools.refused",
+              "params": [
+                "Detail",
+                "Subject"
+              ]
+            },
+            {
+              "code": 67,
+              "key": "selftools.ran_asked",
+              "params": [
+                "Subject"
+              ]
+            },
+            {
+              "code": 68,
+              "key": "selftools.ran_steward",
+              "params": [
+                "Subject"
+              ]
+            },
+            {
+              "code": 69,
+              "key": "selftools.ran_direct",
+              "params": [
+                "Subject"
+              ]
+            },
+            {
+              "code": 70,
+              "key": "selftools.failed_asked",
+              "params": [
+                "Detail",
+                "Subject"
+              ]
+            },
+            {
+              "code": 71,
+              "key": "selftools.failed_steward",
+              "params": [
+                "Detail",
+                "Subject"
+              ]
+            },
+            {
+              "code": 72,
+              "key": "selftools.failed_direct",
+              "params": [
+                "Detail",
+                "Subject"
+              ]
+            },
+            {
+              "code": 73,
+              "key": "daemon.env_requested",
+              "params": [
+                "Key",
+                "Reason"
+              ]
+            },
+            {
+              "code": 74,
+              "key": "connector.link_unrecorded",
+              "params": []
+            },
+            {
+              "code": 75,
+              "key": "operator.ledger_unreadable",
+              "params": [
+                "Family"
+              ]
+            },
+            {
+              "code": 76,
+              "key": "connector.add_requested",
+              "params": [
+                "Command",
+                "Family",
+                "Instance",
+                "Kind"
+              ]
+            },
+            {
+              "code": 77,
+              "key": "daemon.restart_resumed",
+              "params": []
+            },
+            {
+              "code": 78,
+              "key": "session.banner.worktree",
+              "params": [
+                "Branch",
+                "Command",
+                "Name",
+                "Path",
+                "Project",
+                "Repo"
+              ]
+            },
+            {
+              "code": 79,
+              "key": "session.banner.worktree_model",
+              "params": [
+                "Branch",
+                "Command",
+                "Model",
+                "Name",
+                "Path",
+                "Project",
+                "Repo"
+              ]
+            },
+            {
+              "code": 80,
+              "key": "session.banner.shared",
+              "params": [
+                "Command",
+                "Name",
+                "Project",
+                "Repo"
+              ]
+            },
+            {
+              "code": 81,
+              "key": "session.banner.shared_model",
+              "params": [
+                "Command",
+                "Model",
+                "Name",
+                "Project",
+                "Repo"
+              ]
+            },
+            {
+              "code": 82,
+              "key": "session.banner.not_git",
+              "params": [
+                "Command",
+                "Name",
+                "Project",
+                "Repo"
+              ]
+            },
+            {
+              "code": 83,
+              "key": "session.banner.not_git_model",
+              "params": [
+                "Command",
+                "Model",
+                "Name",
+                "Project",
+                "Repo"
+              ]
+            },
+            {
+              "code": 84,
+              "key": "session.mcp_profile",
+              "params": [
+                "Dropped",
+                "Kept",
+                "Role"
+              ]
+            },
+            {
+              "code": 85,
+              "key": "session.mcp_profile.kept_none",
+              "params": [
+                "Dropped",
+                "Role"
+              ]
+            },
+            {
+              "code": 86,
+              "key": "session.mcp_profile.dropped_none",
+              "params": [
+                "Kept",
+                "Role"
+              ]
+            },
+            {
+              "code": 87,
+              "key": "session.mcp_profile.none",
+              "params": [
+                "Role"
+              ]
+            },
+            {
+              "code": 88,
+              "key": "session.base_ignored",
+              "params": [
+                "Ref"
+              ]
+            },
+            {
+              "code": 89,
+              "key": "session.base_ignored_shared",
+              "params": [
+                "Ref"
+              ]
+            },
+            {
+              "code": 90,
+              "key": "session.workdir_gone",
+              "params": [
+                "Detail",
+                "Name"
+              ]
+            },
+            {
+              "code": 91,
+              "key": "session.banner.no_repo_worktree",
+              "params": [
+                "Branch",
+                "Command",
+                "Name",
+                "Path"
+              ]
+            },
+            {
+              "code": 92,
+              "key": "session.banner.no_repo_worktree_model",
+              "params": [
+                "Branch",
+                "Command",
+                "Model",
+                "Name",
+                "Path"
+              ]
+            },
+            {
+              "code": 93,
+              "key": "session.banner.no_repo_shared",
+              "params": [
+                "Command",
+                "Name"
+              ]
+            },
+            {
+              "code": 94,
+              "key": "session.banner.no_repo_shared_model",
+              "params": [
+                "Command",
+                "Model",
+                "Name"
+              ]
+            },
+            {
+              "code": 95,
+              "key": "session.banner.no_repo_not_git",
+              "params": [
+                "Command",
+                "Name"
+              ]
+            },
+            {
+              "code": 96,
+              "key": "session.banner.no_repo_not_git_model",
+              "params": [
+                "Command",
+                "Model",
+                "Name"
+              ]
+            },
+            {
+              "code": 97,
+              "key": "connector.notice",
+              "params": [
+                "Text"
+              ]
+            },
+            {
+              "code": 98,
+              "key": "connector.withdraw_stuck",
+              "params": [
+                "Family",
+                "Instance"
+              ]
+            },
+            {
+              "code": 99,
+              "key": "operator.post_undrawn",
+              "params": [
+                "Family"
+              ]
+            },
+            {
+              "code": 100,
+              "key": "memory.restored",
+              "params": [
+                "Key"
+              ]
+            },
+            {
+              "code": 101,
+              "key": "skill.approved",
+              "params": [
+                "Key"
+              ]
+            },
+            {
+              "code": 102,
+              "key": "skill.revoked",
+              "params": [
+                "Key"
+              ]
+            },
+            {
+              "code": 103,
+              "key": "project.no_repo",
+              "params": [
+                "Name"
+              ]
+            },
+            {
+              "code": 104,
+              "key": "session.project_set",
+              "params": [
+                "Name",
+                "Project"
+              ]
+            },
+            {
+              "code": 105,
+              "key": "session.access_refused",
+              "params": [
+                "Reason"
+              ]
+            },
+            {
+              "code": 106,
+              "key": "agent.vendor_down",
+              "params": [
+                "Model",
+                "Vendor"
+              ]
+            },
+            {
+              "code": 107,
+              "key": "agent.fallback_down",
+              "params": [
+                "FallbackVendor",
+                "Vendor"
+              ]
+            },
+            {
+              "code": 108,
+              "key": "health.interface_declaration",
+              "params": []
+            },
+            {
+              "code": 109,
+              "key": "health.interface_icon",
+              "params": []
+            },
+            {
+              "code": 110,
+              "key": "health.interface_text",
+              "params": []
+            },
+            {
+              "code": 111,
+              "key": "health.interface_catalog",
+              "params": []
+            },
+            {
+              "code": 112,
+              "key": "health.interface_verb",
+              "params": []
+            },
+            {
+              "code": 113,
+              "key": "approval.request_not_waiting",
+              "params": [
+                "Request"
+              ]
+            },
+            {
+              "code": 114,
+              "key": "session.choice_refused",
+              "params": [
+                "Name"
+              ]
+            },
+            {
+              "code": 115,
+              "key": "session.not_checkpointable",
+              "params": [
+                "Name"
+              ]
+            },
+            {
+              "code": 116,
+              "key": "approval.pick_malformed",
+              "params": [
+                "Name"
+              ]
+            },
+            {
+              "code": 117,
+              "key": "approval.pick_not_owned",
+              "params": [
+                "Name"
+              ]
+            },
+            {
+              "code": 118,
+              "key": "approve.ask_unauthenticated",
+              "params": [
+                "Name"
+              ]
+            },
+            {
+              "code": 119,
+              "key": "mcp.header_unauthenticated",
+              "params": [
+                "Name"
+              ]
+            },
+            {
+              "code": 120,
+              "key": "mcp.header_not_yours",
+              "params": [
+                "Name"
+              ]
+            },
+            {
+              "code": 121,
+              "key": "mcp.header_unavailable",
+              "params": [
+                "Name"
+              ]
+            },
+            {
+              "code": 122,
+              "key": "mcp.header_insecure",
+              "params": [
+                "Name"
+              ]
+            },
+            {
+              "code": 123,
+              "key": "account.token_refused",
+              "params": [
+                "Command",
+                "Name"
+              ]
+            },
+            {
+              "code": 124,
+              "key": "account.token_exhausted",
+              "params": [
+                "Name"
+              ]
+            },
+            {
+              "code": 125,
+              "key": "host.offline",
+              "params": [
+                "Host"
+              ]
+            },
+            {
+              "code": 126,
+              "key": "quota.low",
+              "params": [
+                "Account",
+                "Backend",
+                "Percent"
+              ]
+            },
+            {
+              "code": 127,
+              "key": "skill.pending",
+              "params": [
+                "Key"
+              ]
+            },
+            {
+              "code": 128,
+              "key": "session.checks_red",
+              "params": [
+                "Name",
+                "Number"
+              ]
+            }
+          ]
         },
         "args": {
           "items": {
