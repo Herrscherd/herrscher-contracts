@@ -1,8 +1,11 @@
 package schemagen
 
 import (
-	"encoding/json"
-	"reflect"
+	"go/ast"
+	"go/parser"
+	"go/token"
+	"os"
+	"path/filepath"
 	"slices"
 	"strings"
 	"testing"
@@ -10,13 +13,10 @@ import (
 	"github.com/invopop/jsonschema"
 )
 
-type customSchema interface {
-	JSONSchema() *jsonschema.Schema
-}
-
-var deliberatelyRequired = map[string][]string{
-	approvalRequestDef: {"protocol"},
-	approvalAnswerDef:  {"protocol"},
+type sourceTypes struct {
+	types      map[string]ast.Expr
+	custom     map[string]bool
+	marshalers map[string]bool
 }
 
 func TestOmittableFieldsAreNotRequired(t *testing.T) {
@@ -24,69 +24,194 @@ func TestOmittableFieldsAreNotRequired(t *testing.T) {
 	if err != nil {
 		t.Fatalf("build schema: %v", err)
 	}
-	seen := make(map[reflect.Type]bool)
+	source := readSourceTypes(t, "../..", "../../protocol")
+	checker := &omissionChecker{t: t, defs: schema.Definitions, source: source, seen: make(map[string]bool)}
 	for _, msg := range append(messages(), auxiliary()...) {
-		checkOmittableFields(t, schema.Definitions, reflect.TypeOf(msg.value), seen)
+		expr, ok := source.types[msg.name]
+		if !ok {
+			t.Errorf("%s is not a type in the scanned packages", msg.name)
+			continue
+		}
+		checker.checkDefinition(msg.name)
+		checker.checkFieldType(expr)
 	}
 }
 
-func checkOmittableFields(t *testing.T, defs jsonschema.Definitions, typ reflect.Type, seen map[reflect.Type]bool) {
+func readSourceTypes(t *testing.T, dirs ...string) sourceTypes {
 	t.Helper()
-	for typ.Kind() == reflect.Pointer || typ.Kind() == reflect.Slice || typ.Kind() == reflect.Map {
-		typ = typ.Elem()
+	source := sourceTypes{types: map[string]ast.Expr{}, custom: map[string]bool{}, marshalers: map[string]bool{}}
+	fileSet := token.NewFileSet()
+	for _, dir := range dirs {
+		entries, err := os.ReadDir(dir)
+		if err != nil {
+			t.Fatalf("read %s: %v", dir, err)
+		}
+		for _, entry := range entries {
+			if !isProductionGoFile(entry) {
+				continue
+			}
+			path := filepath.Join(dir, entry.Name())
+			file, err := parser.ParseFile(fileSet, path, nil, parser.SkipObjectResolution)
+			if err != nil {
+				t.Fatalf("parse %s: %v", path, err)
+			}
+			source.collect(file)
+		}
 	}
-	if typ.Kind() != reflect.Struct || seen[typ] || reflect.PointerTo(typ).Implements(reflect.TypeFor[customSchema]()) {
+	return source
+}
+
+func isProductionGoFile(entry os.DirEntry) bool {
+	name := entry.Name()
+	return !entry.IsDir() && strings.HasSuffix(name, ".go") && !strings.HasSuffix(name, "_test.go")
+}
+
+func (source sourceTypes) collect(file *ast.File) {
+	for _, decl := range file.Decls {
+		switch decl := decl.(type) {
+		case *ast.GenDecl:
+			source.collectTypes(decl)
+		case *ast.FuncDecl:
+			source.collectMethod(decl)
+		}
+	}
+}
+
+func (source sourceTypes) collectTypes(decl *ast.GenDecl) {
+	for _, spec := range decl.Specs {
+		typeSpec, ok := spec.(*ast.TypeSpec)
+		if !ok {
+			continue
+		}
+		source.types[typeSpec.Name.Name] = typeSpec.Type
+	}
+}
+
+func (source sourceTypes) collectMethod(decl *ast.FuncDecl) {
+	if decl.Recv == nil || len(decl.Recv.List) == 0 {
 		return
 	}
-	seen[typ] = true
-	def := defs[typ.Name()]
+	receiver := typeName(decl.Recv.List[0].Type)
+	switch decl.Name.Name {
+	case "JSONSchema":
+		source.custom[receiver] = true
+	case "MarshalJSON":
+		source.marshalers[receiver] = true
+	}
+}
+
+func typeName(expr ast.Expr) string {
+	switch expr := expr.(type) {
+	case *ast.StarExpr:
+		return typeName(expr.X)
+	case *ast.Ident:
+		return expr.Name
+	case *ast.SelectorExpr:
+		return expr.Sel.Name
+	}
+	return ""
+}
+
+type omissionChecker struct {
+	t      *testing.T
+	defs   jsonschema.Definitions
+	source sourceTypes
+	seen   map[string]bool
+}
+
+func (checker *omissionChecker) checkDefinition(name string) {
+	if checker.seen[name] {
+		return
+	}
+	checker.seen[name] = true
+	structType, ok := checker.source.types[name].(*ast.StructType)
+	if !ok || checker.source.custom[name] {
+		return
+	}
+	def := checker.defs[name]
 	if def == nil {
-		if !reflect.PointerTo(typ).Implements(reflect.TypeFor[json.Marshaler]()) {
-			t.Errorf("%s has no definition in the schema", typ.Name())
+		if !checker.source.marshalers[name] {
+			checker.t.Errorf("%s has no definition in the schema", name)
 		}
 		return
 	}
-	checkFields(t, defs, def, typ, seen)
+	checker.checkFields(name, def, structType)
 }
 
-func checkFields(t *testing.T, defs jsonschema.Definitions, def *jsonschema.Schema, typ reflect.Type, seen map[reflect.Type]bool) {
-	t.Helper()
-	for i := range typ.NumField() {
-		field := typ.Field(i)
-		name, omittable, inlined := wireName(field)
-		if !field.IsExported() && !inlined {
-			continue
-		}
-		if inlined {
-			embedded := field.Type
-			if embedded.Kind() == reflect.Pointer {
-				embedded = embedded.Elem()
-			}
-			if embedded.Kind() == reflect.Struct {
-				checkFields(t, defs, def, embedded, seen)
-			}
-			continue
-		}
-		if omittable && slices.Contains(def.Required, name) && !slices.Contains(deliberatelyRequired[typ.Name()], name) {
-			t.Errorf("%s.%s is omitted when empty in Go but required by the schema", typ.Name(), name)
-		}
-		checkOmittableFields(t, defs, field.Type, seen)
+func (checker *omissionChecker) checkFields(definition string, def *jsonschema.Schema, structType *ast.StructType) {
+	for _, field := range structType.Fields.List {
+		checker.checkField(definition, def, field)
 	}
 }
 
-func wireName(field reflect.StructField) (name string, omittable, inlined bool) {
-	tag := field.Tag.Get("json")
-	if tag == "-" {
-		return "", false, false
+func (checker *omissionChecker) checkField(definition string, def *jsonschema.Schema, field *ast.Field) {
+	jsonName, omittable := jsonTag(field.Tag)
+	if jsonName == "-" {
+		return
 	}
-	name, options, _ := strings.Cut(tag, ",")
-	if name == "" && field.Anonymous {
-		return "", false, true
+	if len(field.Names) == 0 && jsonName == "" {
+		checker.checkInlined(definition, def, field.Type)
+		return
 	}
-	if name == "" {
-		name = field.Name
+	names := field.Names
+	if len(names) == 0 {
+		names = []*ast.Ident{{Name: typeName(field.Type)}}
 	}
+	for _, ident := range names {
+		if !ident.IsExported() {
+			continue
+		}
+		property := jsonName
+		if property == "" {
+			property = ident.Name
+		}
+		checker.checkProperty(definition, def, property, omittable)
+	}
+	checker.checkFieldType(field.Type)
+}
+
+func (checker *omissionChecker) checkInlined(definition string, def *jsonschema.Schema, expr ast.Expr) {
+	structType, ok := checker.source.types[typeName(expr)].(*ast.StructType)
+	if !ok {
+		return
+	}
+	checker.checkFields(definition, def, structType)
+}
+
+func (checker *omissionChecker) checkFieldType(expr ast.Expr) {
+	switch expr := expr.(type) {
+	case *ast.StarExpr:
+		checker.checkFieldType(expr.X)
+	case *ast.ArrayType:
+		checker.checkFieldType(expr.Elt)
+	case *ast.MapType:
+		checker.checkFieldType(expr.Value)
+	case *ast.Ident, *ast.SelectorExpr:
+		checker.checkDefinition(typeName(expr))
+	}
+}
+
+func (checker *omissionChecker) checkProperty(definition string, def *jsonschema.Schema, property string, omittable bool) {
+	if !omittable || !slices.Contains(def.Required, property) || isDeliberatelyRequired(definition, property) {
+		return
+	}
+	checker.t.Errorf("%s.%s is omitted when empty in Go but required by the schema", definition, property)
+}
+
+func isDeliberatelyRequired(definition, property string) bool {
+	return property == "protocol" && (definition == approvalRequestDef || definition == approvalAnswerDef)
+}
+
+func jsonTag(tag *ast.BasicLit) (name string, omittable bool) {
+	if tag == nil {
+		return "", false
+	}
+	_, afterKey, found := strings.Cut(strings.Trim(tag.Value, "`"), `json:"`)
+	if !found {
+		return "", false
+	}
+	spec, _, _ := strings.Cut(afterKey, `"`)
+	name, options, _ := strings.Cut(spec, ",")
 	tagOptions := strings.Split(options, ",")
-	omittable = slices.Contains(tagOptions, "omitempty") || slices.Contains(tagOptions, "omitzero")
-	return name, omittable, false
+	return name, slices.Contains(tagOptions, "omitempty") || slices.Contains(tagOptions, "omitzero")
 }
