@@ -1,6 +1,7 @@
 package schemagen
 
 import (
+	"fmt"
 	"go/ast"
 	"go/parser"
 	"go/token"
@@ -11,12 +12,50 @@ import (
 	"testing"
 
 	"github.com/invopop/jsonschema"
+
+	contracts "github.com/Herrscherd/herrscher-contracts"
 )
 
 type sourceTypes struct {
 	types      map[string]ast.Expr
 	custom     map[string]bool
 	marshalers map[string]bool
+}
+
+type wireForm struct {
+	declaration string
+	wire        string
+	schema      func() *jsonschema.Schema
+}
+
+type schemaScope struct {
+	owner      string
+	definition string
+	def        *jsonschema.Schema
+}
+
+func wireForms() []wireForm {
+	return []wireForm{
+		{
+			declaration: "contracts.Notice",
+			wire:        "contracts.noticeWire",
+			schema:      func() *jsonschema.Schema { return contracts.Notice{}.JSONSchema() },
+		},
+		{
+			declaration: "contracts.Arg",
+			wire:        "contracts.argWire",
+			schema:      func() *jsonschema.Schema { return contracts.Arg{}.JSONSchema() },
+		},
+	}
+}
+
+func wireFormOf(declaration string) (wireForm, bool) {
+	for _, form := range wireForms() {
+		if form.declaration == declaration {
+			return form, true
+		}
+	}
+	return wireForm{}, false
 }
 
 func TestOmittableFieldsAreNotRequired(t *testing.T) {
@@ -27,13 +66,38 @@ func TestOmittableFieldsAreNotRequired(t *testing.T) {
 	source := readSourceTypes(t, "../..", "../../protocol")
 	checker := &omissionChecker{t: t, defs: schema.Definitions, source: source, seen: make(map[string]bool)}
 	for _, msg := range append(messages(), auxiliary()...) {
-		expr, ok := source.types[msg.name]
-		if !ok {
-			t.Errorf("%s is not a type in the scanned packages", msg.name)
+		declaration := fmt.Sprintf("%T", msg.value)
+		if bareName(declaration) != msg.name {
+			t.Errorf("%s is described by %s, which has another name", msg.name, declaration)
 			continue
 		}
-		checker.checkDefinition(msg.name)
-		checker.checkFieldType(expr)
+		expr, ok := source.types[declaration]
+		if !ok {
+			t.Errorf("%s is not a type in the scanned packages", declaration)
+			continue
+		}
+		checker.checkDeclaration(declaration)
+		checker.checkFieldType(declaration, expr)
+	}
+}
+
+func TestHandWrittenSchemasHaveAWireForm(t *testing.T) {
+	source := readSourceTypes(t, "../..", "../../protocol")
+	for declaration := range source.custom {
+		if !hasFields(source.types[declaration]) {
+			continue
+		}
+		if _, declared := wireFormOf(declaration); !declared {
+			t.Errorf("%s has a hand-written JSONSchema and fields: declare its wire struct in wireForms", declaration)
+		}
+	}
+	for _, form := range wireForms() {
+		if !source.custom[form.declaration] {
+			t.Errorf("%s is in wireForms but has no hand-written JSONSchema", form.declaration)
+		}
+		if _, isStruct := source.types[form.wire].(*ast.StructType); !isStruct {
+			t.Errorf("wire form %s of %s is not a struct in the scanned packages", form.wire, form.declaration)
+		}
 	}
 }
 
@@ -67,37 +131,57 @@ func isProductionGoFile(entry os.DirEntry) bool {
 }
 
 func (source sourceTypes) collect(file *ast.File) {
+	pkg := file.Name.Name
 	for _, decl := range file.Decls {
 		switch decl := decl.(type) {
 		case *ast.GenDecl:
-			source.collectTypes(decl)
+			source.collectTypes(pkg, decl)
 		case *ast.FuncDecl:
-			source.collectMethod(decl)
+			source.collectMethod(pkg, decl)
 		}
 	}
 }
 
-func (source sourceTypes) collectTypes(decl *ast.GenDecl) {
+func (source sourceTypes) collectTypes(pkg string, decl *ast.GenDecl) {
 	for _, spec := range decl.Specs {
 		typeSpec, ok := spec.(*ast.TypeSpec)
 		if !ok {
 			continue
 		}
-		source.types[typeSpec.Name.Name] = typeSpec.Type
+		source.types[declarationKey(pkg, typeSpec.Name.Name)] = typeSpec.Type
 	}
 }
 
-func (source sourceTypes) collectMethod(decl *ast.FuncDecl) {
+func (source sourceTypes) collectMethod(pkg string, decl *ast.FuncDecl) {
 	if decl.Recv == nil || len(decl.Recv.List) == 0 {
 		return
 	}
-	receiver := typeName(decl.Recv.List[0].Type)
+	receiver := declarationKey(pkg, typeName(decl.Recv.List[0].Type))
 	switch decl.Name.Name {
 	case "JSONSchema":
 		source.custom[receiver] = true
 	case "MarshalJSON":
 		source.marshalers[receiver] = true
 	}
+}
+
+func declarationKey(pkg, name string) string {
+	return pkg + "." + name
+}
+
+func bareName(declaration string) string {
+	_, name, _ := strings.Cut(declaration, ".")
+	return name
+}
+
+func packageOf(declaration string) string {
+	pkg, _, _ := strings.Cut(declaration, ".")
+	return pkg
+}
+
+func hasFields(expr ast.Expr) bool {
+	_, isStruct := expr.(*ast.StructType)
+	return isStruct
 }
 
 func typeName(expr ast.Expr) string {
@@ -112,6 +196,20 @@ func typeName(expr ast.Expr) string {
 	return ""
 }
 
+func declarationOf(owner string, expr ast.Expr) (string, bool) {
+	switch expr := expr.(type) {
+	case *ast.StarExpr:
+		return declarationOf(owner, expr.X)
+	case *ast.Ident:
+		return declarationKey(packageOf(owner), expr.Name), true
+	case *ast.SelectorExpr:
+		if pkg, isIdent := expr.X.(*ast.Ident); isIdent {
+			return declarationKey(pkg.Name, expr.Sel.Name), true
+		}
+	}
+	return "", false
+}
+
 type omissionChecker struct {
 	t      *testing.T
 	defs   jsonschema.Definitions
@@ -119,38 +217,67 @@ type omissionChecker struct {
 	seen   map[string]bool
 }
 
-func (checker *omissionChecker) checkDefinition(name string) {
-	if checker.seen[name] {
+func (checker *omissionChecker) checkDeclaration(declaration string) {
+	if checker.seen[declaration] {
 		return
 	}
-	checker.seen[name] = true
-	structType, ok := checker.source.types[name].(*ast.StructType)
-	if !ok || checker.source.custom[name] {
+	checker.seen[declaration] = true
+	expr, declared := checker.source.types[declaration]
+	if !declared {
 		return
 	}
+	name := bareName(declaration)
 	def := checker.defs[name]
-	if def == nil {
-		if !checker.source.marshalers[name] {
+	structType, isStruct := expr.(*ast.StructType)
+	switch {
+	case checker.source.custom[declaration]:
+		checker.checkHandWritten(declaration, expr)
+	case !isStruct:
+		checker.checkNotAnObject(name, def)
+	case def == nil:
+		if !checker.source.marshalers[declaration] {
 			checker.t.Errorf("%s has no definition in the schema", name)
 		}
+	default:
+		checker.checkFields(schemaScope{owner: declaration, definition: name, def: def}, structType)
+	}
+}
+
+func (checker *omissionChecker) checkHandWritten(declaration string, expr ast.Expr) {
+	if !hasFields(expr) {
 		return
 	}
-	checker.checkFields(name, def, structType)
+	form, declared := wireFormOf(declaration)
+	if !declared {
+		return
+	}
+	wireStruct, isStruct := checker.source.types[form.wire].(*ast.StructType)
+	if !isStruct {
+		checker.t.Errorf("%s: its wire form %s is not a struct in the scanned packages", declaration, form.wire)
+		return
+	}
+	checker.checkFields(schemaScope{owner: form.wire, definition: bareName(declaration), def: form.schema()}, wireStruct)
 }
 
-func (checker *omissionChecker) checkFields(definition string, def *jsonschema.Schema, structType *ast.StructType) {
-	for _, field := range structType.Fields.List {
-		checker.checkField(definition, def, field)
+func (checker *omissionChecker) checkNotAnObject(name string, def *jsonschema.Schema) {
+	if def != nil && def.Type == "object" {
+		checker.t.Errorf("%s is an object in the schema but not a struct in the scanned packages", name)
 	}
 }
 
-func (checker *omissionChecker) checkField(definition string, def *jsonschema.Schema, field *ast.Field) {
+func (checker *omissionChecker) checkFields(scope schemaScope, structType *ast.StructType) {
+	for _, field := range structType.Fields.List {
+		checker.checkField(scope, field)
+	}
+}
+
+func (checker *omissionChecker) checkField(scope schemaScope, field *ast.Field) {
 	jsonName, omittable := jsonTag(field.Tag)
 	if jsonName == "-" {
 		return
 	}
 	if len(field.Names) == 0 && jsonName == "" {
-		checker.checkInlined(definition, def, field.Type)
+		checker.checkInlined(scope, field.Type)
 		return
 	}
 	names := field.Names
@@ -165,37 +292,44 @@ func (checker *omissionChecker) checkField(definition string, def *jsonschema.Sc
 		if property == "" {
 			property = ident.Name
 		}
-		checker.checkProperty(definition, def, property, omittable)
+		checker.checkProperty(scope, property, omittable)
 	}
-	checker.checkFieldType(field.Type)
+	checker.checkFieldType(scope.owner, field.Type)
 }
 
-func (checker *omissionChecker) checkInlined(definition string, def *jsonschema.Schema, expr ast.Expr) {
-	structType, ok := checker.source.types[typeName(expr)].(*ast.StructType)
+func (checker *omissionChecker) checkInlined(scope schemaScope, expr ast.Expr) {
+	declaration, ok := declarationOf(scope.owner, expr)
 	if !ok {
 		return
 	}
-	checker.checkFields(definition, def, structType)
-}
-
-func (checker *omissionChecker) checkFieldType(expr ast.Expr) {
-	switch expr := expr.(type) {
-	case *ast.StarExpr:
-		checker.checkFieldType(expr.X)
-	case *ast.ArrayType:
-		checker.checkFieldType(expr.Elt)
-	case *ast.MapType:
-		checker.checkFieldType(expr.Value)
-	case *ast.Ident, *ast.SelectorExpr:
-		checker.checkDefinition(typeName(expr))
-	}
-}
-
-func (checker *omissionChecker) checkProperty(definition string, def *jsonschema.Schema, property string, omittable bool) {
-	if !omittable || !slices.Contains(def.Required, property) || isDeliberatelyRequired(definition, property) {
+	structType, isStruct := checker.source.types[declaration].(*ast.StructType)
+	if !isStruct {
 		return
 	}
-	checker.t.Errorf("%s.%s is omitted when empty in Go but required by the schema", definition, property)
+	scope.owner = declaration
+	checker.checkFields(scope, structType)
+}
+
+func (checker *omissionChecker) checkFieldType(owner string, expr ast.Expr) {
+	switch expr := expr.(type) {
+	case *ast.StarExpr:
+		checker.checkFieldType(owner, expr.X)
+	case *ast.ArrayType:
+		checker.checkFieldType(owner, expr.Elt)
+	case *ast.MapType:
+		checker.checkFieldType(owner, expr.Value)
+	case *ast.Ident, *ast.SelectorExpr:
+		if declaration, ok := declarationOf(owner, expr); ok {
+			checker.checkDeclaration(declaration)
+		}
+	}
+}
+
+func (checker *omissionChecker) checkProperty(scope schemaScope, property string, omittable bool) {
+	if !omittable || !slices.Contains(scope.def.Required, property) || isDeliberatelyRequired(scope.definition, property) {
+		return
+	}
+	checker.t.Errorf("%s.%s is omitted when empty in Go but required by the schema", scope.definition, property)
 }
 
 func isDeliberatelyRequired(definition, property string) bool {
