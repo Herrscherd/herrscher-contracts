@@ -113,7 +113,7 @@ func TestOmittableFieldsAreNotRequired(t *testing.T) {
 			continue
 		}
 		checker.checkDeclaration(declaration)
-		checker.checkFieldType(declaration, expr)
+		checker.report(declaration, checker.checkFieldType(declaration, expr))
 	}
 }
 
@@ -134,6 +134,14 @@ func TestHandWrittenSchemasHaveAWireForm(t *testing.T) {
 		if _, isStruct := source.types[form.wire].(*ast.StructType); !isStruct {
 			t.Errorf("wire form %s of %s is not a struct in the scanned packages", form.wire, form.declaration)
 		}
+	}
+}
+
+func opaqueWireTypes() map[string]bool {
+	return map[string]bool{
+		"time.Time":                true,
+		"encoding/json.RawMessage": true,
+		"github.com/Herrscherd/herrscher-contracts/i18n.Language": true,
 	}
 }
 
@@ -380,7 +388,7 @@ func (source sourceTypes) shapeOf(declaration string) (typeShape, error) {
 			}
 			declaration = declarationKey(packageOf(declaration), expr.Name)
 		case *ast.SelectorExpr:
-			next, err := source.scannedSelector(declaration, expr)
+			next, err := source.qualifiedDeclaration(declaration, expr)
 			if err != nil {
 				return scalarType, err
 			}
@@ -467,24 +475,16 @@ func (source sourceTypes) declarationOf(owner string, expr ast.Expr) (string, er
 	switch expr := expr.(type) {
 	case *ast.StarExpr:
 		return source.declarationOf(owner, expr.X)
+	case *ast.ArrayType:
+		return source.declarationOf(owner, expr.Elt)
+	case *ast.MapType:
+		return source.declarationOf(owner, expr.Value)
 	case *ast.Ident:
 		return declarationKey(packageOf(owner), expr.Name), nil
 	case *ast.SelectorExpr:
 		return source.qualifiedDeclaration(owner, expr)
 	}
 	return "", nil
-}
-
-func (source sourceTypes) scannedSelector(owner string, selector *ast.SelectorExpr) (string, error) {
-	declaration, err := source.qualifiedDeclaration(owner, selector)
-	if err != nil {
-		return "", err
-	}
-	if declaration == "" {
-		qualifier := types.ExprString(selector.X)
-		return "", fmt.Errorf("%s: qualifier %s imports %q: %w", owner, qualifier, source.scopes[owner][qualifier], errForeignImport)
-	}
-	return declaration, nil
 }
 
 func (source sourceTypes) qualifiedDeclaration(owner string, selector *ast.SelectorExpr) (string, error) {
@@ -499,7 +499,10 @@ func (source sourceTypes) qualifiedDeclaration(owner string, selector *ast.Selec
 	}
 	name, scanned := source.names[importPath]
 	if !scanned {
-		return "", nil
+		if opaqueWireTypes()[importPath+"."+selector.Sel.Name] {
+			return "", nil
+		}
+		return "", fmt.Errorf("%s: qualifier %s imports %q: %w", owner, qualifier.Name, importPath, errForeignImport)
 	}
 	if name != qualifier.Name {
 		return "", unaliasedImport(owner, importPath, name)
@@ -590,7 +593,7 @@ func (checker *omissionChecker) checkField(scope schemaScope, field *ast.Field) 
 		return
 	}
 	if len(field.Names) == 0 && jsonName == "" {
-		checker.checkInlined(scope, field.Type)
+		checker.report("field "+fieldLabel(field), checker.checkInlined(scope, field.Type))
 		return
 	}
 	names := field.Names
@@ -607,40 +610,49 @@ func (checker *omissionChecker) checkField(scope schemaScope, field *ast.Field) 
 		}
 		checker.checkProperty(scope, property, omittable)
 	}
-	checker.checkFieldType(scope.owner, field.Type)
+	checker.report("field "+fieldLabel(field), checker.checkFieldType(scope.owner, field.Type))
 }
 
-func (checker *omissionChecker) checkInlined(scope schemaScope, expr ast.Expr) {
-	declaration := checker.declarationAt(scope.owner, expr)
+func fieldLabel(field *ast.Field) string {
+	if len(field.Names) == 0 {
+		return typeName(field.Type)
+	}
+	labels := make([]string, 0, len(field.Names))
+	for _, ident := range field.Names {
+		labels = append(labels, ident.Name)
+	}
+	return strings.Join(labels, ", ")
+}
+
+func (checker *omissionChecker) report(subject string, err error) {
+	if err != nil {
+		checker.t.Errorf("%s: %v", subject, err)
+	}
+}
+
+func (checker *omissionChecker) checkInlined(scope schemaScope, expr ast.Expr) error {
+	declaration, err := checker.source.declarationOf(scope.owner, expr)
+	if err != nil {
+		return err
+	}
 	structType, isStruct := checker.source.types[declaration].(*ast.StructType)
 	if !isStruct {
-		return
+		return nil
 	}
 	scope.owner = declaration
 	checker.checkFields(scope, structType)
+	return nil
 }
 
-func (checker *omissionChecker) checkFieldType(owner string, expr ast.Expr) {
-	switch expr := expr.(type) {
-	case *ast.StarExpr:
-		checker.checkFieldType(owner, expr.X)
-	case *ast.ArrayType:
-		checker.checkFieldType(owner, expr.Elt)
-	case *ast.MapType:
-		checker.checkFieldType(owner, expr.Value)
-	case *ast.Ident, *ast.SelectorExpr:
-		if declaration := checker.declarationAt(owner, expr); declaration != "" {
-			checker.checkDeclaration(declaration)
-		}
-	}
-}
-
-func (checker *omissionChecker) declarationAt(owner string, expr ast.Expr) string {
+func (checker *omissionChecker) checkFieldType(owner string, expr ast.Expr) error {
 	declaration, err := checker.source.declarationOf(owner, expr)
 	if err != nil {
-		checker.t.Error(err)
+		return err
 	}
-	return declaration
+	if declaration != "" {
+		checker.checkDeclaration(declaration)
+	}
+	return nil
 }
 
 func (checker *omissionChecker) checkProperty(scope schemaScope, property string, omittable bool) {
@@ -807,6 +819,42 @@ func TestQualifiersResolveThroughTheirFileImports(t *testing.T) {
 			}
 			if err == nil && shape != test.wantShape {
 				t.Errorf("shapeOf(one.Arg) = %v, want %v", shape, test.wantShape)
+			}
+		})
+	}
+}
+
+func TestFieldsOfUnscannedPackagesAreRefused(t *testing.T) {
+	const foreignImport = "import \"example.com/foreign/bar\"\n\n"
+	const foreignPath = `"example.com/foreign/bar"`
+	tests := []struct {
+		name          string
+		imports       string
+		field         string
+		wantErr       error
+		wantInMessage string
+	}{
+		{name: "omitempty field typed by an unscanned package", imports: foreignImport, field: "Kind bar.Kind `json:\"kind,omitempty\"`", wantErr: errForeignImport, wantInMessage: foreignPath},
+		{name: "pointer to an unscanned package type", imports: foreignImport, field: "Kind *bar.Kind", wantErr: errForeignImport, wantInMessage: foreignPath},
+		{name: "slice of an unscanned package type", imports: foreignImport, field: "Kinds []bar.Kind", wantErr: errForeignImport, wantInMessage: foreignPath},
+		{name: "map value of an unscanned package type", imports: foreignImport, field: "Kinds map[string]bar.Kind", wantErr: errForeignImport, wantInMessage: foreignPath},
+		{name: "embedded unscanned package type", imports: foreignImport, field: "bar.Kind", wantErr: errForeignImport, wantInMessage: foreignPath},
+		{name: "time.Time is an opaque wire type", imports: "import \"time\"\n\n", field: "At time.Time `json:\"at,omitempty\"`"},
+		{name: "json.RawMessage is an opaque wire type", imports: "import \"encoding/json\"\n\n", field: "Value json.RawMessage `json:\"value,omitempty\"`"},
+	}
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			source := qualifiedSource(t, test.imports+"type Item struct {\n\t"+test.field+"\n}\n")
+			structType, isStruct := source.types["one.Item"].(*ast.StructType)
+			if !isStruct {
+				t.Fatalf("one.Item is not a struct in the scanned packages")
+			}
+			_, err := source.declarationOf("one.Item", structType.Fields.List[0].Type)
+			if !errors.Is(err, test.wantErr) {
+				t.Fatalf("declarationOf of %s = %v, want %v", test.field, err, test.wantErr)
+			}
+			if test.wantInMessage != "" && !strings.Contains(err.Error(), test.wantInMessage) {
+				t.Errorf("declarationOf of %s = %v, want the message to contain %s", test.field, err, test.wantInMessage)
 			}
 		})
 	}
