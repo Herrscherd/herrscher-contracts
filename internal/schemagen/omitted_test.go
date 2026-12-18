@@ -22,6 +22,7 @@ type sourceTypes struct {
 	types      map[string]ast.Expr
 	custom     map[string]bool
 	marshalers map[string]bool
+	packages   map[string]bool
 }
 
 type wireForm struct {
@@ -36,7 +37,14 @@ type schemaScope struct {
 	def        *jsonschema.Schema
 }
 
-var errUnresolvedType = errors.New("type does not resolve to a declaration in the scanned packages")
+var (
+	errUnresolvedType   = errors.New("type does not resolve to a declaration in the scanned packages")
+	errCyclicType       = errors.New("type declarations form a cycle with no type at its end")
+	errAliasedImport    = errors.New("an import is renamed to a name no scanned package has: import the package under its own name")
+	errContainerShape   = errors.New("a hand-written JSONSchema on a slice or a map has no wire struct: write it on a predeclared scalar or on a struct literal declared in wireForms")
+	errGenericShape     = errors.New("a hand-written JSONSchema on a generic instance has no wire struct: write it on a predeclared scalar or on a struct literal declared in wireForms")
+	errUnsupportedShape = errors.New("a hand-written JSONSchema must sit on a predeclared scalar or on a struct literal declared in wireForms")
+)
 
 func wireForms() []wireForm {
 	return []wireForm{
@@ -107,8 +115,9 @@ func TestHandWrittenSchemasHaveAWireForm(t *testing.T) {
 
 func readSourceTypes(t *testing.T, dirs ...string) sourceTypes {
 	t.Helper()
-	source := sourceTypes{types: make(map[string]ast.Expr), custom: make(map[string]bool), marshalers: make(map[string]bool)}
 	fileSet := token.NewFileSet()
+	var files []*ast.File
+	var paths []string
 	for _, dir := range dirs {
 		entries, err := os.ReadDir(dir)
 		if err != nil {
@@ -123,7 +132,17 @@ func readSourceTypes(t *testing.T, dirs ...string) sourceTypes {
 			if err != nil {
 				t.Fatalf("parse %s: %v", path, err)
 			}
-			source.collect(file)
+			files = append(files, file)
+			paths = append(paths, path)
+		}
+	}
+	source := sourceTypes{types: make(map[string]ast.Expr), custom: make(map[string]bool), marshalers: make(map[string]bool), packages: make(map[string]bool)}
+	for _, file := range files {
+		source.packages[file.Name.Name] = true
+	}
+	for index, file := range files {
+		if err := source.collect(file); err != nil {
+			t.Fatalf("%s: %v", paths[index], err)
 		}
 	}
 	return source
@@ -134,7 +153,10 @@ func isProductionGoFile(entry os.DirEntry) bool {
 	return !entry.IsDir() && strings.HasSuffix(name, ".go") && !strings.HasSuffix(name, "_test.go")
 }
 
-func (source sourceTypes) collect(file *ast.File) {
+func (source sourceTypes) collect(file *ast.File) error {
+	if err := source.refuseAliasedImports(file); err != nil {
+		return err
+	}
 	pkg := file.Name.Name
 	for _, decl := range file.Decls {
 		switch decl := decl.(type) {
@@ -144,6 +166,25 @@ func (source sourceTypes) collect(file *ast.File) {
 			source.collectMethod(pkg, decl)
 		}
 	}
+	return nil
+}
+
+func (source sourceTypes) refuseAliasedImports(file *ast.File) error {
+	for _, spec := range file.Imports {
+		alias := importAlias(spec)
+		if alias == "" || source.packages[alias] {
+			continue
+		}
+		return fmt.Errorf("%s imports %s as %s: %w", file.Name.Name, spec.Path.Value, alias, errAliasedImport)
+	}
+	return nil
+}
+
+func importAlias(spec *ast.ImportSpec) string {
+	if spec.Name == nil || spec.Name.Name == "_" {
+		return ""
+	}
+	return spec.Name.Name
 }
 
 func (source sourceTypes) collectTypes(pkg string, decl *ast.GenDecl) {
@@ -152,7 +193,17 @@ func (source sourceTypes) collectTypes(pkg string, decl *ast.GenDecl) {
 		if !ok {
 			continue
 		}
-		source.types[declarationKey(pkg, typeSpec.Name.Name)] = typeSpec.Type
+		source.types[declarationKey(pkg, typeSpec.Name.Name)] = unparen(typeSpec.Type)
+	}
+}
+
+func unparen(expr ast.Expr) ast.Expr {
+	for {
+		paren, isParen := expr.(*ast.ParenExpr)
+		if !isParen {
+			return expr
+		}
+		expr = paren.X
 	}
 }
 
@@ -192,21 +243,23 @@ const (
 )
 
 func (source sourceTypes) shapeOf(declaration string) (typeShape, error) {
+	visited := make(map[string]bool)
 	named := false
 	for {
+		if visited[declaration] {
+			return scalarType, fmt.Errorf("%s: %w", declaration, errCyclicType)
+		}
+		visited[declaration] = true
 		expr, declared := source.types[declaration]
 		if !declared {
 			return scalarType, fmt.Errorf("%s: %w", declaration, errUnresolvedType)
 		}
 		switch expr := expr.(type) {
 		case *ast.StructType:
-			if named {
-				return namedStruct, nil
-			}
-			return structLiteral, nil
+			return structShape(named), nil
 		case *ast.Ident:
-			next := declarationKey(packageOf(declaration), expr.Name)
-			if _, declaredHere := source.types[next]; !declaredHere && isPredeclared(expr.Name) {
+			next, predeclared := source.identTarget(declaration, expr.Name)
+			if predeclared {
 				return scalarType, nil
 			}
 			declaration = next
@@ -217,10 +270,33 @@ func (source sourceTypes) shapeOf(declaration string) (typeShape, error) {
 			}
 			declaration = declarationKey(pkg.Name, expr.Sel.Name)
 		default:
-			return scalarType, nil
+			return scalarType, unsupportedShape(declaration, expr)
 		}
 		named = true
 	}
+}
+
+func structShape(named bool) typeShape {
+	if named {
+		return namedStruct
+	}
+	return structLiteral
+}
+
+func (source sourceTypes) identTarget(owner, name string) (string, bool) {
+	next := declarationKey(packageOf(owner), name)
+	_, declaredHere := source.types[next]
+	return next, !declaredHere && isPredeclared(name)
+}
+
+func unsupportedShape(declaration string, expr ast.Expr) error {
+	switch expr.(type) {
+	case *ast.ArrayType, *ast.MapType:
+		return fmt.Errorf("%s: %w", declaration, errContainerShape)
+	case *ast.IndexExpr, *ast.IndexListExpr:
+		return fmt.Errorf("%s: %w", declaration, errGenericShape)
+	}
+	return fmt.Errorf("%s: %w", declaration, errUnsupportedShape)
 }
 
 func needsWireForm(t *testing.T, source sourceTypes, declaration string) bool {
@@ -250,6 +326,12 @@ func typeName(expr ast.Expr) string {
 		return expr.Name
 	case *ast.SelectorExpr:
 		return expr.Sel.Name
+	case *ast.ParenExpr:
+		return typeName(expr.X)
+	case *ast.IndexExpr:
+		return typeName(expr.X)
+	case *ast.IndexListExpr:
+		return typeName(expr.X)
 	}
 	return ""
 }
@@ -429,4 +511,78 @@ func writeSourceFile(t *testing.T, dir, body string) {
 	if err := os.WriteFile(filepath.Join(dir, "item.go"), []byte(body), 0o600); err != nil {
 		t.Fatalf("write source: %v", err)
 	}
+}
+
+func TestHandWrittenSchemaShapes(t *testing.T) {
+	tests := []struct {
+		name        string
+		body        string
+		declaration string
+		wantShape   typeShape
+		wantErr     error
+	}{
+		{name: "parenthesised struct is a named struct", body: "type argFields struct{ Name string }\ntype Arg (argFields)\n", declaration: "one.Arg", wantShape: namedStruct},
+		{name: "parenthesised scalar is a scalar", body: "type Arg (string)\n", declaration: "one.Arg", wantShape: scalarType},
+		{name: "slice is refused", body: "type argFields struct{ Name string }\ntype Arg []argFields\n", declaration: "one.Arg", wantErr: errContainerShape},
+		{name: "map is refused", body: "type argFields struct{ Name string }\ntype Arg map[string]argFields\n", declaration: "one.Arg", wantErr: errContainerShape},
+		{name: "generic instance is refused", body: "type Box[T any] struct{ Value T }\ntype Arg Box[int]\n", declaration: "one.Arg", wantErr: errGenericShape},
+		{name: "generic instance with two parameters is refused", body: "type Pair[K, V any] struct{ Key K; Value V }\ntype Arg Pair[string, int]\n", declaration: "one.Arg", wantErr: errGenericShape},
+		{name: "pointer is refused", body: "type Arg *int\n", declaration: "one.Arg", wantErr: errUnsupportedShape},
+		{name: "cycle is refused", body: "type A B\ntype B A\n", declaration: "one.A", wantErr: errCyclicType},
+		{name: "predeclared scalar is a scalar", body: "type Arg string\n", declaration: "one.Arg", wantShape: scalarType},
+		{name: "struct literal is a struct literal", body: "type Arg struct{ Name string }\n", declaration: "one.Arg", wantShape: structLiteral},
+		{name: "named struct is a named struct", body: "type argFields struct{ Name string }\ntype Arg argFields\n", declaration: "one.Arg", wantShape: namedStruct},
+	}
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			source := sourceOf(t, "package one\n\n"+test.body)
+			shape, err := source.shapeOf(test.declaration)
+			if !errors.Is(err, test.wantErr) {
+				t.Fatalf("shapeOf(%s) error = %v, want %v", test.declaration, err, test.wantErr)
+			}
+			if err == nil && shape != test.wantShape {
+				t.Errorf("shapeOf(%s) = %v, want %v", test.declaration, shape, test.wantShape)
+			}
+		})
+	}
+}
+
+func TestGenericReceiverIsHandWritten(t *testing.T) {
+	source := sourceOf(t, "package one\n\ntype Box[T any] struct{ Name T }\n\nfunc (Box[T]) JSONSchema() {}\n")
+	if !source.custom["one.Box"] {
+		t.Errorf("func (Box[T]) JSONSchema() is not recognised as the hand-written schema of one.Box")
+	}
+}
+
+func TestAliasedImportsAreRefused(t *testing.T) {
+	tests := []struct {
+		name    string
+		imports string
+		wantErr error
+	}{
+		{name: "plain import", imports: `import "example.com/two/protocol"`},
+		{name: "blank import", imports: `import _ "example.com/two/protocol"`},
+		{name: "alias naming a scanned package", imports: `import protocol "example.com/two/protocol"`},
+		{name: "alias naming no scanned package", imports: `import c "example.com/two/protocol"`, wantErr: errAliasedImport},
+		{name: "dot import", imports: `import . "example.com/two/protocol"`, wantErr: errAliasedImport},
+	}
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			file, err := parser.ParseFile(token.NewFileSet(), "item.go", "package one\n\n"+test.imports+"\n", parser.ImportsOnly)
+			if err != nil {
+				t.Fatalf("parse: %v", err)
+			}
+			source := sourceTypes{types: make(map[string]ast.Expr), custom: make(map[string]bool), marshalers: make(map[string]bool), packages: map[string]bool{"protocol": true}}
+			if err := source.refuseAliasedImports(file); !errors.Is(err, test.wantErr) {
+				t.Errorf("refuseAliasedImports = %v, want %v", err, test.wantErr)
+			}
+		})
+	}
+}
+
+func sourceOf(t *testing.T, body string) sourceTypes {
+	t.Helper()
+	dir := t.TempDir()
+	writeSourceFile(t, dir, body)
+	return readSourceTypes(t, dir)
 }
