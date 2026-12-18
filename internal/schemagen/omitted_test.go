@@ -742,20 +742,20 @@ func TestAliasedImportsAreRefused(t *testing.T) {
 		scannedProtocol = "github.com/Herrscherd/herrscher-contracts/protocol"
 	)
 	tests := []struct {
-		name       string
-		imports    string
-		wantErr    error
-		wantRemedy string
+		name          string
+		imports       string
+		wantErr       error
+		wantInMessage string
 	}{
 		{name: "plain import of a scanned package by its path", imports: `import "github.com/Herrscherd/herrscher-contracts/protocol"`},
-		{name: "plain import of a foreign package named like a scanned one", imports: `import "example.com/foreign/protocol"`, wantErr: errNameConflict, wantRemedy: `import protocol "github.com/Herrscherd/herrscher-contracts/protocol"`},
+		{name: "plain import of a foreign package named like a scanned one", imports: `import "example.com/foreign/protocol"`, wantErr: errNameConflict, wantInMessage: `import protocol "github.com/Herrscherd/herrscher-contracts/protocol"`},
 		{name: "blank import of a foreign package named like a scanned one", imports: `import _ "example.com/foreign/protocol"`},
 		{name: "alias naming a scanned package at its path", imports: `import protocol "github.com/Herrscherd/herrscher-contracts/protocol"`},
-		{name: "alias naming a scanned package at a foreign path", imports: `import protocol "example.com/foreign/protocol"`, wantErr: errNameConflict, wantRemedy: `import protocol "github.com/Herrscherd/herrscher-contracts/protocol"`},
-		{name: "scanned package under an alias other than its clause", imports: `import contracts "github.com/Herrscherd/herrscher-contracts/protocol"`, wantErr: errNameConflict, wantRemedy: `import protocol "github.com/Herrscherd/herrscher-contracts/protocol"`},
+		{name: "alias naming a scanned package at a foreign path", imports: `import protocol "example.com/foreign/protocol"`, wantErr: errNameConflict, wantInMessage: `import protocol "github.com/Herrscherd/herrscher-contracts/protocol"`},
+		{name: "scanned package under an alias other than its clause", imports: `import contracts "github.com/Herrscherd/herrscher-contracts/protocol"`, wantErr: errNameConflict, wantInMessage: `import protocol "github.com/Herrscherd/herrscher-contracts/protocol"`},
 		{name: "root imported under its scanned name", imports: `import contracts "github.com/Herrscherd/herrscher-contracts"`},
-		{name: "alias naming no scanned package", imports: `import c "example.com/two/protocol"`, wantErr: errAliasedImport, wantRemedy: `import "example.com/two/protocol"`},
-		{name: "dot import", imports: `import . "example.com/two/protocol"`, wantErr: errAliasedImport, wantRemedy: `import "example.com/two/protocol"`},
+		{name: "alias naming no scanned package", imports: `import c "example.com/two/protocol"`, wantErr: errAliasedImport, wantInMessage: `import "example.com/two/protocol"`},
+		{name: "dot import", imports: `import . "example.com/two/protocol"`, wantErr: errAliasedImport, wantInMessage: `import "example.com/two/protocol"`},
 		{name: "plain import of a package with no scanned name", imports: `import "example.com/two/other"`},
 	}
 	for _, test := range tests {
@@ -771,8 +771,8 @@ func TestAliasedImportsAreRefused(t *testing.T) {
 			if !errors.Is(refusal, test.wantErr) {
 				t.Fatalf("refuseAliasedImports = %v, want %v", refusal, test.wantErr)
 			}
-			if test.wantRemedy != "" && !strings.Contains(refusal.Error(), test.wantRemedy) {
-				t.Errorf("refuseAliasedImports = %v, want the message to write %s", refusal, test.wantRemedy)
+			if test.wantInMessage != "" && !strings.Contains(refusal.Error(), test.wantInMessage) {
+				t.Errorf("refuseAliasedImports = %v, want the message to contain %s", refusal, test.wantInMessage)
 			}
 		})
 	}
@@ -781,19 +781,19 @@ func TestAliasedImportsAreRefused(t *testing.T) {
 func TestQualifiersResolveThroughTheirFileImports(t *testing.T) {
 	const scannedProtocolImport = `import protocol "example.com/scanned/proto"`
 	tests := []struct {
-		name       string
-		body       string
-		wantShape  typeShape
-		wantErr    error
-		wantRemedy string
+		name          string
+		body          string
+		wantShape     typeShape
+		wantErr       error
+		wantInMessage string
 	}{
 		{name: "scanned package aliased under its clause name", body: "import protocol \"example.com/scanned/proto\"\n\ntype Arg protocol.Kind\n", wantShape: scalarType},
 		{name: "root imported under its scanned name", body: "import contracts \"example.com/root\"\n\ntype Arg contracts.Level\n", wantShape: scalarType},
-		{name: "scanned package imported without alias, used under its clause name", body: "import \"example.com/scanned/proto\"\n\ntype Arg protocol.Kind\n", wantErr: errUnaliasedImport, wantRemedy: scannedProtocolImport},
-		{name: "scanned package imported without alias, used under its last segment", body: "import \"example.com/scanned/proto\"\n\ntype Arg proto.Kind\n", wantErr: errUnaliasedImport, wantRemedy: scannedProtocolImport},
-		{name: "foreign package named like a scanned package by its clause, the collision", body: "import \"example.com/foreign/proto\"\n\ntype Arg protocol.Kind\n", wantErr: errMissingImport, wantRemedy: scannedProtocolImport},
-		{name: "qualifier naming no import", body: "type Arg protocol.Kind\n", wantErr: errMissingImport, wantRemedy: scannedProtocolImport},
-		{name: "foreign package named by its last segment", body: "import \"example.com/foreign/other\"\n\ntype Arg other.Kind\n", wantErr: errForeignImport},
+		{name: "scanned package imported without alias, used under its clause name", body: "import \"example.com/scanned/proto\"\n\ntype Arg protocol.Kind\n", wantErr: errUnaliasedImport, wantInMessage: scannedProtocolImport},
+		{name: "scanned package imported without alias, used under its last segment", body: "import \"example.com/scanned/proto\"\n\ntype Arg proto.Kind\n", wantErr: errUnaliasedImport, wantInMessage: scannedProtocolImport},
+		{name: "foreign package named like a scanned package by its clause, the collision", body: "import \"example.com/foreign/proto\"\n\ntype Arg protocol.Kind\n", wantErr: errMissingImport, wantInMessage: scannedProtocolImport},
+		{name: "qualifier naming no import", body: "type Arg protocol.Kind\n", wantErr: errMissingImport, wantInMessage: scannedProtocolImport},
+		{name: "foreign package named by its last segment", body: "import \"example.com/foreign/other\"\n\ntype Arg other.Kind\n", wantErr: errForeignImport, wantInMessage: `imports "example.com/foreign/other"`},
 	}
 	for _, test := range tests {
 		t.Run(test.name, func(t *testing.T) {
@@ -802,8 +802,8 @@ func TestQualifiersResolveThroughTheirFileImports(t *testing.T) {
 			if !errors.Is(err, test.wantErr) {
 				t.Fatalf("shapeOf(one.Arg) error = %v, want %v", err, test.wantErr)
 			}
-			if test.wantRemedy != "" && !strings.Contains(err.Error(), test.wantRemedy) {
-				t.Errorf("shapeOf(one.Arg) error = %v, want the message to write %s", err, test.wantRemedy)
+			if test.wantInMessage != "" && !strings.Contains(err.Error(), test.wantInMessage) {
+				t.Errorf("shapeOf(one.Arg) error = %v, want the message to contain %s", err, test.wantInMessage)
 			}
 			if err == nil && shape != test.wantShape {
 				t.Errorf("shapeOf(one.Arg) = %v, want %v", shape, test.wantShape)
