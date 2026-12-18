@@ -1,10 +1,12 @@
 package schemagen
 
 import (
+	"errors"
 	"fmt"
 	"go/ast"
 	"go/parser"
 	"go/token"
+	"go/types"
 	"os"
 	"path/filepath"
 	"slices"
@@ -33,6 +35,8 @@ type schemaScope struct {
 	definition string
 	def        *jsonschema.Schema
 }
+
+var errUnresolvedType = errors.New("type does not resolve to a declaration in the scanned packages")
 
 func wireForms() []wireForm {
 	return []wireForm{
@@ -84,7 +88,7 @@ func TestOmittableFieldsAreNotRequired(t *testing.T) {
 func TestHandWrittenSchemasHaveAWireForm(t *testing.T) {
 	source := readSourceTypes(t, "../..", "../../protocol")
 	for declaration := range source.custom {
-		if !hasFields(source.types[declaration]) {
+		if !needsWireForm(t, source, declaration) {
 			continue
 		}
 		if _, declared := wireFormOf(declaration); !declared {
@@ -179,9 +183,63 @@ func packageOf(declaration string) string {
 	return pkg
 }
 
-func hasFields(expr ast.Expr) bool {
-	_, isStruct := expr.(*ast.StructType)
-	return isStruct
+type typeShape int
+
+const (
+	scalarType typeShape = iota
+	structLiteral
+	namedStruct
+)
+
+func (source sourceTypes) shapeOf(declaration string) (typeShape, error) {
+	named := false
+	for {
+		expr, declared := source.types[declaration]
+		if !declared {
+			return scalarType, fmt.Errorf("%s: %w", declaration, errUnresolvedType)
+		}
+		switch expr := expr.(type) {
+		case *ast.StructType:
+			if named {
+				return namedStruct, nil
+			}
+			return structLiteral, nil
+		case *ast.Ident:
+			next := declarationKey(packageOf(declaration), expr.Name)
+			if _, declaredHere := source.types[next]; !declaredHere && isPredeclared(expr.Name) {
+				return scalarType, nil
+			}
+			declaration = next
+		case *ast.SelectorExpr:
+			pkg, isIdent := expr.X.(*ast.Ident)
+			if !isIdent {
+				return scalarType, fmt.Errorf("%s: %w", declaration, errUnresolvedType)
+			}
+			declaration = declarationKey(pkg.Name, expr.Sel.Name)
+		default:
+			return scalarType, nil
+		}
+		named = true
+	}
+}
+
+func needsWireForm(t *testing.T, source sourceTypes, declaration string) bool {
+	t.Helper()
+	shape, err := source.shapeOf(declaration)
+	if err != nil {
+		t.Error(err)
+		return false
+	}
+	if shape == namedStruct {
+		t.Errorf("%s is a hand-written schema on a named struct: declare its struct type in place so its wire form is checked", declaration)
+		return false
+	}
+	return shape == structLiteral
+}
+
+func isPredeclared(name string) bool {
+	_, isType := types.Universe.Lookup(name).(*types.TypeName)
+	return isType
 }
 
 func typeName(expr ast.Expr) string {
@@ -231,7 +289,7 @@ func (checker *omissionChecker) checkDeclaration(declaration string) {
 	structType, isStruct := expr.(*ast.StructType)
 	switch {
 	case checker.source.custom[declaration]:
-		checker.checkHandWritten(declaration, expr)
+		checker.checkHandWritten(declaration)
 	case !isStruct:
 		checker.checkNotAnObject(name, def)
 	case def == nil:
@@ -243,8 +301,8 @@ func (checker *omissionChecker) checkDeclaration(declaration string) {
 	}
 }
 
-func (checker *omissionChecker) checkHandWritten(declaration string, expr ast.Expr) {
-	if !hasFields(expr) {
+func (checker *omissionChecker) checkHandWritten(declaration string) {
+	if !needsWireForm(checker.t, checker.source, declaration) {
 		return
 	}
 	form, declared := wireFormOf(declaration)
