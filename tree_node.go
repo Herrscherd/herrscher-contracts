@@ -51,6 +51,7 @@ type leafFacts struct {
 	exitIsVerdict  optional[bool]
 	humanDecides   optional[func([]string) bool]
 	core           optional[bool]
+	sessionParam   optional[string]
 }
 
 func (f leafFacts) effectiveBound() time.Duration {
@@ -263,6 +264,9 @@ func (l LeafNode) HumanDecides(decides func([]string) bool) LeafNode {
 	l.leaf.humanDecides = some(decides)
 	return l
 }
+
+// SessionParam names the declared parameter that names the session the leaf targets.
+func (l LeafNode) SessionParam(name string) LeafNode { l.leaf.sessionParam = some(name); return l }
 
 // Core marks a leaf that a session sees under the core exposure.
 func (l LeafNode) Core(core bool) LeafNode { l.leaf.core = some(core); return l }

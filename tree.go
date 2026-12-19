@@ -51,6 +51,7 @@ type Facts struct {
 	ExitIsVerdict  bool
 	SessionRefusal string
 	RoleRefusal    string
+	SessionParam   string
 	humanDecides   func([]string) bool
 }
 
@@ -153,6 +154,7 @@ func (m MountedLeaf) Facts() Facts {
 		ExitIsVerdict:  leaf.leaf.exitIsVerdict.value,
 		SessionRefusal: leaf.leaf.sessionRefusal.value,
 		RoleRefusal:    def.roleRefusal.value,
+		SessionParam:   leaf.leaf.sessionParam.value,
 		humanDecides:   leaf.leaf.humanDecides.value,
 	}
 }
@@ -238,6 +240,8 @@ func checkLeafShape(leaf LeafNode) error {
 		return ErrBound
 	case leaf.leaf.wait.set && leaf.leaf.wait.value > leaf.leaf.effectiveBound():
 		return ErrBound
+	case leaf.leaf.sessionParam.set && !leaf.declaresSessionParam():
+		return ErrParam
 	}
 	for _, param := range leaf.params.list {
 		if !param.Shown.known() {
@@ -245,6 +249,11 @@ func checkLeafShape(leaf LeafNode) error {
 		}
 	}
 	return nil
+}
+
+func (l LeafNode) declaresSessionParam() bool {
+	name := l.leaf.sessionParam.value
+	return name != "" && slices.ContainsFunc(l.params.list, func(param Param) bool { return param.Name == name })
 }
 
 func checkLeafOwn(leaf LeafNode, ancestors []Definition, contributed bool) error {
