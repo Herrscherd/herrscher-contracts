@@ -976,6 +976,11 @@ func TestRenderNoticeInEachLanguage(t *testing.T) {
 			"the checks of pull request #7 of session \"api\" are failing",
 			"les contrôles de la pull request n° 7 de la session « api » sont en échec",
 		},
+		{
+			Notice{Code: CodeMCPImportTracked, Args: []Arg{Text("From", "mcp.json")}},
+			"mcp.json is tracked by git: it may carry a command that runs at the next start. Read it, then run the import again with --trust-tracked",
+			"mcp.json est suivi par git : il peut porter une commande exécutée au prochain lancement. Relisez-le, puis relancez l'import avec --trust-tracked",
+		},
 	}
 	listed := make([]Code, 0, len(cases))
 	for _, tc := range cases {
@@ -1264,6 +1269,7 @@ func TestCodeValuesAreFrozen(t *testing.T) {
 		CodeQuotaLow:                         126,
 		CodeSkillPending:                     127,
 		CodeSessionChecksRed:                 128,
+		CodeMCPImportTracked:                 129,
 	}
 	if len(frozen) != len(Codes()) {
 		t.Fatalf("%d codes frozen, %d listed: every code needs its frozen value", len(frozen), len(Codes()))

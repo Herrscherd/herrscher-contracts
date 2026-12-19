@@ -269,6 +269,8 @@ const (
 	CodeSkillPending
 	// CodeSessionChecksRed reports that the checks of the pull request Number of the session Name are red.
 	CodeSessionChecksRed
+	// CodeMCPImportTracked reports that the MCP import from the file From was refused: git tracks it and the import did not trust it.
+	CodeMCPImportTracked
 )
 
 // Codes returns every code, in declaration order.
@@ -304,7 +306,7 @@ func Codes() []Code {
 		CodeHealthInterfaceDeclaration, CodeHealthInterfaceIcon, CodeHealthInterfaceText, CodeHealthInterfaceCatalog, CodeHealthInterfaceVerb,
 		CodeRequestNotWaiting, CodeChoiceRefused, CodeSessionNotCheckpointable,
 		CodeApprovalPickMalformed, CodeApprovalPickNotOwned, CodeApproveAskUnauthenticated, CodeMCPHeaderUnauthenticated, CodeMCPHeaderNotYours, CodeMCPHeaderUnavailable, CodeMCPHeaderInsecure, CodeAccountTokenRefused, CodeAccountTokenExhausted,
-		CodeHostOffline, CodeQuotaLow, CodeSkillPending, CodeSessionChecksRed,
+		CodeHostOffline, CodeQuotaLow, CodeSkillPending, CodeSessionChecksRed, CodeMCPImportTracked,
 	}
 }
 
@@ -567,6 +569,8 @@ func (c Code) Key() string {
 		return "skill.pending"
 	case CodeSessionChecksRed:
 		return "session.checks_red"
+	case CodeMCPImportTracked:
+		return "mcp.import_tracked"
 	}
 	return "code." + strconv.FormatUint(uint64(c), 10)
 }
@@ -755,6 +759,8 @@ func (c Code) params() (map[string]ArgKind, bool) {
 		return map[string]ArgKind{"Backend": ArgText, "Account": ArgText, "Percent": ArgText}, true
 	case CodeSessionChecksRed:
 		return map[string]ArgKind{nameParam: ArgText, numberParam: ArgText}, true
+	case CodeMCPImportTracked:
+		return map[string]ArgKind{"From": ArgText}, true
 	}
 	return nil, false
 }
