@@ -22,6 +22,8 @@ const (
 	textField     = "text"
 	protocolField = "protocol"
 	decimalExpr   = "^[0-9]+$"
+	payloadField  = "queue"
+	opField       = "op"
 )
 
 var (
@@ -97,6 +99,15 @@ func valueRules() map[string]*jsonschema.Schema {
 		protocol.EventGap:               stringsSchema([]string{protocol.GapExpired, protocol.GapDropped}),
 		protocol.EventCaughtUp:          stringsSchema([]string{protocol.CaughtUpIdle, protocol.CaughtUpRunning, protocol.CaughtUpEmpty}),
 		protocol.EventError:             enumSchema(protocol.EventErrorCodes()),
+		protocol.EventQueue:             nonEmptyText(),
+	}
+}
+
+func payloadRules() map[string]*jsonschema.Schema {
+	props := jsonschema.NewProperties()
+	props.Set(opField, stringsSchema(protocol.QueueOps()))
+	return map[string]*jsonschema.Schema{
+		protocol.EventQueue: {Type: "object", Properties: props, Required: []string{opField}},
 	}
 }
 
@@ -130,6 +141,7 @@ func refineFrame(defs jsonschema.Definitions) error {
 	if err := checkRules(rules); err != nil {
 		return err
 	}
+	payloads := payloadRules()
 	frame.Properties.Set(typeField, stringsSchema(protocol.EventTypes()))
 	frame.Properties.Set(protocolField, &jsonschema.Schema{Type: typeInteger, Const: protocol.Version})
 	texts := textRules()
@@ -143,6 +155,10 @@ func refineFrame(defs jsonschema.Definitions) error {
 		if rule := texts[eventType]; rule != nil {
 			props.Set(textField, rule)
 			then.Required = []string{textField}
+		}
+		if rule := payloads[eventType]; rule != nil {
+			props.Set(payloadField, rule)
+			then.Required = append(then.Required, valueField, payloadField)
 		}
 		if props.Len() == 0 {
 			continue

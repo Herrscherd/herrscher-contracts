@@ -577,6 +577,50 @@
               "t": {
                 "type": "string",
                 "enum": [
+                  "queue"
+                ]
+              }
+            },
+            "required": [
+              "t"
+            ]
+          },
+          "then": {
+            "properties": {
+              "value": {
+                "type": "string",
+                "minLength": 1
+              },
+              "queue": {
+                "properties": {
+                  "op": {
+                    "type": "string",
+                    "enum": [
+                      "added",
+                      "taken",
+                      "dropped",
+                      "edited"
+                    ]
+                  }
+                },
+                "type": "object",
+                "required": [
+                  "op"
+                ]
+              }
+            },
+            "required": [
+              "value",
+              "queue"
+            ]
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "t": {
+                "type": "string",
+                "enum": [
                   "error"
                 ]
               }
@@ -631,6 +675,7 @@
             "outbound_files",
             "gap",
             "caught_up",
+            "queue",
             "error"
           ]
         },
@@ -711,6 +756,9 @@
         },
         "coordination": {
           "$ref": "#/$defs/CoordinationEvent"
+        },
+        "queue": {
+          "$ref": "#/$defs/QueueChange"
         },
         "todos": {
           "items": {
@@ -1886,6 +1934,18 @@
         "open",
         "closed",
         "merged"
+      ]
+    },
+    "QueueChange": {
+      "properties": {
+        "op": {
+          "type": "string"
+        }
+      },
+      "additionalProperties": false,
+      "type": "object",
+      "required": [
+        "op"
       ]
     },
     "SessionInfo": {

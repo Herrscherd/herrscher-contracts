@@ -22,6 +22,7 @@ func richEvent() Event {
 		Turn:               &TurnContext{Place: TurnPlace{Platform: "Discord", PlatformKind: "discord", Server: "herrscher", Room: "general", RoomKind: RoomChannel}, Speaker: TurnSpeaker{Name: "alice", ID: "42"}, Shared: true, Opening: true, Capabilities: []string{"dm"}, Recent: []TurnMessage{{Author: "bob", Text: "hi"}}, Quoted: &TurnMessage{Author: "bob", Text: "earlier"}, Playbook: "pr-job"},
 		SessionIncarnation: "session-42-v3", TurnID: "turn-8f31", Agent: "reviewer", Delegated: true,
 		Coordination: &CoordinationEvent{Kind: "delegated", SourceSession: "lead", Agent: "roblox-scripter"},
+		Queue:        &QueueChange{Op: "added"},
 		Todos:        []TodoItem{{Text: "write the test", State: "doing"}},
 		Subagent:     &Subagent{ID: "sub-1", Name: "scout", Kind: "explore", State: "active"},
 		ToolCall:     &ToolCall{ID: "call-1", Tool: "bash", Detail: "go test", State: ToolCallStarted, At: time.Date(2026, time.November, 22, 10, 30, 15, 250000000, time.FixedZone("CET", 3600))},

@@ -52,6 +52,7 @@ const (
 	EventOutboundFiles     = "outbound_files"
 	EventGap               = "gap"
 	EventCaughtUp          = "caught_up"
+	EventQueue             = "queue"
 	EventError             = "error"
 )
 
@@ -271,6 +272,19 @@ func encodeJSON(what string, payload any) (string, error) {
 	return string(encoded), nil
 }
 
+// The operations a queue event reports on one message waiting in a session's queue.
+const (
+	QueueAdded   = "added"
+	QueueTaken   = "taken"
+	QueueDropped = "dropped"
+	QueueEdited  = "edited"
+)
+
+// QueueOps lists the operations a queue event may carry.
+func QueueOps() []string {
+	return []string{QueueAdded, QueueTaken, QueueDropped, QueueEdited}
+}
+
 // EventTypes lists every value that EventFrame.T takes on the events socket, in declaration order.
 func EventTypes() []string {
 	return []string{
@@ -279,7 +293,7 @@ func EventTypes() []string {
 		EventInput, EventHuman, EventPaused, EventInterrupt, EventPick, EventLanguage,
 		EventMenu, EventApproval, EventApprovalRisk, EventApprovalSubject,
 		EventApprovalAnswered, EventCompactionStarted, EventCompactionDone, EventCompactionFailed,
-		EventOutboundFiles, EventGap, EventCaughtUp, EventError,
+		EventOutboundFiles, EventGap, EventCaughtUp, EventQueue, EventError,
 	}
 }
 
