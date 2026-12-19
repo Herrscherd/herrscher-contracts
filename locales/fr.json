@@ -644,5 +644,20 @@
     "id": "session.access_refused",
     "description": "Un accès refusé, affiché avec le motif que donne l'hôte dans la langue de l'opérateur, qui nomme aussi le remède",
     "other": "{{.Reason}}"
+  },
+  {
+    "id": "approval.reminder",
+    "description": "Accord encore en attente de réponse, relayé une fois sur les passerelles de sa session ; Approval est son identifiant et Name la session",
+    "other": "l'accord {{.Approval}} de la session « {{.Name}} » attend toujours une réponse : répondez-y avec approve allow ou approve deny"
+  },
+  {
+    "id": "memory.ceiling",
+    "description": "Pont tué par SIGKILL après qu'un arrêt pour manque de mémoire a été compté dans sa cgroup, dont la limite mémoire n'est pas finie ; Name est la session",
+    "other": "le process de la session « {{.Name}} » a été tué par SIGKILL après qu'un arrêt pour manque de mémoire a été compté dans sa cgroup, qui ne fixe pas de limite mémoire finie"
+  },
+  {
+    "id": "memory.ceiling_limit",
+    "description": "Pont tué par SIGKILL après qu'un arrêt pour manque de mémoire a été compté dans sa cgroup, dont la limite mémoire finie est Limit en octets ; Name est la session",
+    "other": "le process de la session « {{.Name}} » a atteint sa limite mémoire de {{.Limit}} octets et a été tué par SIGKILL après un arrêt pour manque de mémoire compté par le noyau"
   }
 ]

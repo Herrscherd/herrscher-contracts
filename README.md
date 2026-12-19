@@ -1510,6 +1510,9 @@ key and its arguments, never an empty message. The table lists every code.
 | 127 | `skill.pending` | `CodeSkillPending` | `Key` | CodeSkillPending reports that the skill Key was learned and waits for its validation before it is shared. |
 | 128 | `session.checks_red` | `CodeSessionChecksRed` | `Name`, `Number` | CodeSessionChecksRed reports that the checks of the pull request Number of the session Name are red. |
 | 129 | `mcp.import_tracked` | `CodeMCPImportTracked` | `From` | CodeMCPImportTracked reports that the MCP import from the file From was refused: git tracks it and the import did not trust it. |
+| 130 | `approval.reminder` | `CodeApprovalReminder` | `Name`, `Approval` | CodeApprovalReminder reports that the approval Approval of the session Name still waits for an answer. |
+| 131 | `memory.ceiling` | `CodeMemoryCeiling` | `Name` | CodeMemoryCeiling reports that the process of the session Name was killed with SIGKILL after the kernel counted an out-of-memory kill in its cgroup, which sets no finite memory limit. |
+| 132 | `memory.ceiling_limit` | `CodeMemoryCeilingLimit` | `Name`, `Limit` | CodeMemoryCeilingLimit reports that the process of the session Name reached its memory limit Limit, in bytes, and was killed with SIGKILL after the kernel counted an out-of-memory kill in its cgroup. |
 
 Log lines, CLI syntax and flags, protocol markers and the prompts sent to agents
 are not translated. They stay in English.

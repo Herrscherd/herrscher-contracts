@@ -271,6 +271,12 @@ const (
 	CodeSessionChecksRed
 	// CodeMCPImportTracked reports that the MCP import from the file From was refused: git tracks it and the import did not trust it.
 	CodeMCPImportTracked
+	// CodeApprovalReminder reports that the approval Approval of the session Name still waits for an answer.
+	CodeApprovalReminder
+	// CodeMemoryCeiling reports that the process of the session Name was killed with SIGKILL after the kernel counted an out-of-memory kill in its cgroup, which sets no finite memory limit.
+	CodeMemoryCeiling
+	// CodeMemoryCeilingLimit reports that the process of the session Name reached its memory limit Limit, in bytes, and was killed with SIGKILL after the kernel counted an out-of-memory kill in its cgroup.
+	CodeMemoryCeilingLimit
 )
 
 // Codes returns every code, in declaration order.
@@ -307,6 +313,7 @@ func Codes() []Code {
 		CodeRequestNotWaiting, CodeChoiceRefused, CodeSessionNotCheckpointable,
 		CodeApprovalPickMalformed, CodeApprovalPickNotOwned, CodeApproveAskUnauthenticated, CodeMCPHeaderUnauthenticated, CodeMCPHeaderNotYours, CodeMCPHeaderUnavailable, CodeMCPHeaderInsecure, CodeAccountTokenRefused, CodeAccountTokenExhausted,
 		CodeHostOffline, CodeQuotaLow, CodeSkillPending, CodeSessionChecksRed, CodeMCPImportTracked,
+		CodeApprovalReminder, CodeMemoryCeiling, CodeMemoryCeilingLimit,
 	}
 }
 
@@ -571,6 +578,12 @@ func (c Code) Key() string {
 		return "session.checks_red"
 	case CodeMCPImportTracked:
 		return "mcp.import_tracked"
+	case CodeApprovalReminder:
+		return "approval.reminder"
+	case CodeMemoryCeiling:
+		return "memory.ceiling"
+	case CodeMemoryCeilingLimit:
+		return "memory.ceiling_limit"
 	}
 	return "code." + strconv.FormatUint(uint64(c), 10)
 }
@@ -761,6 +774,12 @@ func (c Code) params() (map[string]ArgKind, bool) {
 		return map[string]ArgKind{nameParam: ArgText, numberParam: ArgText}, true
 	case CodeMCPImportTracked:
 		return map[string]ArgKind{"From": ArgText}, true
+	case CodeApprovalReminder:
+		return map[string]ArgKind{nameParam: ArgText, "Approval": ArgText}, true
+	case CodeMemoryCeiling:
+		return map[string]ArgKind{nameParam: ArgText}, true
+	case CodeMemoryCeilingLimit:
+		return map[string]ArgKind{nameParam: ArgText, "Limit": ArgText}, true
 	}
 	return nil, false
 }

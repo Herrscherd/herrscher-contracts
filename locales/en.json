@@ -644,5 +644,20 @@
     "id": "session.access_refused",
     "description": "A refused access, shown as the reason the host gives in the language of the operator, which also names the remedy",
     "other": "{{.Reason}}"
+  },
+  {
+    "id": "approval.reminder",
+    "description": "An approval still waiting for an answer, relayed once to the gateways of its session; Approval is its id and Name the session",
+    "other": "the approval {{.Approval}} of session \"{{.Name}}\" still waits for an answer: answer it with approve allow or approve deny"
+  },
+  {
+    "id": "memory.ceiling",
+    "description": "A bridge killed with SIGKILL after the kernel counted an out-of-memory kill in its cgroup, whose memory limit is not finite; Name is the session",
+    "other": "the process of session \"{{.Name}}\" was killed with SIGKILL after the kernel counted an out-of-memory kill in its cgroup, which sets no finite memory limit"
+  },
+  {
+    "id": "memory.ceiling_limit",
+    "description": "A bridge killed with SIGKILL after the kernel counted an out-of-memory kill in its cgroup, whose finite memory limit is Limit in bytes; Name is the session",
+    "other": "the process of session \"{{.Name}}\" reached its memory limit of {{.Limit}} bytes and was killed with SIGKILL after the kernel counted an out-of-memory kill"
   }
 ]
