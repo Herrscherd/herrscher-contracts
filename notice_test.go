@@ -972,6 +972,21 @@ func TestRenderNoticeInEachLanguage(t *testing.T) {
 			"la compétence « release-notes » a été apprise et attend votre validation avant d'être partagée",
 		},
 		{
+			Notice{Code: CodeApprovalReminder, Args: []Arg{Text("Name", "api"), Text("Approval", "ap-7")}},
+			"the approval ap-7 of session \"api\" still waits for an answer: answer it with approve allow or approve deny",
+			"l'accord ap-7 de la session « api » attend toujours une réponse : répondez-y avec approve allow ou approve deny",
+		},
+		{
+			Notice{Code: CodeMemoryCeiling, Args: []Arg{Text("Name", "api")}},
+			"the process of session \"api\" was killed with SIGKILL after the kernel counted an out-of-memory kill in its cgroup, which sets no finite memory limit",
+			"le process de la session « api » a été tué par SIGKILL après qu'un arrêt pour manque de mémoire a été compté dans sa cgroup, qui ne fixe pas de limite mémoire finie",
+		},
+		{
+			Notice{Code: CodeMemoryCeilingLimit, Args: []Arg{Text("Name", "api"), Text("Limit", "1073741824")}},
+			"the process of session \"api\" reached its memory limit of 1073741824 bytes and was killed with SIGKILL after the kernel counted an out-of-memory kill",
+			"le process de la session « api » a atteint sa limite mémoire de 1073741824 octets et a été tué par SIGKILL après un arrêt pour manque de mémoire compté par le noyau",
+		},
+		{
 			Notice{Code: CodeSessionChecksRed, Args: []Arg{Text("Name", "api"), Text("Number", "7")}},
 			"the checks of pull request #7 of session \"api\" are failing",
 			"les contrôles de la pull request n° 7 de la session « api » sont en échec",
@@ -1270,6 +1285,9 @@ func TestCodeValuesAreFrozen(t *testing.T) {
 		CodeSkillPending:                     127,
 		CodeSessionChecksRed:                 128,
 		CodeMCPImportTracked:                 129,
+		CodeApprovalReminder:                 130,
+		CodeMemoryCeiling:                    131,
+		CodeMemoryCeilingLimit:               132,
 	}
 	if len(frozen) != len(Codes()) {
 		t.Fatalf("%d codes frozen, %d listed: every code needs its frozen value", len(frozen), len(Codes()))
