@@ -52,6 +52,7 @@ const (
 	EventOutboundFiles     = "outbound_files"
 	EventGap               = "gap"
 	EventCaughtUp          = "caught_up"
+	EventQueue             = "queue"
 	EventError             = "error"
 )
 
@@ -279,7 +280,7 @@ func EventTypes() []string {
 		EventInput, EventHuman, EventPaused, EventInterrupt, EventPick, EventLanguage,
 		EventMenu, EventApproval, EventApprovalRisk, EventApprovalSubject,
 		EventApprovalAnswered, EventCompactionStarted, EventCompactionDone, EventCompactionFailed,
-		EventOutboundFiles, EventGap, EventCaughtUp, EventError,
+		EventOutboundFiles, EventGap, EventCaughtUp, EventQueue, EventError,
 	}
 }
 

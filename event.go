@@ -6,6 +6,11 @@ import (
 	"fmt"
 )
 
+// QueueChange reports what happened to one message waiting in a session's queue. The event names the message by its value, the identifier the queue gave it, and carries no text: a gateway presents the change, the host does not.
+type QueueChange struct {
+	Op QueueOp `json:"op"`
+}
+
 // CoordinationEvent reports a handoff between sessions: one session delegates work to another, or reports its result back to its parent.
 type CoordinationEvent struct {
 	Kind          string `json:"kind"`
@@ -42,6 +47,7 @@ type Event struct {
 	Agent              string             `json:"agent,omitempty"`
 	Delegated          bool               `json:"delegated,omitempty"`
 	Coordination       *CoordinationEvent `json:"coordination,omitempty"`
+	Queue              *QueueChange       `json:"queue,omitempty"`
 	Todos              []TodoItem         `json:"todos,omitempty"`
 	Subagent           *Subagent          `json:"subagent,omitempty"`
 	ToolCall           *ToolCall          `json:"tool_call,omitempty"`
@@ -57,6 +63,9 @@ type eventWire Event
 func DecodeEvent(data []byte) (Event, error) {
 	var decoded eventWire
 	if err := json.Unmarshal(data, &decoded); err != nil {
+		if errors.Is(err, ErrInvalidQueueOp) {
+			return Event{}, fmt.Errorf("%w: queue: %w", ErrInvalidEvent, ErrInvalidQueueOp)
+		}
 		if errors.Is(err, ErrUnknownTurnOutcome) {
 			return Event{}, unknownWireOutcome(ErrInvalidEvent, "outcome")
 		}
@@ -68,6 +77,11 @@ func DecodeEvent(data []byte) (Event, error) {
 		}
 		return Event{}, nameWrongJSONType(err, ErrInvalidEvent, "event", eventWireFields())
 	}
+	if decoded.Queue != nil {
+		if _, err := ParseQueueOp(string(decoded.Queue.Op)); err != nil {
+			return Event{}, fmt.Errorf("%w: queue: %w", ErrInvalidEvent, err)
+		}
+	}
 	return Event(decoded), nil
 }
 
@@ -76,7 +90,7 @@ func eventWireFields() []string {
 		"t", "who", "origin", "text", "notice", "value", "done", "outcome", "cost", "tokens", "tokens_in",
 		"cache_read", "cache_create", "models", "injected", "resume", "project",
 		"attachments", "turn", "session_incarnation", "turn_id", "agent", "delegated",
-		"coordination", "todos", "subagent", "tool_call", "at_ms",
+		"coordination", "queue", "todos", "subagent", "tool_call", "at_ms",
 	}
 }
 
