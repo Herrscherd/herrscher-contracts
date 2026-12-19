@@ -603,10 +603,7 @@
                     ]
                   }
                 },
-                "type": "object",
-                "required": [
-                  "op"
-                ]
+                "type": "object"
               }
             },
             "required": [

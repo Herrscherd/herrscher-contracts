@@ -105,9 +105,9 @@ func valueRules() map[string]*jsonschema.Schema {
 
 func payloadRules() map[string]*jsonschema.Schema {
 	props := jsonschema.NewProperties()
-	props.Set(opField, stringsSchema(protocol.QueueOps()))
+	props.Set(opField, enumSchema(contracts.QueueOps()))
 	return map[string]*jsonschema.Schema{
-		protocol.EventQueue: {Type: "object", Properties: props, Required: []string{opField}},
+		protocol.EventQueue: {Type: "object", Properties: props},
 	}
 }
 

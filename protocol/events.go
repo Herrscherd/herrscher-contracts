@@ -272,19 +272,6 @@ func encodeJSON(what string, payload any) (string, error) {
 	return string(encoded), nil
 }
 
-// The operations a queue event reports on one message waiting in a session's queue.
-const (
-	QueueAdded   = "added"
-	QueueTaken   = "taken"
-	QueueDropped = "dropped"
-	QueueEdited  = "edited"
-)
-
-// QueueOps lists the operations a queue event may carry.
-func QueueOps() []string {
-	return []string{QueueAdded, QueueTaken, QueueDropped, QueueEdited}
-}
-
 // EventTypes lists every value that EventFrame.T takes on the events socket, in declaration order.
 func EventTypes() []string {
 	return []string{

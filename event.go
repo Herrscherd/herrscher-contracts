@@ -8,7 +8,7 @@ import (
 
 // QueueChange reports what happened to one message waiting in a session's queue. The event names the message by its value, the identifier the queue gave it, and carries no text: a gateway presents the change, the host does not.
 type QueueChange struct {
-	Op string `json:"op"`
+	Op QueueOp `json:"op"`
 }
 
 // CoordinationEvent reports a handoff between sessions: one session delegates work to another, or reports its result back to its parent.
@@ -63,6 +63,9 @@ type eventWire Event
 func DecodeEvent(data []byte) (Event, error) {
 	var decoded eventWire
 	if err := json.Unmarshal(data, &decoded); err != nil {
+		if errors.Is(err, ErrInvalidQueueOp) {
+			return Event{}, fmt.Errorf("%w: queue: %w", ErrInvalidEvent, ErrInvalidQueueOp)
+		}
 		if errors.Is(err, ErrUnknownTurnOutcome) {
 			return Event{}, unknownWireOutcome(ErrInvalidEvent, "outcome")
 		}
@@ -73,6 +76,11 @@ func DecodeEvent(data []byte) (Event, error) {
 			return Event{}, fmt.Errorf("%w: %w", ErrInvalidEvent, wireTypeError(ErrInvalidInjectedPart, "injected", wrongPart.typeErr))
 		}
 		return Event{}, nameWrongJSONType(err, ErrInvalidEvent, "event", eventWireFields())
+	}
+	if decoded.Queue != nil {
+		if _, err := ParseQueueOp(string(decoded.Queue.Op)); err != nil {
+			return Event{}, fmt.Errorf("%w: queue: %w", ErrInvalidEvent, err)
+		}
 	}
 	return Event(decoded), nil
 }
