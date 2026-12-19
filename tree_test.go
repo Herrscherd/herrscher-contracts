@@ -545,6 +545,41 @@ func TestLeafBoundMustCoverItsWait(t *testing.T) {
 	}
 }
 
+func TestLeafSessionParamReachesFacts(t *testing.T) {
+	cases := []struct {
+		name string
+		leaf LeafNode
+		want string
+	}{
+		{"undeclared", Leaf(nodeName(t, "b"), EffectWrite, nop).Param("session", "help.session", true), ""},
+		{"declared on a param", Leaf(nodeName(t, "b"), EffectWrite, nop).Param("session", "help.session", true).SessionParam("session"), "session"},
+		{"declared on a value param", Leaf(nodeName(t, "b"), EffectWrite, nop).SessionParam("session").ValueParam("session", "help.session", false), "session"},
+	}
+	for _, tc := range cases {
+		facts := mountOne(t, Native(), tc.leaf.Role(RoleOperator), "b").Facts()
+		if facts.SessionParam != tc.want {
+			t.Errorf("%s: Facts().SessionParam = %q, want %q", tc.name, facts.SessionParam, tc.want)
+		}
+	}
+}
+
+func TestLeafSessionParamMustNameADeclaredParam(t *testing.T) {
+	cases := []struct {
+		name string
+		leaf LeafNode
+	}{
+		{"no param declared", Leaf(nodeName(t, "b"), EffectWrite, nop).SessionParam("session")},
+		{"another param declared", Leaf(nodeName(t, "b"), EffectWrite, nop).Param("name", "help.name", true).SessionParam("session")},
+		{"empty name", Leaf(nodeName(t, "b"), EffectWrite, nop).SessionParam("")},
+		{"empty name with an empty param", Leaf(nodeName(t, "b"), EffectWrite, nop).Param("", "help.empty", false).SessionParam("")},
+	}
+	for _, tc := range cases {
+		if err := mountErr(t, Native(), tc.leaf.Role(RoleOperator)); !errors.Is(err, ErrParam) {
+			t.Errorf("%s: Insert error = %v, want ErrParam", tc.name, err)
+		}
+	}
+}
+
 func TestNameRefusesEmptyAndInvalidText(t *testing.T) {
 	for _, text := range []string{"", "a b", "a*", "Caps"} {
 		if _, err := ParseName(text); !errors.Is(err, ErrInvalidName) {

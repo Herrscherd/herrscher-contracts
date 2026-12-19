@@ -24,7 +24,7 @@ var ErrEffect = errors.New("command leaf has no valid effect")
 // ErrOverride reports a property set to a value outside its closed type.
 var ErrOverride = errors.New("command property set to a value outside its type")
 
-// ErrParam reports a parameter mark without a declared parameter before it, or a parameter with an unknown mark.
+// ErrParam reports a parameter mark without a declared parameter before it, a parameter with an unknown mark, or a session parameter that is empty or names no declared parameter.
 var ErrParam = errors.New("command parameter mark has no parameter")
 
 // ErrBound reports a command declared with a negative bound, or a leaf declared with a bound that is not positive or below its Wait.
