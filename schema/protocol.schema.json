@@ -1788,6 +1788,29 @@
               "params": [
                 "From"
               ]
+            },
+            {
+              "code": 130,
+              "key": "approval.reminder",
+              "params": [
+                "Approval",
+                "Name"
+              ]
+            },
+            {
+              "code": 131,
+              "key": "memory.ceiling",
+              "params": [
+                "Name"
+              ]
+            },
+            {
+              "code": 132,
+              "key": "memory.ceiling_limit",
+              "params": [
+                "Limit",
+                "Name"
+              ]
             }
           ]
         },
