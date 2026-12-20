@@ -423,12 +423,12 @@ func TestRenderNoticeInEachLanguage(t *testing.T) {
 		},
 		{
 			Notice{Code: CodeIssueTaskUndelivered, Args: []Arg{Text("Issue", "12"), Count(1)}},
-			"task of issue 12 not delivered after 1 attempt, no more session will be opened for it",
+			"task of issue 12 not delivered after 1 attempt, no session will be opened for it again",
 			"Tâche de l'issue 12 non livrée après 1 essai, plus aucune session ne sera ouverte pour elle.",
 		},
 		{
 			Notice{Code: CodeIssueTaskUndelivered, Args: []Arg{Text("Issue", "12"), Count(3)}},
-			"task of issue 12 not delivered after 3 attempts, no more session will be opened for it",
+			"task of issue 12 not delivered after 3 attempts, no session will be opened for it again",
 			"Tâche de l'issue 12 non livrée après 3 essais, plus aucune session ne sera ouverte pour elle.",
 		},
 		{

@@ -47,8 +47,8 @@ func TestIssueTaskUndeliveredRendersTheSingularAndThePlural(t *testing.T) {
 		count int
 		want  string
 	}{
-		{i18n.English, 1, "task of issue 12 not delivered after 1 attempt, no more session will be opened for it"},
-		{i18n.English, 3, "task of issue 12 not delivered after 3 attempts, no more session will be opened for it"},
+		{i18n.English, 1, "task of issue 12 not delivered after 1 attempt, no session will be opened for it again"},
+		{i18n.English, 3, "task of issue 12 not delivered after 3 attempts, no session will be opened for it again"},
 		{i18n.French, 1, "Tâche de l'issue 12 non livrée après 1 essai, plus aucune session ne sera ouverte pour elle."},
 		{i18n.French, 3, "Tâche de l'issue 12 non livrée après 3 essais, plus aucune session ne sera ouverte pour elle."},
 	}
