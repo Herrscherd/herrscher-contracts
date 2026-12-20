@@ -659,5 +659,11 @@
     "id": "memory.ceiling_limit",
     "description": "Pont tué par SIGKILL après qu'un arrêt pour manque de mémoire a été compté dans sa cgroup, dont la limite mémoire finie est Limit en octets ; Name est la session",
     "other": "le process de la session « {{.Name}} » a atteint sa limite mémoire de {{.Limit}} octets et a été tué par SIGKILL après un arrêt pour manque de mémoire compté par le noyau"
+  },
+  {
+    "id": "notices.held_lost",
+    "description": "Des notifications retenues par la fenêtre silencieuse n'ont pas pu être livrées ; Count est leur nombre",
+    "one": "{{.Count}} notification retenue par la fenêtre silencieuse n'a pas pu être livrée",
+    "other": "{{.Count}} notifications retenues par la fenêtre silencieuse n'ont pas pu être livrées"
   }
 ]

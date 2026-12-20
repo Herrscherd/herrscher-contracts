@@ -277,6 +277,8 @@ const (
 	CodeMemoryCeiling
 	// CodeMemoryCeilingLimit reports that the process of the session Name reached its memory limit Limit, in bytes, and was killed with SIGKILL after the kernel counted an out-of-memory kill in its cgroup.
 	CodeMemoryCeilingLimit
+	// CodeHeldNoticesLost reports that Count notices held by the quiet window could not be delivered.
+	CodeHeldNoticesLost
 )
 
 // Codes returns every code, in declaration order.
@@ -314,6 +316,7 @@ func Codes() []Code {
 		CodeApprovalPickMalformed, CodeApprovalPickNotOwned, CodeApproveAskUnauthenticated, CodeMCPHeaderUnauthenticated, CodeMCPHeaderNotYours, CodeMCPHeaderUnavailable, CodeMCPHeaderInsecure, CodeAccountTokenRefused, CodeAccountTokenExhausted,
 		CodeHostOffline, CodeQuotaLow, CodeSkillPending, CodeSessionChecksRed, CodeMCPImportTracked,
 		CodeApprovalReminder, CodeMemoryCeiling, CodeMemoryCeilingLimit,
+		CodeHeldNoticesLost,
 	}
 }
 
@@ -584,6 +587,8 @@ func (c Code) Key() string {
 		return "memory.ceiling"
 	case CodeMemoryCeilingLimit:
 		return "memory.ceiling_limit"
+	case CodeHeldNoticesLost:
+		return "notices.held_lost"
 	}
 	return "code." + strconv.FormatUint(uint64(c), 10)
 }
@@ -617,7 +622,7 @@ func (c Code) params() (map[string]ArgKind, bool) {
 	case CodeNodeMerged, CodeCompacted,
 		CodeCompactTimeoutInvalid, CodeCompactInstructionRefused, CodeCompactNoThread, CodeTurnInterrupted, CodeResumeLost:
 		return nil, true
-	case CodeSessionLimit:
+	case CodeSessionLimit, CodeHeldNoticesLost:
 		return map[string]ArgKind{countName: ArgCount}, true
 	case CodeNoHome, CodeNoHostRegistered, CodeServiceControlUnavailable,
 		CodeModelRequired, CodeExplicitCmdRefused:
@@ -938,6 +943,11 @@ func accessReasonFits(value any) bool {
 	return ok && reason != "" && utf8.RuneCountInString(reason) <= maxConnectorNoticeText
 }
 
+func heldNoticesCountFits(value any) bool {
+	count, ok := value.(int)
+	return ok && count > 0
+}
+
 func (n Notice) params() (map[string]any, error) {
 	declared, known := n.Code.params()
 	if !known {
@@ -978,6 +988,9 @@ func (n Notice) checkText(value any) error {
 	}
 	if n.Code == CodeAccessRefused && !accessReasonFits(value) {
 		return fmt.Errorf("code %q: reason of %d characters, between 1 and %d allowed: %w", n.Code.Key(), utf8.RuneCountInString(fmt.Sprint(value)), maxConnectorNoticeText, ErrNoticeArgs)
+	}
+	if n.Code == CodeHeldNoticesLost && !heldNoticesCountFits(value) {
+		return fmt.Errorf("code %q: count of %v, at least 1 required: %w", n.Code.Key(), value, ErrNoticeArgs)
 	}
 	return nil
 }
