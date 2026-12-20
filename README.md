@@ -1182,7 +1182,8 @@ Messages a human reads are named by a code, not by a sentence. The host emits
   `CodeCompactUnavailable`, `Address` for `CodeAddressPlaintextRefused`, and none
   for `CodeNodeMerged`, `CodeCompacted`, `CodeNoHome`, `CodeNoHostRegistered`,
   `CodeServiceControlUnavailable`, `CodeModelRequired`, `CodeExplicitCmdRefused` and
-  the compaction reasons, which carry no argument. `CodeSessionLimit` takes `Count`,
+  the compaction reasons, which carry no argument. `CodeSessionLimit` and
+  `CodeHeldNoticesLost` take `Count`,
   a `Count` argument that selects the plural form. `CodeInvalidValue` takes `Field`
   and `Value`, `CodeSharedAgent` takes `Agent`, `CodeUnknownApprovalMode` takes
   `Mode` and `Modes`, a `List` of the modes the host knows, `CodeAgentExists`, `CodeAgentInvalidName` and `CodeAgentNotFound` take
@@ -1513,6 +1514,7 @@ key and its arguments, never an empty message. The table lists every code.
 | 130 | `approval.reminder` | `CodeApprovalReminder` | `Name`, `Approval` | CodeApprovalReminder reports that the approval Approval of the session Name still waits for an answer. |
 | 131 | `memory.ceiling` | `CodeMemoryCeiling` | `Name` | CodeMemoryCeiling reports that the process of the session Name was killed with SIGKILL after the kernel counted an out-of-memory kill in its cgroup, which sets no finite memory limit. |
 | 132 | `memory.ceiling_limit` | `CodeMemoryCeilingLimit` | `Name`, `Limit` | CodeMemoryCeilingLimit reports that the process of the session Name reached its memory limit Limit, in bytes, and was killed with SIGKILL after the kernel counted an out-of-memory kill in its cgroup. |
+| 133 | `notices.held_lost` | `CodeHeldNoticesLost` | `Count (count)` | CodeHeldNoticesLost reports that Count notices held by the quiet window could not be delivered. |
 
 Log lines, CLI syntax and flags, protocol markers and the prompts sent to agents
 are not translated. They stay in English.
@@ -1530,7 +1532,7 @@ language, and renders it in its own catalogue. In order:
   The gateway's tests scan `Codes()` against its catalogue, so a new code without
   texts fails the suite.
 - The catalogue reads the arguments by their names. `Count` selects the plural form of
-  `CodeSessionLimit`.
+  `CodeSessionLimit` and `CodeHeldNoticesLost`.
 - Pass the language the operator chose. Language zero is refused by the renderer, so a
   caller without a language passes `i18n.English` explicitly.
 - A `Text` or `Ref` argument sits inside a sentence: neutralise it for the syntax the

@@ -412,6 +412,16 @@ func TestRenderNoticeInEachLanguage(t *testing.T) {
 			"limite de sessions atteinte : 4 sessions autorisées ; fermez-en une avant d'en créer une autre",
 		},
 		{
+			Notice{Code: CodeHeldNoticesLost, Args: []Arg{Count(1)}},
+			"1 notice held by the quiet window could not be delivered",
+			"1 notification retenue par la fenêtre silencieuse n'a pas pu être livrée",
+		},
+		{
+			Notice{Code: CodeHeldNoticesLost, Args: []Arg{Count(3)}},
+			"3 notices held by the quiet window could not be delivered",
+			"3 notifications retenues par la fenêtre silencieuse n'ont pas pu être livrées",
+		},
+		{
 			Notice{Code: CodeNoHome},
 			"no home set; run `set home` first",
 			"aucun accueil défini ; lancez d'abord `set home`",
@@ -1288,6 +1298,7 @@ func TestCodeValuesAreFrozen(t *testing.T) {
 		CodeApprovalReminder:                 130,
 		CodeMemoryCeiling:                    131,
 		CodeMemoryCeilingLimit:               132,
+		CodeHeldNoticesLost:                  133,
 	}
 	if len(frozen) != len(Codes()) {
 		t.Fatalf("%d codes frozen, %d listed: every code needs its frozen value", len(frozen), len(Codes()))

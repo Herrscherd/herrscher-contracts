@@ -659,5 +659,11 @@
     "id": "memory.ceiling_limit",
     "description": "A bridge killed with SIGKILL after the kernel counted an out-of-memory kill in its cgroup, whose finite memory limit is Limit in bytes; Name is the session",
     "other": "the process of session \"{{.Name}}\" reached its memory limit of {{.Limit}} bytes and was killed with SIGKILL after the kernel counted an out-of-memory kill"
+  },
+  {
+    "id": "notices.held_lost",
+    "description": "Notices held by the quiet window could not be delivered, so the gateway presents them; Count is how many",
+    "one": "{{.Count}} notice held by the quiet window could not be delivered",
+    "other": "{{.Count}} notices held by the quiet window could not be delivered"
   }
 ]
