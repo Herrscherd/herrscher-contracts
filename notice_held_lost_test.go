@@ -8,7 +8,7 @@ import (
 	"github.com/Herrscherd/herrscher-contracts/i18n"
 )
 
-func TestHeldNoticesLostRefusesACountBelowOneOrAbsent(t *testing.T) {
+func TestHeldNoticesLostRefusesMalformedArgs(t *testing.T) {
 	cases := []struct {
 		name   string
 		notice Notice
@@ -17,6 +17,7 @@ func TestHeldNoticesLostRefusesACountBelowOneOrAbsent(t *testing.T) {
 		{"negative count", Notice{Code: CodeHeldNoticesLost, Args: []Arg{Count(-2)}}},
 		{"absent count", Notice{Code: CodeHeldNoticesLost}},
 		{"count given as text", Notice{Code: CodeHeldNoticesLost, Args: []Arg{Text("Count", "3")}}},
+		{"extra param", Notice{Code: CodeHeldNoticesLost, Args: []Arg{Count(2), Text("Name", "x")}}},
 	}
 	renderer := NewRenderer()
 	for _, tc := range cases {
