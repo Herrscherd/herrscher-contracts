@@ -422,6 +422,16 @@ func TestRenderNoticeInEachLanguage(t *testing.T) {
 			"3 notifications retenues par la fenêtre silencieuse n'ont pas pu être livrées",
 		},
 		{
+			Notice{Code: CodeIssueTaskUndelivered, Args: []Arg{Text("Issue", "12"), Count(1)}},
+			"task of issue 12 not delivered after 1 attempt, no session will be opened for it again",
+			"Tâche de l'issue 12 non livrée après 1 essai, plus aucune session ne sera ouverte pour elle.",
+		},
+		{
+			Notice{Code: CodeIssueTaskUndelivered, Args: []Arg{Text("Issue", "12"), Count(3)}},
+			"task of issue 12 not delivered after 3 attempts, no session will be opened for it again",
+			"Tâche de l'issue 12 non livrée après 3 essais, plus aucune session ne sera ouverte pour elle.",
+		},
+		{
 			Notice{Code: CodeNoHome},
 			"no home set; run `set home` first",
 			"aucun accueil défini ; lancez d'abord `set home`",
@@ -1299,6 +1309,7 @@ func TestCodeValuesAreFrozen(t *testing.T) {
 		CodeMemoryCeiling:                    131,
 		CodeMemoryCeilingLimit:               132,
 		CodeHeldNoticesLost:                  133,
+		CodeIssueTaskUndelivered:             134,
 	}
 	if len(frozen) != len(Codes()) {
 		t.Fatalf("%d codes frozen, %d listed: every code needs its frozen value", len(frozen), len(Codes()))
