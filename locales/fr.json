@@ -665,5 +665,11 @@
     "description": "Des notifications retenues par la fenêtre silencieuse n'ont pas pu être livrées ; Count est leur nombre",
     "one": "{{.Count}} notification retenue par la fenêtre silencieuse n'a pas pu être livrée",
     "other": "{{.Count}} notifications retenues par la fenêtre silencieuse n'ont pas pu être livrées"
+  },
+  {
+    "id": "issue.task_undelivered",
+    "description": "La tâche d'une issue n'a pas pu être livrée à sa session après Count refus consécutifs, si bien que l'hôte n'ouvre plus de session pour elle ; Issue est la référence de l'issue, Count le nombre de refus",
+    "one": "Tâche de l'issue {{.Issue}} non livrée après {{.Count}} essai, plus aucune session ne sera ouverte pour elle.",
+    "other": "Tâche de l'issue {{.Issue}} non livrée après {{.Count}} essais, plus aucune session ne sera ouverte pour elle."
   }
 ]

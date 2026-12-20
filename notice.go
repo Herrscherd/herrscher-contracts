@@ -279,6 +279,8 @@ const (
 	CodeMemoryCeilingLimit
 	// CodeHeldNoticesLost reports that Count notices held by the quiet window could not be delivered.
 	CodeHeldNoticesLost
+	// CodeIssueTaskUndelivered reports that the task of the issue Issue could not be delivered to its session after Count refusals in a row, so no session is opened for the issue again.
+	CodeIssueTaskUndelivered
 )
 
 // Codes returns every code, in declaration order.
@@ -316,7 +318,7 @@ func Codes() []Code {
 		CodeApprovalPickMalformed, CodeApprovalPickNotOwned, CodeApproveAskUnauthenticated, CodeMCPHeaderUnauthenticated, CodeMCPHeaderNotYours, CodeMCPHeaderUnavailable, CodeMCPHeaderInsecure, CodeAccountTokenRefused, CodeAccountTokenExhausted,
 		CodeHostOffline, CodeQuotaLow, CodeSkillPending, CodeSessionChecksRed, CodeMCPImportTracked,
 		CodeApprovalReminder, CodeMemoryCeiling, CodeMemoryCeilingLimit,
-		CodeHeldNoticesLost,
+		CodeHeldNoticesLost, CodeIssueTaskUndelivered,
 	}
 }
 
@@ -589,6 +591,8 @@ func (c Code) Key() string {
 		return "memory.ceiling_limit"
 	case CodeHeldNoticesLost:
 		return "notices.held_lost"
+	case CodeIssueTaskUndelivered:
+		return "issue.task_undelivered"
 	}
 	return "code." + strconv.FormatUint(uint64(c), 10)
 }
@@ -624,6 +628,8 @@ func (c Code) params() (map[string]ArgKind, bool) {
 		return nil, true
 	case CodeSessionLimit, CodeHeldNoticesLost:
 		return map[string]ArgKind{countName: ArgCount}, true
+	case CodeIssueTaskUndelivered:
+		return map[string]ArgKind{issueParam: ArgText, countName: ArgCount}, true
 	case CodeNoHome, CodeNoHostRegistered, CodeServiceControlUnavailable,
 		CodeModelRequired, CodeExplicitCmdRefused:
 		return nil, true
@@ -819,6 +825,7 @@ const (
 	droppedParam      = "Dropped"
 	familyParam       = "Family"
 	instanceParam     = "Instance"
+	issueParam        = "Issue"
 	keptParam         = "Kept"
 	kindParam         = "Kind"
 	kindsParam        = "Kinds"
@@ -943,7 +950,7 @@ func accessReasonFits(value any) bool {
 	return ok && reason != "" && utf8.RuneCountInString(reason) <= maxConnectorNoticeText
 }
 
-func heldNoticesCountFits(value any) bool {
+func positiveCountFits(value any) bool {
 	count, ok := value.(int)
 	return ok && count > 0
 }
@@ -968,7 +975,7 @@ func (n Notice) params() (map[string]any, error) {
 		if _, given := params[arg.name]; given {
 			return nil, fmt.Errorf("argument %q given twice: %w", arg.name, ErrNoticeArgs)
 		}
-		if err := n.checkText(value); err != nil {
+		if err := n.checkText(arg.name, value); err != nil {
 			return nil, err
 		}
 		params[arg.name] = value
@@ -979,7 +986,7 @@ func (n Notice) params() (map[string]any, error) {
 	return params, nil
 }
 
-func (n Notice) checkText(value any) error {
+func (n Notice) checkText(name string, value any) error {
 	if list, isList := value.([]string); isList && len(list) == 0 {
 		return fmt.Errorf("code %q: list of no value: %w", n.Code.Key(), ErrNoticeArgs)
 	}
@@ -989,7 +996,7 @@ func (n Notice) checkText(value any) error {
 	if n.Code == CodeAccessRefused && !accessReasonFits(value) {
 		return fmt.Errorf("code %q: reason of %d characters, between 1 and %d allowed: %w", n.Code.Key(), utf8.RuneCountInString(fmt.Sprint(value)), maxConnectorNoticeText, ErrNoticeArgs)
 	}
-	if n.Code == CodeHeldNoticesLost && !heldNoticesCountFits(value) {
+	if name == countName && (n.Code == CodeHeldNoticesLost || n.Code == CodeIssueTaskUndelivered) && !positiveCountFits(value) {
 		return fmt.Errorf("code %q: count of %v, at least 1 required: %w", n.Code.Key(), value, ErrNoticeArgs)
 	}
 	return nil

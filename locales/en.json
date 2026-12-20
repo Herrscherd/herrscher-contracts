@@ -665,5 +665,11 @@
     "description": "Notices held by the quiet window could not be delivered, so the gateway presents them; Count is how many",
     "one": "{{.Count}} notice held by the quiet window could not be delivered",
     "other": "{{.Count}} notices held by the quiet window could not be delivered"
+  },
+  {
+    "id": "issue.task_undelivered",
+    "description": "The task of an issue could not be delivered to its session after Count refusals in a row, so the host opens no session for it again; Issue is the issue reference, Count how many refusals",
+    "one": "task of issue {{.Issue}} not delivered after {{.Count}} attempt, no more session will be opened for it",
+    "other": "task of issue {{.Issue}} not delivered after {{.Count}} attempts, no more session will be opened for it"
   }
 ]
