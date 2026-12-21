@@ -1182,11 +1182,10 @@ Messages a human reads are named by a code, not by a sentence. The host emits
   `CodeCompactUnavailable`, `Address` for `CodeAddressPlaintextRefused`, and none
   for `CodeNodeMerged`, `CodeCompacted`, `CodeNoHome`, `CodeNoHostRegistered`,
   `CodeServiceControlUnavailable`, `CodeModelRequired`, `CodeExplicitCmdRefused` and
-  the compaction reasons, which carry no argument. `CodeSessionLimit` and
-  `CodeHeldNoticesLost` take `Count`,
-  a `Count` argument that selects the plural form. `CodeIssueTaskUndelivered` takes
-  `Issue`, a text naming the issue, and `Count`. `CodeInvalidValue` takes `Field`
-  and `Value`, `CodeSharedAgent` takes `Agent`, `CodeUnknownApprovalMode` takes
+  the compaction reasons, which carry no argument. `CodeSessionLimit`,
+  `CodeHeldNoticesLost` and `CodeNoticesUndelivered` take `Count`, an argument
+  that selects the plural form. `CodeIssueTaskUndelivered` takes `Issue`, a text
+  naming the issue, and `Count`. `CodeInvalidValue` takes `Field` and `Value`, `CodeSharedAgent` takes `Agent`, `CodeUnknownApprovalMode` takes
   `Mode` and `Modes`, a `List` of the modes the host knows, `CodeAgentExists`, `CodeAgentInvalidName` and `CodeAgentNotFound` take
   `Name`, and `CodeUnsupportedHomeType` takes `Type`. `CodeEntityNotFound` and
   `CodeEntityUnknown` take `Kind` and `Name`, where `Kind` is shown as it is: the
@@ -1517,6 +1516,7 @@ key and its arguments, never an empty message. The table lists every code.
 | 132 | `memory.ceiling_limit` | `CodeMemoryCeilingLimit` | `Name`, `Limit` | CodeMemoryCeilingLimit reports that the process of the session Name reached its memory limit Limit, in bytes, and was killed with SIGKILL after the kernel counted an out-of-memory kill in its cgroup. |
 | 133 | `notices.held_lost` | `CodeHeldNoticesLost` | `Count (count)` | CodeHeldNoticesLost reports that Count notices held by the quiet window could not be delivered. |
 | 134 | `issue.task_undelivered` | `CodeIssueTaskUndelivered` | `Issue`, `Count (count)` | CodeIssueTaskUndelivered reports that the task of the issue Issue could not be delivered to its session after Count refusals in a row, so no session is opened for the issue again. |
+| 135 | `notices.undelivered` | `CodeNoticesUndelivered` | `Count (count)` | CodeNoticesUndelivered reports that Count notices could not be delivered because the gateway's queue was full. |
 
 Log lines, CLI syntax and flags, protocol markers and the prompts sent to agents
 are not translated. They stay in English.
@@ -1534,7 +1534,7 @@ language, and renders it in its own catalogue. In order:
   The gateway's tests scan `Codes()` against its catalogue, so a new code without
   texts fails the suite.
 - The catalogue reads the arguments by their names. `Count` selects the plural form of
-  `CodeSessionLimit`, `CodeHeldNoticesLost` and `CodeIssueTaskUndelivered`.
+  `CodeSessionLimit`, `CodeHeldNoticesLost`, `CodeIssueTaskUndelivered` and `CodeNoticesUndelivered`.
 - Pass the language the operator chose. Language zero is refused by the renderer, so a
   caller without a language passes `i18n.English` explicitly.
 - A `Text` or `Ref` argument sits inside a sentence: neutralise it for the syntax the
