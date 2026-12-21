@@ -1182,11 +1182,10 @@ Messages a human reads are named by a code, not by a sentence. The host emits
   `CodeCompactUnavailable`, `Address` for `CodeAddressPlaintextRefused`, and none
   for `CodeNodeMerged`, `CodeCompacted`, `CodeNoHome`, `CodeNoHostRegistered`,
   `CodeServiceControlUnavailable`, `CodeModelRequired`, `CodeExplicitCmdRefused` and
-  the compaction reasons, which carry no argument. `CodeSessionLimit` and
-  `CodeHeldNoticesLost` take `Count`,
-  a `Count` argument that selects the plural form. `CodeIssueTaskUndelivered` takes
-  `Issue`, a text naming the issue, and `Count`. `CodeNoticesUndelivered` takes `Count`. `CodeInvalidValue` takes `Field`
-  and `Value`, `CodeSharedAgent` takes `Agent`, `CodeUnknownApprovalMode` takes
+  the compaction reasons, which carry no argument. `CodeSessionLimit`,
+  `CodeHeldNoticesLost` and `CodeNoticesUndelivered` take `Count`, an argument
+  that selects the plural form. `CodeIssueTaskUndelivered` takes `Issue`, a text
+  naming the issue, and `Count`. `CodeInvalidValue` takes `Field` and `Value`, `CodeSharedAgent` takes `Agent`, `CodeUnknownApprovalMode` takes
   `Mode` and `Modes`, a `List` of the modes the host knows, `CodeAgentExists`, `CodeAgentInvalidName` and `CodeAgentNotFound` take
   `Name`, and `CodeUnsupportedHomeType` takes `Type`. `CodeEntityNotFound` and
   `CodeEntityUnknown` take `Kind` and `Name`, where `Kind` is shown as it is: the
