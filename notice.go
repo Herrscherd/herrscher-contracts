@@ -281,6 +281,8 @@ const (
 	CodeHeldNoticesLost
 	// CodeIssueTaskUndelivered reports that the task of the issue Issue could not be delivered to its session after Count refusals in a row, so no session is opened for the issue again.
 	CodeIssueTaskUndelivered
+	// CodeNoticesUndelivered reports that Count notices could not be delivered because the gateway's queue was full.
+	CodeNoticesUndelivered
 )
 
 // Codes returns every code, in declaration order.
@@ -318,7 +320,7 @@ func Codes() []Code {
 		CodeApprovalPickMalformed, CodeApprovalPickNotOwned, CodeApproveAskUnauthenticated, CodeMCPHeaderUnauthenticated, CodeMCPHeaderNotYours, CodeMCPHeaderUnavailable, CodeMCPHeaderInsecure, CodeAccountTokenRefused, CodeAccountTokenExhausted,
 		CodeHostOffline, CodeQuotaLow, CodeSkillPending, CodeSessionChecksRed, CodeMCPImportTracked,
 		CodeApprovalReminder, CodeMemoryCeiling, CodeMemoryCeilingLimit,
-		CodeHeldNoticesLost, CodeIssueTaskUndelivered,
+		CodeHeldNoticesLost, CodeIssueTaskUndelivered, CodeNoticesUndelivered,
 	}
 }
 
@@ -593,6 +595,8 @@ func (c Code) Key() string {
 		return "notices.held_lost"
 	case CodeIssueTaskUndelivered:
 		return "issue.task_undelivered"
+	case CodeNoticesUndelivered:
+		return "notices.undelivered"
 	}
 	return "code." + strconv.FormatUint(uint64(c), 10)
 }
@@ -626,7 +630,7 @@ func (c Code) params() (map[string]ArgKind, bool) {
 	case CodeNodeMerged, CodeCompacted,
 		CodeCompactTimeoutInvalid, CodeCompactInstructionRefused, CodeCompactNoThread, CodeTurnInterrupted, CodeResumeLost:
 		return nil, true
-	case CodeSessionLimit, CodeHeldNoticesLost:
+	case CodeSessionLimit, CodeHeldNoticesLost, CodeNoticesUndelivered:
 		return map[string]ArgKind{countName: ArgCount}, true
 	case CodeIssueTaskUndelivered:
 		return map[string]ArgKind{issueParam: ArgText, countName: ArgCount}, true
@@ -996,7 +1000,7 @@ func (n Notice) checkText(name string, value any) error {
 	if n.Code == CodeAccessRefused && !accessReasonFits(value) {
 		return fmt.Errorf("code %q: reason of %d characters, between 1 and %d allowed: %w", n.Code.Key(), utf8.RuneCountInString(fmt.Sprint(value)), maxConnectorNoticeText, ErrNoticeArgs)
 	}
-	if name == countName && (n.Code == CodeHeldNoticesLost || n.Code == CodeIssueTaskUndelivered) && !positiveCountFits(value) {
+	if name == countName && (n.Code == CodeHeldNoticesLost || n.Code == CodeIssueTaskUndelivered || n.Code == CodeNoticesUndelivered) && !positiveCountFits(value) {
 		return fmt.Errorf("code %q: count of %v, at least 1 required: %w", n.Code.Key(), value, ErrNoticeArgs)
 	}
 	return nil

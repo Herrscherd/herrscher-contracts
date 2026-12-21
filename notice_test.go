@@ -432,6 +432,11 @@ func TestRenderNoticeInEachLanguage(t *testing.T) {
 			"Tâche de l'issue 12 non livrée après 3 essais, plus aucune session ne sera ouverte pour elle.",
 		},
 		{
+			Notice{Code: CodeNoticesUndelivered, Args: []Arg{Count(1)}},
+			"1 notice could not be delivered, the gateway's queue was full",
+			"1 notification n'a pas pu être livrée, la file de la passerelle était pleine.",
+		},
+		{
 			Notice{Code: CodeNoHome},
 			"no home set; run `set home` first",
 			"aucun accueil défini ; lancez d'abord `set home`",
@@ -1310,6 +1315,7 @@ func TestCodeValuesAreFrozen(t *testing.T) {
 		CodeMemoryCeilingLimit:               132,
 		CodeHeldNoticesLost:                  133,
 		CodeIssueTaskUndelivered:             134,
+		CodeNoticesUndelivered:               135,
 	}
 	if len(frozen) != len(Codes()) {
 		t.Fatalf("%d codes frozen, %d listed: every code needs its frozen value", len(frozen), len(Codes()))

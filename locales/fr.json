@@ -671,5 +671,11 @@
     "description": "La tâche d'une issue n'a pas pu être livrée à sa session après Count refus consécutifs, si bien que l'hôte n'ouvre plus de session pour elle ; Issue est la référence de l'issue, Count le nombre de refus",
     "one": "Tâche de l'issue {{.Issue}} non livrée après {{.Count}} essai, plus aucune session ne sera ouverte pour elle.",
     "other": "Tâche de l'issue {{.Issue}} non livrée après {{.Count}} essais, plus aucune session ne sera ouverte pour elle."
+  },
+  {
+    "id": "notices.undelivered",
+    "description": "Notifications qui n'ont pas pu être livrées car la file de la passerelle était pleine ; Count est leur nombre",
+    "one": "{{.Count}} notification n'a pas pu être livrée, la file de la passerelle était pleine.",
+    "other": "{{.Count}} notifications n'ont pas pu être livrées, la file de la passerelle était pleine."
   }
 ]
