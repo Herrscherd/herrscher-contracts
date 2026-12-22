@@ -236,11 +236,28 @@ items on those objects, `palette` actions, `status` items, `notices` categories,
 home `widgets`, and `editors`, the editors a person may open a session's
 worktree in. A screen is a tree of `UIBlock` of a closed set of types
 (stack, columns, tabs, split, list, table, fields, card, stat, timeline,
-markdown, diff, form, empty, notice, button, link, code). A client runs no code
+markdown, diff, form, empty, notice, button, link, code, gallery). A client runs no code
 of a plugin: a block reads its data through a `UIBinding`, the argv of a read
 only verb whose JSON output it selects with a JSON pointer, and an action either
 runs a verb of the plugin or opens one of its views. Every write is therefore a
 verb, with its access, roles and approvals.
+
+A `gallery` block is an image bank drawn as a whole screen. Its binding is the
+`list` verb the host gives every connector family, and the first word of that
+verb names the family. The client then calls these operations of the family,
+each with `--bank <instance>` and, for the reads, `--json`:
+
+| Operation | Params | Reads or writes |
+|---|---|---|
+| `overview` | | version, totals, projects with their collections, generators |
+| `search` | `project`, `collection`, `status`, `rating`, `generator`, `source`, `tag`, `find`, `order`, `limit`, `offset` | a page of entries |
+| `show` | `entry` | an entry, its journal and the entries of the same prompt |
+| `content` | `hash` | the format and the base64 bytes of an image |
+| `annotate` | `lot`, `entry`, `status`, `rating`, `tag`, `untag` | writes a verdict, a rating or a tag |
+| `store` | `lot`, `file` | writes an image into the bank |
+| `triage` | `lot`, `changes`, `summary`, `steps` | writes the verdicts of a lot, and may be proposed by a session |
+
+A `lot` is `project/collection`.
 
 The rules `LoadUI` enforces when the host loads a plugin:
 
@@ -258,6 +275,8 @@ The rules `LoadUI` enforces when the host loads a plugin:
 - a param is a literal or a reference within reach: `$view.<param>` in a view,
   `$row/<pointer>` under a list, table or timeline, `$object/<pointer>` in a
   panel or a menu;
+- a `gallery` block is the whole of a view, never inside another block nor in a
+  settings page, a panel or a widget, and it has a binding;
 - a link is an https URL or a reference within reach. The declaration cannot
   see the value of a reference, so a client that resolves one opens only an
   absolute https URL and refuses any other value;

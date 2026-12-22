@@ -23,6 +23,7 @@ var (
 	ErrUIIcon           = errors.New("ui icon is neither a checked icon of the plugin nor an icon name")
 	ErrUIBrand          = errors.New("ui brand is not a checked icon file of the plugin")
 	ErrUIBlock          = errors.New("ui block is of an unknown type or holds blocks it cannot hold")
+	ErrUIGallery        = errors.New("ui gallery block is not the whole of a view or reads nothing")
 	ErrUIValue          = errors.New("ui tone, format or object is not one of its closed set")
 	ErrUIPointer        = errors.New("ui path is not a JSON pointer")
 	ErrUIReference      = errors.New("ui param refers to a value out of its reach")
@@ -141,6 +142,7 @@ type uiCheck struct {
 
 type uiScope struct {
 	viewParams []string
+	wholeView  bool
 	rows       bool
 	object     bool
 }
@@ -202,7 +204,7 @@ func (c *uiCheck) viewScreens(declaration *UIDeclaration) error {
 		if err := c.texts.need("view "+view.ID, view.Title); err != nil {
 			return err
 		}
-		if err := c.screen(&view.Root, uiScope{viewParams: view.Params}); err != nil {
+		if err := c.screen(&view.Root, uiScope{viewParams: view.Params, wholeView: true}); err != nil {
 			return fmt.Errorf("view %q: %w", view.ID, err)
 		}
 	}
@@ -404,6 +406,7 @@ func (c *uiCheck) block(block *UIBlock, scope uiScope, depth int) error {
 		return err
 	}
 	inner := scope
+	inner.wholeView = false
 	inner.rows = scope.rows || block.Type.repeatsRows()
 	for index := range block.Actions {
 		if err := c.action(&block.Actions[index], inner); err != nil {
@@ -422,6 +425,9 @@ func (c *uiCheck) blockSelf(block *UIBlock, scope uiScope) error {
 	where := "block " + string(block.Type)
 	if !slices.Contains(UIBlockTypes(), block.Type) || (len(block.Children) > 0 && !block.Type.holdsBlocks()) {
 		return fmt.Errorf("%s: %w", where, ErrUIBlock)
+	}
+	if block.Type == BlockGallery && (!scope.wholeView || block.Bind == nil) {
+		return fmt.Errorf("%s: %w", where, ErrUIGallery)
 	}
 	if !slices.Contains(UITones(), block.Tone) {
 		return fmt.Errorf("%s: %w", where, ErrUIValue)

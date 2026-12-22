@@ -178,6 +178,9 @@ const (
 	BlockButton   UIBlockType = "button"
 	BlockLink     UIBlockType = "link"
 	BlockCode     UIBlockType = "code"
+
+	// BlockGallery is an image bank drawn as a whole screen: only the root of a view may be one. Its Bind lists the instances of a connector family, and the client reads and writes the bank through the other verbs of that family.
+	BlockGallery UIBlockType = "gallery"
 )
 
 // UIBlockTypes lists every block type, in declaration order.
@@ -185,6 +188,7 @@ func UIBlockTypes() []UIBlockType {
 	return []UIBlockType{
 		BlockStack, BlockColumns, BlockTabs, BlockSplit, BlockList, BlockTable, BlockFields, BlockCard, BlockStat,
 		BlockTimeline, BlockMarkdown, BlockDiff, BlockForm, BlockEmpty, BlockNotice, BlockButton, BlockLink, BlockCode,
+		BlockGallery,
 	}
 }
 

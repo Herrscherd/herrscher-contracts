@@ -93,6 +93,15 @@ func TestLoadUIAcceptsACompleteDeclaration(t *testing.T) {
 	}
 }
 
+func TestLoadUIAcceptsAGalleryAsAWholeView(t *testing.T) {
+	plugin := uiPlugin(t, func(d *UIDeclaration) {
+		d.Views[0].Root = UIBlock{Type: BlockGallery, Bind: &UIBinding{Verb: []string{"drive", "list"}}}
+	})
+	if _, err := LoadUI(plugin); err != nil {
+		t.Fatalf("LoadUI with a gallery view = %v, want nil", err)
+	}
+}
+
 func TestLoadUIAcceptsEveryEditorName(t *testing.T) {
 	for _, name := range UIEditorNames() {
 		plugin := uiPlugin(t, func(d *UIDeclaration) { d.Editors = []UIEditor{{ID: "drive.editor", Editor: name}} })
@@ -138,6 +147,7 @@ func TestValidateUIAcceptsAPluginWithoutUI(t *testing.T) {
 
 func TestValidateUIRefusesEachBrokenPart(t *testing.T) {
 	view := func(d *UIDeclaration) *UIBlock { return &d.Views[0].Root.Children[0] }
+	gallery := UIBlock{Type: BlockGallery, Bind: &UIBinding{Verb: []string{"drive", "list"}}}
 	cases := map[string]struct {
 		breaks func(*UIDeclaration)
 		want   error
@@ -166,6 +176,10 @@ func TestValidateUIRefusesEachBrokenPart(t *testing.T) {
 		"open with an unknown param":       {func(d *UIDeclaration) { d.Palette[0].Params = map[string]string{"x": "1"} }, ErrUIOpens},
 		"unknown block":                    {func(d *UIDeclaration) { view(d).Type = "iframe" }, ErrUIBlock},
 		"leaf holding blocks":              {func(d *UIDeclaration) { d.Views[0].Root.Children[1].Children = []UIBlock{{Type: BlockEmpty}} }, ErrUIBlock},
+		"gallery inside another block":     {func(d *UIDeclaration) { *view(d) = gallery }, ErrUIGallery},
+		"gallery outside a view":           {func(d *UIDeclaration) { d.Widgets[0].Root = gallery }, ErrUIGallery},
+		"gallery reading nothing":          {func(d *UIDeclaration) { d.Views[0].Root = UIBlock{Type: BlockGallery} }, ErrUIGallery},
+		"gallery holding blocks":           {func(d *UIDeclaration) { d.Views[0].Root.Type = BlockGallery }, ErrUIBlock},
 		"unknown tone":                     {func(d *UIDeclaration) { view(d).Tone = "neon" }, ErrUIValue},
 		"unknown format":                   {func(d *UIDeclaration) { view(d).Fields[0].Format = "html" }, ErrUIValue},
 		"unknown object":                   {func(d *UIDeclaration) { d.Panels[0].Object = "planet" }, ErrUIValue},
