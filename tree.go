@@ -88,11 +88,32 @@ func (t *Tree) Insert(root Root, node TreeNode) error {
 			return commandError(mounted[index].path, err)
 		}
 	}
+	if family, ok := node.(FamilyNode); ok && root.origin == rootNative {
+		if err := t.admitNativeFamily(family, root); err != nil {
+			return err
+		}
+	}
 	t.leaves = slices.Concat(t.leaves, mounted)
 	if family, ok := node.(FamilyNode); ok && root.origin == rootNative {
 		t.recordFamily(family, root)
 	}
 	return nil
+}
+
+func (t *Tree) admitNativeFamily(family FamilyNode, root Root) error {
+	if familyOpensToPlugins(family, root) {
+		return nil
+	}
+	for index := range t.leaves {
+		if t.leaves[index].contributed && t.leaves[index].path[0] == family.name.text {
+			return commandError(t.leaves[index].path, ErrPluginFamily)
+		}
+	}
+	return nil
+}
+
+func familyOpensToPlugins(family FamilyNode, root Root) bool {
+	return family.def.plugins.or(root.def.plugins).value
 }
 
 // Lookup returns the mounted command whose path starts the arguments, and the arguments that follow it. No mounted path is a prefix of another, so at most one command matches.
@@ -336,7 +357,7 @@ func (t *Tree) recordFamily(family FamilyNode, root Root) {
 	if t.families == nil {
 		t.families = make(map[string]bool)
 	}
-	t.families[family.name.text] = family.def.plugins.or(root.def.plugins).value
+	t.families[family.name.text] = familyOpensToPlugins(family, root)
 }
 
 func isPathPrefix(prefix, path []string) bool {

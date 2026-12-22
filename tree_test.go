@@ -744,3 +744,59 @@ func TestSessionOwnMountsOnlyWithATargetParam(t *testing.T) {
 		t.Errorf("steward own leaf naming no session: %v, want ErrSessionOwn", err)
 	}
 }
+
+func TestClosedNativeFamilyRefusesAPluginContributionMountedBefore(t *testing.T) {
+	var tree Tree
+	contrib := Family(nodeName(t, "agent"), RoleOperator, Leaf(nodeName(t, "put"), EffectWrite, nop))
+	if err := tree.Insert(PluginRoot(), contrib); err != nil {
+		t.Fatal(err)
+	}
+	native := Family(nodeName(t, "agent"), RoleViewer, Leaf(nodeName(t, "list"), EffectRead, nop))
+	if err := tree.Insert(Native(), native); !errors.Is(err, ErrPluginFamily) {
+		t.Fatalf("closed native family after a plugin: %v, want ErrPluginFamily", err)
+	}
+	if _, _, ok := tree.Lookup([]string{"agent", "list"}); ok {
+		t.Errorf("the refused native family left a leaf in the tree")
+	}
+	if _, _, ok := tree.Lookup([]string{"agent", "put"}); !ok {
+		t.Errorf("the plugin command vanished after the refused native family")
+	}
+}
+
+func TestOpenNativeFamilyAcceptsAPluginContributionMountedBefore(t *testing.T) {
+	var tree Tree
+	contrib := Family(nodeName(t, "memory"), RoleOperator, Leaf(nodeName(t, "put"), EffectWrite, nop))
+	if err := tree.Insert(PluginRoot(), contrib); err != nil {
+		t.Fatal(err)
+	}
+	native := Family(nodeName(t, "memory"), RoleViewer, Leaf(nodeName(t, "list"), EffectRead, nop)).Plugins(true)
+	if err := tree.Insert(Native(), native); err != nil {
+		t.Fatalf("open native family after a plugin: %v", err)
+	}
+	for _, path := range [][]string{{"memory", "list"}, {"memory", "put"}} {
+		if _, _, ok := tree.Lookup(path); !ok {
+			t.Errorf("Lookup(%v) found nothing", path)
+		}
+	}
+}
+
+func TestGroupOpenDoesNotOpenAClosedNativeFamily(t *testing.T) {
+	native := Family(nodeName(t, "agent"), RoleViewer, Group(nodeName(t, "g"), Leaf(nodeName(t, "list"), EffectRead, nop)).Plugins(true))
+	contrib := Family(nodeName(t, "agent"), RoleOperator, Group(nodeName(t, "g"), Leaf(nodeName(t, "put"), EffectWrite, nop)))
+
+	var pluginFirst Tree
+	if err := pluginFirst.Insert(PluginRoot(), contrib); err != nil {
+		t.Fatal(err)
+	}
+	if err := pluginFirst.Insert(Native(), native); !errors.Is(err, ErrPluginFamily) {
+		t.Errorf("plugin first, group-open native family: %v, want ErrPluginFamily", err)
+	}
+
+	var nativeFirst Tree
+	if err := nativeFirst.Insert(Native(), native); err != nil {
+		t.Fatal(err)
+	}
+	if err := nativeFirst.Insert(PluginRoot(), contrib); !errors.Is(err, ErrPluginFamily) {
+		t.Errorf("native first, group-open native family: %v, want ErrPluginFamily", err)
+	}
+}
