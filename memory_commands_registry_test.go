@@ -37,7 +37,7 @@ func TestTheRegistryHandsTheLenderToTheFactoryUnchanged(t *testing.T) {
 	reg.Register(Plugin{Manifest: Manifest{Kind: "orch", Category: CategoryOrchestrator}, MemoryCommands: memoryFactory(t, "memory")})
 	factory := reg.MemoryCommands()[0]
 	calls := 0
-	lend := func(ctx context.Context, use func(Memory) (Result, error)) (Result, error) {
+	lend := func(_ context.Context, use func(Memory) (Result, error)) (Result, error) {
 		calls++
 		return use(nil)
 	}
@@ -67,8 +67,8 @@ func familyNamesOf(t *testing.T, factory MemoryCommands) []string {
 		t.Fatal(err)
 	}
 	var names []string
-	for _, family := range families {
-		names = append(names, family.name.String())
+	for index := range families {
+		names = append(names, families[index].name.String())
 	}
 	return names
 }
