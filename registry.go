@@ -61,14 +61,14 @@ type Plugin struct {
 	Probe            HealthProber
 	Limits           LimitReader
 	Catalog          fs.FS
-	MemoryVerbs      []MemoryVerb
+	MemoryCommands   MemoryCommands
 	Setup            *SetupDeclaration
 	UI               fs.FS
 }
 
 // CommandSource is an optional capability of a live plugin instance: the verbs it contributes to the daemon's own command registry.
 type CommandSource interface {
-	Commands() []Cmd
+	Commands() ([]Command, error)
 }
 
 // Registry collects plugins and queries them by category.

@@ -16,18 +16,23 @@ func TestTheRegistryCollectsTheEnvPrefixesItsPluginsDeclare(t *testing.T) {
 	}
 }
 
-func TestTheRegistryCollectsTheMemoryVerbsItsPluginsDeclare(t *testing.T) {
+func TestTheRegistryCollectsTheMemoryCommandsItsPluginsDeclare(t *testing.T) {
 	var reg Registry
-	run := func(context.Context, Memory, Input) (Result, error) { return Result{}, nil }
-	restore, err := New("restore").Access(ResourceFolder, LevelWrite).Do(nil)
+	memory, err := ParseName("memory")
 	if err != nil {
 		t.Fatal(err)
 	}
-	verb := MemoryVerb{Cmd: restore, Run: run}
-	reg.Register(Plugin{Manifest: Manifest{Kind: "orch", Category: CategoryOrchestrator}, MemoryVerbs: []MemoryVerb{verb}})
+	factory := func(MemoryLender) ([]FamilyNode, error) {
+		return []FamilyNode{Family(memory, RoleOperator)}, nil
+	}
+	reg.Register(Plugin{Manifest: Manifest{Kind: "orch", Category: CategoryOrchestrator}, MemoryCommands: factory})
 	reg.Register(Plugin{Manifest: Manifest{Kind: "gw", Category: CategoryGateway}})
-	got := reg.MemoryVerbs()
-	if len(got) != 1 || got[0].Cmd.Path[0] != "restore" {
-		t.Fatalf("MemoryVerbs() = %+v, want the one verb the orchestrator declares", got)
+	got := reg.MemoryCommands()
+	if len(got) != 1 {
+		t.Fatalf("MemoryCommands() has %d factories, want the one the orchestrator declares", len(got))
+	}
+	families, err := got[0](func(context.Context, func(Memory) (Result, error)) (Result, error) { return Result{}, nil })
+	if err != nil || len(families) != 1 || families[0].name.String() != "memory" {
+		t.Fatalf("factory = %v, %v, want the memory family", families, err)
 	}
 }
