@@ -46,6 +46,18 @@ func TestReviewerStateStringsNameEachValue(t *testing.T) {
 	}
 }
 
+func TestReviewerStatesListsEveryState(t *testing.T) {
+	listed := map[ReviewerState]bool{}
+	for _, state := range ReviewerStates() {
+		listed[state] = true
+	}
+	for _, state := range []ReviewerState{ReviewerApproved, ReviewerChangesRequested, ReviewerCommented, ReviewerPending} {
+		if !listed[state] {
+			t.Errorf("ReviewerStates() omits %s", state)
+		}
+	}
+}
+
 func TestParseReviewerStateReadsEveryStateBack(t *testing.T) {
 	for _, want := range ReviewerStates() {
 		got, err := ParseReviewerState(want.String())
