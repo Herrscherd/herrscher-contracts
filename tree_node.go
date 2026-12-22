@@ -156,7 +156,7 @@ func (f FamilyNode) Announced(announced bool) FamilyNode { f.def.announced = som
 // RoleRefusal sets the catalog key of the refusal shown to a caller without a role.
 func (f FamilyNode) RoleRefusal(key string) FamilyNode { f.def.roleRefusal = some(key); return f }
 
-// Identified sets whether the family's commands refuse a caller that names no identity, unless they only read.
+// Identified sets whether the family's commands refuse a caller that names no identity even when they only read. A command that writes always refuses one.
 func (f FamilyNode) Identified(identified bool) FamilyNode {
 	f.def.identified = some(identified)
 	return f
@@ -201,7 +201,7 @@ func (g GroupNode) Announced(announced bool) GroupNode { g.def.announced = some(
 // RoleRefusal sets the catalog key of the refusal shown to a caller without a role.
 func (g GroupNode) RoleRefusal(key string) GroupNode { g.def.roleRefusal = some(key); return g }
 
-// Identified sets whether the group's leaves refuse a caller that names no identity, unless they only read.
+// Identified sets whether the group's leaves refuse a caller that names no identity even when they only read. A command that writes always refuses one.
 func (g GroupNode) Identified(identified bool) GroupNode {
 	g.def.identified = some(identified)
 	return g
@@ -243,7 +243,7 @@ func (l LeafNode) Announced(announced bool) LeafNode { l.def.announced = some(an
 // RoleRefusal sets the catalog key of the refusal shown to a caller without a role.
 func (l LeafNode) RoleRefusal(key string) LeafNode { l.def.roleRefusal = some(key); return l }
 
-// Identified sets whether the leaf refuses a caller that names no identity, unless it only reads.
+// Identified sets whether the leaf refuses a caller that names no identity even when it only reads. A leaf that writes always refuses one.
 func (l LeafNode) Identified(identified bool) LeafNode { l.def.identified = some(identified); return l }
 
 // Self marks a leaf that acts on the caller itself, which only a viewer may run.
