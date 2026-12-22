@@ -16,6 +16,7 @@ var (
 	ErrModelControlChar    = errors.New("control character")
 	ErrModelUnknownRoute   = errors.New("unknown route")
 	ErrModelNegative       = errors.New("negative number")
+	ErrModelSecondDefault  = errors.New("second default model")
 	ErrCredsMissing        = errors.New("gateway credentials: neither base URL nor token available")
 	ErrCredsTokenNoURL     = errors.New("gateway credentials: token without a base URL")
 	ErrCredsURLNoToken     = errors.New("gateway credentials: base URL without a token, refusing to run on the user's own subscription")
@@ -70,6 +71,7 @@ type ModelSpec struct {
 // ValidateModels checks the integrity of a backend's catalog.
 func ValidateModels(kind string, models []ModelSpec) error {
 	seen := make(map[string]int, len(models))
+	hasDefault := false
 	for index := range models {
 		spec := &models[index]
 		if err := validateModelIdentity(kind, index, spec, seen); err != nil {
@@ -87,6 +89,10 @@ func ValidateModels(kind string, models []ModelSpec) error {
 		if spec.ContextWindow < 0 {
 			return fmt.Errorf("backend %q: model #%d, field ContextWindow: %w", kind, index, ErrModelNegative)
 		}
+		if spec.Default && hasDefault {
+			return fmt.Errorf("backend %q: model #%d, field Default: %w", kind, index, ErrModelSecondDefault)
+		}
+		hasDefault = hasDefault || spec.Default
 	}
 	return nil
 }

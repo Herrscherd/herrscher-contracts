@@ -39,6 +39,10 @@ func TestValidateModelsRejects(t *testing.T) {
 			{ID: "a", Label: "A bis", Arg: "a2", Route: RouteGateway},
 		}, ErrModelDuplicateID},
 		{"unknown route", []ModelSpec{{ID: "a", Label: "A", Arg: "a", Route: Route("carrier-pigeon")}}, ErrModelUnknownRoute},
+		{"second default", []ModelSpec{
+			{ID: "a", Label: "A", Arg: "a", Route: RouteNative, Default: true},
+			{ID: "b", Label: "B", Arg: "b", Route: RouteNative, Default: true},
+		}, ErrModelSecondDefault},
 	}
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {
@@ -190,13 +194,13 @@ func TestValidateModelsRejectsNegativeNumbers(t *testing.T) {
 	}
 }
 
-func TestValidateModelsAcceptsKnownNumbersAndZeroUnknown(t *testing.T) {
+func TestValidateModelsAcceptsAKnownAndAnUnknownWindow(t *testing.T) {
 	models := []ModelSpec{
 		{ID: "sized", Label: "Sized", Arg: "sized", Route: RouteNative, ContextWindow: 200000},
 		{ID: "unknown", Label: "Unknown", Arg: "unknown", Route: RouteNative},
 	}
 	if err := ValidateModels("k", models); err != nil {
-		t.Fatalf("ValidateModels rejected known numbers or unknown zeros: %v", err)
+		t.Fatalf("ValidateModels rejected a known or an unknown window: %v", err)
 	}
 }
 

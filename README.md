@@ -515,7 +515,8 @@ the backend.
 CLI's `--model`, and the two may differ.
 
 `ValidateModels(kind, models)` checks one list. An empty `ID`, `Label` or `Arg`,
-a duplicate `ID`, an unknown route or a control character refuses it.
+a duplicate `ID`, an unknown route, a control character or a second `Default`
+refuses it.
 
 `ContextWindow` is in tokens and zero means the vendor does not say. A negative
 one is refused with `ErrModelNegative`. Empty `Efforts` means the vendor lists
@@ -524,9 +525,10 @@ belong to the host, which reads them from a price list.
 
 `Default` marks the model the vendor runs when a session names none.
 
-`Hidden` marks a model the vendor still runs but no longer offers. It shares the ID space with the
-visible models, so a hidden and a visible model cannot have the same `ID`. The
-contract exposes two views of a catalog, and a host uses each for one job:
+`Hidden` marks a model the vendor still runs but no longer offers. It shares the
+ID space with the visible models, so a hidden and a visible model cannot have
+the same `ID`. The contract exposes two views of a catalog, and a host uses each
+for one job:
 
 - `FilterModels(models, policy)` is the resolution view. It keeps the hidden
   models, so a session or agent recorded with one still finds its route by `ID`.
@@ -560,8 +562,10 @@ gateway pair the host holds, the route `Policy` the host enforces, and a
 serves now. A backend must honour `Policy`: under `PolicyGatewayOnly` it
 neither runs a native listing (CLI or vendor API) nor returns native models,
 and under `PolicyAll` it lists its native models next to the gateway ones. A
-vendor with no listing on this machine returns no models and no error. An error
-is a failed attempt: the host logs it and keeps its last list.
+vendor that publishes no listing returns no models and no error. An error is a
+failed attempt: the host logs it and keeps its last list. A vendor CLI absent
+from the machine is such a failure and its error matches `exec.ErrNotFound`, so
+the host can log it without a warning.
 
 `PrepareDiscovered(kind, discovered)` turns that answer into the catalog of the
 backend. A model without a label takes its `ID`, a negative window is read as
