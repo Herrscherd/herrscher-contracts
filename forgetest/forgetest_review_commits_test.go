@@ -29,6 +29,7 @@ func (f commitAndReviewerLister) PullRequestReviewers(context.Context, contracts
 
 type reviewerLister struct {
 	fakeForge
+
 	accounts []string
 }
 
