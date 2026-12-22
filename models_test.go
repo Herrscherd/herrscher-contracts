@@ -2,7 +2,6 @@ package contracts
 
 import (
 	"errors"
-	"math"
 	"testing"
 )
 
@@ -40,6 +39,10 @@ func TestValidateModelsRejects(t *testing.T) {
 			{ID: "a", Label: "A bis", Arg: "a2", Route: RouteGateway},
 		}, ErrModelDuplicateID},
 		{"unknown route", []ModelSpec{{ID: "a", Label: "A", Arg: "a", Route: Route("carrier-pigeon")}}, ErrModelUnknownRoute},
+		{"second default", []ModelSpec{
+			{ID: "a", Label: "A", Arg: "a", Route: RouteNative, Default: true},
+			{ID: "b", Label: "B", Arg: "b", Route: RouteNative, Default: true},
+		}, ErrModelSecondDefault},
 	}
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {
@@ -135,15 +138,6 @@ func TestGatewayCredsZeroValueIsEmptyOnBothSides(t *testing.T) {
 	}
 }
 
-func TestManifestCarriesModels(t *testing.T) {
-	m := Manifest{Kind: "alpha", Category: CategoryBackend, Models: []ModelSpec{
-		{ID: "x", Label: "X", Arg: "x", Route: RouteNative},
-	}}
-	if len(m.Models) != 1 || m.Models[0].ID != "x" {
-		t.Fatalf("Manifest.Models did not round-trip: %+v", m.Models)
-	}
-}
-
 func TestGatewayCredsRejectsControlCharacters(t *testing.T) {
 	cases := []struct {
 		name           string
@@ -188,10 +182,6 @@ func TestValidateModelsRejectsNegativeNumbers(t *testing.T) {
 		name string
 		spec ModelSpec
 	}{
-		{"negative InputPrice", ModelSpec{ID: "x", Label: "X", Arg: "x", Route: RouteNative, InputPrice: -1}},
-		{"negative OutputPrice", ModelSpec{ID: "x", Label: "X", Arg: "x", Route: RouteNative, OutputPrice: -1}},
-		{"negative CacheReadPrice", ModelSpec{ID: "x", Label: "X", Arg: "x", Route: RouteNative, CacheReadPrice: -1}},
-		{"negative CacheWritePrice", ModelSpec{ID: "x", Label: "X", Arg: "x", Route: RouteNative, CacheWritePrice: -1}},
 		{"negative ContextWindow", ModelSpec{ID: "x", Label: "X", Arg: "x", Route: RouteNative, ContextWindow: -1}},
 	}
 	for _, tc := range cases {
@@ -204,34 +194,13 @@ func TestValidateModelsRejectsNegativeNumbers(t *testing.T) {
 	}
 }
 
-func TestValidateModelsRejectsNotFinitePrices(t *testing.T) {
-	cases := []struct {
-		name string
-		spec ModelSpec
-	}{
-		{"NaN InputPrice", ModelSpec{ID: "x", Label: "X", Arg: "x", Route: RouteNative, InputPrice: math.NaN()}},
-		{"NaN OutputPrice", ModelSpec{ID: "x", Label: "X", Arg: "x", Route: RouteNative, OutputPrice: math.NaN()}},
-		{"NaN CacheReadPrice", ModelSpec{ID: "x", Label: "X", Arg: "x", Route: RouteNative, CacheReadPrice: math.NaN()}},
-		{"NaN CacheWritePrice", ModelSpec{ID: "x", Label: "X", Arg: "x", Route: RouteNative, CacheWritePrice: math.NaN()}},
-		{"infinite OutputPrice", ModelSpec{ID: "x", Label: "X", Arg: "x", Route: RouteNative, OutputPrice: math.Inf(1)}},
-	}
-	for _, tc := range cases {
-		t.Run(tc.name, func(t *testing.T) {
-			err := ValidateModels("k", []ModelSpec{tc.spec})
-			if !errors.Is(err, ErrModelNotFinite) {
-				t.Fatalf("ValidateModels error = %v, want %v", err, ErrModelNotFinite)
-			}
-		})
-	}
-}
-
-func TestValidateModelsAcceptsKnownNumbersAndZeroUnknown(t *testing.T) {
+func TestValidateModelsAcceptsAKnownAndAnUnknownWindow(t *testing.T) {
 	models := []ModelSpec{
-		{ID: "priced", Label: "Priced", Arg: "priced", Route: RouteNative, InputPrice: 3, OutputPrice: 15, CacheReadPrice: 0.3, CacheWritePrice: 3.75, ContextWindow: 200000},
+		{ID: "sized", Label: "Sized", Arg: "sized", Route: RouteNative, ContextWindow: 200000},
 		{ID: "unknown", Label: "Unknown", Arg: "unknown", Route: RouteNative},
 	}
 	if err := ValidateModels("k", models); err != nil {
-		t.Fatalf("ValidateModels rejected known numbers or unknown zeros: %v", err)
+		t.Fatalf("ValidateModels rejected a known or an unknown window: %v", err)
 	}
 }
 

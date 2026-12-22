@@ -37,7 +37,6 @@ func (fakeTranscripts) NewReader(string) TranscriptReader { return nil }
 
 func TestDeclaredSessionFactsPass(t *testing.T) {
 	declaration := validDeclaration()
-	declaration.ContextWindow = 1000
 	declaration.SkillsDir = ".tool/skills"
 	declaration.Transcripts = fakeTranscripts{}
 	declaration.Conversations = fakeConversations{}
@@ -134,7 +133,6 @@ func TestBackendDeclarationRefusesEachBadFact(t *testing.T) {
 			d.Token = TokenDeclaration{Env: "TOK", VaultPrefix: "p.", SetupCommand: []string{"tool", ""}}
 		}, ErrDeclarationEmptyCommand},
 		{"usage name with a control character", func(d *BackendDeclaration) { d.Usage = UsageDeclaration{Name: "a\tb"} }, ErrDeclarationControlChar},
-		{"negative context window", func(d *BackendDeclaration) { d.ContextWindow = -1 }, ErrDeclarationContextWindow},
 		{"skills directory escaping the project", func(d *BackendDeclaration) { d.SkillsDir = "../skills" }, ErrDeclarationSkillsDir},
 		{"key bindings outside the home", func(d *BackendDeclaration) { d.Keybindings.Path = "../keys.json" }, ErrDeclarationKeybindings},
 		{"key binding actions without a file", func(d *BackendDeclaration) { d.Keybindings.Actions = []string{"chat:submit"} }, ErrDeclarationKeybindings},

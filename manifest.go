@@ -76,7 +76,6 @@ type Manifest struct {
 	Capabilities    Capabilities
 	Status          Status
 	Config          []Setting
-	Models          []ModelSpec
 	AttachmentHosts []string
 	EnvPrefixes     []string
 }
