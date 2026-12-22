@@ -108,7 +108,7 @@ type OperationParam struct {
 	Help     string
 	Role     ParamRole
 	Required bool
-	// OperatorOnly keeps the parameter for the operator: the host refuses it from a session, in a call as in a proposal. It is an optional [ParamValue].
+	// OperatorOnly asks the host to refuse the parameter from a session, in a call as in a proposal; a host older than the field ignores it. It is an optional [ParamValue].
 	OperatorOnly bool
 }
 
