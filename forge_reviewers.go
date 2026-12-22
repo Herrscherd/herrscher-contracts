@@ -4,48 +4,82 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"strings"
 )
 
 // PullRequestReviewerLister is the optional interface of a forge that lists the reviewers of a pull request, which a plugin implements beside [Forge].
 type PullRequestReviewerLister interface {
-	// PullRequestReviewers lists one page of the reviewers of ref with the state each one stands in, and returns [ErrForgeWrongHost] for a pull request on another host and [ErrInvalidPageLimit] for a page limit outside 0 to [MaxPageLimit].
-	PullRequestReviewers(ctx context.Context, ref PullRequestRef, page PageRequest) (Page[PullRequestReviewer], error)
+	// PullRequestReviewers lists every reviewer of ref, sorted by account name with each account once, excluding the author of ref, and holding the accounts requested now plus those with an undismissed review, and returns [ErrForgeWrongHost] for a pull request on another host.
+	PullRequestReviewers(ctx context.Context, ref PullRequestRef) ([]PullRequestReviewer, error)
 }
 
-// PullRequestReviewer is one account asked to review a pull request, with the state it stands in.
+// PullRequestReviewer is one account listed as a reviewer of a pull request, with the state [DeriveReviewerState] gives it.
 type PullRequestReviewer struct {
-	login ForgeLogin
-	state ReviewerState
+	account string
+	state   ReviewerState
 }
 
-// NewPullRequestReviewer returns the reviewer login in state, refusing a zero login with [ErrInvalidForgeLogin] and a state outside its closed set with [ErrUnknownReviewerState].
-func NewPullRequestReviewer(login ForgeLogin, state ReviewerState) (PullRequestReviewer, error) {
+// NewPullRequestReviewer returns the reviewer account in state, with the account bounded like a repository description, refusing an account with no text with [ErrEmptyReviewerAccount] and a state outside its closed set with [ErrUnknownReviewerState].
+func NewPullRequestReviewer(account string, state ReviewerState) (PullRequestReviewer, error) {
 	switch {
-	case login.IsZero():
-		return PullRequestReviewer{}, ErrInvalidForgeLogin
+	case strings.TrimSpace(account) == "":
+		return PullRequestReviewer{}, ErrEmptyReviewerAccount
 	case !state.isKnown():
 		return PullRequestReviewer{}, fmt.Errorf("%d: %w", int(state), ErrUnknownReviewerState)
 	}
-	return PullRequestReviewer{login: login, state: state}, nil
+	return PullRequestReviewer{account: truncateDescription(account), state: state}, nil
 }
 
-// Login is the account asked to review.
-func (r PullRequestReviewer) Login() ForgeLogin { return r.login }
+// Account is the name of the account, which need not be a forge login: a bot such as dependabot[bot] is one too.
+func (r PullRequestReviewer) Account() string { return r.account }
 
-// State is where the review of the account stands.
+// State is where the account stands as a reviewer.
 func (r PullRequestReviewer) State() ReviewerState { return r.state }
 
-// ReviewerState is where a requested reviewer stands: its latest decisive review (approve or request changes) sets it, a comment never erases it, a dismissed review counts as never submitted, and a new request for review resets it to pending.
+// ErrEmptyReviewerAccount reports a reviewer account with no text.
+var ErrEmptyReviewerAccount = errors.New("reviewer account is empty")
+
+// ReviewRecord is one review a reviewer submitted on a pull request, with the verdict it gives and whether the forge has since dismissed it.
+type ReviewRecord struct {
+	Verdict   ReviewVerdict
+	Dismissed bool
+}
+
+// DeriveReviewerState gives the state of one reviewer from its reviews in submission order and whether it is requested now, and returns false when the reviewer is not listed: a request now makes it pending whatever its history, else the latest undismissed approval or request for changes sets its state, else an undismissed comment makes it commented, else it is not listed.
+func DeriveReviewerState(reviews []ReviewRecord, requested bool) (ReviewerState, bool) {
+	if requested {
+		return ReviewerPending, true
+	}
+	for index := len(reviews) - 1; index >= 0; index-- {
+		if reviews[index].Dismissed {
+			continue
+		}
+		switch reviews[index].Verdict {
+		case ReviewVerdictApprove:
+			return ReviewerApproved, true
+		case ReviewVerdictRequestChanges:
+			return ReviewerChangesRequested, true
+		}
+	}
+	for _, review := range reviews {
+		if !review.Dismissed && review.Verdict == ReviewVerdictComment {
+			return ReviewerCommented, true
+		}
+	}
+	return 0, false
+}
+
+// ReviewerState is where a reviewer stands, as [DeriveReviewerState] gives it from the reviews it submitted and whether it is requested now.
 type ReviewerState int
 
 const (
-	// ReviewerApproved is a reviewer whose standing decisive review approves the pull request.
+	// ReviewerApproved is a reviewer whose latest undismissed decisive review approves, as [ReviewVerdictApprove] does.
 	ReviewerApproved ReviewerState = iota + 1
-	// ReviewerChangesRequested is a reviewer whose standing decisive review asks for changes.
+	// ReviewerChangesRequested is a reviewer whose latest undismissed decisive review asks for changes, as [ReviewVerdictRequestChanges] does.
 	ReviewerChangesRequested
-	// ReviewerCommented is a reviewer who left comments and no decisive review.
+	// ReviewerCommented is a reviewer with an undismissed comment review, as [ReviewVerdictComment] gives, and no decisive review.
 	ReviewerCommented
-	// ReviewerPending is a reviewer asked to review who has no standing review, or was asked again after one.
+	// ReviewerPending is a reviewer requested to review now, whatever its earlier reviews.
 	ReviewerPending
 )
 

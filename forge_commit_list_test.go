@@ -31,22 +31,66 @@ func TestPullRequestCommitListerIsFoundOnlyWhenImplemented(t *testing.T) {
 	}
 }
 
-func TestNewPullRequestCommitKeepsItsFieldsAndBoundsItsText(t *testing.T) {
+func TestNewPullRequestCommitKeepsItsFieldsAndBoundsItsAuthor(t *testing.T) {
 	sha, err := ParseCommitSHA(strings.Repeat("a", 40))
 	if err != nil {
 		t.Fatal(err)
 	}
 	when := time.Date(2026, 12, 1, 10, 0, 0, 0, time.UTC)
 	long := strings.Repeat("é", maxDescriptionBytes)
-	commit, err := NewPullRequestCommit(sha, long, long, when)
+	commit, err := NewPullRequestCommit(sha, "Fix", long, when)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if commit.SHA() != sha || !commit.Date().Equal(when) {
-		t.Fatalf("commit = %+v, want the sha and date it was built with", commit)
+	if commit.SHA() != sha || commit.Title() != "Fix" || !commit.Date().Equal(when) {
+		t.Fatalf("commit = %+v, want the sha, title and date it was built with", commit)
 	}
-	if len(commit.Title()) > maxDescriptionBytes || len(commit.Author()) > maxDescriptionBytes {
-		t.Fatalf("text not bounded: title %d, author %d bytes", len(commit.Title()), len(commit.Author()))
+	if len(commit.Author()) > maxDescriptionBytes {
+		t.Fatalf("author not bounded: %d bytes", len(commit.Author()))
+	}
+}
+
+func TestNewPullRequestCommitCutsTheTitleToItsFirstLine(t *testing.T) {
+	sha, err := ParseCommitSHA(strings.Repeat("a", 40))
+	if err != nil {
+		t.Fatal(err)
+	}
+	cases := map[string]string{
+		"Fix\n\ncorps long": "Fix",
+		"Fix\r\ncorps":      "Fix",
+		"Fix":               "Fix",
+		"":                  "",
+	}
+	for message, want := range cases {
+		commit, err := NewPullRequestCommit(sha, message, "a", time.Time{})
+		if err != nil {
+			t.Fatal(err)
+		}
+		if commit.Title() != want {
+			t.Errorf("title of %q = %q, want %q", message, commit.Title(), want)
+		}
+	}
+	long := strings.Repeat("é", maxDescriptionBytes) + "\nsuite"
+	commit, err := NewPullRequestCommit(sha, long, "a", time.Time{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if strings.Contains(commit.Title(), "\n") || len(commit.Title()) > maxDescriptionBytes {
+		t.Fatalf("long title = %d bytes with a line break, want one bounded line", len(commit.Title()))
+	}
+}
+
+func TestNewPullRequestCommitKeepsZeroDateAsUnknown(t *testing.T) {
+	sha, err := ParseCommitSHA(strings.Repeat("a", 40))
+	if err != nil {
+		t.Fatal(err)
+	}
+	commit, err := NewPullRequestCommit(sha, "Fix", "a", time.Time{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !commit.Date().IsZero() {
+		t.Fatalf("zero date read back as %v, want the zero instant kept as unknown", commit.Date())
 	}
 }
 
