@@ -3,7 +3,6 @@ package contracts
 import (
 	"errors"
 	"fmt"
-	"math"
 	"strings"
 	"unicode"
 )
@@ -17,7 +16,7 @@ var (
 	ErrModelControlChar    = errors.New("control character")
 	ErrModelUnknownRoute   = errors.New("unknown route")
 	ErrModelNegative       = errors.New("negative number")
-	ErrModelNotFinite      = errors.New("number is not finite")
+	ErrModelSecondDefault  = errors.New("second default model")
 	ErrCredsMissing        = errors.New("gateway credentials: neither base URL nor token available")
 	ErrCredsTokenNoURL     = errors.New("gateway credentials: token without a base URL")
 	ErrCredsURLNoToken     = errors.New("gateway credentials: base URL without a token, refusing to run on the user's own subscription")
@@ -57,24 +56,22 @@ func (p RoutePolicy) Allows(route Route) bool {
 	return true
 }
 
-// ModelSpec is a model a backend declares it knows how to run.
+// ModelSpec is one model a vendor serves, as its [ModelDiscoverer] reads it. Default marks the model the vendor runs when none is named, Hidden one it still runs but no longer offers. A zero ContextWindow and empty Efforts mean the vendor says nothing about them.
 type ModelSpec struct {
-	ID              string
-	Label           string
-	Arg             string
-	Efforts         []string
-	Route           Route
-	InputPrice      float64
-	OutputPrice     float64
-	CacheReadPrice  float64
-	CacheWritePrice float64
-	ContextWindow   int
-	Hidden          bool
+	ID            string
+	Label         string
+	Arg           string
+	Efforts       []string
+	Route         Route
+	ContextWindow int
+	Hidden        bool
+	Default       bool
 }
 
 // ValidateModels checks the integrity of a backend's catalog.
 func ValidateModels(kind string, models []ModelSpec) error {
 	seen := make(map[string]int, len(models))
+	hasDefault := false
 	for index := range models {
 		spec := &models[index]
 		if err := validateModelIdentity(kind, index, spec, seen); err != nil {
@@ -89,39 +86,13 @@ func ValidateModels(kind string, models []ModelSpec) error {
 		if err := validateModelRoute(kind, index, spec); err != nil {
 			return err
 		}
-		if err := validateModelNumbers(kind, index, spec); err != nil {
-			return err
+		if spec.ContextWindow < 0 {
+			return fmt.Errorf("backend %q: model #%d, field ContextWindow: %w", kind, index, ErrModelNegative)
 		}
-	}
-	return nil
-}
-
-func validateModelNumbers(kind string, index int, spec *ModelSpec) error {
-	for _, price := range []struct {
-		name  string
-		value float64
-	}{
-		{"InputPrice", spec.InputPrice},
-		{"OutputPrice", spec.OutputPrice},
-		{"CacheReadPrice", spec.CacheReadPrice},
-		{"CacheWritePrice", spec.CacheWritePrice},
-	} {
-		if err := validateModelPrice(kind, index, price.name, price.value); err != nil {
-			return err
+		if spec.Default && hasDefault {
+			return fmt.Errorf("backend %q: model #%d, field Default: %w", kind, index, ErrModelSecondDefault)
 		}
-	}
-	if spec.ContextWindow < 0 {
-		return fmt.Errorf("backend %q: model #%d, field ContextWindow: %w", kind, index, ErrModelNegative)
-	}
-	return nil
-}
-
-func validateModelPrice(kind string, index int, name string, price float64) error {
-	if math.IsNaN(price) || math.IsInf(price, 0) {
-		return fmt.Errorf("backend %q: model #%d, field %s: %w", kind, index, name, ErrModelNotFinite)
-	}
-	if price < 0 {
-		return fmt.Errorf("backend %q: model #%d, field %s: %w", kind, index, name, ErrModelNegative)
+		hasDefault = hasDefault || spec.Default
 	}
 	return nil
 }

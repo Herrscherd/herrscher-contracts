@@ -37,7 +37,6 @@ var (
 	ErrDeclarationSuffix         = errors.New("gateway base URL suffix must start with a slash")
 	ErrDeclarationOwnedPath      = errors.New("owned path must be relative, without parent references")
 	ErrDeclarationNotOwned       = errors.New("merged or overwritten file is not among the owned worktree files")
-	ErrDeclarationContextWindow  = errors.New("context window must not be negative")
 	ErrDeclarationUpstream       = errors.New("upstream base URL must be an absolute https URL without credentials, query or fragment, for a declared key pool")
 	ErrDeclarationSkillsDir      = errors.New("skills directory must be a relative path without parent references")
 	ErrDeclarationConversations  = errors.New("a conversation format needs the transcripts and the config directory of the backend")
@@ -45,7 +44,7 @@ var (
 	ErrDeclarationKeybindings    = errors.New("key bindings need a file path relative to the home directory, named actions and contexts, and absolute https URLs")
 )
 
-// BackendDeclaration is what a backend plugin declares about the CLI it runs. The host builds the account registry, the vault, the choice per agent, the quota failover, the usage, the health and the launch environment from it, and names no backend. ContextWindow is the size in tokens of the context window of a model that declares none, zero leaving the host's own default. SkillsDir is the directory the CLI loads skills from, relative to a project or to the user's home.
+// BackendDeclaration is what a backend plugin declares about the CLI it runs. The host builds the account registry, the vault, the choice per agent, the quota failover, the usage, the health and the launch environment from it, and names no backend. SkillsDir is the directory the CLI loads skills from, relative to a project or to the user's home.
 type BackendDeclaration struct {
 	Login         LoginDeclaration
 	Status        []string
@@ -63,7 +62,6 @@ type BackendDeclaration struct {
 	Approval      map[string]string
 	Owned         OwnedPaths
 	SessionMCPEnv string
-	ContextWindow int
 	Upstream      UpstreamDeclaration
 	Conversations ConversationFormat
 	MCPConfig     MCPConfigFormat
@@ -357,9 +355,6 @@ func (d BackendDeclaration) Validate() error {
 }
 
 func (d BackendDeclaration) validateSession() error {
-	if d.ContextWindow < 0 {
-		return ErrDeclarationContextWindow
-	}
 	if d.SkillsDir != "" && !validRelativePath(d.SkillsDir) {
 		return ErrDeclarationSkillsDir
 	}

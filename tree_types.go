@@ -3,6 +3,7 @@ package contracts
 import (
 	"errors"
 	"fmt"
+	"slices"
 	"strings"
 	"time"
 	"unicode"
@@ -11,17 +12,18 @@ import (
 // SessionAccess is what an agent or steward session may do with a command.
 type SessionAccess uint8
 
-// The four answers a session can get for a command: run it, run only the reads, hand it to the operator, or refuse it.
+// The five answers a session can get for a command: run it, run only the reads, run it on the session itself only, hand it to the operator, or refuse it.
 const (
 	SessionAll SessionAccess = iota + 1
 	SessionReads
 	SessionAsks
 	SessionNever
+	SessionOwn
 )
 
 func (s SessionAccess) known() bool {
 	switch s {
-	case SessionAll, SessionReads, SessionAsks, SessionNever:
+	case SessionAll, SessionReads, SessionAsks, SessionNever, SessionOwn:
 		return true
 	}
 	return false
@@ -56,12 +58,48 @@ const (
 	ShownCommand
 )
 
+func shownModes() []Shown {
+	return []Shown{ShownPlain, ShownSecret, ShownCredentialURL, ShownCommand}
+}
+
 func (s Shown) known() bool {
-	switch s {
-	case ShownPlain, ShownSecret, ShownCredentialURL, ShownCommand:
-		return true
+	return slices.Contains(shownModes(), s)
+}
+
+// ErrUnknownShown reports a shown word that is none of the four ways a value is shown.
+var ErrUnknownShown = errors.New("unknown shown")
+
+// MarshalText writes the wire word of the way a value is shown, and refuses a value that is none of the four.
+func (s Shown) MarshalText() ([]byte, error) {
+	if !s.known() {
+		return nil, fmt.Errorf("%w: %d", ErrUnknownShown, uint8(s))
 	}
-	return false
+	return []byte(s.text()), nil
+}
+
+// UnmarshalText reads the wire word of a way a value is shown and refuses any other word.
+func (s *Shown) UnmarshalText(text []byte) error {
+	for _, candidate := range shownModes() {
+		if candidate.text() == string(text) {
+			*s = candidate
+			return nil
+		}
+	}
+	return fmt.Errorf("%w: %q", ErrUnknownShown, text)
+}
+
+func (s Shown) text() string {
+	switch s {
+	case ShownPlain:
+		return "plain"
+	case ShownSecret:
+		return "secret"
+	case ShownCredentialURL:
+		return "credential-url"
+	case ShownCommand:
+		return "command"
+	}
+	return ""
 }
 
 // ErrInvalidName reports a command name that is empty, has a space or a star, or is not lower case.
@@ -99,20 +137,20 @@ func (o optional[T]) or(inherited optional[T]) optional[T] {
 
 // Spec is one mounted command as a catalog, a help screen or a tool list reads it.
 type Spec struct {
-	Path   []string
-	Help   string
-	Params []SpecParam
-	Effect Effect
-	Access *Access
-	Tool   bool
-	Bound  time.Duration
+	Path   []string      `json:"path"`
+	Help   string        `json:"help,omitempty"`
+	Params []SpecParam   `json:"params,omitempty"`
+	Effect Effect        `json:"effect,omitempty"`
+	Access *Access       `json:"access,omitempty"`
+	Tool   bool          `json:"tool,omitempty"`
+	Bound  time.Duration `json:"bound"`
 }
 
 // SpecParam is one parameter of a Spec.
 type SpecParam struct {
-	Name     string
-	Help     string
-	Required bool
-	Value    bool
-	Shown    Shown
+	Name     string `json:"name"`
+	Help     string `json:"help,omitempty"`
+	Required bool   `json:"required,omitempty"`
+	Value    bool   `json:"value,omitempty"`
+	Shown    Shown  `json:"shown,omitempty"`
 }
