@@ -673,3 +673,69 @@ func TestTreeCopiesDoNotShareTheirInsertions(t *testing.T) {
 		t.Error("copy sees leaf x inserted in the original")
 	}
 }
+
+func TestIdentifiedInheritsAndTheLeafOverrides(t *testing.T) {
+	fam := Family(
+		nodeName(t, "session"), RoleViewer,
+		Group(
+			nodeName(t, "gw"),
+			Leaf(nodeName(t, "inherit"), EffectRead, nop),
+			Leaf(nodeName(t, "own"), EffectRead, nop).Identified(false),
+		).Identified(true),
+		Leaf(nodeName(t, "plain"), EffectRead, nop),
+	).Identified(true)
+	var tree Tree
+	if err := tree.Insert(Native(), fam); err != nil {
+		t.Fatalf("Insert: %v", err)
+	}
+	inherit, _, _ := tree.Lookup([]string{"session", "gw", "inherit"})
+	if !inherit.Facts().Identified {
+		t.Errorf("leaf under an identified group: Identified = false, want true")
+	}
+	own, _, _ := tree.Lookup([]string{"session", "gw", "own"})
+	if own.Facts().Identified {
+		t.Errorf("leaf overriding its group: Identified = true, want false")
+	}
+	plain, _, _ := tree.Lookup([]string{"session", "plain"})
+	if !plain.Facts().Identified {
+		t.Errorf("leaf under an identified family: Identified = false, want true")
+	}
+}
+
+func TestIdentifiedDefaultsToFalse(t *testing.T) {
+	leaf := mountOne(t, Native(), Leaf(nodeName(t, "whoami"), EffectRead, nop).Role(RoleViewer), "whoami")
+	if leaf.Facts().Identified {
+		t.Errorf("unset Identified = true, want false")
+	}
+}
+
+func TestPluginNodeMayRequireAnIdentity(t *testing.T) {
+	fam := Family(nodeName(t, "box"), RoleOperator, Leaf(nodeName(t, "get"), EffectRead, nop)).Identified(true)
+	var tree Tree
+	if err := tree.Insert(PluginRoot(), fam); err != nil {
+		t.Fatalf("Insert: %v", err)
+	}
+	leaf, _, _ := tree.Lookup([]string{"box", "get"})
+	if !leaf.Facts().Identified || !leaf.Facts().Contributed {
+		t.Errorf("plugin facts = %+v, want Identified and Contributed", leaf.Facts())
+	}
+}
+
+func TestSessionOwnMountsOnlyWithATargetParam(t *testing.T) {
+	named := Leaf(nodeName(t, "open"), EffectWrite, nop).Param("target", "cli.help.target", true).SessionParam("target")
+	var tree Tree
+	if err := tree.Insert(Native(), Family(nodeName(t, "box"), RoleMember, named).Sessions(SessionOwn)); err != nil {
+		t.Fatalf("own leaf naming a session: %v", err)
+	}
+	leaf, _, _ := tree.Lookup([]string{"box", "open"})
+	if leaf.Facts().Sessions != SessionOwn {
+		t.Errorf("sessions = %v, want own", leaf.Facts().Sessions)
+	}
+	unnamed := Leaf(nodeName(t, "open"), EffectWrite, nop)
+	if err := mountErr(t, Native(), Family(nodeName(t, "box"), RoleMember, unnamed).Sessions(SessionOwn)); !errors.Is(err, ErrSessionOwn) {
+		t.Errorf("own leaf naming no session: %v, want ErrSessionOwn", err)
+	}
+	if err := mountErr(t, Native(), Family(nodeName(t, "box"), RoleMember, unnamed).Stewards(SessionOwn)); !errors.Is(err, ErrSessionOwn) {
+		t.Errorf("steward own leaf naming no session: %v, want ErrSessionOwn", err)
+	}
+}
