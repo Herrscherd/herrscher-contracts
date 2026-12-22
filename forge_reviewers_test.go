@@ -1,0 +1,104 @@
+package contracts
+
+import (
+	"context"
+	"errors"
+	"testing"
+)
+
+type reviewerlessForge struct {
+	Forge
+}
+
+type reviewingForge struct {
+	reviewerlessForge
+}
+
+func (reviewingForge) PullRequestReviewers(context.Context, PullRequestRef, PageRequest) (Page[PullRequestReviewer], error) {
+	return Page[PullRequestReviewer]{}, nil
+}
+
+func TestPullRequestReviewerListerIsFoundOnlyWhenImplemented(t *testing.T) {
+	var plain any = reviewerlessForge{}
+	if _, ok := plain.(PullRequestReviewerLister); ok {
+		t.Fatal("a forge without PullRequestReviewers satisfies PullRequestReviewerLister")
+	}
+	var listing any = reviewingForge{}
+	if _, ok := listing.(PullRequestReviewerLister); !ok {
+		t.Fatal("a forge with PullRequestReviewers does not satisfy PullRequestReviewerLister")
+	}
+}
+
+func TestReviewerStateStringsNameEachValue(t *testing.T) {
+	tests := map[ReviewerState]string{
+		ReviewerApproved:         "approved",
+		ReviewerChangesRequested: "changes_requested",
+		ReviewerCommented:        "commented",
+		ReviewerPending:          "pending",
+	}
+	for state, want := range tests {
+		if got := state.String(); got != want {
+			t.Errorf("%d: String() = %q, want %q", int(state), got, want)
+		}
+	}
+	if got := ReviewerState(9).String(); got != "ReviewerState(9)" {
+		t.Errorf("unknown state String() = %q, want ReviewerState(9)", got)
+	}
+}
+
+func TestParseReviewerStateReadsEveryStateBack(t *testing.T) {
+	for _, want := range ReviewerStates() {
+		got, err := ParseReviewerState(want.String())
+		if err != nil || got != want {
+			t.Fatalf("ParseReviewerState(%q) = %v, %v, want %v", want.String(), got, err, want)
+		}
+	}
+}
+
+func TestParseReviewerStateRefusesUnknownText(t *testing.T) {
+	for _, text := range []string{"", "Approved", "approve", "ReviewerState(0)"} {
+		got, err := ParseReviewerState(text)
+		if !errors.Is(err, ErrUnknownReviewerState) {
+			t.Errorf("ParseReviewerState(%q) error = %v, want ErrUnknownReviewerState", text, err)
+		}
+		if got != 0 {
+			t.Errorf("ParseReviewerState(%q) = %v, want the zero value on error", text, got)
+		}
+	}
+}
+
+func TestReviewerStateMarshalRefusesAnUnknownValue(t *testing.T) {
+	if _, err := ReviewerState(0).MarshalText(); !errors.Is(err, ErrUnknownReviewerState) {
+		t.Fatalf("MarshalText of the zero state error = %v, want ErrUnknownReviewerState", err)
+	}
+	if _, err := ReviewerState(9).MarshalText(); !errors.Is(err, ErrUnknownReviewerState) {
+		t.Fatalf("MarshalText of state 9 error = %v, want ErrUnknownReviewerState", err)
+	}
+}
+
+func TestNewPullRequestReviewerKeepsItsLoginAndState(t *testing.T) {
+	login, err := ParseForgeLogin("octo")
+	if err != nil {
+		t.Fatal(err)
+	}
+	reviewer, err := NewPullRequestReviewer(login, ReviewerChangesRequested)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if reviewer.Login() != login || reviewer.State() != ReviewerChangesRequested {
+		t.Fatalf("reviewer = %+v, want the login and state it was built with", reviewer)
+	}
+}
+
+func TestNewPullRequestReviewerRefusesAZeroLoginOrUnknownState(t *testing.T) {
+	login, err := ParseForgeLogin("octo")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := NewPullRequestReviewer(ForgeLogin{}, ReviewerPending); !errors.Is(err, ErrInvalidForgeLogin) {
+		t.Errorf("zero login error = %v, want ErrInvalidForgeLogin", err)
+	}
+	if _, err := NewPullRequestReviewer(login, ReviewerState(0)); !errors.Is(err, ErrUnknownReviewerState) {
+		t.Errorf("zero state error = %v, want ErrUnknownReviewerState", err)
+	}
+}
