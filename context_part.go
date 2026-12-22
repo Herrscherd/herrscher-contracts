@@ -26,7 +26,8 @@ type InjectedPart struct {
 	Part   ContextPart `json:"part"`
 	Tokens int         `json:"tokens" jsonschema:"minimum=0"`
 	// Items is the number of entries the block carries, one recalled memory each for the memory block; nil when the host gives no count, zero when the block carries none, even though it keeps its frame.
-	Items *int `json:"items,omitempty" jsonschema:"minimum=0"`
+	Items *int     `json:"items,omitempty" jsonschema:"minimum=0"`
+	Keys  []string `json:"keys,omitempty"`
 }
 
 // ErrInvalidInjectedPart is returned when an injected block has a field of the wrong JSON type or a number out of range.
@@ -37,6 +38,9 @@ var ErrNegativeInjectedItems = errors.New("negative injected item count")
 
 // ErrNegativeInjectedTokens is returned when a block reports a negative token size.
 var ErrNegativeInjectedTokens = errors.New("negative injected token count")
+
+// ErrInvalidInjectedKeys is returned when a block's keys are not one non-empty, unique key per counted entry.
+var ErrInvalidInjectedKeys = errors.New("invalid injected keys")
 
 type injectedPartWire InjectedPart
 
@@ -72,6 +76,26 @@ func (p InjectedPart) validate() error {
 	if p.Tokens < 0 {
 		return fmt.Errorf("%w: %d", ErrNegativeInjectedTokens, p.Tokens)
 	}
+	return p.validateKeys()
+}
+
+func (p InjectedPart) validateKeys() error {
+	if p.Keys == nil {
+		return nil
+	}
+	if p.Items == nil || *p.Items != len(p.Keys) {
+		return fmt.Errorf("%w: %d keys do not match the counted items", ErrInvalidInjectedKeys, len(p.Keys))
+	}
+	seen := make(map[string]struct{}, len(p.Keys))
+	for _, key := range p.Keys {
+		if key == "" {
+			return fmt.Errorf("%w: a key is empty", ErrInvalidInjectedKeys)
+		}
+		if _, dup := seen[key]; dup {
+			return fmt.Errorf("%w: key %q appears twice", ErrInvalidInjectedKeys, key)
+		}
+		seen[key] = struct{}{}
+	}
 	return nil
 }
 
@@ -92,5 +116,5 @@ func (e injectedPartTypeError) named() error {
 }
 
 func injectedPartWireFields() []string {
-	return []string{"part", "tokens", "items"}
+	return []string{"part", "tokens", "items", "keys"}
 }
