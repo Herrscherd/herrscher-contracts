@@ -564,10 +564,12 @@ gateway pair the host holds, the route `Policy` the host enforces, and a
 serves now. A backend must honour `Policy`: under `PolicyGatewayOnly` it
 neither runs a native listing (CLI or vendor API) nor returns native models,
 and under `PolicyAll` it lists its native models next to the gateway ones. A
-vendor that publishes no listing returns no models and no error. An error is a
-failed attempt: the host logs it and keeps its last list. A vendor CLI absent
-from the machine is such a failure and its error matches `exec.ErrNotFound`, so
-the host can log it without a warning.
+vendor that publishes no listing returns no models and no error. A vendor that
+lists nothing until its account is signed in returns `ErrSignedOut`, so the host
+can name the login command; one that lists its models without a login returns
+them. Any other error is a failed attempt: the host logs it and keeps its last
+list. A vendor CLI absent from the machine is such a failure and its error
+matches `exec.ErrNotFound`, so the host can log it without a warning.
 
 `PrepareDiscovered(kind, discovered)` turns that answer into the catalog of the
 backend. A model without a label takes its `ID`, a negative window is read as
