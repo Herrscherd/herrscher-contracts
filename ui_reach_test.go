@@ -2,6 +2,7 @@ package contracts
 
 import (
 	"errors"
+	"slices"
 	"testing"
 )
 
@@ -59,6 +60,49 @@ func driveVerbs(pending UIReach) []UIVerb {
 		{Path: []string{"drive", "list"}, Owner: "drive", ReadOnly: true},
 		{Path: []string{"drive", "sync"}, Owner: "drive"},
 		{Path: []string{"drive", "pending"}, Reach: pending, ReadOnly: true},
+	}
+}
+
+func galleryVerbs(without GalleryOperation) []UIVerb {
+	verbs := driveVerbs(UIReachAll())
+	for _, operation := range slices.Concat(GalleryReads(), GalleryWrites()) {
+		if operation != without {
+			verbs = append(verbs, UIVerb{Path: []string{"drive", string(operation)}, Owner: "drive", ReadOnly: slices.Contains(GalleryReads(), operation)})
+		}
+	}
+	return verbs
+}
+
+func galleryDeclaring(writes ...GalleryOperation) func(*UIDeclaration) {
+	return func(d *UIDeclaration) {
+		d.Views[0].Root = UIBlock{Type: BlockGallery, Bind: &UIBinding{Verb: []string{"drive", "list"}}, Writes: writes}
+	}
+}
+
+func TestCheckVerbsAsksAGalleryForItsReadsAndDeclaredWrites(t *testing.T) {
+	for _, missing := range slices.Concat(GalleryReads(), GalleryWrites()) {
+		bundle, err := LoadUI(uiPlugin(t, galleryDeclaring(GalleryWrites()...)))
+		if err != nil {
+			t.Fatalf("LoadUI = %v", err)
+		}
+		if err := bundle.CheckVerbs(galleryVerbs(missing)); !errors.Is(err, ErrUIVerb) {
+			t.Errorf("CheckVerbs without %s = %v, want ErrUIVerb", missing, err)
+		}
+		if err := bundle.CheckVerbs(galleryVerbs("")); err != nil {
+			t.Errorf("CheckVerbs = %v, want nil", err)
+		}
+	}
+	readOnly, err := LoadUI(uiPlugin(t, galleryDeclaring()))
+	if err != nil {
+		t.Fatalf("LoadUI = %v", err)
+	}
+	if err := readOnly.CheckVerbs(galleryVerbs(GalleryStoreWrite)); err != nil {
+		t.Errorf("CheckVerbs of a read only gallery = %v, want nil", err)
+	}
+	verbs := galleryVerbs(GallerySearchRead)
+	verbs = append(verbs, UIVerb{Path: []string{"drive", string(GallerySearchRead)}, Owner: "drive"})
+	if err := readOnly.CheckVerbs(verbs); !errors.Is(err, ErrUIWrite) {
+		t.Errorf("CheckVerbs with a search that writes = %v, want ErrUIWrite", err)
 	}
 }
 

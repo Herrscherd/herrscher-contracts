@@ -109,6 +109,7 @@ it is absent.
 | `SetupDeclaration`, `SetupScreen`, `SetupMode`, `SetupField`, `SetupCheck`, `SetupProbe`, `SetupResult`, `SetupMessage`, `ValidateSetup` | `setup_declaration.go` | how a plugin shows in the host's setup, set on `Plugin.Setup`: the module that installs it, its description, its place in its category, whether it is recommended, the screen that configures it and the trial of its CLI. The host draws the screen, saves the fields, runs the checks and bounds them in time. A check receives only the fields it names in `Reads`, through a `SetupProbe` that also lends it an HTTP GET and a command runner. Every text is a key of the plugin's own catalog, which `ValidateSetup` verifies at startup with the rest of the declaration |
 | `UICatalog`, `UICatalogBundle`, `UIMessage` | `protocol/protocol.go` | the answer of `ui catalog --json`: the messages of the catalog of each plugin the client gets, in one language, with their plural forms. See [Interface contributed by a plugin](#interface-contributed-by-a-plugin) |
 | `UIBundle`, `UIDeclaration`, `UIBlock`, `UIBinding`, `UIAction`, `UIIcon`, `LoadUI`, `ValidateUI`, `UIBundle.CheckVerbs`, `UIVerb`, `UIReach` (`UIReachAll`, `UIReachPlugins`, `UIReachNone`, `UIReach.All`), `Builder.Reach` | `ui_declaration.go`, `ui_validate.go`, `ui_icon.go`, `ui_reach.go` | what a plugin adds to a client's interface, read from its own `ui` folder set on `Plugin.UI`. See [Interface contributed by a plugin](#interface-contributed-by-a-plugin) |
+| `GalleryOperation`, `GalleryReads`, `GalleryWrites`, `GalleryVerdict`, `GalleryOverview`, `GalleryPage`, `GalleryDetail`, `GalleryContent`, `GalleryTriageChange`, `GalleryTriageStep` | `ui_gallery.go` | the operations the client calls on the family of a `gallery` block, and the JSON they answer and take. See [Interface contributed by a plugin](#interface-contributed-by-a-plugin) |
 | `SettingKind`, `SettingChoice`, `ValidateSettings` | `plugin_settings.go` | how a client edits each setting of `Manifest.Config`: its label, group, kind, choices, and whether it needs a restart or is advanced |
 | `Plurals`, `Messages` | `i18n/messages.go` | the messages of a catalog read from its sources in one language, each with the plural forms go-i18n reads from it, without rendering |
 | `SecretShape` | `secret_shape.go` | a token form a plugin issues, set on `Plugin.SecretShapes`: its fixed `Prefix`, then at least sixteen letters, digits, underscores or hyphens. `Registry.SecretShapes` collects the shapes of every registered plugin, so the host masks the tokens of each plugin it has built in and of no other |
@@ -164,7 +165,7 @@ it is absent.
 | `MaxJobLogBytes`, `ValidateLogLimit`, `ErrInvalidLogLimit` | `forge_refs.go` | the largest log tail `Forge.JobLog` returns, and the check of a requested size against it |
 | `Definition`, `Family`, `Command`, `Sub`, `Build`, `Leaf`, `Role` (`Viewer`, `Member`, `Operator`, `Owner`), `LowerRole`, `Agents` (`AgentsRun`, `AgentsAsk`, `AgentsNever`), `Reach` (`ReachOwner`, `ReachOf`), `Shared`, `NodeError` and the `Err*` sentinels of `Build` | `command_tree.go`, `command_tree_errors.go` | the command tree a plugin declares: families, commands and subcommands inheriting their role, agents answer, reach and access, and `Build` checking every node into the flat list of leaves, or refusing with the node that breaks an invariant |
 | `CheckRefusesForeignHost`, `CheckListsRepositories`, `CheckPullRequestFeed`, `CheckConditionalIssuesRefusesInvalidInput`, `CheckConditionalIssuesBindsRevisions`, `CheckReviewerRefusesInvalidInput`, `CheckReviewerAnchorsOnHead`, `CheckPullRequestCommitListerRefusesInvalidInput`, `CheckPullRequestReviewersSortedOnce` | `forgetest/` | test support, imported from `_test.go` files only: `CheckRefusesForeignHost` calls every method of a `Forge` that takes a repository, pull request, job, thread or issue with a reference on a foreign host, and fails the test unless each returns `ErrForgeWrongHost`. When the forge also implements `IssueWriter`, `RequiredChecksSource` or `ConditionalIssues`, their methods are called the same way, with the branch `main` and an empty since for `IssuesSince`. `CheckListsRepositories` pages through `Repositories` one item at a time and fails unless a limit outside `MaxPageLimit` is refused with `ErrInvalidPageLimit`, a valid page returns no error, the listing ends with an empty `Next` within 100 pages, and every repository is on the host given. Each page gets ten seconds, a call that ignores its context fails at that deadline, and the whole walk gets two minutes, after which it fails naming the budget. `CheckPullRequestFeed` opens the `PullRequestFeed` of a pull request, cancels it, and fails unless the channel closes within ten seconds of the cancellation and every signal is well formed, with an error signal, if any, the last before the close. A refusal at open passes. A valid signal sent after the cancellation is accepted, and the check does not prove that no new signal follows once the cancellation has been observed nor that no send blocks, so a plugin proves those in its own tests, along with the path of a stream that fails mid-stream, which the check cannot make fail. Its tests run the exported check under `testing/synctest`, so the timeouts are checked against simulated time. `CheckConditionalIssuesRefusesInvalidInput` fails unless an `IssueQuery` outside its closed sets returns `ErrInvalidIssueQuery` and a limit outside its range returns `ErrInvalidPageLimit`. `CheckConditionalIssuesBindsRevisions` fails when the revision of one query, or of one page, is accepted by another, and when a revision of another read gives `ErrForgeNotModified` instead of the listing. `CheckReviewerRefusesInvalidInput` calls `SubmitReview`, `CommentOnLine` and `MergeAtHead` of a `ForgeReviewer` with their zero values and fails unless each returns `ErrInvalidRef`. `CheckReviewerAnchorsOnHead` takes a `ReviewTarget`, an open pull request whose diff holds a line of a file on the right side, and reads its head through the `Forge`. It fails unless a review, a line comment and a merge anchored on that head succeed and the pull request ends merged, and unless the same three anchored on another head each return `ErrHeadMoved` and leave the head, state, latest review and thread count of the pull request as they were. Each page of the thread listing gets ten seconds, the listing ends within 100 pages, and the whole listing of one read gets two minutes, after which the check fails naming the budget. The merge runs last, so the target must be a pull request the plugin's tests own. A merge with a method other than merge never reaches a forge, since `NewPullRequestMerge` refuses it, and a zero commit is refused by the constructors before a forge sees it, so these checks cannot test those refusals; the contracts package tests cover the constructors. A plugin runs these checks against its forge in its own tests, and skips the reviewer checks when its forge does not implement `ForgeReviewer` |
-| `CheckConnectorDeclarations`, `CheckConnectorKeepsSecrets`, `CheckConnectorStreamUnblocks`, `CheckConnectorHonoursCancel`, `CheckConnectorError`, `Invocation` | `connectortest/` | test support, imported from `_test.go` files only: a connector's declarations pass `Validate`; no canary secret lent to an instance, nor a secret the plugin writes back with `Replace`, comes back as is, in hex or in any base64 alphabet at any byte alignment (so inside an HTTP Basic header too) in the data, the stream or the error of a call, and the check fails when given no invocation, a kind with no secret, or calls that read no secret; a written back secret shorter than 16 bytes is not searched for, since it matches ordinary text; the plugin's own stream, called directly and not through the host's bound, lets a Read under way return, and its Close return, within ten seconds once the context is cancelled and the stream closed; a call with a context already cancelled returns within ten seconds; a failing call returns the typed failure the test names. The example connector `notes`, in `example_connector_test.go`, runs every check but the secret one, since its kind has no secret |
+| `CheckConnectorDeclarations`, `CheckConnectorKeepsSecrets`, `CheckConnectorStreamUnblocks`, `CheckConnectorHonoursCancel`, `CheckConnectorError`, `CheckGallery`, `CheckGalleryAnswer`, `Invocation` | `connectortest/` | test support, imported from `_test.go` files only: a connector's declarations pass `Validate`; no canary secret lent to an instance, nor a secret the plugin writes back with `Replace`, comes back as is, in hex or in any base64 alphabet at any byte alignment (so inside an HTTP Basic header too) in the data, the stream or the error of a call, and the check fails when given no invocation, a kind with no secret, or calls that read no secret; a written back secret shorter than 16 bytes is not searched for, since it matches ordinary text; the plugin's own stream, called directly and not through the host's bound, lets a Read under way return, and its Close return, within ten seconds once the context is cancelled and the stream closed; a call with a context already cancelled returns within ten seconds; a failing call returns the typed failure the test names. The example connector `notes`, in `example_connector_test.go`, runs every check but the secret one, since its kind has no secret |
 | `RequireRefusalWithoutEcho`, `RequireBareSentinel`, `RequireNoSecretFragment`, `Probe` | `echotest/` | test support, imported from `_test.go` files only: the checks that a refusal does not echo the input it refuses, by a run of four bytes, and that a bare sentinel carries no text added to it |
 
 ## Registration and config
@@ -242,24 +243,36 @@ read only verb whose JSON output it selects with a JSON pointer, and an action
 either runs a verb of the plugin or opens one of its views. Every write is therefore a
 verb, with its access, roles and approvals.
 
-A `gallery` block is an image bank drawn as a whole screen. Its binding is the
-`list` verb the host gives every connector family, and the first word of that
-verb names the family. The declaration only checks that the binding is there:
-the host checks that its verb exists and reads. The client then calls these
-operations of the family, each with `--bank <instance>` and, for the reads,
-`--json`:
+A `gallery` block is an image bank drawn as a whole screen, for any connector
+family that keeps images. Its binding is the `list` verb the host gives every
+family, and the first word of that verb names the family:
 
-| Operation | Params | Reads or writes |
+```json
+{"type": "gallery", "bind": {"verb": ["images", "list"]}, "writes": ["annotate", "store", "triage"]}
+```
+
+The client calls these operations of the family, each with `--bank <instance>`,
+the instance being the target. A family answers the four reads, in the JSON of the type
+named here, and declares in `writes` those of the three writes it answers: the
+client draws no control for the others, so a read only gallery declares none.
+
+| Operation | Params, the ones always given in bold | Answers or writes |
 |---|---|---|
-| `overview` | | version, totals, projects with their collections, generators |
-| `search` | `project`, `collection`, `status`, `rating`, `generator`, `source`, `tag`, `find`, `order`, `limit`, `after` | a page of entries, the total on the first page, and the cursor `after` takes for the next one |
-| `show` | `entry` | an entry, its journal and the entries of the same prompt |
-| `content` | `hash` | the format and the base64 bytes of an image |
-| `annotate` | `lot`, `entry`, `status`, `rating`, `note`, `tag`, `untag` | writes a verdict, a rating, a note or a tag |
-| `store` | `lot`, `file`, `name` | writes an image into the bank |
-| `triage` | `lot`, `changes`, `summary`, `steps`, `author` | writes the verdicts of a lot, and may be proposed by a session, without the `author`, which is `OperatorOnly` |
+| `overview` | | `GalleryOverview`: version, totals, projects with their collections, generators |
+| `search` | **`order`**, **`limit`**, `project`, `collection`, `status`, `rating`, `generator`, `source`, `tag`, `find`, `after` | `GalleryPage`: a page of entries, the total on the first page, and the cursor `after` takes for the next one |
+| `show` | **`entry`** | `GalleryDetail`: an entry, its journal and the entries of the same prompt |
+| `content` | **`hash`** | `GalleryContent`: the format and the base64 bytes of an image |
+| `annotate` | **`lot`**, **`entry`**, `status`, `rating`, `tag`, `untag` | writes a verdict, a rating or a tag |
+| `store` | **`lot`**, **`file`**, `name` | writes an image into the bank |
+| `triage` | **`lot`**, **`changes`**, `summary`, `steps`, `author` | writes the verdicts of a lot. It is `Proposable`: a session proposes it, without the `author`, which is `OperatorOnly`. `changes` is a JSON list of `GalleryTriageChange` and `steps` one of `GalleryTriageStep` |
 
-A `lot` is `project/collection`.
+A `lot` is `project/collection`, `order` is `newest` or `oldest`, `rating` is
+the lowest one kept, and `source` takes `hand-made`, the images of no generator.
+A family may declare more params, as long as none of them is required.
+`CheckVerbs` refuses a gallery whose family lacks one of the reads or a write it
+declares. The tests of the plugin prove the rest: `connectortest.CheckGallery`
+checks the params of each operation, and `connectortest.CheckGalleryAnswer` what
+a read answers.
 
 The rules `LoadUI` enforces when the host loads a plugin:
 
