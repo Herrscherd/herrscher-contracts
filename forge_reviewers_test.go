@@ -47,7 +47,7 @@ func TestReviewerStateStringsNameEachValue(t *testing.T) {
 }
 
 func TestReviewerStatesListsEveryState(t *testing.T) {
-	listed := map[ReviewerState]bool{}
+	listed := make(map[ReviewerState]bool)
 	for _, state := range ReviewerStates() {
 		listed[state] = true
 	}
