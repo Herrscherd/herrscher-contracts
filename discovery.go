@@ -2,9 +2,13 @@ package contracts
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"slices"
 )
+
+// ErrSignedOut is the answer of a [ModelDiscoverer] whose vendor lists nothing until the account is signed in, matched with errors.Is.
+var ErrSignedOut = errors.New("signed out")
 
 // DiscoveryAccess is what the host hands a discovery function: the gateway pair it holds, the route policy it enforces and the environment reader.
 type DiscoveryAccess struct {
@@ -13,7 +17,7 @@ type DiscoveryAccess struct {
 	Getenv  func(string) string
 }
 
-// ModelDiscoverer lists the models a vendor serves now; no listing on this machine means no models and no error.
+// ModelDiscoverer lists the models a vendor serves now; no listing on this machine means no models and no error, and an account to sign in first means [ErrSignedOut].
 type ModelDiscoverer func(ctx context.Context, access DiscoveryAccess) ([]ModelSpec, error)
 
 // PrepareDiscovered turns the answer of a [ModelDiscoverer] into the catalog of its backend: a model without a label takes its ID, a negative context window is unknown, the second of two models with the same route and argument is dropped. One invalid entry refuses the whole list.
