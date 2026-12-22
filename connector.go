@@ -42,6 +42,33 @@ func (e Effect) String() string {
 	return fmt.Sprintf("Effect(%d)", int(e))
 }
 
+// MarshalText writes the short name of the effect, and refuses a value that is none of the four.
+func (e Effect) MarshalText() ([]byte, error) {
+	if !e.known() {
+		return nil, fmt.Errorf("%w: %d", ErrUnknownEffect, int(e))
+	}
+	return []byte(e.String()), nil
+}
+
+// UnmarshalText reads the short name of an effect and refuses any other word.
+func (e *Effect) UnmarshalText(text []byte) error {
+	for _, candidate := range []Effect{EffectRead, EffectWrite, EffectSend, EffectAdmin} {
+		if candidate.String() == string(text) {
+			*e = candidate
+			return nil
+		}
+	}
+	return fmt.Errorf("%w: %q", ErrUnknownEffect, text)
+}
+
+func (e Effect) known() bool {
+	switch e {
+	case EffectRead, EffectWrite, EffectSend, EffectAdmin:
+		return true
+	}
+	return false
+}
+
 // ParamRole is what a parameter of an operation names, which tells the host how to check it before the plugin sees it.
 type ParamRole int
 

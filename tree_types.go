@@ -64,6 +64,42 @@ func (s Shown) known() bool {
 	return false
 }
 
+// ErrUnknownShown reports a shown word that is none of the four ways a value is shown.
+var ErrUnknownShown = errors.New("unknown shown")
+
+// MarshalText writes the wire word of the way a value is shown, and refuses a value that is none of the four.
+func (s Shown) MarshalText() ([]byte, error) {
+	if !s.known() {
+		return nil, fmt.Errorf("%w: %d", ErrUnknownShown, uint8(s))
+	}
+	return []byte(s.text()), nil
+}
+
+// UnmarshalText reads the wire word of a way a value is shown and refuses any other word.
+func (s *Shown) UnmarshalText(text []byte) error {
+	for _, candidate := range []Shown{ShownPlain, ShownSecret, ShownCredentialURL, ShownCommand} {
+		if candidate.text() == string(text) {
+			*s = candidate
+			return nil
+		}
+	}
+	return fmt.Errorf("%w: %q", ErrUnknownShown, text)
+}
+
+func (s Shown) text() string {
+	switch s {
+	case ShownPlain:
+		return "plain"
+	case ShownSecret:
+		return "secret"
+	case ShownCredentialURL:
+		return "credential-url"
+	case ShownCommand:
+		return "command"
+	}
+	return ""
+}
+
 // ErrInvalidName reports a command name that is empty, has a space or a star, or is not lower case.
 var ErrInvalidName = errors.New("invalid command name")
 
@@ -99,20 +135,20 @@ func (o optional[T]) or(inherited optional[T]) optional[T] {
 
 // Spec is one mounted command as a catalog, a help screen or a tool list reads it.
 type Spec struct {
-	Path   []string
-	Help   string
-	Params []SpecParam
-	Effect Effect
-	Access *Access
-	Tool   bool
-	Bound  time.Duration
+	Path   []string      `json:"path"`
+	Help   string        `json:"help,omitempty"`
+	Params []SpecParam   `json:"params,omitempty"`
+	Effect Effect        `json:"effect"`
+	Access *Access       `json:"access,omitempty"`
+	Tool   bool          `json:"tool,omitempty"`
+	Bound  time.Duration `json:"bound"`
 }
 
 // SpecParam is one parameter of a Spec.
 type SpecParam struct {
-	Name     string
-	Help     string
-	Required bool
-	Value    bool
-	Shown    Shown
+	Name     string `json:"name"`
+	Help     string `json:"help,omitempty"`
+	Required bool   `json:"required,omitempty"`
+	Value    bool   `json:"value,omitempty"`
+	Shown    Shown  `json:"shown,omitempty"`
 }
