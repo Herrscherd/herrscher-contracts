@@ -52,7 +52,7 @@ func (e Effect) MarshalText() ([]byte, error) {
 
 // UnmarshalText reads the short name of an effect and refuses any other word.
 func (e *Effect) UnmarshalText(text []byte) error {
-	for _, candidate := range []Effect{EffectRead, EffectWrite, EffectSend, EffectAdmin} {
+	for _, candidate := range effects() {
 		if candidate.String() == string(text) {
 			*e = candidate
 			return nil
@@ -61,12 +61,12 @@ func (e *Effect) UnmarshalText(text []byte) error {
 	return fmt.Errorf("%w: %q", ErrUnknownEffect, text)
 }
 
+func effects() []Effect {
+	return []Effect{EffectRead, EffectWrite, EffectSend, EffectAdmin}
+}
+
 func (e Effect) known() bool {
-	switch e {
-	case EffectRead, EffectWrite, EffectSend, EffectAdmin:
-		return true
-	}
-	return false
+	return slices.Contains(effects(), e)
 }
 
 // ParamRole is what a parameter of an operation names, which tells the host how to check it before the plugin sees it.

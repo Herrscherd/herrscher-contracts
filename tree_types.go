@@ -3,6 +3,7 @@ package contracts
 import (
 	"errors"
 	"fmt"
+	"slices"
 	"strings"
 	"time"
 	"unicode"
@@ -56,12 +57,12 @@ const (
 	ShownCommand
 )
 
+func shownModes() []Shown {
+	return []Shown{ShownPlain, ShownSecret, ShownCredentialURL, ShownCommand}
+}
+
 func (s Shown) known() bool {
-	switch s {
-	case ShownPlain, ShownSecret, ShownCredentialURL, ShownCommand:
-		return true
-	}
-	return false
+	return slices.Contains(shownModes(), s)
 }
 
 // ErrUnknownShown reports a shown word that is none of the four ways a value is shown.
@@ -77,7 +78,7 @@ func (s Shown) MarshalText() ([]byte, error) {
 
 // UnmarshalText reads the wire word of a way a value is shown and refuses any other word.
 func (s *Shown) UnmarshalText(text []byte) error {
-	for _, candidate := range []Shown{ShownPlain, ShownSecret, ShownCredentialURL, ShownCommand} {
+	for _, candidate := range shownModes() {
 		if candidate.text() == string(text) {
 			*s = candidate
 			return nil
@@ -138,7 +139,7 @@ type Spec struct {
 	Path   []string      `json:"path"`
 	Help   string        `json:"help,omitempty"`
 	Params []SpecParam   `json:"params,omitempty"`
-	Effect Effect        `json:"effect"`
+	Effect Effect        `json:"effect,omitempty"`
 	Access *Access       `json:"access,omitempty"`
 	Tool   bool          `json:"tool,omitempty"`
 	Bound  time.Duration `json:"bound"`
