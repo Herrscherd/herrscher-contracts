@@ -268,6 +268,18 @@ func foreignCalls(forge contracts.Forge, foreign contracts.ForgeRepoRef, refs fo
 			return err
 		}})
 	}
+	if lister, lists := forge.(contracts.PullRequestCommitLister); lists {
+		calls = append(calls, namedCall{"PullRequestCommits", func(ctx context.Context) error {
+			_, err := lister.PullRequestCommits(ctx, refs.pull, contracts.PageRequest{})
+			return err
+		}})
+	}
+	if lister, lists := forge.(contracts.PullRequestReviewerLister); lists {
+		calls = append(calls, namedCall{"PullRequestReviewers", func(ctx context.Context) error {
+			_, err := lister.PullRequestReviewers(ctx, refs.pull)
+			return err
+		}})
+	}
 	if writer, writes := forge.(contracts.IssueWriter); writes {
 		calls = append(calls,
 			namedCall{"OpenIssue", func(ctx context.Context) error {
