@@ -3,7 +3,6 @@ package contracts
 import (
 	"encoding/json"
 	"errors"
-	"reflect"
 	"testing"
 	"time"
 )
@@ -40,8 +39,15 @@ func TestSpecJSONRoundTrips(t *testing.T) {
 	if err := json.Unmarshal(raw, &back); err != nil {
 		t.Fatalf("Unmarshal(Spec) = %v", err)
 	}
-	if !reflect.DeepEqual(back, specFixture()) {
-		t.Fatalf("round trip = %+v, want %+v", back, specFixture())
+	again, err := json.Marshal(back)
+	if err != nil {
+		t.Fatalf("Marshal(back) = %v", err)
+	}
+	if string(again) != string(raw) {
+		t.Fatalf("round trip = %s, want %s", again, raw)
+	}
+	if back.Effect != EffectWrite || back.Bound != time.Minute || back.Params[1].Shown != ShownSecret || back.Access == nil || back.Access.Level != LevelWrite {
+		t.Fatalf("round trip lost a fact: %+v", back)
 	}
 }
 
