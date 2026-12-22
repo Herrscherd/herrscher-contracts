@@ -247,3 +247,18 @@ func TestConnectorsIncludeAFamilyDeclaredByAPluginOfAnotherCategory(t *testing.T
 		t.Fatalf("Connectors() = %+v, want only the github family", got)
 	}
 }
+
+func TestRegistryPluginsReturnsACopy(t *testing.T) {
+	var r Registry
+	r.Register(Plugin{Manifest: Manifest{Kind: "discord", Category: CategoryGateway}})
+	r.Register(Plugin{Manifest: Manifest{Kind: "alpha", Category: CategoryBackend}})
+	got := r.Plugins()
+	got[0].Manifest.Kind = "changed"
+	got[1] = Plugin{}
+	if kind := r.Plugins()[0].Manifest.Kind; kind != "discord" {
+		t.Fatalf("mutating Plugins() changed the registry: first kind is %q", kind)
+	}
+	if kind := r.Plugins()[1].Manifest.Kind; kind != "alpha" {
+		t.Fatalf("replacing an entry of Plugins() changed the registry: second kind is %q", kind)
+	}
+}

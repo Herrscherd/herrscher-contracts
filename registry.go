@@ -119,7 +119,7 @@ func preferenceRank(plugin Plugin, kind string) int {
 }
 
 // Plugins returns every registered plugin, in registration order as reordered by PreferBackend.
-func (r *Registry) Plugins() []Plugin { return r.plugins }
+func (r *Registry) Plugins() []Plugin { return slices.Clone(r.plugins) }
 
 func (r *Registry) byCategory(category Category) []Plugin {
 	var out []Plugin
