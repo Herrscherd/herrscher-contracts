@@ -187,6 +187,9 @@ func TestValidateUIRefusesEachBrokenPart(t *testing.T) {
 		"gallery of a verb that is no list": {func(d *UIDeclaration) {
 			d.Views[0].Root = UIBlock{Type: BlockGallery, Bind: &UIBinding{Verb: []string{"drive", "pending"}}}
 		}, ErrUIGallery},
+		"gallery of a verb of one word": {func(d *UIDeclaration) {
+			d.Views[0].Root = UIBlock{Type: BlockGallery, Bind: &UIBinding{Verb: []string{"list"}}}
+		}, ErrUIGallery},
 		"gallery of a longer verb": {func(d *UIDeclaration) {
 			d.Views[0].Root = UIBlock{Type: BlockGallery, Bind: &UIBinding{Verb: []string{"drive", "list", "all"}}}
 		}, ErrUIGallery},

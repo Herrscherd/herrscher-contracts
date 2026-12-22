@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"slices"
+	"strings"
 	"testing"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
@@ -105,7 +106,7 @@ func checkGalleryParams(report reporter, spec *contracts.OperationSpec, call *ga
 	}
 }
 
-// CheckGalleryAnswer fails the test unless data, what the read operation returned, is an answer the client can draw: the JSON of the matching type of the contract, with the values it needs.
+// CheckGalleryAnswer fails the test unless data, what a read or the annotate operation returned, is an answer the client can draw: the JSON of the matching type of the contract, with the values it needs.
 func CheckGalleryAnswer(tb testing.TB, operation contracts.GalleryOperation, data any) {
 	tb.Helper()
 	checkGalleryAnswer(tb, operation, data)
@@ -131,7 +132,7 @@ func galleryAnswerError(operation contracts.GalleryOperation, encoded []byte) er
 	case contracts.GallerySearchRead:
 		page, err := decoded[contracts.GalleryPage](encoded)
 		return errors.Join(err, pageError(&page))
-	case contracts.GalleryShowRead:
+	case contracts.GalleryShowRead, contracts.GalleryAnnotateWrite:
 		detail, err := decoded[contracts.GalleryDetail](encoded)
 		return errors.Join(err, detailError(&detail))
 	case contracts.GalleryContentRead:
@@ -140,7 +141,7 @@ func galleryAnswerError(operation contracts.GalleryOperation, encoded []byte) er
 			return errors.Join(err, fmt.Errorf("format %q with %d bytes: %w", content.Format, len(content.Data), errGalleryAnswer))
 		}
 		return err
-	case contracts.GalleryAnnotateWrite, contracts.GalleryStoreWrite, contracts.GalleryTriageWrite:
+	case contracts.GalleryStoreWrite, contracts.GalleryTriageWrite:
 		return fmt.Errorf("the client draws no answer of it: %w", errGalleryAnswer)
 	default:
 		return fmt.Errorf("no operation of a gallery: %w", errGalleryAnswer)
@@ -156,6 +157,16 @@ func decoded[T any](encoded []byte) (T, error) {
 func overviewError(overview *contracts.GalleryOverview) error {
 	if overview.Projects == nil || overview.Generators == nil {
 		return fmt.Errorf("no list of projects or no list of generators: %w", errGalleryAnswer)
+	}
+	for _, project := range overview.Projects {
+		if !galleryFolder(project.Name) {
+			return fmt.Errorf("project %q: %w", project.Name, errGalleryAnswer)
+		}
+		for _, collection := range project.Collections {
+			if !galleryFolder(collection.Name) {
+				return fmt.Errorf("collection %q of %q: %w", collection.Name, project.Name, errGalleryAnswer)
+			}
+		}
 	}
 	counted := overview.Counts.Unreviewed + overview.Counts.Keep + overview.Counts.Maybe + overview.Counts.Reject
 	if counted != overview.Total {
@@ -195,8 +206,12 @@ func entriesError(entries []contracts.GalleryEntry) error {
 	return failure
 }
 
+func galleryFolder(name string) bool {
+	return name != "" && !strings.Contains(name, "/")
+}
+
 func entryError(entry *contracts.GalleryEntry) error {
-	named := entry.ID > 0 && entry.Project != "" && entry.Collection != "" && entry.Name != "" && !entry.CreatedAt.IsZero()
+	named := entry.ID > 0 && entry.ID <= contracts.MaxGalleryID && galleryFolder(entry.Project) && galleryFolder(entry.Collection) && entry.Name != "" && !entry.CreatedAt.IsZero()
 	drawn := entry.Image.Hash != "" && entry.Image.Width > 0 && entry.Image.Height > 0
 	judged := slices.Contains(contracts.GalleryVerdicts(), entry.Annotation.Status) &&
 		entry.Annotation.Rating >= 0 && entry.Annotation.Rating <= maxGalleryRating

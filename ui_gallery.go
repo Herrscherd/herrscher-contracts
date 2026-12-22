@@ -9,7 +9,7 @@ import (
 // GalleryOperation names an operation the client calls on the connector family a gallery block draws.
 type GalleryOperation string
 
-// The operations a gallery calls, each with the params the client gives it. A family answers the four reads; the writes it answers are those its block declares.
+// The operations a gallery calls. A family answers the four reads; the writes it answers are those its block declares.
 const (
 	GalleryOverviewRead  GalleryOperation = "overview"
 	GallerySearchRead    GalleryOperation = "search"
@@ -92,7 +92,10 @@ type GalleryPage struct {
 	Next    *string        `json:"next"`
 }
 
-// GalleryEntry is one image of a gallery, filed under a project and a collection. ID is above zero.
+// MaxGalleryID is the highest ID of an entry, the last whole number a client written in JavaScript reads exactly.
+const MaxGalleryID = 1<<53 - 1
+
+// GalleryEntry is one image of a gallery, filed under a project and a collection whose names hold no slash. ID runs from 1 to MaxGalleryID.
 type GalleryEntry struct {
 	ID         int64              `json:"id"`
 	Project    string             `json:"project"`
@@ -136,7 +139,7 @@ type GalleryAnnotation struct {
 	Tags   []string       `json:"tags"`
 }
 
-// GalleryDetail is what the show operation answers. Near holds the other entries of the same prompt.
+// GalleryDetail is what the show operation answers, and the annotate operation once it wrote. Near holds the other entries of the same prompt.
 type GalleryDetail struct {
 	Entry   GalleryEntry         `json:"entry"`
 	Journal []GalleryJournalLine `json:"journal"`
