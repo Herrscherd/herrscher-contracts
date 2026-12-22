@@ -3,6 +3,7 @@ package contracts
 import (
 	"encoding/json"
 	"errors"
+	"slices"
 	"strings"
 	"testing"
 )
@@ -81,6 +82,7 @@ func TestInjectedPartWire(t *testing.T) {
 		{name: "a present zero is a block with no entry", value: InjectedPart{Part: ContextMemory, Tokens: 120, Items: sizeOf(0)}, wire: `{"part":"memory","tokens":120,"items":0}`},
 		{name: "a counted list keeps its items", value: InjectedPart{Part: ContextMemory, Tokens: 120, Items: sizeOf(12)}, wire: `{"part":"memory","tokens":120,"items":12}`},
 		{name: "an empty block costs no tokens", value: InjectedPart{Part: ContextTurn, Tokens: 0}, wire: `{"part":"turn","tokens":0}`},
+		{name: "counted keys name each recalled memory", value: InjectedPart{Part: ContextMemory, Tokens: 120, Items: sizeOf(2), Keys: []string{"deploy/rollback", "ops/alerts"}}, wire: `{"part":"memory","tokens":120,"items":2,"keys":["deploy/rollback","ops/alerts"]}`},
 	}
 	for _, tc := range tests {
 		t.Run(tc.name, func(t *testing.T) {
@@ -167,6 +169,45 @@ func TestInjectedPartRefusesANegativeCounts(t *testing.T) {
 	}
 }
 
+func TestInjectedPartRefusesKeysThatDoNotNameOneEntryEach(t *testing.T) {
+	tests := []struct {
+		name  string
+		value InjectedPart
+		wire  string
+	}{
+		{name: "keys without a count", value: InjectedPart{Part: ContextMemory, Tokens: 1, Keys: []string{"a"}}, wire: `{"part":"memory","tokens":1,"keys":["a"]}`},
+		{name: "fewer keys than items", value: InjectedPart{Part: ContextMemory, Tokens: 1, Items: sizeOf(2), Keys: []string{"a"}}, wire: `{"part":"memory","tokens":1,"items":2,"keys":["a"]}`},
+		{name: "more keys than items", value: InjectedPart{Part: ContextMemory, Tokens: 1, Items: sizeOf(1), Keys: []string{"a", "b"}}, wire: `{"part":"memory","tokens":1,"items":1,"keys":["a","b"]}`},
+		{name: "an empty key", value: InjectedPart{Part: ContextMemory, Tokens: 1, Items: sizeOf(2), Keys: []string{"a", ""}}, wire: `{"part":"memory","tokens":1,"items":2,"keys":["a",""]}`},
+		{name: "a key twice", value: InjectedPart{Part: ContextMemory, Tokens: 1, Items: sizeOf(2), Keys: []string{"a", "a"}}, wire: `{"part":"memory","tokens":1,"items":2,"keys":["a","a"]}`},
+	}
+	for _, tc := range tests {
+		t.Run(tc.name, func(t *testing.T) {
+			if _, err := json.Marshal(tc.value); !errors.Is(err, ErrInvalidInjectedKeys) {
+				t.Fatalf("json.Marshal() = %v, want ErrInvalidInjectedKeys", err)
+			}
+			if _, err := json.Marshal(Event{T: "reply", Done: true, Injected: []InjectedPart{tc.value}}); !errors.Is(err, ErrInvalidInjectedKeys) {
+				t.Fatalf("json.Marshal(event) = %v, want ErrInvalidInjectedKeys", err)
+			}
+			var part InjectedPart
+			if err := json.Unmarshal([]byte(tc.wire), &part); !errors.Is(err, ErrInvalidInjectedKeys) {
+				t.Fatalf("json.Unmarshal() = %v, want ErrInvalidInjectedKeys", err)
+			}
+			event := `{"t":"reply","injected":[` + tc.wire + `]}`
+			if _, err := DecodeEvent([]byte(event)); !errors.Is(err, ErrInvalidEvent) || !errors.Is(err, ErrInvalidInjectedKeys) {
+				t.Fatalf("DecodeEvent() = %v, want ErrInvalidEvent and ErrInvalidInjectedKeys", err)
+			}
+		})
+	}
+}
+
+func TestInjectedPartKeysWrongTypeNamesTheKeysField(t *testing.T) {
+	_, err := DecodeEvent([]byte(`{"t":"reply","injected":[{"part":"memory","tokens":1,"items":1,"keys":"a"}]}`))
+	requireNamedWireType(t, err, ErrInvalidEvent, "injected")
+	var part InjectedPart
+	requireNamedWireType(t, json.Unmarshal([]byte(`{"part":"memory","tokens":1,"keys":3}`), &part), ErrInvalidInjectedPart, "keys")
+}
+
 func sameInjectedPart(a, b InjectedPart) bool {
-	return a.Part == b.Part && a.Tokens == b.Tokens && sameSize(a.Items, b.Items)
+	return a.Part == b.Part && a.Tokens == b.Tokens && sameSize(a.Items, b.Items) && slices.Equal(a.Keys, b.Keys)
 }

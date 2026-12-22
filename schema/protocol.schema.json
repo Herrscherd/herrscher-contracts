@@ -809,6 +809,12 @@
         "items": {
           "type": "integer",
           "minimum": 0
+        },
+        "keys": {
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
         }
       },
       "additionalProperties": false,
