@@ -59,6 +59,7 @@ func DeriveReviewerState(reviews []ReviewRecord, requested bool) (ReviewerState,
 			return ReviewerApproved, true
 		case ReviewVerdictRequestChanges:
 			return ReviewerChangesRequested, true
+		case ReviewVerdictComment:
 		}
 	}
 	for _, review := range reviews {

@@ -62,9 +62,9 @@ func TestNewPullRequestCommitCutsTheTitleToItsFirstLine(t *testing.T) {
 		"":                  "",
 	}
 	for message, want := range cases {
-		commit, err := NewPullRequestCommit(sha, message, "a", time.Time{})
-		if err != nil {
-			t.Fatal(err)
+		commit, commitErr := NewPullRequestCommit(sha, message, "a", time.Time{})
+		if commitErr != nil {
+			t.Fatal(commitErr)
 		}
 		if commit.Title() != want {
 			t.Errorf("title of %q = %q, want %q", message, commit.Title(), want)
