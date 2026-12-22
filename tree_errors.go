@@ -36,6 +36,9 @@ var ErrSelf = errors.New("self command must be viewer")
 // ErrSession reports a session access that is not set, or a plugin admin command that sets a session access other than never.
 var ErrSession = errors.New("command session access is invalid")
 
+// ErrSessionOwn reports a leaf limited to the calling session for which no session parameter names the target.
+var ErrSessionOwn = errors.New("session runs a command on itself only, but the leaf names no session parameter")
+
 // ErrSessionReads reports a leaf limited to reads for sessions whose effect is not a read.
 var ErrSessionReads = errors.New("session reads only a command that does not write")
 

@@ -51,6 +51,7 @@ type Facts struct {
 	ExitIsVerdict  bool
 	SessionRefusal string
 	RoleRefusal    string
+	Identified     bool
 	SessionParam   string
 	humanDecides   func([]string) bool
 }
@@ -154,6 +155,7 @@ func (m MountedLeaf) Facts() Facts {
 		ExitIsVerdict:  leaf.leaf.exitIsVerdict.value,
 		SessionRefusal: leaf.leaf.sessionRefusal.value,
 		RoleRefusal:    def.roleRefusal.value,
+		Identified:     def.identified.value,
 		SessionParam:   leaf.leaf.sessionParam.value,
 		humanDecides:   leaf.leaf.humanDecides.value,
 	}
@@ -292,6 +294,8 @@ func checkResolved(resolved Definition, leaf LeafNode, contributed bool) error {
 		return ErrSession
 	case resolved.sessions.value == SessionReads && leaf.effect != EffectRead:
 		return ErrSessionReads
+	case (resolved.sessions.value == SessionOwn || resolved.stewards.value == SessionOwn) && !leaf.leaf.sessionParam.set:
+		return ErrSessionOwn
 	case leaf.leaf.self.value && resolved.role.value != RoleViewer:
 		return ErrSelf
 	}

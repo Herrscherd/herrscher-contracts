@@ -12,17 +12,18 @@ import (
 // SessionAccess is what an agent or steward session may do with a command.
 type SessionAccess uint8
 
-// The four answers a session can get for a command: run it, run only the reads, hand it to the operator, or refuse it.
+// The five answers a session can get for a command: run it, run only the reads, run it on the session itself only, hand it to the operator, or refuse it.
 const (
 	SessionAll SessionAccess = iota + 1
 	SessionReads
 	SessionAsks
 	SessionNever
+	SessionOwn
 )
 
 func (s SessionAccess) known() bool {
 	switch s {
-	case SessionAll, SessionReads, SessionAsks, SessionNever:
+	case SessionAll, SessionReads, SessionAsks, SessionNever, SessionOwn:
 		return true
 	}
 	return false
