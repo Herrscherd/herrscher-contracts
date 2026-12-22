@@ -255,6 +255,8 @@ The client calls these operations of the family, each with `--bank <instance>`,
 the instance being the target. A family answers the four reads, in the JSON of the type
 named here, and declares in `writes` those of the three writes it answers: the
 client draws no control for the others, so a read only gallery declares none.
+The lists `projects`, `generators`, `entries`, `journal` and `near` are always
+in the answer, empty when there is nothing to list.
 
 | Operation | Params, the ones always given in bold | Answers or writes |
 |---|---|---|

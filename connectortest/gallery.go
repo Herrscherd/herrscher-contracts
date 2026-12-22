@@ -154,8 +154,8 @@ func decoded[T any](encoded []byte) (T, error) {
 }
 
 func overviewError(overview *contracts.GalleryOverview) error {
-	if overview.Projects == nil {
-		return fmt.Errorf("no list of projects: %w", errGalleryAnswer)
+	if overview.Projects == nil || overview.Generators == nil {
+		return fmt.Errorf("no list of projects or no list of generators: %w", errGalleryAnswer)
 	}
 	counted := overview.Counts.Unreviewed + overview.Counts.Keep + overview.Counts.Maybe + overview.Counts.Reject
 	if counted != overview.Total {
@@ -176,6 +176,9 @@ func pageError(page *contracts.GalleryPage) error {
 
 func detailError(detail *contracts.GalleryDetail) error {
 	failure := errors.Join(entryError(&detail.Entry), entriesError(detail.Near))
+	if detail.Journal == nil || detail.Near == nil {
+		failure = errors.Join(failure, fmt.Errorf("no journal or no list of near entries: %w", errGalleryAnswer))
+	}
 	for _, line := range detail.Journal {
 		if line.At.IsZero() || !slices.Contains([]string{"added", "status", "rating", "note", "tag"}, line.Field) {
 			failure = errors.Join(failure, fmt.Errorf("journal line %q at %v: %w", line.Field, line.At, errGalleryAnswer))

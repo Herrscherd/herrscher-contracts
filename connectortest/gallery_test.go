@@ -114,7 +114,7 @@ func TestCheckGalleryAnswerTellsWhatTheClientCannotDraw(t *testing.T) {
 	unknownField.Field = "colour"
 	undated.At = time.Time{}
 	detail := func(lines ...contracts.GalleryJournalLine) contracts.GalleryDetail {
-		return contracts.GalleryDetail{Entry: galleryEntry(nil), Journal: lines}
+		return contracts.GalleryDetail{Entry: galleryEntry(nil), Journal: lines, Near: []contracts.GalleryEntry{}}
 	}
 	overview, search, show, content := contracts.GalleryOverviewRead, contracts.GallerySearchRead, contracts.GalleryShowRead, contracts.GalleryContentRead
 	cases := map[string]struct {
@@ -122,9 +122,10 @@ func TestCheckGalleryAnswerTellsWhatTheClientCannotDraw(t *testing.T) {
 		data      any
 		drawn     bool
 	}{
-		"overview":               {overview, contracts.GalleryOverview{Total: 2, Counts: contracts.GalleryCounts{Unreviewed: 1, Keep: 1}, Projects: []contracts.GalleryProject{}}, true},
-		"overview no projects":   {overview, contracts.GalleryOverview{}, false},
-		"overview wrong total":   {overview, contracts.GalleryOverview{Total: 2, Projects: []contracts.GalleryProject{}}, false},
+		"overview":               {overview, contracts.GalleryOverview{Total: 2, Counts: contracts.GalleryCounts{Unreviewed: 1, Keep: 1}, Projects: []contracts.GalleryProject{}, Generators: []contracts.GalleryGenerator{}}, true},
+		"overview no projects":   {overview, contracts.GalleryOverview{Generators: []contracts.GalleryGenerator{}}, false},
+		"overview no generators": {overview, contracts.GalleryOverview{Projects: []contracts.GalleryProject{}}, false},
+		"overview wrong total":   {overview, contracts.GalleryOverview{Total: 2, Projects: []contracts.GalleryProject{}, Generators: []contracts.GalleryGenerator{}}, false},
 		"page":                   {search, page(nil), true},
 		"page of nothing":        {search, contracts.GalleryPage{Entries: []contracts.GalleryEntry{}}, true},
 		"page no entries":        {search, contracts.GalleryPage{}, false},
@@ -142,7 +143,9 @@ func TestCheckGalleryAnswerTellsWhatTheClientCannotDraw(t *testing.T) {
 		"detail":                 {show, detail(line), true},
 		"detail unknown field":   {show, detail(unknownField), false},
 		"detail undated line":    {show, detail(undated), false},
-		"detail near no name": {show, contracts.GalleryDetail{Entry: galleryEntry(nil), Near: []contracts.GalleryEntry{
+		"detail no journal":      {show, contracts.GalleryDetail{Entry: galleryEntry(nil), Near: []contracts.GalleryEntry{}}, false},
+		"detail no near":         {show, contracts.GalleryDetail{Entry: galleryEntry(nil), Journal: []contracts.GalleryJournalLine{line}}, false},
+		"detail near no name": {show, contracts.GalleryDetail{Entry: galleryEntry(nil), Journal: []contracts.GalleryJournalLine{line}, Near: []contracts.GalleryEntry{
 			galleryEntry(func(e *contracts.GalleryEntry) { e.Name = "" }),
 		}}, false},
 		"content":               {content, contracts.GalleryContent{Format: "png", Data: []byte{1}}, true},
