@@ -283,6 +283,16 @@ const (
 	CodeIssueTaskUndelivered
 	// CodeNoticesUndelivered reports that Count notices could not be delivered because the gateway's queue was full.
 	CodeNoticesUndelivered
+	// CodeHostExists reports that a host named Name is already registered.
+	CodeHostExists
+	// CodeHostKeyRefused reports that the host key of the host Host was refused: the key given does not match the one shown, or the key changed since it was confirmed; Reason says which.
+	CodeHostKeyRefused
+	// CodeHostProvisionFailed reports that the host Host could not be provisioned; Reason is the cause.
+	CodeHostProvisionFailed
+	// CodeHostKeyStoreFailed reports that the host key could not be written to the known_hosts file Path; Reason is the cause.
+	CodeHostKeyStoreFailed
+	// CodeHostRegisterFailed reports that the host Host could not be recorded in the host registry; Reason is the cause.
+	CodeHostRegisterFailed
 )
 
 // Codes returns every code, in declaration order.
@@ -318,7 +328,7 @@ func Codes() []Code {
 		CodeHealthInterfaceDeclaration, CodeHealthInterfaceIcon, CodeHealthInterfaceText, CodeHealthInterfaceCatalog, CodeHealthInterfaceVerb,
 		CodeRequestNotWaiting, CodeChoiceRefused, CodeSessionNotCheckpointable,
 		CodeApprovalPickMalformed, CodeApprovalPickNotOwned, CodeApproveAskUnauthenticated, CodeMCPHeaderUnauthenticated, CodeMCPHeaderNotYours, CodeMCPHeaderUnavailable, CodeMCPHeaderInsecure, CodeAccountTokenRefused, CodeAccountTokenExhausted,
-		CodeHostOffline, CodeQuotaLow, CodeSkillPending, CodeSessionChecksRed, CodeMCPImportTracked,
+		CodeHostOffline, CodeHostExists, CodeHostKeyRefused, CodeHostProvisionFailed, CodeHostKeyStoreFailed, CodeHostRegisterFailed, CodeQuotaLow, CodeSkillPending, CodeSessionChecksRed, CodeMCPImportTracked,
 		CodeApprovalReminder, CodeMemoryCeiling, CodeMemoryCeilingLimit,
 		CodeHeldNoticesLost, CodeIssueTaskUndelivered, CodeNoticesUndelivered,
 	}
@@ -577,6 +587,16 @@ func (c Code) Key() string {
 		return "account.token_exhausted"
 	case CodeHostOffline:
 		return "host.offline"
+	case CodeHostExists:
+		return "host.exists"
+	case CodeHostKeyRefused:
+		return "host.key_refused"
+	case CodeHostProvisionFailed:
+		return "host.provision_failed"
+	case CodeHostKeyStoreFailed:
+		return "host.key_store_failed"
+	case CodeHostRegisterFailed:
+		return "host.register_failed"
 	case CodeQuotaLow:
 		return "quota.low"
 	case CodeSkillPending:
@@ -783,6 +803,16 @@ func (c Code) params() (map[string]ArgKind, bool) {
 		return map[string]ArgKind{"Key": ArgText}, true
 	case CodeHostOffline:
 		return map[string]ArgKind{"Host": ArgText}, true
+	case CodeHostExists:
+		return map[string]ArgKind{nameParam: ArgText}, true
+	case CodeHostKeyRefused:
+		return map[string]ArgKind{"Host": ArgText, "Reason": ArgText}, true
+	case CodeHostProvisionFailed:
+		return map[string]ArgKind{"Host": ArgText, "Reason": ArgText}, true
+	case CodeHostKeyStoreFailed:
+		return map[string]ArgKind{"Path": ArgText, "Reason": ArgText}, true
+	case CodeHostRegisterFailed:
+		return map[string]ArgKind{"Host": ArgText, "Reason": ArgText}, true
 	case CodeQuotaLow:
 		return map[string]ArgKind{"Backend": ArgText, "Account": ArgText, "Percent": ArgText}, true
 	case CodeSessionChecksRed:

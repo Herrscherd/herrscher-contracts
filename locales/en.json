@@ -321,6 +321,31 @@
     "other": "the host \"{{.Host}}\" no longer answers, so its sessions cannot reach it until it is back: check its address and that it is powered on"
   },
   {
+    "id": "host.exists",
+    "description": "A host named Name is already registered; Name is that host",
+    "other": "a host named \"{{.Name}}\" already exists: choose another name, or remove it first"
+  },
+  {
+    "id": "host.key_refused",
+    "description": "The host key of the host Host was refused, because the key given does not match the one shown or because the key changed since it was confirmed; Reason says which",
+    "other": "the host key of \"{{.Host}}\" was refused: {{.Reason}}. Nothing was registered."
+  },
+  {
+    "id": "host.provision_failed",
+    "description": "The host Host could not be provisioned; Reason is the cause",
+    "other": "the host \"{{.Host}}\" could not be provisioned: {{.Reason}}"
+  },
+  {
+    "id": "host.key_store_failed",
+    "description": "The host key could not be written to the known_hosts file Path; Reason is the cause",
+    "other": "the host key could not be saved to \"{{.Path}}\": {{.Reason}}. The key was not trusted."
+  },
+  {
+    "id": "host.register_failed",
+    "description": "The host Host could not be recorded in the host registry; Reason is the cause",
+    "other": "the host \"{{.Host}}\" could not be recorded: {{.Reason}}"
+  },
+  {
     "id": "quota.low",
     "description": "The account of a backend has used most of its quota in its current window; Backend and Account identify it, Percent is the share used",
     "other": "the account \"{{.Account}}\" of {{.Backend}} has used {{.Percent}}% of its quota in the current window"
