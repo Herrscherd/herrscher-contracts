@@ -122,7 +122,7 @@ it is absent.
 
 | Name | File | What it is |
 |---|---|---|
-| `ModelSpec`, `Route`, `RoutePolicy` | `models.go` | the model catalog a backend declares, its route, and the policy that bounds it, plus `ValidateModels`, `FilterModels`, `GatewayCreds` and `NewGatewayCreds` |
+| `ModelSpec`, `Route`, `RoutePolicy` | `models.go` | a model a vendor serves, its route, and the policy that bounds it, plus `ValidateModels`, `FilterModels`, `GatewayCreds` and `NewGatewayCreds` |
 | `MergeEnv`, `ParseEnvSetting`, `EncodeEnvSetting` | `spawnenv.go` | encode and decode the per-session environment the host injects at spawn, and the `Env*` key constants both sides must use |
 | `WithPrincipal`, `PrincipalFrom` | `principal.go` | who is asking, carried on the context |
 | `ApprovalRequest`, `ApprovalAnswer`, `ApprovalDecision`, `ParseApprovalDecision`, `ErrInvalidDecision`, `ApprovalRefusal`, `ParseApprovalRefusal`, `ErrInvalidRefusal`, `ApprovalAsker`, `WithApprovalAsker`, `ApprovalAskerFrom` | `approval.go`, `approval_context.go` | a tool approval asked during a turn and its verdict, and the asker a backend carries on the context |
@@ -505,24 +505,26 @@ the input as having no known origin.
 
 ## Model routing
 
-A backend declares the models it knows how to run in `Manifest.Models`
-(`[]ModelSpec{ID, Label, Arg, Efforts, Route, InputPrice, OutputPrice,
-CacheReadPrice, CacheWritePrice, ContextWindow, Hidden}`), so the catalog is
-readable without instantiating anything.
+No model is written in a backend. The vendor says what it serves, the backend
+reads it through its `Discover` function (see [Discovery](#discovery)), and each
+model is a `ModelSpec{ID, Label, Arg, Efforts, Route, ContextWindow, Hidden,
+Default}`. A model the vendor releases is therefore known without a release of
+the backend.
 
 `ID` is what the host persists in session state. `Arg` is only what goes on the
-CLI's `--model`, and the two often differ.
+CLI's `--model`, and the two may differ.
 
-`ValidateModels(kind, models)` is what the host calls at startup. An empty
-`ID`, `Label` or `Arg`, a duplicate `ID`, or an unknown route is a startup
-failure, not a silently wrong selector.
+`ValidateModels(kind, models)` checks one list. An empty `ID`, `Label` or `Arg`,
+a duplicate `ID`, an unknown route or a control character refuses it.
 
-The prices are USD per million tokens and `ContextWindow` is in tokens. Zero
-means unknown, and a gateway route carries OUR prices, as `InputPrice` does. A
-negative number is refused with `ErrModelNegative`, and a NaN or infinite price
-with `ErrModelNotFinite`.
+`ContextWindow` is in tokens and zero means the vendor does not say. A negative
+one is refused with `ErrModelNegative`. Empty `Efforts` means the vendor lists
+none. A `ModelSpec` carries no price: no vendor CLI publishes one, so prices
+belong to the host, which reads them from a price list.
 
-`Hidden` marks a retired or historical model. It shares the ID space with the
+`Default` marks the model the vendor runs when a session names none.
+
+`Hidden` marks a model the vendor still runs but no longer offers. It shares the ID space with the
 visible models, so a hidden and a visible model cannot have the same `ID`. The
 contract exposes two views of a catalog, and a host uses each for one job:
 
@@ -557,25 +559,16 @@ gateway pair the host holds, the route `Policy` the host enforces, and a
 `Getenv` for the vendor's own key or settings) and returns what the vendor
 serves now. A backend must honour `Policy`: under `PolicyGatewayOnly` it
 neither runs a native listing (CLI or vendor API) nor returns native models,
-and under `PolicyAll` it lists its native models next to the gateway ones. A vendor with no listing on
-this machine returns no models and no error, and the static catalog stands
-alone. An error is a failed attempt: the host logs it and keeps its last list.
+and under `PolicyAll` it lists its native models next to the gateway ones. A
+vendor with no listing on this machine returns no models and no error. An error
+is a failed attempt: the host logs it and keeps its last list.
 
-`MergeDiscovered(kind, static, discovered)` is the only way discovered models
-enter a catalog. It validates the discovered list as a whole, so one malformed
-entry rejects the lot and the static catalog is kept. A discovered model that
-the static list already names, by `ID` first and then by route and `Arg`, is dropped: the
-static entry keeps its label, price and efforts. A new model keeps the vendor's
-label, or takes its `ID`. The four prices (`InputPrice`, `OutputPrice`,
-`CacheReadPrice`, `CacheWritePrice`) are always reset to zero on a discovered
-model, since a gateway price is ours and the discovery does not know it. They are
-discarded before validation, so a bad price on a discovered model never rejects
-the list. The `ContextWindow` is kept: a new model takes it, and a static model
-takes it when it is non-zero, while its label and prices stay as they are. A
-negative window is read as unknown (0) and does not reject the list. A
-static `Hidden` model that discovery lists again stays hidden. The host then
-applies `FilterModels` as it does to a static list, so under `gateway-only` a
-discovered native model stays absent.
+`PrepareDiscovered(kind, discovered)` turns that answer into the catalog of the
+backend. A model without a label takes its `ID`, a negative window is read as
+unknown (0), and the second of two models with the same route and `Arg` is
+dropped. The list is validated as a whole, so one malformed entry refuses it.
+The host then applies `FilterModels`, so under `gateway-only` a native model
+stays absent.
 
 ### The spawn environment
 
@@ -609,8 +602,7 @@ secrets), `Status` (the argv whose exit 0 means signed in), `Home`, `Quota`
 (phrases the CLI prints when its quota is spent), `Gateway` (the variables of a
 gateway route and the key pool they come from), `Upstream` (the service that key
 pool reaches: base URL, `GatewayAuth` and telemetry name), `Usage` (how usage
-shows in the panels), `ContextWindow` (the window of a model that declares
-none), `SkillsDir` (where the CLI loads skills from), `Keybindings` (the key
+shows in the panels), `SkillsDir` (where the CLI loads skills from), `Keybindings` (the key
 bindings file an interface of the host can import, and the action and context
 names it accepts), `Approval` (tool aliases,
 from the CLI's tool name to the name the host's approval rules use), `Owned` (the `OwnedPaths` the backend writes, relative
@@ -650,8 +642,10 @@ backend sets `Limits`.
 
 Both receive a `ProbeAccess`: the `Getenv` of the account checked (its profile
 environment merged over the host's), the `Account` (empty for the native login),
-the plugin's own `Config`, as its factory would receive it, and `Deep`, which
-asks for a real, minimal round trip instead of a cheap check.
+the plugin's own `Config`, as its factory would receive it, the `Models` last
+read from the vendor, the argument of the `CheapestModel` among them (empty when
+no price is known), and `Deep`, which asks for a real, minimal round trip
+instead of a cheap check.
 
 A probe reports a `ProbeReport` rather than an error: its `State`, the
 `Latency` it measured (zero when it did not), and a `Detail` and a `Remedy`

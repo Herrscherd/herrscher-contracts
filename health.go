@@ -120,12 +120,14 @@ func (s HealthState) severity() int {
 	return 0
 }
 
-// ProbeAccess is what the host hands a [HealthProber] or a [LimitReader]: the account to check and how far to go.
+// ProbeAccess is what the host hands a [HealthProber] or a [LimitReader]: the account to check and how far to go. Models is the catalog the host knows for the backend, and CheapestModel the argument of its cheapest model, which a deep check runs; it is empty when no price is known.
 type ProbeAccess struct {
-	Getenv  func(string) string
-	Account ProfileName
-	Config  PluginConfig
-	Deep    bool
+	Getenv        func(string) string
+	Account       ProfileName
+	Config        PluginConfig
+	Models        []ModelSpec
+	CheapestModel string
+	Deep          bool
 }
 
 // ProbeReport is what one health check found.

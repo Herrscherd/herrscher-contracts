@@ -2,7 +2,6 @@ package contracts
 
 import (
 	"errors"
-	"math"
 	"testing"
 
 	"github.com/Herrscherd/herrscher-contracts/echotest"
@@ -22,8 +21,6 @@ func TestValidateModelsRefusalsDoNotEchoTheirInput(t *testing.T) {
 		wantErr error
 	}{
 		{"contextWindow", []ModelSpec{modelWith(func(s *ModelSpec) { s.ContextWindow = -1 })}, ErrModelNegative},
-		{"inputPriceNotFinite", []ModelSpec{modelWith(func(s *ModelSpec) { s.InputPrice = math.NaN() })}, ErrModelNotFinite},
-		{"outputPriceNegative", []ModelSpec{modelWith(func(s *ModelSpec) { s.OutputPrice = -1 })}, ErrModelNegative},
 		{"duplicateID", []ModelSpec{modelWith(nil), modelWith(nil)}, ErrModelDuplicateID},
 		{"emptyLabel", []ModelSpec{modelWith(func(s *ModelSpec) { s.Label = " " })}, ErrModelEmptyLabel},
 		{"emptyArg", []ModelSpec{modelWith(func(s *ModelSpec) { s.Arg = " " })}, ErrModelEmptyArg},

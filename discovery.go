@@ -3,6 +3,7 @@ package contracts
 import (
 	"context"
 	"fmt"
+	"slices"
 )
 
 // DiscoveryAccess is what the host hands a discovery function: the gateway pair it holds, the route policy it enforces and the environment reader.
@@ -15,61 +16,32 @@ type DiscoveryAccess struct {
 // ModelDiscoverer lists the models a vendor serves now; no listing on this machine means no models and no error.
 type ModelDiscoverer func(ctx context.Context, access DiscoveryAccess) ([]ModelSpec, error)
 
-// MergeDiscovered merges discovered models into a static catalog, keeping static entries and validating both lists.
-func MergeDiscovered(kind string, static, discovered []ModelSpec) ([]ModelSpec, error) {
-	named := prepareDiscovered(discovered)
-	if err := ValidateModels(kind, named); err != nil {
-		return nil, fmt.Errorf("discovered catalog: %w", err)
-	}
-	merged := append([]ModelSpec{}, static...)
-	for index := range named {
-		position, listed := listedPosition(merged, named[index])
-		if !listed {
-			merged = append(merged, named[index])
-			continue
-		}
-		if named[index].ContextWindow != 0 {
-			merged[position].ContextWindow = named[index].ContextWindow
-		}
-	}
-	if err := ValidateModels(kind, merged); err != nil {
-		return nil, fmt.Errorf("merged catalog: %w", err)
-	}
-	return merged, nil
-}
-
-func prepareDiscovered(discovered []ModelSpec) []ModelSpec {
+// PrepareDiscovered turns the answer of a [ModelDiscoverer] into the catalog of its backend: a model without a label takes its ID, a negative context window is unknown, the second of two models with the same route and argument is dropped. One invalid entry refuses the whole list.
+func PrepareDiscovered(kind string, discovered []ModelSpec) ([]ModelSpec, error) {
 	named := make([]ModelSpec, len(discovered))
 	copy(named, discovered)
 	for index := range named {
 		if named[index].Label == "" {
 			named[index].Label = named[index].ID
 		}
-		clearPrices(&named[index])
-		if named[index].ContextWindow < 0 {
-			named[index].ContextWindow = 0
-		}
+		named[index].ContextWindow = max(named[index].ContextWindow, 0)
 	}
-	return named
+	if err := ValidateModels(kind, named); err != nil {
+		return nil, fmt.Errorf("discovered catalog: %w", err)
+	}
+	return dropRepeatedArguments(named), nil
 }
 
-func listedPosition(static []ModelSpec, spec ModelSpec) (int, bool) {
-	for index := range static {
-		if static[index].ID == spec.ID {
-			return index, true
-		}
+func dropRepeatedArguments(models []ModelSpec) []ModelSpec {
+	type invocation struct {
+		route Route
+		arg   string
 	}
-	for index := range static {
-		if static[index].Route == spec.Route && static[index].Arg == spec.Arg {
-			return index, true
-		}
-	}
-	return 0, false
-}
-
-func clearPrices(spec *ModelSpec) {
-	spec.InputPrice = 0
-	spec.OutputPrice = 0
-	spec.CacheReadPrice = 0
-	spec.CacheWritePrice = 0
+	seen := make(map[invocation]bool, len(models))
+	return slices.DeleteFunc(models, func(spec ModelSpec) bool {
+		key := invocation{route: spec.Route, arg: spec.Arg}
+		repeated := seen[key]
+		seen[key] = true
+		return repeated
+	})
 }
