@@ -683,6 +683,7 @@ func TestIdentifiedInheritsAndTheLeafOverrides(t *testing.T) {
 			Leaf(nodeName(t, "own"), EffectRead, nop).Identified(false),
 		).Identified(true),
 		Leaf(nodeName(t, "plain"), EffectRead, nop),
+		Group(nodeName(t, "off"), Leaf(nodeName(t, "shut"), EffectRead, nop)).Identified(false),
 	).Identified(true)
 	var tree Tree
 	if err := tree.Insert(Native(), fam); err != nil {
@@ -699,6 +700,10 @@ func TestIdentifiedInheritsAndTheLeafOverrides(t *testing.T) {
 	plain, _, _ := tree.Lookup([]string{"session", "plain"})
 	if !plain.Facts().Identified {
 		t.Errorf("leaf under an identified family: Identified = false, want true")
+	}
+	shut, _, _ := tree.Lookup([]string{"session", "off", "shut"})
+	if shut.Facts().Identified {
+		t.Errorf("leaf under a group that clears Identified: Identified = true, want false")
 	}
 }
 
