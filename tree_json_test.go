@@ -1,6 +1,7 @@
 package contracts
 
 import (
+	"bytes"
 	"encoding/json"
 	"errors"
 	"testing"
@@ -36,14 +37,14 @@ func TestSpecJSONRoundTrips(t *testing.T) {
 		t.Fatalf("Marshal(Spec) = %v", err)
 	}
 	var back Spec
-	if err := json.Unmarshal(raw, &back); err != nil {
-		t.Fatalf("Unmarshal(Spec) = %v", err)
+	if unmarshalErr := json.Unmarshal(raw, &back); unmarshalErr != nil {
+		t.Fatalf("Unmarshal(Spec) = %v", unmarshalErr)
 	}
-	again, err := json.Marshal(back)
-	if err != nil {
-		t.Fatalf("Marshal(back) = %v", err)
+	again, remarshalErr := json.Marshal(back)
+	if remarshalErr != nil {
+		t.Fatalf("Marshal(back) = %v", remarshalErr)
 	}
-	if string(again) != string(raw) {
+	if !bytes.Equal(again, raw) {
 		t.Fatalf("round trip = %s, want %s", again, raw)
 	}
 	if back.Effect != EffectWrite || back.Bound != time.Minute || back.Params[1].Shown != ShownSecret || back.Access == nil || back.Access.Level != LevelWrite {
