@@ -132,6 +132,8 @@ func (s *OperationSpec) validateParams() (string, error) {
 			return param.Name, ErrMissingHelp
 		case param.Role < ParamTarget || param.Role > ParamValue:
 			return param.Name, ErrUnknownParamRole
+		case param.OperatorOnly && (param.Required || param.Role != ParamValue):
+			return param.Name, ErrOperatorOnlyParam
 		}
 		names[param.Name] = true
 	}

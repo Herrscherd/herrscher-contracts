@@ -148,6 +148,10 @@ func TestValidateNamesEachFaultAndWhereItIs(t *testing.T) {
 		{"cap above its ceiling", withSpec(func(s *OperationSpec) { s.MaxBytes = MaxOperationBytes + 1 }), "", ErrSizeCapTooLarge},
 		{"data cap above its ceiling", withSpec(func(s *OperationSpec) { s.MaxDataBytes = MaxOperationDataBytes + 1 }), "", ErrSizeCapTooLarge},
 		{"proposable read", withSpec(func(s *OperationSpec) { s.Proposable = true; s.Effect = EffectRead }), "", ErrProposableEffect},
+		{"required param kept for the operator", withSpec(func(s *OperationSpec) {
+			s.Params[1].Required, s.Params[1].OperatorOnly = true, true
+		}), "class", ErrOperatorOnlyParam},
+		{"local source kept for the operator", withSpec(func(s *OperationSpec) { s.Params[0].Required, s.Params[0].OperatorOnly = false, true }), "from", ErrOperatorOnlyParam},
 		{"occupation bound that is a local source", withSpec(func(s *OperationSpec) { s.Occupations = &OccupationWindow{From: "from", To: "class"} }), "", ErrOccupationWindow},
 		{"occupation bound not declared", withSpec(func(s *OperationSpec) { s.Occupations = &OccupationWindow{From: "class", To: "until"} }), "", ErrOccupationWindow},
 	}
@@ -157,6 +161,14 @@ func TestValidateNamesEachFaultAndWhereItIs(t *testing.T) {
 		if !errors.Is(err, tc.want) || !located || declaration.Param != tc.param {
 			t.Errorf("%s: Validate = %v, want %v on param %q", tc.name, err, tc.want, tc.param)
 		}
+	}
+}
+
+func TestValidateAcceptsAnOptionalValueKeptForTheOperator(t *testing.T) {
+	spec := writeSpec()
+	spec.Params = append(spec.Params, OperationParam{Name: "author", Help: "h", Role: ParamValue, OperatorOnly: true})
+	if err := testConnector(map[string]OperationSpec{"put": spec}, map[string]runFunc{"put": streaming("")}).Validate(); err != nil {
+		t.Fatalf("Validate: %v", err)
 	}
 }
 

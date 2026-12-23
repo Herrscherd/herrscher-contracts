@@ -117,6 +117,8 @@ type UIBlock struct {
 	Fields   []UIField   `json:"fields,omitempty"`
 	Actions  []UIAction  `json:"actions,omitempty"`
 	Children []UIBlock   `json:"children,omitempty"`
+	// Writes lists the writes the family of a gallery block answers, so the client draws no control for the others.
+	Writes []GalleryOperation `json:"writes,omitempty"`
 }
 
 // UIField is one value a block shows: Path is a JSON pointer into the value read, Label a key of the plugin's catalog.
@@ -178,6 +180,9 @@ const (
 	BlockButton   UIBlockType = "button"
 	BlockLink     UIBlockType = "link"
 	BlockCode     UIBlockType = "code"
+
+	// BlockGallery is an image bank drawn as a whole screen: only the root of a view may be one. Its Bind is the list verb of a connector family, whose other verbs the client calls by the names of [GalleryReads] and, for those the Writes of the block hold, of [GalleryWrites].
+	BlockGallery UIBlockType = "gallery"
 )
 
 // UIBlockTypes lists every block type, in declaration order.
@@ -185,6 +190,7 @@ func UIBlockTypes() []UIBlockType {
 	return []UIBlockType{
 		BlockStack, BlockColumns, BlockTabs, BlockSplit, BlockList, BlockTable, BlockFields, BlockCard, BlockStat,
 		BlockTimeline, BlockMarkdown, BlockDiff, BlockForm, BlockEmpty, BlockNotice, BlockButton, BlockLink, BlockCode,
+		BlockGallery,
 	}
 }
 
