@@ -321,6 +321,36 @@
     "other": "l'hôte « {{.Host}} » ne répond plus : ses sessions ne peuvent pas l'atteindre tant qu'il n'est pas revenu. Vérifiez son adresse et qu'il est allumé."
   },
   {
+    "id": "host.exists",
+    "description": "Un hôte nommé Name est déjà enregistré ; Name est cet hôte",
+    "other": "un hôte nommé « {{.Name}} » existe déjà : choisissez un autre nom, ou supprimez-le d'abord"
+  },
+  {
+    "id": "host.key_mismatch",
+    "description": "La clé donnée pour l'hôte Host ne correspond pas à la clé que l'hôte présente ; Host est cet hôte",
+    "other": "la clé d'hôte donnée pour « {{.Host}} » ne correspond pas à celle qu'il présente"
+  },
+  {
+    "id": "host.key_weak",
+    "description": "La clé RSA de l'hôte Host est plus courte que le minimum, elle est donc refusée ; Host est cet hôte",
+    "other": "la clé d'hôte de « {{.Host}} » est une clé RSA trop courte pour être approuvée"
+  },
+  {
+    "id": "host.provision_failed",
+    "description": "L'hôte Host n'a pas pu être provisionné ; Reason est la cause",
+    "other": "l'hôte « {{.Host}} » n'a pas pu être provisionné : {{.Reason}}"
+  },
+  {
+    "id": "host.key_store_failed",
+    "description": "La clé d'hôte n'a pas pu être écrite dans le fichier known_hosts Path ; Reason est la cause",
+    "other": "la clé d'hôte n'a pas pu être enregistrée dans « {{.Path}} » : {{.Reason}}, la clé n'a donc pas été approuvée"
+  },
+  {
+    "id": "host.register_failed",
+    "description": "L'hôte Host n'a pas pu être inscrit au registre des hôtes ; Reason est la cause",
+    "other": "l'hôte « {{.Host}} » n'a pas pu être inscrit : {{.Reason}}"
+  },
+  {
     "id": "quota.low",
     "description": "Le compte d'un backend a utilisé la plus grande part de son quota dans sa fenêtre en cours ; Backend et Account l'identifient, Percent est la part utilisée",
     "other": "le compte « {{.Account}} » de {{.Backend}} a utilisé {{.Percent}} % de son quota dans la fenêtre en cours"

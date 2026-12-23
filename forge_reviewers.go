@@ -17,17 +17,22 @@ type PullRequestReviewerLister interface {
 type PullRequestReviewer struct {
 	account string
 	state   ReviewerState
+	stale   bool
 }
 
-// NewPullRequestReviewer returns the reviewer account in state, with the account bounded like a repository description, refusing an account with no text with [ErrEmptyReviewerAccount] and a state outside its closed set with [ErrUnknownReviewerState].
-func NewPullRequestReviewer(account string, state ReviewerState) (PullRequestReviewer, error) {
+// NewPullRequestReviewer returns the reviewer account in its standing, with the account bounded like a repository description, refusing an account with no text with [ErrEmptyReviewerAccount] and a state outside its closed set with [ErrUnknownReviewerState]; only an approval can be stale.
+func NewPullRequestReviewer(account string, standing ReviewerStanding) (PullRequestReviewer, error) {
 	switch {
 	case strings.TrimSpace(account) == "":
 		return PullRequestReviewer{}, ErrEmptyReviewerAccount
-	case !state.isKnown():
-		return PullRequestReviewer{}, fmt.Errorf("%d: %w", int(state), ErrUnknownReviewerState)
+	case !standing.State.isKnown():
+		return PullRequestReviewer{}, fmt.Errorf("%d: %w", int(standing.State), ErrUnknownReviewerState)
 	}
-	return PullRequestReviewer{account: truncateDescription(account), state: state}, nil
+	return PullRequestReviewer{
+		account: truncateDescription(account),
+		state:   standing.State,
+		stale:   standing.Stale && standing.State == ReviewerApproved,
+	}, nil
 }
 
 // Account is the name of the account, which need not be a forge login: a bot such as dependabot[bot] is one too.
@@ -36,38 +41,57 @@ func (r PullRequestReviewer) Account() string { return r.account }
 // State is where the account stands as a reviewer.
 func (r PullRequestReviewer) State() ReviewerState { return r.state }
 
+// Stale reports an approval given on a commit other than the head of the pull request, which no longer stands for the head.
+func (r PullRequestReviewer) Stale() bool { return r.stale }
+
 // ErrEmptyReviewerAccount reports a reviewer account with no text.
 var ErrEmptyReviewerAccount = errors.New("reviewer account is empty")
 
-// ReviewRecord is one review a reviewer submitted on a pull request, with the verdict it gives and whether the forge has since dismissed it.
+// ReviewRecord is one review a reviewer submitted on a pull request, with the verdict it gives, the commit it reviewed and whether the forge has since dismissed it.
 type ReviewRecord struct {
 	Verdict   ReviewVerdict
+	Commit    CommitSHA
 	Dismissed bool
 }
 
-// DeriveReviewerState gives the state of one reviewer from its reviews in submission order and whether it is requested now, and returns false when the reviewer is not listed: a request now makes it pending whatever its history, else the latest undismissed approval or request for changes sets its state, else an undismissed comment makes it commented, else it is not listed.
-func DeriveReviewerState(reviews []ReviewRecord, requested bool) (ReviewerState, bool) {
-	if requested {
-		return ReviewerPending, true
+// ReviewerStanding is where one reviewer stands, with Stale set for an approval given on a commit other than the head.
+type ReviewerStanding struct {
+	State ReviewerState
+	Stale bool
+}
+
+// DeriveReviewerState gives the standing of one reviewer from its reviews in submission order, whether it is requested now and the head of the pull request, and returns false when the reviewer is not listed: a latest undismissed request for changes keeps blocking whatever the request now, else a request now makes it pending, else the latest undismissed approval or request for changes sets its state, else an undismissed comment makes it commented, else it is not listed.
+func DeriveReviewerState(reviews []ReviewRecord, requested bool, head CommitSHA) (ReviewerStanding, bool) {
+	latest, decided := latestDecisiveReview(reviews)
+	switch {
+	case decided && latest.Verdict == ReviewVerdictRequestChanges:
+		return ReviewerStanding{State: ReviewerChangesRequested}, true
+	case requested:
+		return ReviewerStanding{State: ReviewerPending}, true
+	case decided:
+		return ReviewerStanding{State: ReviewerApproved, Stale: latest.Commit != head}, true
+	case hasUndismissedComment(reviews):
+		return ReviewerStanding{State: ReviewerCommented}, true
 	}
+	return ReviewerStanding{}, false
+}
+
+func latestDecisiveReview(reviews []ReviewRecord) (ReviewRecord, bool) {
 	for index := len(reviews) - 1; index >= 0; index-- {
-		if reviews[index].Dismissed {
-			continue
-		}
-		switch reviews[index].Verdict {
-		case ReviewVerdictApprove:
-			return ReviewerApproved, true
-		case ReviewVerdictRequestChanges:
-			return ReviewerChangesRequested, true
-		case ReviewVerdictComment:
+		if !reviews[index].Dismissed && reviews[index].Verdict != ReviewVerdictComment {
+			return reviews[index], true
 		}
 	}
+	return ReviewRecord{}, false
+}
+
+func hasUndismissedComment(reviews []ReviewRecord) bool {
 	for _, review := range reviews {
 		if !review.Dismissed && review.Verdict == ReviewVerdictComment {
-			return ReviewerCommented, true
+			return true
 		}
 	}
-	return 0, false
+	return false
 }
 
 // ReviewerState is where a reviewer stands, as [DeriveReviewerState] gives it from the reviews it submitted and whether it is requested now.
