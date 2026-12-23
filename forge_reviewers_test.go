@@ -12,10 +12,9 @@ const (
 	testOlderSHA = "2222222222222222222222222222222222222222"
 )
 
-var (
-	testHead  = mustParseCommitSHA(testHeadSHA)
-	testOlder = mustParseCommitSHA(testOlderSHA)
-)
+func testHead() CommitSHA { return mustParseCommitSHA(testHeadSHA) }
+
+func testOlder() CommitSHA { return mustParseCommitSHA(testOlderSHA) }
 
 func mustParseCommitSHA(text string) CommitSHA {
 	commit, err := ParseCommitSHA(text)
@@ -155,13 +154,13 @@ func TestDeriveReviewerStateRequestedIsPendingWhateverTheHistory(t *testing.T) {
 		reviews []ReviewRecord
 	}{
 		"no review":               {nil},
-		"approved before":         {[]ReviewRecord{{Verdict: ReviewVerdictApprove, Commit: testHead}}},
+		"approved before":         {[]ReviewRecord{{Verdict: ReviewVerdictApprove, Commit: testHead()}}},
 		"dismissed changes":       {[]ReviewRecord{{Verdict: ReviewVerdictRequestChanges, Dismissed: true}}},
 		"only a comment before":   {[]ReviewRecord{{Verdict: ReviewVerdictComment}}},
-		"approved then a comment": {[]ReviewRecord{{Verdict: ReviewVerdictApprove, Commit: testHead}, {Verdict: ReviewVerdictComment}}},
+		"approved then a comment": {[]ReviewRecord{{Verdict: ReviewVerdictApprove, Commit: testHead()}, {Verdict: ReviewVerdictComment}}},
 	}
 	for name, tt := range tests {
-		standing, listed := DeriveReviewerState(tt.reviews, true, testHead)
+		standing, listed := DeriveReviewerState(tt.reviews, true, testHead())
 		if standing.State != ReviewerPending || !listed {
 			t.Errorf("%s: DeriveReviewerState = %v, %v, want pending, true", name, standing, listed)
 		}
@@ -176,7 +175,7 @@ func TestDeriveReviewerStateRequestedAgainKeepsABlockingChangesRequest(t *testin
 		"changes, then an approval dismissed": {{Verdict: ReviewVerdictRequestChanges}, {Verdict: ReviewVerdictApprove, Dismissed: true}},
 	}
 	for name, reviews := range tests {
-		standing, listed := DeriveReviewerState(reviews, true, testHead)
+		standing, listed := DeriveReviewerState(reviews, true, testHead())
 		if standing.State != ReviewerChangesRequested || !listed {
 			t.Errorf("%s: DeriveReviewerState = %v, %v, want changes_requested, true", name, standing, listed)
 		}
@@ -184,8 +183,8 @@ func TestDeriveReviewerStateRequestedAgainKeepsABlockingChangesRequest(t *testin
 }
 
 func TestDeriveReviewerStateRequestedAfterAnApprovalIsPending(t *testing.T) {
-	reviews := []ReviewRecord{{Verdict: ReviewVerdictRequestChanges}, {Verdict: ReviewVerdictApprove, Commit: testHead}}
-	standing, listed := DeriveReviewerState(reviews, true, testHead)
+	reviews := []ReviewRecord{{Verdict: ReviewVerdictRequestChanges}, {Verdict: ReviewVerdictApprove, Commit: testHead()}}
+	standing, listed := DeriveReviewerState(reviews, true, testHead())
 	if standing.State != ReviewerPending || !listed {
 		t.Fatalf("DeriveReviewerState = %v, %v, want pending, true", standing, listed)
 	}
@@ -196,14 +195,14 @@ func TestDeriveReviewerStateMarksAnApprovalOnAnotherCommitStale(t *testing.T) {
 		reviews []ReviewRecord
 		want    ReviewerStanding
 	}{
-		"approval on the head":        {[]ReviewRecord{{Verdict: ReviewVerdictApprove, Commit: testHead}}, ReviewerStanding{State: ReviewerApproved}},
-		"approval on an older commit": {[]ReviewRecord{{Verdict: ReviewVerdictApprove, Commit: testOlder}}, ReviewerStanding{State: ReviewerApproved, Stale: true}},
+		"approval on the head":        {[]ReviewRecord{{Verdict: ReviewVerdictApprove, Commit: testHead()}}, ReviewerStanding{State: ReviewerApproved}},
+		"approval on an older commit": {[]ReviewRecord{{Verdict: ReviewVerdictApprove, Commit: testOlder()}}, ReviewerStanding{State: ReviewerApproved, Stale: true}},
 		"approval with no commit":     {[]ReviewRecord{{Verdict: ReviewVerdictApprove}}, ReviewerStanding{State: ReviewerApproved, Stale: true}},
-		"changes on an older commit":  {[]ReviewRecord{{Verdict: ReviewVerdictRequestChanges, Commit: testOlder}}, ReviewerStanding{State: ReviewerChangesRequested}},
-		"newer approval after stale":  {[]ReviewRecord{{Verdict: ReviewVerdictApprove, Commit: testOlder}, {Verdict: ReviewVerdictApprove, Commit: testHead}}, ReviewerStanding{State: ReviewerApproved}},
+		"changes on an older commit":  {[]ReviewRecord{{Verdict: ReviewVerdictRequestChanges, Commit: testOlder()}}, ReviewerStanding{State: ReviewerChangesRequested}},
+		"newer approval after stale":  {[]ReviewRecord{{Verdict: ReviewVerdictApprove, Commit: testOlder()}, {Verdict: ReviewVerdictApprove, Commit: testHead()}}, ReviewerStanding{State: ReviewerApproved}},
 	}
 	for name, tt := range tests {
-		standing, listed := DeriveReviewerState(tt.reviews, false, testHead)
+		standing, listed := DeriveReviewerState(tt.reviews, false, testHead())
 		if standing != tt.want || !listed {
 			t.Errorf("%s: DeriveReviewerState = %+v, %v, want %+v, true", name, standing, listed, tt.want)
 		}
@@ -225,7 +224,7 @@ func TestDeriveReviewerStateGivesTheVerdictOfItsLatestDecisiveReview(t *testing.
 		"several comments":       {[]ReviewRecord{{Verdict: ReviewVerdictComment}, {Verdict: ReviewVerdictComment}}, ReviewerCommented},
 	}
 	for name, tt := range tests {
-		standing, listed := DeriveReviewerState(tt.reviews, false, testHead)
+		standing, listed := DeriveReviewerState(tt.reviews, false, testHead())
 		if standing.State != tt.want || !listed {
 			t.Errorf("%s: DeriveReviewerState = %v, %v, want %v, true", name, standing.State, listed, tt.want)
 		}
@@ -245,7 +244,7 @@ func TestDeriveReviewerStateSkipsDismissedReviews(t *testing.T) {
 		"dismissed approval keeps an undismissed comment":      {[]ReviewRecord{{Verdict: ReviewVerdictApprove, Dismissed: true}, {Verdict: ReviewVerdictComment}}, ReviewerCommented, true},
 	}
 	for name, tt := range tests {
-		standing, listed := DeriveReviewerState(tt.reviews, false, testHead)
+		standing, listed := DeriveReviewerState(tt.reviews, false, testHead())
 		if standing.State != tt.want || listed != tt.listed {
 			t.Errorf("%s: DeriveReviewerState = %v, %v, want %v, %v", name, standing.State, listed, tt.want, tt.listed)
 		}
@@ -253,7 +252,7 @@ func TestDeriveReviewerStateSkipsDismissedReviews(t *testing.T) {
 }
 
 func TestDeriveReviewerStateIsNotListedWithoutReviewOrRequest(t *testing.T) {
-	if standing, listed := DeriveReviewerState(nil, false, testHead); listed || standing != (ReviewerStanding{}) {
+	if standing, listed := DeriveReviewerState(nil, false, testHead()); listed || standing != (ReviewerStanding{}) {
 		t.Fatalf("DeriveReviewerState(nil, false) = %+v, %v, want the zero standing and false", standing, listed)
 	}
 }
