@@ -23,6 +23,7 @@ var (
 	ErrUIIcon           = errors.New("ui icon is neither a checked icon of the plugin nor an icon name")
 	ErrUIBrand          = errors.New("ui brand is not a checked icon file of the plugin")
 	ErrUIBlock          = errors.New("ui block is of an unknown type or holds blocks it cannot hold")
+	ErrUIGallery        = errors.New("ui gallery block is not the whole of a view, does not read the list verb of a family, or declares an unknown write")
 	ErrUIValue          = errors.New("ui tone, format or object is not one of its closed set")
 	ErrUIPointer        = errors.New("ui path is not a JSON pointer")
 	ErrUIReference      = errors.New("ui param refers to a value out of its reach")
@@ -141,6 +142,7 @@ type uiCheck struct {
 
 type uiScope struct {
 	viewParams []string
+	wholeView  bool
 	rows       bool
 	object     bool
 }
@@ -202,7 +204,7 @@ func (c *uiCheck) viewScreens(declaration *UIDeclaration) error {
 		if err := c.texts.need("view "+view.ID, view.Title); err != nil {
 			return err
 		}
-		if err := c.screen(&view.Root, uiScope{viewParams: view.Params}); err != nil {
+		if err := c.screen(&view.Root, uiScope{viewParams: view.Params, wholeView: true}); err != nil {
 			return fmt.Errorf("view %q: %w", view.ID, err)
 		}
 	}
@@ -404,6 +406,7 @@ func (c *uiCheck) block(block *UIBlock, scope uiScope, depth int) error {
 		return err
 	}
 	inner := scope
+	inner.wholeView = false
 	inner.rows = scope.rows || block.Type.repeatsRows()
 	for index := range block.Actions {
 		if err := c.action(&block.Actions[index], inner); err != nil {
@@ -422,6 +425,9 @@ func (c *uiCheck) blockSelf(block *UIBlock, scope uiScope) error {
 	where := "block " + string(block.Type)
 	if !slices.Contains(UIBlockTypes(), block.Type) || (len(block.Children) > 0 && !block.Type.holdsBlocks()) {
 		return fmt.Errorf("%s: %w", where, ErrUIBlock)
+	}
+	if err := block.gallery(scope.wholeView); err != nil {
+		return fmt.Errorf("%s: %w", where, err)
 	}
 	if !slices.Contains(UITones(), block.Tone) {
 		return fmt.Errorf("%s: %w", where, ErrUIValue)
@@ -602,33 +608,58 @@ func isLowerAlnum(char rune) bool {
 	return (char >= 'a' && char <= 'z') || (char >= '0' && char <= '9')
 }
 
-// CheckVerbs checks the verbs a bundle runs and reads once the host knows them, each with its owner, its reach and whether it only reads: an action runs only a verb whose reach allows the bundle's plugin, and a binding reads only a read only verb whose reach allows it.
+// CheckVerbs checks the verbs a bundle runs and reads once the host knows them, each with its owner, its reach and whether it only reads: an action runs only a verb whose reach allows the bundle's plugin, a binding reads only a read only verb whose reach allows it, and the family of a gallery answers its four reads and the writes its block declares.
 func (b *UIBundle) CheckVerbs(verbs []UIVerb) error {
 	var failure error
-	b.Declaration.eachBinding(func(binding *UIBinding) {
-		verb, found := findVerb(binding.Verb, verbs)
-		switch {
-		case !found:
-			failure = errors.Join(failure, fmt.Errorf("read %q: %w", strings.Join(binding.Verb, " "), ErrUIVerb))
-		case !verb.Reach.Allows(verb.Owner, b.Kind):
-			failure = errors.Join(failure, fmt.Errorf("read %q: %w", strings.Join(binding.Verb, " "), ErrUIReach))
-		case !verb.ReadOnly:
-			failure = errors.Join(failure, fmt.Errorf("read %q: %w", strings.Join(binding.Verb, " "), ErrUIWrite))
+	read := func(argv []string) { failure = errors.Join(failure, b.checkRead(argv, verbs)) }
+	run := func(argv []string) { failure = errors.Join(failure, b.checkRun(argv, verbs)) }
+	b.Declaration.eachBinding(func(binding *UIBinding) { read(binding.Verb) })
+	b.Declaration.eachAction(func(action *UIAction) {
+		if len(action.Run) > 0 {
+			run(action.Run)
 		}
 	})
-	b.Declaration.eachAction(func(action *UIAction) {
-		if len(action.Run) == 0 {
+	b.Declaration.eachBlock(func(block *UIBlock) {
+		if block.Type != BlockGallery {
 			return
 		}
-		verb, found := findVerb(action.Run, verbs)
-		switch {
-		case !found:
-			failure = errors.Join(failure, fmt.Errorf("run %q: %w", strings.Join(action.Run, " "), ErrUIVerb))
-		case !verb.Reach.Allows(verb.Owner, b.Kind):
-			failure = errors.Join(failure, fmt.Errorf("run %q: %w", strings.Join(action.Run, " "), ErrUIReach))
+		for _, operation := range GalleryReads() {
+			read(block.galleryVerb(operation))
+		}
+		for _, operation := range block.Writes {
+			run(block.galleryVerb(operation))
 		}
 	})
 	return failure
+}
+
+func (b *UIBundle) checkRead(argv []string, verbs []UIVerb) error {
+	verb, err := b.reachableVerb(argv, verbs)
+	if err == nil && !verb.ReadOnly {
+		err = ErrUIWrite
+	}
+	if err != nil {
+		return fmt.Errorf("read %q: %w", strings.Join(argv, " "), err)
+	}
+	return nil
+}
+
+func (b *UIBundle) checkRun(argv []string, verbs []UIVerb) error {
+	if _, err := b.reachableVerb(argv, verbs); err != nil {
+		return fmt.Errorf("run %q: %w", strings.Join(argv, " "), err)
+	}
+	return nil
+}
+
+func (b *UIBundle) reachableVerb(argv []string, verbs []UIVerb) (UIVerb, error) {
+	verb, found := findVerb(argv, verbs)
+	if !found {
+		return UIVerb{}, ErrUIVerb
+	}
+	if !verb.Reach.Allows(verb.Owner, b.Kind) {
+		return UIVerb{}, ErrUIReach
+	}
+	return verb, nil
 }
 
 func findVerb(argv []string, verbs []UIVerb) (UIVerb, bool) {

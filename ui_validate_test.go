@@ -93,6 +93,15 @@ func TestLoadUIAcceptsACompleteDeclaration(t *testing.T) {
 	}
 }
 
+func TestLoadUIAcceptsAGalleryAsAWholeView(t *testing.T) {
+	plugin := uiPlugin(t, func(d *UIDeclaration) {
+		d.Views[0].Root = UIBlock{Type: BlockGallery, Bind: &UIBinding{Verb: []string{"drive", "list"}}, Writes: GalleryWrites()}
+	})
+	if _, err := LoadUI(plugin); err != nil {
+		t.Fatalf("LoadUI with a gallery view = %v, want nil", err)
+	}
+}
+
 func TestLoadUIAcceptsEveryEditorName(t *testing.T) {
 	for _, name := range UIEditorNames() {
 		plugin := uiPlugin(t, func(d *UIDeclaration) { d.Editors = []UIEditor{{ID: "drive.editor", Editor: name}} })
@@ -138,6 +147,12 @@ func TestValidateUIAcceptsAPluginWithoutUI(t *testing.T) {
 
 func TestValidateUIRefusesEachBrokenPart(t *testing.T) {
 	view := func(d *UIDeclaration) *UIBlock { return &d.Views[0].Root.Children[0] }
+	gallery := UIBlock{Type: BlockGallery, Bind: &UIBinding{Verb: []string{"drive", "list"}}}
+	galleryWriting := func(writes ...GalleryOperation) func(*UIDeclaration) {
+		return func(d *UIDeclaration) {
+			d.Views[0].Root = UIBlock{Type: BlockGallery, Bind: gallery.Bind, Writes: writes}
+		}
+	}
 	cases := map[string]struct {
 		breaks func(*UIDeclaration)
 		want   error
@@ -166,31 +181,47 @@ func TestValidateUIRefusesEachBrokenPart(t *testing.T) {
 		"open with an unknown param":       {func(d *UIDeclaration) { d.Palette[0].Params = map[string]string{"x": "1"} }, ErrUIOpens},
 		"unknown block":                    {func(d *UIDeclaration) { view(d).Type = "iframe" }, ErrUIBlock},
 		"leaf holding blocks":              {func(d *UIDeclaration) { d.Views[0].Root.Children[1].Children = []UIBlock{{Type: BlockEmpty}} }, ErrUIBlock},
-		"unknown tone":                     {func(d *UIDeclaration) { view(d).Tone = "neon" }, ErrUIValue},
-		"unknown format":                   {func(d *UIDeclaration) { view(d).Fields[0].Format = "html" }, ErrUIValue},
-		"unknown object":                   {func(d *UIDeclaration) { d.Panels[0].Object = "planet" }, ErrUIValue},
-		"field path not a pointer":         {func(d *UIDeclaration) { view(d).Fields[0].Path = "name" }, ErrUIPointer},
-		"select with a bad escape":         {func(d *UIDeclaration) { view(d).Bind.Select = "/a~2" }, ErrUIPointer},
-		"view param out of the view":       {func(d *UIDeclaration) { d.Widgets[0].Root.Bind.Params = map[string]string{"f": "$view.folder"} }, ErrUIReference},
-		"row param outside rows":           {func(d *UIDeclaration) { view(d).Bind.Params["folder"] = "$row/path" }, ErrUIReference},
-		"object param outside a panel":     {func(d *UIDeclaration) { d.Status[0].Bind.Params = map[string]string{"s": "$object/id"} }, ErrUIReference},
-		"action running and opening":       {func(d *UIDeclaration) { view(d).Actions[0].Run = []string{"drive", "x"} }, ErrUIAction},
-		"action doing nothing":             {func(d *UIDeclaration) { view(d).Actions[1].Run = nil }, ErrUIAction},
-		"binding without a verb":           {func(d *UIDeclaration) { d.Status[0].Bind.Verb = nil }, ErrUIBinding},
-		"binding refreshing too often":     {func(d *UIDeclaration) { view(d).Bind.Refresh.EverySeconds = 1 }, ErrUIBinding},
-		"link to plain http":               {func(d *UIDeclaration) { d.Views[0].Root.Children[1].Href = "http://example.com" }, ErrUILink},
-		"link running script":              {func(d *UIDeclaration) { d.Views[0].Root.Children[1].Href = "javascript:alert(1)" }, ErrUILink},
-		"href on a block not a link":       {func(d *UIDeclaration) { view(d).Href = "https://example.com" }, ErrUILink},
-		"settings page of no setting":      {func(d *UIDeclaration) { d.Settings[0].Settings = []string{"token"} }, ErrUISetting},
-		"view param without a name":        {func(d *UIDeclaration) { d.Views[0].Params = []string{""} }, ErrUIParam},
-		"view param not a lowercase name":  {func(d *UIDeclaration) { d.Views[0].Params = []string{"Folder"} }, ErrUIParam},
-		"view param declared twice":        {func(d *UIDeclaration) { d.Views[0].Params = []string{"folder", "folder"} }, ErrUIParam},
-		"screen nested too deep":           {func(d *UIDeclaration) { d.Widgets[0].Root = nested(9) }, ErrUITooLarge},
-		"menu on an unknown object":        {func(d *UIDeclaration) { d.Menus[0].Object = "" }, ErrUIValue},
-		"notice of an unknown tone":        {func(d *UIDeclaration) { d.Notices[0].Tone = "loud" }, ErrUIValue},
-		"event name with a space":          {func(d *UIDeclaration) { view(d).Bind.Refresh.OnEvents = []string{"a b"} }, ErrUIBinding},
-		"verb argument with a newline":     {func(d *UIDeclaration) { view(d).Actions[1].Run = []string{"drive", "a\nb"} }, ErrUIAction},
-		"param named with a control ch":    {func(d *UIDeclaration) { view(d).Bind.Params["\x00"] = "x" }, ErrUIReference},
+		"gallery inside another block":     {func(d *UIDeclaration) { *view(d) = gallery }, ErrUIGallery},
+		"gallery outside a view":           {func(d *UIDeclaration) { d.Widgets[0].Root = gallery }, ErrUIGallery},
+		"gallery reading nothing":          {func(d *UIDeclaration) { d.Views[0].Root = UIBlock{Type: BlockGallery} }, ErrUIGallery},
+		"gallery of a verb that is no list": {func(d *UIDeclaration) {
+			d.Views[0].Root = UIBlock{Type: BlockGallery, Bind: &UIBinding{Verb: []string{"drive", "pending"}}}
+		}, ErrUIGallery},
+		"gallery of a verb of one word": {func(d *UIDeclaration) {
+			d.Views[0].Root = UIBlock{Type: BlockGallery, Bind: &UIBinding{Verb: []string{"list"}}}
+		}, ErrUIGallery},
+		"gallery of a longer verb": {func(d *UIDeclaration) {
+			d.Views[0].Root = UIBlock{Type: BlockGallery, Bind: &UIBinding{Verb: []string{"drive", "list", "all"}}}
+		}, ErrUIGallery},
+		"gallery writing a read":          {galleryWriting(GallerySearchRead), ErrUIGallery},
+		"gallery writing twice":           {galleryWriting(GalleryStoreWrite, GalleryStoreWrite), ErrUIGallery},
+		"writes of another block":         {func(d *UIDeclaration) { view(d).Writes = GalleryWrites() }, ErrUIGallery},
+		"gallery holding blocks":          {func(d *UIDeclaration) { d.Views[0].Root.Type = BlockGallery }, ErrUIBlock},
+		"unknown tone":                    {func(d *UIDeclaration) { view(d).Tone = "neon" }, ErrUIValue},
+		"unknown format":                  {func(d *UIDeclaration) { view(d).Fields[0].Format = "html" }, ErrUIValue},
+		"unknown object":                  {func(d *UIDeclaration) { d.Panels[0].Object = "planet" }, ErrUIValue},
+		"field path not a pointer":        {func(d *UIDeclaration) { view(d).Fields[0].Path = "name" }, ErrUIPointer},
+		"select with a bad escape":        {func(d *UIDeclaration) { view(d).Bind.Select = "/a~2" }, ErrUIPointer},
+		"view param out of the view":      {func(d *UIDeclaration) { d.Widgets[0].Root.Bind.Params = map[string]string{"f": "$view.folder"} }, ErrUIReference},
+		"row param outside rows":          {func(d *UIDeclaration) { view(d).Bind.Params["folder"] = "$row/path" }, ErrUIReference},
+		"object param outside a panel":    {func(d *UIDeclaration) { d.Status[0].Bind.Params = map[string]string{"s": "$object/id"} }, ErrUIReference},
+		"action running and opening":      {func(d *UIDeclaration) { view(d).Actions[0].Run = []string{"drive", "x"} }, ErrUIAction},
+		"action doing nothing":            {func(d *UIDeclaration) { view(d).Actions[1].Run = nil }, ErrUIAction},
+		"binding without a verb":          {func(d *UIDeclaration) { d.Status[0].Bind.Verb = nil }, ErrUIBinding},
+		"binding refreshing too often":    {func(d *UIDeclaration) { view(d).Bind.Refresh.EverySeconds = 1 }, ErrUIBinding},
+		"link to plain http":              {func(d *UIDeclaration) { d.Views[0].Root.Children[1].Href = "http://example.com" }, ErrUILink},
+		"link running script":             {func(d *UIDeclaration) { d.Views[0].Root.Children[1].Href = "javascript:alert(1)" }, ErrUILink},
+		"href on a block not a link":      {func(d *UIDeclaration) { view(d).Href = "https://example.com" }, ErrUILink},
+		"settings page of no setting":     {func(d *UIDeclaration) { d.Settings[0].Settings = []string{"token"} }, ErrUISetting},
+		"view param without a name":       {func(d *UIDeclaration) { d.Views[0].Params = []string{""} }, ErrUIParam},
+		"view param not a lowercase name": {func(d *UIDeclaration) { d.Views[0].Params = []string{"Folder"} }, ErrUIParam},
+		"view param declared twice":       {func(d *UIDeclaration) { d.Views[0].Params = []string{"folder", "folder"} }, ErrUIParam},
+		"screen nested too deep":          {func(d *UIDeclaration) { d.Widgets[0].Root = nested(9) }, ErrUITooLarge},
+		"menu on an unknown object":       {func(d *UIDeclaration) { d.Menus[0].Object = "" }, ErrUIValue},
+		"notice of an unknown tone":       {func(d *UIDeclaration) { d.Notices[0].Tone = "loud" }, ErrUIValue},
+		"event name with a space":         {func(d *UIDeclaration) { view(d).Bind.Refresh.OnEvents = []string{"a b"} }, ErrUIBinding},
+		"verb argument with a newline":    {func(d *UIDeclaration) { view(d).Actions[1].Run = []string{"drive", "a\nb"} }, ErrUIAction},
+		"param named with a control ch":   {func(d *UIDeclaration) { view(d).Bind.Params["\x00"] = "x" }, ErrUIReference},
 	}
 	for name, tc := range cases {
 		t.Run(name, func(t *testing.T) {
