@@ -84,6 +84,7 @@ func Build() (*jsonschema.Schema, error) {
 	refineCursor(defs)
 	refineApproval(defs)
 	refineNotice(defs)
+	refineSessionRow(defs)
 	return &jsonschema.Schema{
 		Version:     jsonschema.Version,
 		ID:          SchemaID,
@@ -156,6 +157,19 @@ func refineApproval(defs jsonschema.Definitions) {
 	for _, name := range []string{approvalRequestDef, approvalAnswerDef} {
 		defs[name].Properties.Set(protocolField, &jsonschema.Schema{Type: typeInteger, Const: protocol.Version})
 	}
+}
+
+func refineSessionRow(defs jsonschema.Definitions) {
+	setEnum(defs["SessionRow"], "status", protocol.SessionStatuses())
+	setEnum(defs["SessionUsage"], "paused_reason", protocol.SessionPauseReasons())
+	setEnum(defs["SessionCoordination"], "role", protocol.SessionRoles())
+	setEnum(defs["SessionPreviousAgent"], "status", protocol.SessionAgentStatuses())
+	setEnum(defs["SessionPullRequest"], "state", protocol.SessionPullRequestStates())
+	setEnum(defs["SessionPullRequest"], "checks", protocol.SessionChecksStates())
+}
+
+func setEnum[T ~string](def *jsonschema.Schema, property string, values []T) {
+	def.Properties.Set(property, enumSchema(values))
 }
 
 func refineNotice(defs jsonschema.Definitions) {
