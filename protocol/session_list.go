@@ -149,17 +149,16 @@ type SessionPauseReason string
 
 // The reasons a session shows as paused.
 const (
-	SessionPausedCost         SessionPauseReason = "cost"
-	SessionPausedTokens       SessionPauseReason = "tokens"
-	SessionPausedCohortCost   SessionPauseReason = "cohort_cost"
-	SessionPausedCohortTokens SessionPauseReason = "cohort_tokens" //nolint:gosec
-	SessionPausedWorkdirGone  SessionPauseReason = "workdir_missing"
-	SessionPausedDayCost      SessionPauseReason = "day_cost"
+	SessionPausedCost        SessionPauseReason = "cost"
+	SessionPausedTokens      SessionPauseReason = "tokens"
+	SessionPausedCohortCost  SessionPauseReason = "cohort_cost"
+	SessionPausedWorkdirGone SessionPauseReason = "workdir_missing"
+	SessionPausedDayCost     SessionPauseReason = "day_cost"
 )
 
 // SessionPauseReasons lists every reason a session shows as paused.
 func SessionPauseReasons() []SessionPauseReason {
-	return []SessionPauseReason{SessionPausedCost, SessionPausedTokens, SessionPausedCohortCost, SessionPausedCohortTokens, SessionPausedWorkdirGone, SessionPausedDayCost}
+	return []SessionPauseReason{SessionPausedCost, SessionPausedTokens, SessionPausedCohortCost, SessionPauseReason("cohort_tokens"), SessionPausedWorkdirGone, SessionPausedDayCost}
 }
 
 // SessionAgentStatus is how a closed sub-agent ended.
