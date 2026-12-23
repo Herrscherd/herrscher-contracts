@@ -326,9 +326,14 @@
     "other": "a host named \"{{.Name}}\" already exists: choose another name, or remove it first"
   },
   {
-    "id": "host.key_refused",
-    "description": "The host key of the host Host was refused, because the key given does not match the one shown or because the key changed since it was confirmed; Reason says which",
-    "other": "the host key of \"{{.Host}}\" was refused: {{.Reason}}. Nothing was registered."
+    "id": "host.key_mismatch",
+    "description": "The key given for the host Host does not match the key the host presents; Host is that host",
+    "other": "the host key given for \"{{.Host}}\" does not match the key it presents"
+  },
+  {
+    "id": "host.key_weak",
+    "description": "The RSA host key of the host Host is shorter than the minimum, so the key is refused; Host is that host",
+    "other": "the host key of \"{{.Host}}\" is an RSA key too short to be trusted"
   },
   {
     "id": "host.provision_failed",
@@ -338,7 +343,7 @@
   {
     "id": "host.key_store_failed",
     "description": "The host key could not be written to the known_hosts file Path; Reason is the cause",
-    "other": "the host key could not be saved to \"{{.Path}}\": {{.Reason}}. The key was not trusted."
+    "other": "the host key could not be saved to \"{{.Path}}\": {{.Reason}}, so the key was not trusted"
   },
   {
     "id": "host.register_failed",

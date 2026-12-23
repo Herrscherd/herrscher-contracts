@@ -1024,12 +1024,17 @@ func TestRenderNoticeInEachLanguage(t *testing.T) {
 		{
 			Notice{Code: CodeHostExists, Args: []Arg{Text("Name", "build1")}},
 			"a host named \"build1\" already exists: choose another name, or remove it first",
-			"un hôte nommé « build1 » existe déjà : choisissez un autre nom, ou supprimez-le d'abord.",
+			"un hôte nommé « build1 » existe déjà : choisissez un autre nom, ou supprimez-le d'abord",
 		},
 		{
-			Notice{Code: CodeHostKeyRefused, Args: []Arg{Text("Host", "build1"), Text("Reason", "the host key given does not match the one shown")}},
-			"the host key of \"build1\" was refused: the host key given does not match the one shown. Nothing was registered.",
-			"la clé d'hôte de « build1 » a été refusée : the host key given does not match the one shown. Rien n'a été enregistré.",
+			Notice{Code: CodeHostKeyMismatch, Args: []Arg{Text("Host", "build1")}},
+			"the host key given for \"build1\" does not match the key it presents",
+			"la clé d'hôte donnée pour « build1 » ne correspond pas à celle qu'il présente",
+		},
+		{
+			Notice{Code: CodeHostKeyWeak, Args: []Arg{Text("Host", "build1")}},
+			"the host key of \"build1\" is an RSA key too short to be trusted",
+			"la clé d'hôte de « build1 » est une clé RSA trop courte pour être approuvée",
 		},
 		{
 			Notice{Code: CodeHostProvisionFailed, Args: []Arg{Text("Host", "build1"), Text("Reason", "no source checkout")}},
@@ -1038,8 +1043,8 @@ func TestRenderNoticeInEachLanguage(t *testing.T) {
 		},
 		{
 			Notice{Code: CodeHostKeyStoreFailed, Args: []Arg{Text("Path", "/home/me/known_hosts/build1.known_hosts"), Text("Reason", "no space left on device")}},
-			"the host key could not be saved to \"/home/me/known_hosts/build1.known_hosts\": no space left on device. The key was not trusted.",
-			"la clé d'hôte n'a pas pu être enregistrée dans « /home/me/known_hosts/build1.known_hosts » : no space left on device. La clé n'a pas été approuvée.",
+			"the host key could not be saved to \"/home/me/known_hosts/build1.known_hosts\": no space left on device, so the key was not trusted",
+			"la clé d'hôte n'a pas pu être enregistrée dans « /home/me/known_hosts/build1.known_hosts » : no space left on device, la clé n'a donc pas été approuvée",
 		},
 		{
 			Notice{Code: CodeHostRegisterFailed, Args: []Arg{Text("Host", "build1"), Text("Reason", "no space left on device")}},
@@ -1342,10 +1347,11 @@ func TestCodeValuesAreFrozen(t *testing.T) {
 		CodeIssueTaskUndelivered:             134,
 		CodeNoticesUndelivered:               135,
 		CodeHostExists:                       136,
-		CodeHostKeyRefused:                   137,
+		CodeHostKeyMismatch:                  137,
 		CodeHostProvisionFailed:              138,
 		CodeHostKeyStoreFailed:               139,
 		CodeHostRegisterFailed:               140,
+		CodeHostKeyWeak:                      141,
 	}
 	if len(frozen) != len(Codes()) {
 		t.Fatalf("%d codes frozen, %d listed: every code needs its frozen value", len(frozen), len(Codes()))

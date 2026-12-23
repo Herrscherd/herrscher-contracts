@@ -1559,6 +1559,12 @@ key and its arguments, never an empty message. The table lists every code.
 | 133 | `notices.held_lost` | `CodeHeldNoticesLost` | `Count (count)` | CodeHeldNoticesLost reports that Count notices held by the quiet window could not be delivered. |
 | 134 | `issue.task_undelivered` | `CodeIssueTaskUndelivered` | `Issue`, `Count (count)` | CodeIssueTaskUndelivered reports that the task of the issue Issue could not be delivered to its session after Count refusals in a row, so no session is opened for the issue again. |
 | 135 | `notices.undelivered` | `CodeNoticesUndelivered` | `Count (count)` | CodeNoticesUndelivered reports that Count notices could not be delivered because the gateway's queue was full. |
+| 136 | `host.exists` | `CodeHostExists` | `Name` | CodeHostExists reports that a host named Name is already registered. |
+| 137 | `host.key_mismatch` | `CodeHostKeyMismatch` | `Host` | CodeHostKeyMismatch reports that the key given for the host Host does not match the key the host presents. |
+| 138 | `host.provision_failed` | `CodeHostProvisionFailed` | `Host`, `Reason` | CodeHostProvisionFailed reports that the host Host could not be provisioned; Reason is the cause. |
+| 139 | `host.key_store_failed` | `CodeHostKeyStoreFailed` | `Path`, `Reason` | CodeHostKeyStoreFailed reports that the host key could not be written to the known_hosts file Path; Reason is the cause. |
+| 140 | `host.register_failed` | `CodeHostRegisterFailed` | `Host`, `Reason` | CodeHostRegisterFailed reports that the host Host could not be recorded in the host registry; Reason is the cause. |
+| 141 | `host.key_weak` | `CodeHostKeyWeak` | `Host` | CodeHostKeyWeak reports that the RSA host key of the host Host is shorter than the minimum, so the key is refused. |
 
 Log lines, CLI syntax and flags, protocol markers and the prompts sent to agents
 are not translated. They stay in English.
