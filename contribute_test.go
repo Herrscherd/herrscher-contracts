@@ -12,14 +12,17 @@ import (
 
 type contributor struct{}
 
-func (contributor) Commands() []contracts.Cmd {
-	read, err := contracts.New("channel", "read").Help("read a channel").Do(
-		func(context.Context, contracts.Input) (contracts.Result, error) { return contracts.Result{}, nil },
-	)
+func (contributor) Commands() ([]contracts.Command, error) {
+	channel, err := contracts.ParseName("channel")
 	if err != nil {
-		panic(err)
+		return nil, err
 	}
-	return []contracts.Cmd{read}
+	read, err := contracts.ParseName("read")
+	if err != nil {
+		return nil, err
+	}
+	leaf := contracts.Leaf(read, contracts.EffectRead, func(context.Context, contracts.Input) (contracts.Result, error) { return contracts.Result{}, nil }).Help("read a channel")
+	return []contracts.Command{contracts.Group(channel, leaf)}, nil
 }
 
 func (contributor) Delete(context.Context, string, string) error       { return nil }

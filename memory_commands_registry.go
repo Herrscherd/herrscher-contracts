@@ -9,11 +9,13 @@ func (r *Registry) EnvPrefixes() []string {
 	return out
 }
 
-// MemoryVerbs returns the memory verbs the registered plugins declare, in registration order.
-func (r *Registry) MemoryVerbs() []MemoryVerb {
-	var out []MemoryVerb
+// MemoryCommands returns the memory command factories the registered plugins declare, in registration order.
+func (r *Registry) MemoryCommands() []MemoryCommands {
+	var out []MemoryCommands
 	for index := range r.plugins {
-		out = append(out, r.plugins[index].MemoryVerbs...)
+		if r.plugins[index].MemoryCommands != nil {
+			out = append(out, r.plugins[index].MemoryCommands)
+		}
 	}
 	return out
 }

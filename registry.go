@@ -61,14 +61,14 @@ type Plugin struct {
 	Probe            HealthProber
 	Limits           LimitReader
 	Catalog          fs.FS
-	MemoryVerbs      []MemoryVerb
+	MemoryCommands   MemoryCommands
 	Setup            *SetupDeclaration
 	UI               fs.FS
 }
 
 // CommandSource is an optional capability of a live plugin instance: the verbs it contributes to the daemon's own command registry.
 type CommandSource interface {
-	Commands() []Cmd
+	Commands() ([]Command, error)
 }
 
 // Registry collects plugins and queries them by category.
@@ -119,7 +119,7 @@ func preferenceRank(plugin Plugin, kind string) int {
 }
 
 // Plugins returns every registered plugin, in registration order as reordered by PreferBackend.
-func (r *Registry) Plugins() []Plugin { return r.plugins }
+func (r *Registry) Plugins() []Plugin { return slices.Clone(r.plugins) }
 
 func (r *Registry) byCategory(category Category) []Plugin {
 	var out []Plugin
