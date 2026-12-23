@@ -1810,6 +1810,51 @@
               ]
             },
             {
+              "code": 136,
+              "key": "host.exists",
+              "params": [
+                "Name"
+              ]
+            },
+            {
+              "code": 137,
+              "key": "host.key_mismatch",
+              "params": [
+                "Host"
+              ]
+            },
+            {
+              "code": 138,
+              "key": "host.provision_failed",
+              "params": [
+                "Host",
+                "Reason"
+              ]
+            },
+            {
+              "code": 139,
+              "key": "host.key_store_failed",
+              "params": [
+                "Path",
+                "Reason"
+              ]
+            },
+            {
+              "code": 140,
+              "key": "host.register_failed",
+              "params": [
+                "Host",
+                "Reason"
+              ]
+            },
+            {
+              "code": 141,
+              "key": "host.key_weak",
+              "params": [
+                "Host"
+              ]
+            },
+            {
               "code": 126,
               "key": "quota.low",
               "params": [

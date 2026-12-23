@@ -283,6 +283,18 @@ const (
 	CodeIssueTaskUndelivered
 	// CodeNoticesUndelivered reports that Count notices could not be delivered because the gateway's queue was full.
 	CodeNoticesUndelivered
+	// CodeHostExists reports that a host named Name is already registered.
+	CodeHostExists
+	// CodeHostKeyMismatch reports that the key given for the host Host does not match the key the host presents.
+	CodeHostKeyMismatch
+	// CodeHostProvisionFailed reports that the host Host could not be provisioned; Reason is the cause.
+	CodeHostProvisionFailed
+	// CodeHostKeyStoreFailed reports that the host key could not be written to the known_hosts file Path; Reason is the cause.
+	CodeHostKeyStoreFailed
+	// CodeHostRegisterFailed reports that the host Host could not be recorded in the host registry; Reason is the cause.
+	CodeHostRegisterFailed
+	// CodeHostKeyWeak reports that the RSA host key of the host Host is shorter than the minimum, so the key is refused.
+	CodeHostKeyWeak
 )
 
 // Codes returns every code, in declaration order.
@@ -318,7 +330,7 @@ func Codes() []Code {
 		CodeHealthInterfaceDeclaration, CodeHealthInterfaceIcon, CodeHealthInterfaceText, CodeHealthInterfaceCatalog, CodeHealthInterfaceVerb,
 		CodeRequestNotWaiting, CodeChoiceRefused, CodeSessionNotCheckpointable,
 		CodeApprovalPickMalformed, CodeApprovalPickNotOwned, CodeApproveAskUnauthenticated, CodeMCPHeaderUnauthenticated, CodeMCPHeaderNotYours, CodeMCPHeaderUnavailable, CodeMCPHeaderInsecure, CodeAccountTokenRefused, CodeAccountTokenExhausted,
-		CodeHostOffline, CodeQuotaLow, CodeSkillPending, CodeSessionChecksRed, CodeMCPImportTracked,
+		CodeHostOffline, CodeHostExists, CodeHostKeyMismatch, CodeHostProvisionFailed, CodeHostKeyStoreFailed, CodeHostRegisterFailed, CodeHostKeyWeak, CodeQuotaLow, CodeSkillPending, CodeSessionChecksRed, CodeMCPImportTracked,
 		CodeApprovalReminder, CodeMemoryCeiling, CodeMemoryCeilingLimit,
 		CodeHeldNoticesLost, CodeIssueTaskUndelivered, CodeNoticesUndelivered,
 	}
@@ -577,6 +589,18 @@ func (c Code) Key() string {
 		return "account.token_exhausted"
 	case CodeHostOffline:
 		return "host.offline"
+	case CodeHostExists:
+		return "host.exists"
+	case CodeHostKeyMismatch:
+		return "host.key_mismatch"
+	case CodeHostProvisionFailed:
+		return "host.provision_failed"
+	case CodeHostKeyStoreFailed:
+		return "host.key_store_failed"
+	case CodeHostRegisterFailed:
+		return "host.register_failed"
+	case CodeHostKeyWeak:
+		return "host.key_weak"
 	case CodeQuotaLow:
 		return "quota.low"
 	case CodeSkillPending:
@@ -726,7 +750,7 @@ func (c Code) params() (map[string]ArgKind, bool) {
 	case CodeSelfToolsFailedDirect:
 		return map[string]ArgKind{subjectParam: ArgText, detailParam: ArgText}, true
 	case CodeDaemonEnvRequested:
-		return map[string]ArgKind{"Key": ArgText, "Reason": ArgText}, true
+		return map[string]ArgKind{"Key": ArgText, wireReason: ArgText}, true
 	case CodeConnectorLinkUnrecorded:
 		return nil, true
 	case CodeOperatorLedgerUnreadable:
@@ -736,9 +760,9 @@ func (c Code) params() (map[string]ArgKind, bool) {
 	case CodeDaemonRestartResumed:
 		return nil, true
 	case CodeSessionBannerWorktree:
-		return map[string]ArgKind{nameParam: ArgText, projectParam: ArgText, repoParam: ArgText, worktreePathParam: ArgText, branchParam: ArgText, commandParam: ArgText}, true
+		return map[string]ArgKind{nameParam: ArgText, projectParam: ArgText, repoParam: ArgText, filePathParam: ArgText, branchParam: ArgText, commandParam: ArgText}, true
 	case CodeSessionBannerWorktreeModel:
-		return map[string]ArgKind{nameParam: ArgText, projectParam: ArgText, repoParam: ArgText, worktreePathParam: ArgText, branchParam: ArgText, commandParam: ArgText, modelParam: ArgText}, true
+		return map[string]ArgKind{nameParam: ArgText, projectParam: ArgText, repoParam: ArgText, filePathParam: ArgText, branchParam: ArgText, commandParam: ArgText, modelParam: ArgText}, true
 	case CodeSessionBannerShared:
 		return map[string]ArgKind{nameParam: ArgText, projectParam: ArgText, repoParam: ArgText, commandParam: ArgText}, true
 	case CodeSessionBannerSharedModel:
@@ -762,9 +786,9 @@ func (c Code) params() (map[string]ArgKind, bool) {
 	case CodeSessionWorkdirGone:
 		return map[string]ArgKind{nameParam: ArgText, detailParam: ArgText}, true
 	case CodeSessionBannerNoRepoWorktree:
-		return map[string]ArgKind{nameParam: ArgText, commandParam: ArgText, worktreePathParam: ArgText, branchParam: ArgText}, true
+		return map[string]ArgKind{nameParam: ArgText, commandParam: ArgText, filePathParam: ArgText, branchParam: ArgText}, true
 	case CodeSessionBannerNoRepoWorktreeModel:
-		return map[string]ArgKind{nameParam: ArgText, commandParam: ArgText, worktreePathParam: ArgText, branchParam: ArgText, modelParam: ArgText}, true
+		return map[string]ArgKind{nameParam: ArgText, commandParam: ArgText, filePathParam: ArgText, branchParam: ArgText, modelParam: ArgText}, true
 	case CodeSessionBannerNoRepoShared:
 		return map[string]ArgKind{nameParam: ArgText, commandParam: ArgText}, true
 	case CodeSessionBannerNoRepoSharedModel:
@@ -782,7 +806,17 @@ func (c Code) params() (map[string]ArgKind, bool) {
 	case CodeMemoryRestored, CodeSkillApproved, CodeSkillRevoked, CodeSkillPending:
 		return map[string]ArgKind{"Key": ArgText}, true
 	case CodeHostOffline:
-		return map[string]ArgKind{"Host": ArgText}, true
+		return map[string]ArgKind{hostParam: ArgText}, true
+	case CodeHostExists:
+		return map[string]ArgKind{nameParam: ArgText}, true
+	case CodeHostKeyMismatch, CodeHostKeyWeak:
+		return map[string]ArgKind{hostParam: ArgText}, true
+	case CodeHostProvisionFailed:
+		return map[string]ArgKind{hostParam: ArgText, wireReason: ArgText}, true
+	case CodeHostKeyStoreFailed:
+		return map[string]ArgKind{filePathParam: ArgText, wireReason: ArgText}, true
+	case CodeHostRegisterFailed:
+		return map[string]ArgKind{hostParam: ArgText, wireReason: ArgText}, true
 	case CodeQuotaLow:
 		return map[string]ArgKind{"Backend": ArgText, "Account": ArgText, "Percent": ArgText}, true
 	case CodeSessionChecksRed:
@@ -823,27 +857,28 @@ const (
 const countName = "Count"
 
 const (
-	branchParam       = "Branch"
-	commandParam      = "Command"
-	detailParam       = "Detail"
-	droppedParam      = "Dropped"
-	familyParam       = "Family"
-	instanceParam     = "Instance"
-	issueParam        = "Issue"
-	keptParam         = "Kept"
-	kindParam         = "Kind"
-	kindsParam        = "Kinds"
-	modesParam        = "Modes"
-	modelParam        = "Model"
-	nameParam         = "Name"
-	numberParam       = "Number"
-	worktreePathParam = "Path"
-	projectParam      = "Project"
-	refParam          = "Ref"
-	repoParam         = "Repo"
-	roleParam         = "Role"
-	subjectParam      = "Subject"
-	valueParam        = "Value"
+	branchParam   = "Branch"
+	commandParam  = "Command"
+	detailParam   = "Detail"
+	droppedParam  = "Dropped"
+	hostParam     = "Host"
+	familyParam   = "Family"
+	instanceParam = "Instance"
+	issueParam    = "Issue"
+	keptParam     = "Kept"
+	kindParam     = "Kind"
+	kindsParam    = "Kinds"
+	modesParam    = "Modes"
+	modelParam    = "Model"
+	nameParam     = "Name"
+	numberParam   = "Number"
+	filePathParam = "Path"
+	projectParam  = "Project"
+	refParam      = "Ref"
+	repoParam     = "Repo"
+	roleParam     = "Role"
+	subjectParam  = "Subject"
+	valueParam    = "Value"
 )
 
 // Arg is one named argument of a Notice.
