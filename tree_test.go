@@ -182,6 +182,28 @@ func TestPluginRefusesHostPropertiesOnFamilyGroupAndLeaf(t *testing.T) {
 	}
 }
 
+func TestWideningLeafPropertiesAreHostOnly(t *testing.T) {
+	cases := []struct {
+		name   string
+		leaf   LeafNode
+		native Role
+	}{
+		{"core", Leaf(nodeName(t, "put"), EffectWrite, nop).Core(true), RoleOperator},
+		{"self", Leaf(nodeName(t, "put"), EffectRead, nop).Self(true), RoleViewer},
+		{"acrossPersons", Leaf(nodeName(t, "put"), EffectWrite, nop).AcrossPersons(true), RoleOperator},
+	}
+	for _, tc := range cases {
+		plugin := Family(nodeName(t, "box"), RoleOperator, tc.leaf).Access(ResourceConnection)
+		if err := mountErr(t, PluginRoot(), plugin); !errors.Is(err, ErrPluginProperty) || !strings.Contains(err.Error(), tc.name) {
+			t.Errorf("%s on a plugin leaf: %v, want ErrPluginProperty naming it", tc.name, err)
+		}
+		native := Family(nodeName(t, "box"), tc.native, tc.leaf)
+		if err := mountErr(t, Native(), native); err != nil {
+			t.Errorf("%s on a native leaf refused: %v", tc.name, err)
+		}
+	}
+}
+
 func TestContributedFactsCarryThePluginRootValues(t *testing.T) {
 	put := Leaf(nodeName(t, "put"), EffectWrite, nop)
 	fam := Family(nodeName(t, "box"), RoleOperator, put).Access(ResourceConnection)
@@ -842,11 +864,12 @@ func TestPluginAccessMayBeDeclaredAtAnyLevel(t *testing.T) {
 	cases := []struct {
 		name string
 		node TreeNode
+		want Resource
 		path []string
 	}{
-		{"family", Family(nodeName(t, "box"), RoleOperator, Leaf(nodeName(t, "put"), EffectWrite, nop)).Access(ResourceConnection), []string{"box", "put"}},
-		{"group", Family(nodeName(t, "box"), RoleOperator, Group(nodeName(t, "g"), Leaf(nodeName(t, "put"), EffectWrite, nop)).Access(ResourceFolder)), []string{"box", "g", "put"}},
-		{"leaf", Family(nodeName(t, "box"), RoleOperator, Leaf(nodeName(t, "put"), EffectWrite, nop).Access(ResourceFolder)), []string{"box", "put"}},
+		{"family", Family(nodeName(t, "box"), RoleOperator, Leaf(nodeName(t, "put"), EffectWrite, nop)).Access(ResourceConnection), ResourceConnection, []string{"box", "put"}},
+		{"group", Family(nodeName(t, "box"), RoleOperator, Group(nodeName(t, "g"), Leaf(nodeName(t, "put"), EffectWrite, nop)).Access(ResourceFolder)), ResourceFolder, []string{"box", "g", "put"}},
+		{"leaf", Family(nodeName(t, "box"), RoleOperator, Leaf(nodeName(t, "put"), EffectWrite, nop).Access(ResourceFolder)), ResourceFolder, []string{"box", "put"}},
 	}
 	for _, tc := range cases {
 		var tree Tree
@@ -855,9 +878,29 @@ func TestPluginAccessMayBeDeclaredAtAnyLevel(t *testing.T) {
 			continue
 		}
 		leaf, _, ok := tree.Lookup(tc.path)
-		if !ok || leaf.Facts().Resource == "" {
-			t.Errorf("%s: mounted command %v has no resource", tc.name, tc.path)
+		if !ok || leaf.Facts().Resource != tc.want {
+			t.Errorf("%s: mounted command %v resource = %q, want %q", tc.name, tc.path, leaf.Facts().Resource, tc.want)
 		}
+	}
+}
+
+func TestCopiedTreeDoesNotShareFamilies(t *testing.T) {
+	var original Tree
+	if err := original.Insert(Native(), Family(nodeName(t, "home"), RoleOperator, Leaf(nodeName(t, "put"), EffectWrite, nop))); err != nil {
+		t.Fatalf("native family refused: %v", err)
+	}
+	copied := original
+	if err := copied.Insert(Native(), Family(nodeName(t, "vault"), RoleOperator, Leaf(nodeName(t, "put"), EffectWrite, nop))); err != nil {
+		t.Fatalf("native family in the copy refused: %v", err)
+	}
+	contribution := func() TreeNode {
+		return Family(nodeName(t, "vault"), RoleOperator, Leaf(nodeName(t, "put"), EffectWrite, nop)).Access(ResourceConnection)
+	}
+	if err := copied.Insert(PluginRoot(), contribution()); !errors.Is(err, ErrPluginFamily) {
+		t.Errorf("contribution under a closed family of the copy: %v, want ErrPluginFamily", err)
+	}
+	if err := original.Insert(PluginRoot(), contribution()); err != nil {
+		t.Errorf("contribution under a family only the copy declared refused in the original: %v", err)
 	}
 }
 
