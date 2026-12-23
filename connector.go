@@ -108,6 +108,8 @@ type OperationParam struct {
 	Help     string
 	Role     ParamRole
 	Required bool
+	// OperatorOnly asks the host to refuse the parameter from a session, in a call as in a proposal; a host older than the field ignores it. It is an optional [ParamValue].
+	OperatorOnly bool
 }
 
 // OperationSpec is the declaration of an operation: everything the host needs to give it a verb, a self tool, an access check, an approval, a journal entry and a size cap, without building an instance.

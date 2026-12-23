@@ -41,6 +41,8 @@ var (
 	ErrMissingHelp = errors.New("no help key")
 	// ErrMissingRun reports an operation bound to no function, or a connector with no factory.
 	ErrMissingRun = errors.New("no function")
+	// ErrOperatorOnlyParam reports a parameter kept for the operator that is required, or is not a value.
+	ErrOperatorOnlyParam = errors.New("a parameter kept for the operator must be an optional value")
 	// ErrProposableEffect reports a proposable operation whose effect is not a write.
 	ErrProposableEffect = errors.New("a proposable operation must have effect write")
 	// ErrOccupationWindow reports an occupation window whose from or to is not a value the operation declares.

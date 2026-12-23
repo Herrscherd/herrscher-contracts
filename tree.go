@@ -3,6 +3,7 @@ package contracts
 import (
 	"context"
 	"fmt"
+	"maps"
 	"slices"
 	"time"
 )
@@ -295,10 +296,22 @@ func checkLeafOwn(leaf LeafNode, ancestors []Definition, contributed bool) error
 			return err
 		}
 	}
-	if contributed && leaf.leaf.core.set {
-		return hostPropertyError("core")
+	if name, set := leaf.hostSet(); set && contributed {
+		return hostPropertyError(name)
 	}
 	return nil
+}
+
+func (l LeafNode) hostSet() (string, bool) {
+	switch {
+	case l.leaf.core.set:
+		return "core", true
+	case l.leaf.self.set:
+		return "self", true
+	case l.leaf.acrossPersons.set:
+		return "acrossPersons", true
+	}
+	return "", false
 }
 
 func (r Root) resolve(leaf LeafNode, ancestors []Definition, contributed bool) (Definition, error) {
@@ -366,10 +379,12 @@ func collision(existing, candidate mountedLeaf, equal bool) error {
 }
 
 func (t *Tree) recordFamily(family FamilyNode, root Root) {
-	if t.families == nil {
-		t.families = make(map[string]bool)
+	families := maps.Clone(t.families)
+	if families == nil {
+		families = make(map[string]bool)
 	}
-	t.families[family.name.text] = familyOpensToPlugins(family, root)
+	families[family.name.text] = familyOpensToPlugins(family, root)
+	t.families = families
 }
 
 func isPathPrefix(prefix, path []string) bool {
