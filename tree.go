@@ -45,6 +45,7 @@ type Facts struct {
 	Lifecycle      bool
 	Unnamed        bool
 	Restarts       bool
+	AcrossPersons  bool
 	Answers        bool
 	Wait           time.Duration
 	Bound          time.Duration
@@ -170,6 +171,7 @@ func (m MountedLeaf) Facts() Facts {
 		Lifecycle:      leaf.leaf.lifecycle.value,
 		Unnamed:        leaf.leaf.unnamed.value,
 		Restarts:       leaf.leaf.restarts.value,
+		AcrossPersons:  leaf.leaf.acrossPersons.value,
 		Answers:        leaf.leaf.answers.value,
 		Wait:           leaf.leaf.wait.value,
 		Bound:          leaf.leaf.effectiveBound(),
