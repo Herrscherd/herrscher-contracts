@@ -47,6 +47,7 @@ type leafFacts struct {
 	lifecycle      optional[bool]
 	unnamed        optional[bool]
 	restarts       optional[bool]
+	acrossPersons  optional[bool]
 	answers        optional[bool]
 	wait           optional[time.Duration]
 	bound          optional[time.Duration]
@@ -260,6 +261,12 @@ func (l LeafNode) Unnamed(unnamed bool) LeafNode { l.leaf.unnamed = some(unnamed
 
 // Restarts marks a leaf that restarts the daemon.
 func (l LeafNode) Restarts(restarts bool) LeafNode { l.leaf.restarts = some(restarts); return l }
+
+// AcrossPersons marks a leaf the owner reaches on the session of another person.
+func (l LeafNode) AcrossPersons(acrossPersons bool) LeafNode {
+	l.leaf.acrossPersons = some(acrossPersons)
+	return l
+}
 
 // Answers marks a leaf that answers a pending approval.
 func (l LeafNode) Answers(answers bool) LeafNode { l.leaf.answers = some(answers); return l }

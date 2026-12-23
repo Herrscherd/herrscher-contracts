@@ -563,6 +563,24 @@ func TestLeafSessionParamReachesFacts(t *testing.T) {
 	}
 }
 
+func TestLeafAcrossPersonsReachesFacts(t *testing.T) {
+	cases := []struct {
+		name string
+		leaf LeafNode
+		want bool
+	}{
+		{"undeclared", Leaf(nodeName(t, "b"), EffectWrite, nop), false},
+		{"declared", Leaf(nodeName(t, "b"), EffectWrite, nop).AcrossPersons(true), true},
+		{"declared false", Leaf(nodeName(t, "b"), EffectWrite, nop).AcrossPersons(false), false},
+	}
+	for _, tc := range cases {
+		facts := mountOne(t, Native(), tc.leaf.Role(RoleOperator), "b").Facts()
+		if facts.AcrossPersons != tc.want {
+			t.Errorf("%s: Facts().AcrossPersons = %v, want %v", tc.name, facts.AcrossPersons, tc.want)
+		}
+	}
+}
+
 func TestLeafSessionParamMustNameADeclaredParam(t *testing.T) {
 	cases := []struct {
 		name string
