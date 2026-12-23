@@ -233,22 +233,30 @@ func (r Root) mountGroup(family FamilyNode, group GroupNode) ([]mountedLeaf, err
 }
 
 func (r Root) mountLeaf(path []string, leaf LeafNode, ancestors []Definition) (mountedLeaf, error) {
-	if err := checkLeafShape(leaf); err != nil {
-		return mountedLeaf{}, err
-	}
 	contributed := r.origin == rootPlugin
-	if err := checkLeafOwn(leaf, ancestors, contributed); err != nil {
-		return mountedLeaf{}, err
-	}
-	resolved, err := r.resolve(leaf, ancestors, contributed)
+	resolved, err := r.checkLeaf(leaf, ancestors, contributed)
 	if err != nil {
-		return mountedLeaf{}, err
-	}
-	if err := checkResolved(resolved, leaf, contributed); err != nil {
-		return mountedLeaf{}, err
+		return mountedLeaf{}, commandError(path, err)
 	}
 	leaf.def = resolved
 	return mountedLeaf{path: slices.Clone(path), leaf: leaf, contributed: contributed}, nil
+}
+
+func (r Root) checkLeaf(leaf LeafNode, ancestors []Definition, contributed bool) (Definition, error) {
+	if err := checkLeafShape(leaf); err != nil {
+		return Definition{}, err
+	}
+	if err := checkLeafOwn(leaf, ancestors, contributed); err != nil {
+		return Definition{}, err
+	}
+	resolved, err := r.resolve(leaf, ancestors, contributed)
+	if err != nil {
+		return Definition{}, err
+	}
+	if err := checkResolved(resolved, leaf, contributed); err != nil {
+		return Definition{}, err
+	}
+	return resolved, nil
 }
 
 func checkLeafShape(leaf LeafNode) error {
@@ -311,6 +319,8 @@ func checkResolved(resolved Definition, leaf LeafNode, contributed bool) error {
 		return ErrNoRole
 	case contributed && !resolved.role.value.Covers(RoleOperator):
 		return ErrPluginRole
+	case contributed && resolved.access.value == "":
+		return ErrPluginAccess
 	case !resolved.sessions.set || !resolved.sessions.value.known() || !resolved.stewards.set || !resolved.stewards.value.known():
 		return ErrSession
 	case resolved.sessions.value == SessionReads && leaf.effect != EffectRead:
