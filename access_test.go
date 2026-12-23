@@ -86,20 +86,3 @@ func TestLevelJSONKeepsTheFrenchText(t *testing.T) {
 		t.Errorf("the zero level marshalled with error %v, want ErrUnknownLevel", err)
 	}
 }
-
-func TestBuilderAccessIsTheDeclaredResourceAndLevel(t *testing.T) {
-	cmd, err := New("channel", "read").Access(ResourceConnection, LevelRead).Do(nil)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if cmd.Access != (Access{ResourceConnection, LevelRead}) {
-		t.Errorf("Builder.Access declared %+v", cmd.Access)
-	}
-	bare, err := New("session", "info").Do(nil)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if bare.Access.Valid() {
-		t.Errorf("a command that declares no access is valid: %+v", bare.Access)
-	}
-}

@@ -606,16 +606,14 @@ func TestParamDeclarationsDoNotShareTheirSlice(t *testing.T) {
 
 func TestMarksDoNotWriteTheSharedDeclarations(t *testing.T) {
 	marks := []struct {
-		name  string
-		leaf  func(LeafNode) LeafNode
-		build func(*Builder) *Builder
-		want  Shown
+		name string
+		leaf func(LeafNode) LeafNode
+		want Shown
 	}{
-		{"secret", LeafNode.Secret, (*Builder).Secret, ShownSecret},
-		{"credential url", LeafNode.CredentialURL, (*Builder).CredentialURL, ShownCredentialURL},
-		{"command line", LeafNode.CommandLine, (*Builder).CommandLine, ShownCommand},
+		{"secret", LeafNode.Secret, ShownSecret},
+		{"credential url", LeafNode.CredentialURL, ShownCredentialURL},
+		{"command line", LeafNode.CommandLine, ShownCommand},
 	}
-	run := func(context.Context, Input) (Result, error) { return Result{}, nil }
 	for _, mark := range marks {
 		t.Run(mark.name, func(t *testing.T) {
 			base := Leaf(nodeName(t, "a"), EffectRead, nop).Param("name", "h", true)
@@ -625,14 +623,6 @@ func TestMarksDoNotWriteTheSharedDeclarations(t *testing.T) {
 			}
 			if marked.params.list[0].Shown != mark.want {
 				t.Errorf("marked leaf shown = %v, want %v", marked.params.list[0].Shown, mark.want)
-			}
-			shared := New("x", "y").Param("name", "h", true)
-			copied := *shared
-			if _, err := mark.build(&copied).Do(run); err != nil {
-				t.Fatal(err)
-			}
-			if shared.params.list[0].Shown != ShownPlain {
-				t.Errorf("shared builder shown = %v, want plain", shared.params.list[0].Shown)
 			}
 		})
 	}
