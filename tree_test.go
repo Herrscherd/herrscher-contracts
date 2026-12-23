@@ -155,11 +155,11 @@ func TestPluginFloorIsOperator(t *testing.T) {
 	if err := mountErr(t, PluginRoot(), member); !errors.Is(err, ErrPluginRole) {
 		t.Errorf("plugin family at member: %v, want ErrPluginRole", err)
 	}
-	viewerLeaf := Family(nodeName(t, "box"), RoleOperator, Group(nodeName(t, "g"), Leaf(nodeName(t, "get"), EffectRead, nop).Role(RoleViewer)))
+	viewerLeaf := Family(nodeName(t, "box"), RoleOperator, Group(nodeName(t, "g"), Leaf(nodeName(t, "get"), EffectRead, nop).Role(RoleViewer))).Access(ResourceConnection)
 	if err := mountErr(t, PluginRoot(), viewerLeaf); !errors.Is(err, ErrPluginRole) {
 		t.Errorf("plugin leaf redefined to viewer: %v, want ErrPluginRole", err)
 	}
-	owner := Family(nodeName(t, "box"), RoleOwner, Leaf(nodeName(t, "put"), EffectWrite, nop))
+	owner := Family(nodeName(t, "box"), RoleOwner, Leaf(nodeName(t, "put"), EffectWrite, nop)).Access(ResourceConnection)
 	if err := mountErr(t, PluginRoot(), owner); err != nil {
 		t.Errorf("plugin owner refused: %v", err)
 	}
@@ -182,9 +182,31 @@ func TestPluginRefusesHostPropertiesOnFamilyGroupAndLeaf(t *testing.T) {
 	}
 }
 
+func TestWideningLeafPropertiesAreHostOnly(t *testing.T) {
+	cases := []struct {
+		name   string
+		leaf   LeafNode
+		native Role
+	}{
+		{"core", Leaf(nodeName(t, "put"), EffectWrite, nop).Core(true), RoleOperator},
+		{"self", Leaf(nodeName(t, "put"), EffectRead, nop).Self(true), RoleViewer},
+		{"acrossPersons", Leaf(nodeName(t, "put"), EffectWrite, nop).AcrossPersons(true), RoleOperator},
+	}
+	for _, tc := range cases {
+		plugin := Family(nodeName(t, "box"), RoleOperator, tc.leaf).Access(ResourceConnection)
+		if err := mountErr(t, PluginRoot(), plugin); !errors.Is(err, ErrPluginProperty) || !strings.Contains(err.Error(), tc.name) {
+			t.Errorf("%s on a plugin leaf: %v, want ErrPluginProperty naming it", tc.name, err)
+		}
+		native := Family(nodeName(t, "box"), tc.native, tc.leaf)
+		if err := mountErr(t, Native(), native); err != nil {
+			t.Errorf("%s on a native leaf refused: %v", tc.name, err)
+		}
+	}
+}
+
 func TestContributedFactsCarryThePluginRootValues(t *testing.T) {
 	put := Leaf(nodeName(t, "put"), EffectWrite, nop)
-	fam := Family(nodeName(t, "box"), RoleOperator, put)
+	fam := Family(nodeName(t, "box"), RoleOperator, put).Access(ResourceConnection)
 	var tree Tree
 	if err := tree.Insert(PluginRoot(), fam); err != nil {
 		t.Fatalf("Insert: %v", err)
@@ -235,7 +257,7 @@ func TestEffectIsNotInheritedFromItsFamily(t *testing.T) {
 }
 
 func TestPluginAdminDerivesSessionsNever(t *testing.T) {
-	fam := Family(nodeName(t, "box"), RoleOperator, Leaf(nodeName(t, "wipe"), EffectAdmin, nop))
+	fam := Family(nodeName(t, "box"), RoleOperator, Leaf(nodeName(t, "wipe"), EffectAdmin, nop)).Access(ResourceConnection)
 	var tree Tree
 	if err := tree.Insert(PluginRoot(), fam); err != nil {
 		t.Fatal(err)
@@ -244,7 +266,7 @@ func TestPluginAdminDerivesSessionsNever(t *testing.T) {
 	if leaf.Facts().Sessions != SessionNever {
 		t.Errorf("plugin admin sessions = %v, want never", leaf.Facts().Sessions)
 	}
-	explicit := Family(nodeName(t, "box"), RoleOperator, Leaf(nodeName(t, "wipe"), EffectAdmin, nop).Sessions(SessionAll))
+	explicit := Family(nodeName(t, "box"), RoleOperator, Leaf(nodeName(t, "wipe"), EffectAdmin, nop).Sessions(SessionAll)).Access(ResourceConnection)
 	if err := mountErr(t, PluginRoot(), explicit); !errors.Is(err, ErrSession) {
 		t.Errorf("plugin admin with sessions all: %v, want ErrSession", err)
 	}
@@ -306,11 +328,11 @@ func TestSecretMarksOnlyTheLastParam(t *testing.T) {
 
 func TestPluginPathTakenWhenTwoContributionsClash(t *testing.T) {
 	var tree Tree
-	first := Family(nodeName(t, "box"), RoleOperator, Leaf(nodeName(t, "put"), EffectWrite, nop))
+	first := Family(nodeName(t, "box"), RoleOperator, Leaf(nodeName(t, "put"), EffectWrite, nop)).Access(ResourceConnection)
 	if err := tree.Insert(PluginRoot(), first); err != nil {
 		t.Fatal(err)
 	}
-	again := Family(nodeName(t, "box"), RoleOperator, Leaf(nodeName(t, "put"), EffectWrite, nop))
+	again := Family(nodeName(t, "box"), RoleOperator, Leaf(nodeName(t, "put"), EffectWrite, nop)).Access(ResourceConnection)
 	if err := tree.Insert(PluginRoot(), again); !errors.Is(err, ErrPluginPathTaken) {
 		t.Errorf("same contributed path: %v, want ErrPluginPathTaken", err)
 	}
@@ -334,11 +356,11 @@ func TestNativePathTaken(t *testing.T) {
 
 func TestContributedPathsOverlap(t *testing.T) {
 	var tree Tree
-	top := Leaf(nodeName(t, "box"), EffectRead, nop).Role(RoleOperator)
+	top := Leaf(nodeName(t, "box"), EffectRead, nop).Role(RoleOperator).Access(ResourceConnection)
 	if err := tree.Insert(PluginRoot(), top); err != nil {
 		t.Fatal(err)
 	}
-	fam := Family(nodeName(t, "box"), RoleOperator, Leaf(nodeName(t, "put"), EffectWrite, nop))
+	fam := Family(nodeName(t, "box"), RoleOperator, Leaf(nodeName(t, "put"), EffectWrite, nop)).Access(ResourceConnection)
 	if err := tree.Insert(PluginRoot(), fam); !errors.Is(err, ErrPathOverlap) {
 		t.Errorf("contributed prefix overlap: %v, want ErrPathOverlap", err)
 	}
@@ -346,11 +368,11 @@ func TestContributedPathsOverlap(t *testing.T) {
 
 func TestContributedLeafOverlapsAMountedFamily(t *testing.T) {
 	var tree Tree
-	fam := Family(nodeName(t, "box"), RoleOperator, Leaf(nodeName(t, "put"), EffectWrite, nop))
+	fam := Family(nodeName(t, "box"), RoleOperator, Leaf(nodeName(t, "put"), EffectWrite, nop)).Access(ResourceConnection)
 	if err := tree.Insert(PluginRoot(), fam); err != nil {
 		t.Fatal(err)
 	}
-	top := Leaf(nodeName(t, "box"), EffectRead, nop).Role(RoleOperator)
+	top := Leaf(nodeName(t, "box"), EffectRead, nop).Role(RoleOperator).Access(ResourceConnection)
 	if err := tree.Insert(PluginRoot(), top); !errors.Is(err, ErrPathOverlap) {
 		t.Errorf("contributed leaf over a mounted family: %v, want ErrPathOverlap", err)
 	}
@@ -362,7 +384,7 @@ func TestContributedPathOverlapsANativeCommand(t *testing.T) {
 	if err := tree.Insert(Native(), native); err != nil {
 		t.Fatal(err)
 	}
-	fam := Family(nodeName(t, "box"), RoleOperator, Leaf(nodeName(t, "put"), EffectWrite, nop))
+	fam := Family(nodeName(t, "box"), RoleOperator, Leaf(nodeName(t, "put"), EffectWrite, nop)).Access(ResourceConnection)
 	if err := tree.Insert(PluginRoot(), fam); !errors.Is(err, ErrPluginPathOverlap) {
 		t.Errorf("contributed under a native leaf: %v, want ErrPluginPathOverlap", err)
 	}
@@ -374,7 +396,7 @@ func TestContributionUnderAClosedNativeFamilyIsRefused(t *testing.T) {
 	if err := tree.Insert(Native(), native); err != nil {
 		t.Fatal(err)
 	}
-	contrib := Family(nodeName(t, "agent"), RoleOperator, Group(nodeName(t, "g"), Leaf(nodeName(t, "put"), EffectWrite, nop)))
+	contrib := Family(nodeName(t, "agent"), RoleOperator, Group(nodeName(t, "g"), Leaf(nodeName(t, "put"), EffectWrite, nop))).Access(ResourceConnection)
 	if err := tree.Insert(PluginRoot(), contrib); !errors.Is(err, ErrPluginFamily) {
 		t.Errorf("under closed family: %v, want ErrPluginFamily", err)
 	}
@@ -382,7 +404,7 @@ func TestContributionUnderAClosedNativeFamilyIsRefused(t *testing.T) {
 	if err := tree.Insert(Native(), open); err != nil {
 		t.Fatal(err)
 	}
-	openContrib := Family(nodeName(t, "memory"), RoleOperator, Leaf(nodeName(t, "put"), EffectWrite, nop))
+	openContrib := Family(nodeName(t, "memory"), RoleOperator, Leaf(nodeName(t, "put"), EffectWrite, nop)).Access(ResourceConnection)
 	if err := tree.Insert(PluginRoot(), openContrib); err != nil {
 		t.Errorf("under open family: %v", err)
 	}
@@ -563,6 +585,24 @@ func TestLeafSessionParamReachesFacts(t *testing.T) {
 	}
 }
 
+func TestLeafAcrossPersonsReachesFacts(t *testing.T) {
+	cases := []struct {
+		name string
+		leaf LeafNode
+		want bool
+	}{
+		{"undeclared", Leaf(nodeName(t, "b"), EffectWrite, nop), false},
+		{"declared", Leaf(nodeName(t, "b"), EffectWrite, nop).AcrossPersons(true), true},
+		{"declared false", Leaf(nodeName(t, "b"), EffectWrite, nop).AcrossPersons(false), false},
+	}
+	for _, tc := range cases {
+		facts := mountOne(t, Native(), tc.leaf.Role(RoleOperator), "b").Facts()
+		if facts.AcrossPersons != tc.want {
+			t.Errorf("%s: Facts().AcrossPersons = %v, want %v", tc.name, facts.AcrossPersons, tc.want)
+		}
+	}
+}
+
 func TestLeafSessionParamMustNameADeclaredParam(t *testing.T) {
 	cases := []struct {
 		name string
@@ -715,7 +755,7 @@ func TestIdentifiedDefaultsToFalse(t *testing.T) {
 }
 
 func TestPluginNodeMayRequireAnIdentity(t *testing.T) {
-	fam := Family(nodeName(t, "box"), RoleOperator, Leaf(nodeName(t, "get"), EffectRead, nop)).Identified(true)
+	fam := Family(nodeName(t, "box"), RoleOperator, Leaf(nodeName(t, "get"), EffectRead, nop)).Identified(true).Access(ResourceConnection)
 	var tree Tree
 	if err := tree.Insert(PluginRoot(), fam); err != nil {
 		t.Fatalf("Insert: %v", err)
@@ -747,7 +787,7 @@ func TestSessionOwnMountsOnlyWithATargetParam(t *testing.T) {
 
 func TestClosedNativeFamilyRefusesAPluginContributionMountedBefore(t *testing.T) {
 	var tree Tree
-	contrib := Family(nodeName(t, "agent"), RoleOperator, Leaf(nodeName(t, "put"), EffectWrite, nop))
+	contrib := Family(nodeName(t, "agent"), RoleOperator, Leaf(nodeName(t, "put"), EffectWrite, nop)).Access(ResourceConnection)
 	if err := tree.Insert(PluginRoot(), contrib); err != nil {
 		t.Fatal(err)
 	}
@@ -765,7 +805,7 @@ func TestClosedNativeFamilyRefusesAPluginContributionMountedBefore(t *testing.T)
 
 func TestOpenNativeFamilyAcceptsAPluginContributionMountedBefore(t *testing.T) {
 	var tree Tree
-	contrib := Family(nodeName(t, "memory"), RoleOperator, Leaf(nodeName(t, "put"), EffectWrite, nop))
+	contrib := Family(nodeName(t, "memory"), RoleOperator, Leaf(nodeName(t, "put"), EffectWrite, nop)).Access(ResourceConnection)
 	if err := tree.Insert(PluginRoot(), contrib); err != nil {
 		t.Fatal(err)
 	}
@@ -782,7 +822,7 @@ func TestOpenNativeFamilyAcceptsAPluginContributionMountedBefore(t *testing.T) {
 
 func TestGroupOpenDoesNotOpenAClosedNativeFamily(t *testing.T) {
 	native := Family(nodeName(t, "agent"), RoleViewer, Group(nodeName(t, "g"), Leaf(nodeName(t, "list"), EffectRead, nop)).Plugins(true))
-	contrib := Family(nodeName(t, "agent"), RoleOperator, Group(nodeName(t, "g"), Leaf(nodeName(t, "put"), EffectWrite, nop)))
+	contrib := Family(nodeName(t, "agent"), RoleOperator, Group(nodeName(t, "g"), Leaf(nodeName(t, "put"), EffectWrite, nop))).Access(ResourceConnection)
 
 	var pluginFirst Tree
 	if err := pluginFirst.Insert(PluginRoot(), contrib); err != nil {
@@ -798,5 +838,75 @@ func TestGroupOpenDoesNotOpenAClosedNativeFamily(t *testing.T) {
 	}
 	if err := nativeFirst.Insert(PluginRoot(), contrib); !errors.Is(err, ErrPluginFamily) {
 		t.Errorf("native first, group-open native family: %v, want ErrPluginFamily", err)
+	}
+}
+
+func TestPluginCommandWithoutAccessIsRefused(t *testing.T) {
+	bare := Family(nodeName(t, "box"), RoleOperator, Leaf(nodeName(t, "put"), EffectWrite, nop))
+	err := mountErr(t, PluginRoot(), bare)
+	if !errors.Is(err, ErrPluginAccess) {
+		t.Fatalf("plugin command without access: %v, want ErrPluginAccess", err)
+	}
+	if !strings.Contains(err.Error(), "box put") {
+		t.Errorf("refusal %q does not name the command path", err)
+	}
+	owner := Family(nodeName(t, "box"), RoleOwner, Leaf(nodeName(t, "put"), EffectWrite, nop))
+	if err := mountErr(t, PluginRoot(), owner); !errors.Is(err, ErrPluginAccess) {
+		t.Errorf("plugin owner command without access: %v, want ErrPluginAccess", err)
+	}
+	explicitEmpty := Family(nodeName(t, "box"), RoleOperator, Leaf(nodeName(t, "put"), EffectWrite, nop).Access(""))
+	if err := mountErr(t, PluginRoot(), explicitEmpty); !errors.Is(err, ErrPluginAccess) {
+		t.Errorf("plugin command with empty access: %v, want ErrPluginAccess", err)
+	}
+}
+
+func TestPluginAccessMayBeDeclaredAtAnyLevel(t *testing.T) {
+	cases := []struct {
+		name string
+		node TreeNode
+		want Resource
+		path []string
+	}{
+		{"family", Family(nodeName(t, "box"), RoleOperator, Leaf(nodeName(t, "put"), EffectWrite, nop)).Access(ResourceConnection), ResourceConnection, []string{"box", "put"}},
+		{"group", Family(nodeName(t, "box"), RoleOperator, Group(nodeName(t, "g"), Leaf(nodeName(t, "put"), EffectWrite, nop)).Access(ResourceFolder)), ResourceFolder, []string{"box", "g", "put"}},
+		{"leaf", Family(nodeName(t, "box"), RoleOperator, Leaf(nodeName(t, "put"), EffectWrite, nop).Access(ResourceFolder)), ResourceFolder, []string{"box", "put"}},
+	}
+	for _, tc := range cases {
+		var tree Tree
+		if err := tree.Insert(PluginRoot(), tc.node); err != nil {
+			t.Errorf("%s: plugin command with access refused: %v", tc.name, err)
+			continue
+		}
+		leaf, _, ok := tree.Lookup(tc.path)
+		if !ok || leaf.Facts().Resource != tc.want {
+			t.Errorf("%s: mounted command %v resource = %q, want %q", tc.name, tc.path, leaf.Facts().Resource, tc.want)
+		}
+	}
+}
+
+func TestCopiedTreeDoesNotShareFamilies(t *testing.T) {
+	var original Tree
+	if err := original.Insert(Native(), Family(nodeName(t, "home"), RoleOperator, Leaf(nodeName(t, "put"), EffectWrite, nop))); err != nil {
+		t.Fatalf("native family refused: %v", err)
+	}
+	copied := original
+	if err := copied.Insert(Native(), Family(nodeName(t, "vault"), RoleOperator, Leaf(nodeName(t, "put"), EffectWrite, nop))); err != nil {
+		t.Fatalf("native family in the copy refused: %v", err)
+	}
+	contribution := func() TreeNode {
+		return Family(nodeName(t, "vault"), RoleOperator, Leaf(nodeName(t, "put"), EffectWrite, nop)).Access(ResourceConnection)
+	}
+	if err := copied.Insert(PluginRoot(), contribution()); !errors.Is(err, ErrPluginFamily) {
+		t.Errorf("contribution under a closed family of the copy: %v, want ErrPluginFamily", err)
+	}
+	if err := original.Insert(PluginRoot(), contribution()); err != nil {
+		t.Errorf("contribution under a family only the copy declared refused in the original: %v", err)
+	}
+}
+
+func TestNativeAccessStaysOptional(t *testing.T) {
+	bare := Family(nodeName(t, "box"), RoleOperator, Leaf(nodeName(t, "put"), EffectWrite, nop))
+	if err := mountErr(t, Native(), bare); err != nil {
+		t.Errorf("native command without access refused: %v", err)
 	}
 }

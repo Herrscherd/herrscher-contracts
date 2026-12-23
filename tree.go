@@ -3,6 +3,7 @@ package contracts
 import (
 	"context"
 	"fmt"
+	"maps"
 	"slices"
 	"time"
 )
@@ -45,6 +46,7 @@ type Facts struct {
 	Lifecycle      bool
 	Unnamed        bool
 	Restarts       bool
+	AcrossPersons  bool
 	Answers        bool
 	Wait           time.Duration
 	Bound          time.Duration
@@ -170,6 +172,7 @@ func (m MountedLeaf) Facts() Facts {
 		Lifecycle:      leaf.leaf.lifecycle.value,
 		Unnamed:        leaf.leaf.unnamed.value,
 		Restarts:       leaf.leaf.restarts.value,
+		AcrossPersons:  leaf.leaf.acrossPersons.value,
 		Answers:        leaf.leaf.answers.value,
 		Wait:           leaf.leaf.wait.value,
 		Bound:          leaf.leaf.effectiveBound(),
@@ -233,22 +236,30 @@ func (r Root) mountGroup(family FamilyNode, group GroupNode) ([]mountedLeaf, err
 }
 
 func (r Root) mountLeaf(path []string, leaf LeafNode, ancestors []Definition) (mountedLeaf, error) {
-	if err := checkLeafShape(leaf); err != nil {
-		return mountedLeaf{}, err
-	}
 	contributed := r.origin == rootPlugin
-	if err := checkLeafOwn(leaf, ancestors, contributed); err != nil {
-		return mountedLeaf{}, err
-	}
-	resolved, err := r.resolve(leaf, ancestors, contributed)
+	resolved, err := r.checkLeaf(leaf, ancestors, contributed)
 	if err != nil {
-		return mountedLeaf{}, err
-	}
-	if err := checkResolved(resolved, leaf, contributed); err != nil {
-		return mountedLeaf{}, err
+		return mountedLeaf{}, commandError(path, err)
 	}
 	leaf.def = resolved
 	return mountedLeaf{path: slices.Clone(path), leaf: leaf, contributed: contributed}, nil
+}
+
+func (r Root) checkLeaf(leaf LeafNode, ancestors []Definition, contributed bool) (Definition, error) {
+	if err := checkLeafShape(leaf); err != nil {
+		return Definition{}, err
+	}
+	if err := checkLeafOwn(leaf, ancestors, contributed); err != nil {
+		return Definition{}, err
+	}
+	resolved, err := r.resolve(leaf, ancestors, contributed)
+	if err != nil {
+		return Definition{}, err
+	}
+	if err := checkResolved(resolved, leaf, contributed); err != nil {
+		return Definition{}, err
+	}
+	return resolved, nil
 }
 
 func checkLeafShape(leaf LeafNode) error {
@@ -285,10 +296,22 @@ func checkLeafOwn(leaf LeafNode, ancestors []Definition, contributed bool) error
 			return err
 		}
 	}
-	if contributed && leaf.leaf.core.set {
-		return hostPropertyError("core")
+	if name, set := leaf.hostSet(); set && contributed {
+		return hostPropertyError(name)
 	}
 	return nil
+}
+
+func (l LeafNode) hostSet() (string, bool) {
+	switch {
+	case l.leaf.core.set:
+		return "core", true
+	case l.leaf.self.set:
+		return "self", true
+	case l.leaf.acrossPersons.set:
+		return "acrossPersons", true
+	}
+	return "", false
 }
 
 func (r Root) resolve(leaf LeafNode, ancestors []Definition, contributed bool) (Definition, error) {
@@ -311,6 +334,8 @@ func checkResolved(resolved Definition, leaf LeafNode, contributed bool) error {
 		return ErrNoRole
 	case contributed && !resolved.role.value.Covers(RoleOperator):
 		return ErrPluginRole
+	case contributed && resolved.access.value == "":
+		return ErrPluginAccess
 	case !resolved.sessions.set || !resolved.sessions.value.known() || !resolved.stewards.set || !resolved.stewards.value.known():
 		return ErrSession
 	case resolved.sessions.value == SessionReads && leaf.effect != EffectRead:
@@ -354,10 +379,12 @@ func collision(existing, candidate mountedLeaf, equal bool) error {
 }
 
 func (t *Tree) recordFamily(family FamilyNode, root Root) {
-	if t.families == nil {
-		t.families = make(map[string]bool)
+	families := maps.Clone(t.families)
+	if families == nil {
+		families = make(map[string]bool)
 	}
-	t.families[family.name.text] = familyOpensToPlugins(family, root)
+	families[family.name.text] = familyOpensToPlugins(family, root)
+	t.families = families
 }
 
 func isPathPrefix(prefix, path []string) bool {

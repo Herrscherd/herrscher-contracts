@@ -15,6 +15,9 @@ var ErrPluginProperty = errors.New("plugin command sets a host property")
 // ErrPluginRole reports a contributed command whose role is below the floor of plugins, RoleOperator.
 var ErrPluginRole = errors.New("plugin command role is below the plugin floor")
 
+// ErrPluginAccess reports a contributed command that declares no resource, on its own node or on an ancestor, the owner included.
+var ErrPluginAccess = errors.New("plugin command declares no access")
+
 // ErrShape reports a node whose shape breaks the tree rules: a leaf without handler, a group without leaf, a family without command, or an empty name.
 var ErrShape = errors.New("command node has an invalid shape")
 
