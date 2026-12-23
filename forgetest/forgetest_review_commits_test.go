@@ -39,7 +39,7 @@ func (f reviewerLister) PullRequestReviewers(context.Context, contracts.PullRequ
 	}
 	reviewers := make([]contracts.PullRequestReviewer, 0, len(f.accounts))
 	for _, account := range f.accounts {
-		reviewer, err := contracts.NewPullRequestReviewer(account, contracts.ReviewerPending)
+		reviewer, err := contracts.NewPullRequestReviewer(account, contracts.ReviewerStanding{State: contracts.ReviewerPending})
 		if err != nil {
 			return nil, err
 		}
