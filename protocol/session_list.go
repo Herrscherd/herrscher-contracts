@@ -126,7 +126,13 @@ const (
 
 // SessionChecksStates lists every summary of checks a session pull request shows.
 func SessionChecksStates() []SessionChecks {
-	return []SessionChecks{SessionChecksNone, SessionChecksPending, SessionChecksPassed, SessionChecksFailed, SessionChecksActionRequired}
+	var states []SessionChecks
+	for _, state := range contracts.ChecksStates() {
+		if state != contracts.ChecksUnknown {
+			states = append(states, SessionChecks(state.String()))
+		}
+	}
+	return states
 }
 
 // SessionStatus is the state a session shows in the session list.
@@ -152,13 +158,14 @@ const (
 	SessionPausedCost        SessionPauseReason = "cost"
 	SessionPausedTokens      SessionPauseReason = "tokens"
 	SessionPausedCohortCost  SessionPauseReason = "cohort_cost"
+	SessionPausedCohortUsage SessionPauseReason = "cohort_tokens"
 	SessionPausedWorkdirGone SessionPauseReason = "workdir_missing"
 	SessionPausedDayCost     SessionPauseReason = "day_cost"
 )
 
 // SessionPauseReasons lists every reason a session shows as paused.
 func SessionPauseReasons() []SessionPauseReason {
-	return []SessionPauseReason{SessionPausedCost, SessionPausedTokens, SessionPausedCohortCost, SessionPauseReason("cohort_tokens"), SessionPausedWorkdirGone, SessionPausedDayCost}
+	return []SessionPauseReason{SessionPausedCost, SessionPausedTokens, SessionPausedCohortCost, SessionPausedCohortUsage, SessionPausedWorkdirGone, SessionPausedDayCost}
 }
 
 // SessionAgentStatus is how a closed sub-agent ended.
@@ -189,7 +196,11 @@ const (
 
 // SessionPullRequestStates lists every state a session pull request shows.
 func SessionPullRequestStates() []SessionPullRequestState {
-	return []SessionPullRequestState{SessionPullRequestOpen, SessionPullRequestClosed, SessionPullRequestMerged, SessionPullRequestUnknown}
+	var states []SessionPullRequestState
+	for _, state := range contracts.PullRequestStates() {
+		states = append(states, SessionPullRequestState(state.String()))
+	}
+	return append(states, SessionPullRequestUnknown)
 }
 
 // SessionRole is the part a session plays in a delegation.

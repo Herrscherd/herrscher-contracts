@@ -55,6 +55,11 @@ func ParseChecksState(text string) (ChecksState, error) {
 	return 0, ErrUnknownChecksState
 }
 
+// ChecksStates lists every state, in declaration order.
+func ChecksStates() []ChecksState {
+	return checksStates()
+}
+
 func checksStates() []ChecksState {
 	return []ChecksState{ChecksUnknown, ChecksNone, ChecksPending, ChecksPassed, ChecksFailed, ChecksActionRequired}
 }
