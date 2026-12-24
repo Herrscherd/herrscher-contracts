@@ -263,12 +263,15 @@ func TestPluginAdminDerivesSessionsNever(t *testing.T) {
 		t.Fatal(err)
 	}
 	leaf, _, _ := tree.Lookup([]string{"box", "wipe"})
-	if leaf.Facts().Sessions != SessionNever {
-		t.Errorf("plugin admin sessions = %v, want never", leaf.Facts().Sessions)
+	if facts := leaf.Facts(); facts.Sessions != SessionNever || facts.Stewards != SessionNever {
+		t.Errorf("plugin admin sessions and stewards = %v, %v, want never", facts.Sessions, facts.Stewards)
 	}
-	explicit := Family(nodeName(t, "box"), RoleOperator, Leaf(nodeName(t, "wipe"), EffectAdmin, nop).Sessions(SessionAll)).Access(ResourceConnection)
-	if err := mountErr(t, PluginRoot(), explicit); !errors.Is(err, ErrSession) {
-		t.Errorf("plugin admin with sessions all: %v, want ErrSession", err)
+	wipe := Leaf(nodeName(t, "wipe"), EffectAdmin, nop)
+	for _, opened := range []LeafNode{wipe.Sessions(SessionAll), wipe.Stewards(SessionAll), wipe.Stewards(SessionAsks)} {
+		explicit := Family(nodeName(t, "box"), RoleOperator, opened).Access(ResourceConnection)
+		if err := mountErr(t, PluginRoot(), explicit); !errors.Is(err, ErrSession) {
+			t.Errorf("plugin admin opened to a session: %v, want ErrSession", err)
+		}
 	}
 	native := Family(nodeName(t, "box"), RoleOperator, Leaf(nodeName(t, "wipe"), EffectAdmin, nop))
 	nativeLeaf := mountOne(t, Native(), native, "box", "wipe")
