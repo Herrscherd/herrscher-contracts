@@ -1,0 +1,125 @@
+package protocol_test
+
+import (
+	"testing"
+
+	"github.com/Herrscherd/herrscher-contracts/protocol"
+)
+
+func sessionWire(t *testing.T) map[string]any {
+	t.Helper()
+	list, ok := wireValue(t, protocol.SessionList{sessionRowExample()}).([]any)
+	if !ok || len(list) != 1 {
+		t.Fatalf("session list wire is not a one-element array")
+	}
+	session, ok := list[0].(map[string]any)
+	if !ok {
+		t.Fatalf("session wire is not an object")
+	}
+	return session
+}
+
+func TestSessionListRefusesAWireOutsideTheDaemonShape(t *testing.T) {
+	compiler := compiledSchema(t)
+	cases := map[string]func(session map[string]any){
+		"status outside the set":       func(s map[string]any) { s["status"] = "idle" },
+		"host omitted":                 func(s map[string]any) { delete(s, "host") },
+		"branch omitted":               func(s map[string]any) { delete(s, "branch") },
+		"gateways omitted":             func(s map[string]any) { delete(s, "gateways") },
+		"resumable omitted":            func(s map[string]any) { delete(s, "resumable") },
+		"capitalised field":            func(s map[string]any) { s["Name"] = s["name"]; delete(s, "name") },
+		"pause reason outside the set": func(s map[string]any) { s["usage"] = map[string]any{"paused_reason": "bogus"} },
+		"coordination role outside": func(s map[string]any) {
+			s["coordination"] = map[string]any{"role": "boss", "lead": "x", "reported": 0, "expected": 0, "complete": false}
+		},
+		"previous agent status outside": func(s map[string]any) {
+			s["previousAgents"] = []any{map[string]any{"name": "a", "status": "gone", "ended_at": "2026-12-04T10:00:00Z"}}
+		},
+		"pull request state outside the set": func(s map[string]any) {
+			s["pullRequest"] = map[string]any{"number": 1, "state": "queued", "draft": false}
+		},
+		"checks outside the set": func(s map[string]any) {
+			s["pullRequest"] = map[string]any{"number": 1, "state": "open", "draft": false, "checks": "queued"}
+		},
+		"pull request draft omitted": func(s map[string]any) {
+			s["pullRequest"] = map[string]any{"number": 1, "state": "open"}
+		},
+	}
+	for name, mutate := range cases {
+		t.Run(name, func(t *testing.T) {
+			session := sessionWire(t)
+			mutate(session)
+			if err := validatorFor(t, compiler, "SessionList").Validate([]any{session}); err == nil {
+				t.Fatalf("%s was accepted", name)
+			}
+		})
+	}
+}
+
+func TestSessionListAcceptsEveryValueOfItsEnums(t *testing.T) {
+	validator := validatorFor(t, compiledSchema(t), "SessionList")
+	for name, mutate := range enumRows() {
+		for _, value := range mutate.values {
+			session := sessionWire(t)
+			mutate.set(session, value)
+			if err := validator.Validate([]any{session}); err != nil {
+				t.Fatalf("%s %s refused: %v", name, value, err)
+			}
+		}
+	}
+}
+
+type enumField struct {
+	values []string
+	set    func(session map[string]any, value string)
+}
+
+func enumRows() map[string]enumField {
+	return map[string]enumField{
+		"status": {words(protocol.SessionStatuses()), func(s map[string]any, v string) { s["status"] = v }},
+		"pause reason": {words(protocol.SessionPauseReasons()), func(s map[string]any, v string) {
+			s["usage"] = map[string]any{"paused_reason": v}
+		}},
+		"role": {words(protocol.SessionRoles()), func(s map[string]any, v string) {
+			s["coordination"] = map[string]any{"role": v, "lead": "alice", "reported": 1, "expected": 2, "complete": false}
+		}},
+		"previous agent status": {words(protocol.SessionAgentStatuses()), func(s map[string]any, v string) {
+			s["previousAgents"] = []any{map[string]any{"name": "a", "status": v, "ended_at": "2026-12-04T10:00:00Z"}}
+		}},
+		"checks": {words(protocol.SessionChecksStates()), func(s map[string]any, v string) {
+			s["pullRequest"] = map[string]any{"number": 1, "state": "open", "draft": false, "checks": v}
+		}},
+		"pull request state": {words(protocol.SessionPullRequestStates()), func(s map[string]any, v string) {
+			s["pullRequest"] = map[string]any{"number": 1, "state": v, "draft": false}
+		}},
+	}
+}
+
+func words[T ~string](values []T) []string {
+	out := make([]string, 0, len(values))
+	for _, value := range values {
+		out = append(out, string(value))
+	}
+	return out
+}
+
+func TestApprovalEventsCarryTheOutcomesAndRisksOfTheDaemon(t *testing.T) {
+	compiler := compiledSchema(t)
+	frame := validatorFor(t, compiler, "EventFrame")
+	for _, outcome := range []string{"once", "always", "allow", "deny", "expired", "ended"} {
+		event := eventFrame(map[string]any{"t": "approval_answered", "session": "s", "value": "ap1", "text": outcome})
+		if err := frame.Validate(event); err != nil {
+			t.Fatalf("approval outcome %s refused: %v", outcome, err)
+		}
+	}
+	for _, risk := range protocol.ApprovalRisks() {
+		event := eventFrame(map[string]any{"t": "approval_risk", "session": "s", "value": "ap1", "text": risk})
+		if err := frame.Validate(event); err != nil {
+			t.Fatalf("approval risk %s refused: %v", risk, err)
+		}
+	}
+	refused := eventFrame(map[string]any{"t": "approval_risk", "session": "s", "value": "ap1", "text": "maybe"})
+	if err := frame.Validate(refused); err == nil {
+		t.Fatal("approval risk maybe was accepted")
+	}
+}

@@ -211,7 +211,7 @@ func TestEmbeddedValuesRefusedWhenTheyBreakTheirSchema(t *testing.T) {
 
 func badPullRequestState(t *testing.T) any {
 	t.Helper()
-	list, ok := wireValue(t, protocol.SessionList{sessionInfoExample()}).([]any)
+	list, ok := wireValue(t, protocol.SessionList{sessionRowExample()}).([]any)
 	if !ok || len(list) != 1 {
 		t.Fatalf("session list example is not a one-element array")
 	}
@@ -219,11 +219,11 @@ func badPullRequestState(t *testing.T) any {
 	if !ok {
 		t.Fatalf("session example is not an object")
 	}
-	pullRequest, ok := session["PullRequest"].(map[string]any)
+	pullRequest, ok := session["pullRequest"].(map[string]any)
 	if !ok {
 		t.Fatalf("session example has no pull request object")
 	}
-	pullRequest["State"] = "bogus"
+	pullRequest["state"] = "bogus"
 	return list
 }
 
@@ -263,7 +263,7 @@ func messageExamples() map[string][]any {
 			protocol.CommandResponse{Protocol: protocol.Version, Err: &errText, Code: protocol.ErrorMalformedRequest},
 		},
 		"SessionList": {
-			protocol.SessionList{sessionInfoExample()},
+			protocol.SessionList{sessionRowExample()},
 			protocol.SessionList{},
 		},
 		"UICatalog": {
@@ -351,9 +351,13 @@ func TestUICatalogMessageWithoutAnOtherFormIsRefused(t *testing.T) {
 	}
 }
 
-func TestSessionListWithNullPullRequestAndNilGatewaysValidates(t *testing.T) {
+func TestSessionListWithoutPullRequestAndNilGatewaysValidates(t *testing.T) {
 	compiler := compiledSchema(t)
-	list := protocol.SessionList{{Name: "alice", Type: "terminal"}, {Name: "bob", Gateways: nil}}
+	bob := sessionRowExample()
+	bob.Name = "bob"
+	bob.Gateways = nil
+	bob.PullRequest = nil
+	list := protocol.SessionList{sessionRowExample(), bob}
 	encoded, err := json.Marshal(list)
 	if err != nil {
 		t.Fatalf("marshal: %v", err)
@@ -369,7 +373,7 @@ func TestSessionListWithNullPullRequestAndNilGatewaysValidates(t *testing.T) {
 	if err := json.Unmarshal(encoded, &back); err != nil {
 		t.Fatalf("decode: %v", err)
 	}
-	if len(back) != 2 || back[0].PullRequest != (contracts.SessionPullRequest{}) {
+	if len(back) != 2 || back[0].PullRequest == nil || back[1].PullRequest != nil {
 		t.Fatalf("round trip = %+v", back)
 	}
 }
@@ -381,24 +385,22 @@ func TestNilSessionListValidatesAsAnEmptyArray(t *testing.T) {
 	}
 }
 
-func sessionInfoExample() contracts.SessionInfo {
-	return contracts.SessionInfo{
-		Name:               "alice",
-		Incarnation:        "inc-1",
-		ChannelID:          "chan-1",
-		Type:               "terminal",
-		Gateways:           []string{"terminal"},
-		Backend:            "alpha",
-		Model:              "model-opus-5",
-		Effort:             "high",
-		Project:            "herrscher",
-		Dir:                "herrscher",
-		Resumable:          true,
-		LastTs:             "2026-12-04T10:00:00Z",
-		ContextTokens:      120000,
-		AutoCompactPercent: 80,
-		ContextWindow:      200000,
-		PullRequest:        contracts.SessionPullRequest{Number: 452, State: contracts.PullRequestOpen, URL: "https://github.com/Herrscherd/herrscher/pull/452"},
+func sessionRowExample() protocol.SessionRow {
+	return protocol.SessionRow{
+		ID:          "alice-id",
+		Incarnation: "inc-1",
+		Name:        "alice",
+		Agent:       "alpha",
+		Host:        "local",
+		Branch:      "feat/session-list",
+		Account:     "main",
+		Project:     "herrscher",
+		Repo:        "herrscher",
+		Status:      protocol.SessionRunning,
+		Worktree:    "/work/herrscher",
+		Gateways:    []string{"terminal"},
+		Resumable:   true,
+		PullRequest: &protocol.SessionPullRequest{Number: 452, State: protocol.SessionPullRequestOpen, URL: "https://github.com/Herrscherd/herrscher/pull/452"},
 	}
 }
 

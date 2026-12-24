@@ -349,8 +349,19 @@
               "value": {
                 "type": "string",
                 "minLength": 1
+              },
+              "text": {
+                "type": "string",
+                "enum": [
+                  "low",
+                  "medium",
+                  "high"
+                ]
               }
-            }
+            },
+            "required": [
+              "text"
+            ]
           }
         },
         {
@@ -402,7 +413,9 @@
                   "allow",
                   "deny",
                   "expired",
-                  "ended"
+                  "ended",
+                  "once",
+                  "always"
                 ]
               }
             },
@@ -1998,14 +2011,6 @@
       "additionalProperties": false,
       "type": "object"
     },
-    "PullRequestState": {
-      "type": "string",
-      "enum": [
-        "open",
-        "closed",
-        "merged"
-      ]
-    },
     "QueueChange": {
       "properties": {
         "op": {
@@ -2018,163 +2023,114 @@
         "op"
       ]
     },
-    "SessionInfo": {
+    "SessionCoordination": {
       "properties": {
-        "Name": {
+        "role": {
+          "type": "string",
+          "enum": [
+            "lead",
+            "worker"
+          ]
+        },
+        "lead": {
           "type": "string"
         },
-        "Incarnation": {
-          "type": "string"
+        "reported": {
+          "type": "integer"
         },
-        "ChannelID": {
-          "type": "string"
+        "expected": {
+          "type": "integer"
         },
-        "Type": {
-          "type": "string"
-        },
-        "Gateways": {
-          "items": {
-            "type": "string"
-          },
-          "type": "array"
-        },
-        "Backend": {
-          "type": "string"
-        },
-        "Model": {
-          "type": "string"
-        },
-        "Effort": {
-          "type": "string"
-        },
-        "Project": {
-          "type": "string"
-        },
-        "Repo": {
-          "type": "string"
-        },
-        "Dir": {
-          "type": "string"
-        },
-        "Base": {
-          "type": "string"
-        },
-        "Host": {
-          "type": "string"
-        },
-        "Branch": {
-          "type": "string"
-        },
-        "Account": {
-          "type": "string"
-        },
-        "Title": {
-          "type": "string"
-        },
-        "BranchCommits": {
-          "type": "integer",
-          "description": "Commits the session's branch holds beyond its base, capped by the host: the cap value means that many or more."
-        },
-        "MessageCount": {
-          "type": "integer",
-          "description": "User and assistant messages in the session's transcript. Assistant turns with no text, such as those made only of tool calls, and notice or system entries are not counted."
-        },
-        "Archived": {
+        "complete": {
           "type": "boolean"
-        },
-        "Resumable": {
-          "type": "boolean"
-        },
-        "LastTs": {
-          "type": "string"
-        },
-        "LaunchedAt": {
-          "type": "string"
-        },
-        "ToolAccess": {
-          "$ref": "#/$defs/ToolAccess"
-        },
-        "ContextTokens": {
-          "type": "integer"
-        },
-        "AutoCompactPercent": {
-          "type": "integer"
-        },
-        "ContextWindow": {
-          "type": "integer"
-        },
-        "Language": {
-          "type": "integer"
-        },
-        "PullRequest": {
-          "$ref": "#/$defs/SessionPullRequest"
-        },
-        "Issue": {
-          "$ref": "#/$defs/SessionIssue"
         }
       },
       "additionalProperties": false,
       "type": "object",
       "required": [
-        "Name",
-        "Incarnation",
-        "ChannelID",
-        "Type",
-        "Gateways",
-        "Backend",
-        "Model",
-        "Effort",
-        "Project",
-        "Dir",
-        "Archived",
-        "Resumable",
-        "ContextTokens",
-        "AutoCompactPercent",
-        "ContextWindow",
-        "Language"
+        "role",
+        "lead",
+        "reported",
+        "expected",
+        "complete"
       ]
     },
     "SessionIssue": {
       "properties": {
-        "Number": {
+        "number": {
           "type": "integer"
         },
-        "Checked": {
+        "checked": {
           "type": "integer"
         },
-        "Total": {
+        "total": {
           "type": "integer"
         }
       },
       "additionalProperties": false,
       "type": "object",
       "required": [
-        "Number",
-        "Checked",
-        "Total"
+        "number"
       ]
     },
     "SessionList": {
       "items": {
-        "$ref": "#/$defs/SessionInfo"
+        "$ref": "#/$defs/SessionRow"
       },
       "type": "array"
     },
-    "SessionPullRequest": {
+    "SessionPreviousAgent": {
       "properties": {
-        "Number": {
-          "type": "integer"
-        },
-        "State": {
-          "$ref": "#/$defs/PullRequestState"
-        },
-        "Draft": {
-          "type": "boolean"
-        },
-        "URL": {
+        "name": {
           "type": "string"
         },
-        "Checks": {
+        "status": {
+          "type": "string",
+          "enum": [
+            "replied",
+            "interrupted",
+            "open"
+          ]
+        },
+        "ended_at": {
+          "type": "string"
+        },
+        "duration_ms": {
+          "type": "integer"
+        },
+        "cost": {
+          "type": "number"
+        }
+      },
+      "additionalProperties": false,
+      "type": "object",
+      "required": [
+        "name",
+        "status",
+        "ended_at"
+      ]
+    },
+    "SessionPullRequest": {
+      "properties": {
+        "number": {
+          "type": "integer"
+        },
+        "state": {
+          "type": "string",
+          "enum": [
+            "open",
+            "closed",
+            "merged",
+            "unknown"
+          ]
+        },
+        "draft": {
+          "type": "boolean"
+        },
+        "url": {
+          "type": "string"
+        },
+        "checks": {
           "type": "string",
           "enum": [
             "none",
@@ -2188,11 +2144,183 @@
       "additionalProperties": false,
       "type": "object",
       "required": [
-        "Number",
-        "State",
-        "Draft",
-        "URL"
+        "number",
+        "state",
+        "draft"
       ]
+    },
+    "SessionRow": {
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "incarnation": {
+          "type": "string"
+        },
+        "name": {
+          "type": "string"
+        },
+        "agent": {
+          "type": "string"
+        },
+        "host": {
+          "type": "string"
+        },
+        "branch": {
+          "type": "string"
+        },
+        "account": {
+          "type": "string"
+        },
+        "project": {
+          "type": "string"
+        },
+        "repo": {
+          "type": "string"
+        },
+        "status": {
+          "type": "string",
+          "enum": [
+            "running",
+            "paused",
+            "archived"
+          ]
+        },
+        "worktree": {
+          "type": "string"
+        },
+        "gateways": {
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "parent": {
+          "type": "string"
+        },
+        "launchedAt": {
+          "type": "string"
+        },
+        "toolAccess": {
+          "$ref": "#/$defs/ToolAccess"
+        },
+        "coordination": {
+          "$ref": "#/$defs/SessionCoordination"
+        },
+        "resumable": {
+          "type": "boolean"
+        },
+        "usage": {
+          "$ref": "#/$defs/SessionUsage"
+        },
+        "usage_incomplete": {
+          "type": "boolean"
+        },
+        "title": {
+          "type": "string"
+        },
+        "task": {
+          "type": "string"
+        },
+        "brief": {
+          "type": "string"
+        },
+        "previousAgents": {
+          "items": {
+            "$ref": "#/$defs/SessionPreviousAgent"
+          },
+          "type": "array"
+        },
+        "pullRequest": {
+          "$ref": "#/$defs/SessionPullRequest"
+        },
+        "issue": {
+          "$ref": "#/$defs/SessionIssue"
+        },
+        "turnStartedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "additionalProperties": false,
+      "type": "object",
+      "required": [
+        "id",
+        "incarnation",
+        "name",
+        "agent",
+        "host",
+        "branch",
+        "account",
+        "project",
+        "repo",
+        "status",
+        "worktree",
+        "gateways",
+        "resumable"
+      ]
+    },
+    "SessionUsage": {
+      "properties": {
+        "cost": {
+          "type": "number"
+        },
+        "tokens_in": {
+          "type": "integer"
+        },
+        "tokens_out": {
+          "type": "integer"
+        },
+        "cache_read": {
+          "type": "integer"
+        },
+        "cache_create": {
+          "type": "integer"
+        },
+        "turns": {
+          "type": "integer"
+        },
+        "started_at": {
+          "type": "string"
+        },
+        "cost_cap": {
+          "type": "number"
+        },
+        "token_cap": {
+          "type": "integer"
+        },
+        "cohort_cost_cap": {
+          "type": "number"
+        },
+        "cohort_token_cap": {
+          "type": "integer"
+        },
+        "paused_reason": {
+          "type": "string",
+          "enum": [
+            "cost",
+            "tokens",
+            "cohort_cost",
+            "cohort_tokens",
+            "workdir_missing",
+            "day_cost"
+          ]
+        },
+        "tool_calls": {
+          "type": "integer"
+        },
+        "messages": {
+          "type": "integer"
+        },
+        "last_turn_ms": {
+          "type": "integer"
+        },
+        "last_reply": {
+          "type": "string"
+        }
+      },
+      "additionalProperties": false,
+      "type": "object"
     },
     "Subagent": {
       "properties": {

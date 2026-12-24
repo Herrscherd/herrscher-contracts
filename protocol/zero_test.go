@@ -23,7 +23,7 @@ func TestZeroValuesOfEveryOutputMessageHaveTheFieldsTheSchemaRequires(t *testing
 		value      any
 	}{
 		{"SessionList (nil)", "SessionList", protocol.SessionList(nil)},
-		{"SessionList (one zero session)", "SessionList", protocol.SessionList{contracts.SessionInfo{}}},
+		{"SessionList (one zero session)", "SessionList", protocol.SessionList{protocol.SessionRow{}}},
 		{"CommandResponse", "CommandResponse", protocol.CommandResponse{}},
 		{"MenuPayload", "MenuPayload", protocol.MenuPayload{}},
 		{"Notice (no argument)", "Notice", contracts.Notice{Code: contracts.CodeTurnInterrupted}},
