@@ -230,17 +230,31 @@ func (p MenuPayload) MarshalJSON() ([]byte, error) {
 	return json.Marshal(out)
 }
 
-// The outcomes of an approval, in the text of an approval_answered event: the verdict of the asker, or the reason no verdict came.
+// The outcomes of an approval_answered event: the verdict of the asker, the reason no verdict came, or the scope an access question was answered with.
 const (
 	ApprovalOutcomeAllow   = "allow"
 	ApprovalOutcomeDeny    = "deny"
 	ApprovalOutcomeExpired = "expired"
 	ApprovalOutcomeEnded   = "ended"
+	ApprovalOutcomeOnce    = "once"
+	ApprovalOutcomeAlways  = "always"
 )
 
 // ApprovalOutcomes lists every outcome an approval_answered event can carry, in declaration order.
 func ApprovalOutcomes() []string {
-	return []string{ApprovalOutcomeAllow, ApprovalOutcomeDeny, ApprovalOutcomeExpired, ApprovalOutcomeEnded}
+	return []string{ApprovalOutcomeAllow, ApprovalOutcomeDeny, ApprovalOutcomeExpired, ApprovalOutcomeEnded, ApprovalOutcomeOnce, ApprovalOutcomeAlways}
+}
+
+// The levels of risk an approval_risk event carries in its text, from the least to the most harmful.
+const (
+	ApprovalRiskLow    = "low"
+	ApprovalRiskMedium = "medium"
+	ApprovalRiskHigh   = "high"
+)
+
+// ApprovalRisks lists every risk level an approval_risk event can carry, in declaration order.
+func ApprovalRisks() []string {
+	return []string{ApprovalRiskLow, ApprovalRiskMedium, ApprovalRiskHigh}
 }
 
 // ErrInvalidApprovalOutcome is returned for text that names no approval outcome.

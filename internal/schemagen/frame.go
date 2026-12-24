@@ -129,6 +129,7 @@ func singleProperty(name string, schema *jsonschema.Schema) *orderedmap.OrderedM
 func textRules() map[string]*jsonschema.Schema {
 	return map[string]*jsonschema.Schema{
 		protocol.EventApprovalAnswered: stringsSchema(protocol.ApprovalOutcomes()),
+		protocol.EventApprovalRisk:     stringsSchema(protocol.ApprovalRisks()),
 	}
 }
 

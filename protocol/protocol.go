@@ -138,14 +138,3 @@ func (c UICatalog) MarshalJSON() ([]byte, error) {
 	}
 	return json.Marshal([]UICatalogBundle(c))
 }
-
-// SessionList is the JSON a command answers with its ok field for session list --json: every session the daemon knows.
-type SessionList []contracts.SessionInfo
-
-// MarshalJSON writes the list as an array, empty when nil, so the wire never carries null where the schema names an array.
-func (l SessionList) MarshalJSON() ([]byte, error) {
-	if l == nil {
-		return []byte("[]"), nil
-	}
-	return json.Marshal([]contracts.SessionInfo(l))
-}
