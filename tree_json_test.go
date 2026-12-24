@@ -79,12 +79,8 @@ func TestAnUnknownEffectOrShownIsRefused(t *testing.T) {
 	if _, err := Effect(0).MarshalText(); !errors.Is(err, ErrUnknownEffect) {
 		t.Fatalf("MarshalText(zero effect) = %v, want ErrUnknownEffect", err)
 	}
-	raw, err := json.Marshal(Spec{Path: []string{"x"}})
-	if err != nil {
-		t.Fatalf("Marshal(Spec with no declared effect) = %v, want no error", err)
-	}
-	if bytes.Contains(raw, []byte(`"effect"`)) {
-		t.Fatalf("Marshal(Spec with no declared effect) = %s, want the effect omitted", raw)
+	if _, err := json.Marshal(Spec{Path: []string{"x"}}); !errors.Is(err, ErrUnknownEffect) {
+		t.Fatalf("Marshal(Spec with no declared effect) = %v, want ErrUnknownEffect", err)
 	}
 	if _, err := Shown(0).MarshalText(); !errors.Is(err, ErrUnknownShown) {
 		t.Fatalf("MarshalText(zero shown) = %v, want ErrUnknownShown", err)

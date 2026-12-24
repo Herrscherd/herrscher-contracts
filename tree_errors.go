@@ -36,7 +36,7 @@ var ErrBound = errors.New("command bound is not valid")
 // ErrSelf reports a self leaf whose role is not viewer.
 var ErrSelf = errors.New("self command must be viewer")
 
-// ErrSession reports a session access that is not set, or a plugin admin command that sets a session access other than never.
+// ErrSession reports a session access that is not set, or a plugin admin command that sets a session or steward access other than never.
 var ErrSession = errors.New("command session access is invalid")
 
 // ErrSessionOwn reports a leaf limited to the calling session for which no session parameter names the target.

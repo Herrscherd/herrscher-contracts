@@ -320,10 +320,12 @@ func (r Root) resolve(leaf LeafNode, ancestors []Definition, contributed bool) (
 		resolved = resolved.over(ancestor)
 	}
 	if contributed && leaf.effect == EffectAdmin {
-		if resolved.sessions.set && resolved.sessions.value != SessionNever {
-			return Definition{}, ErrSession
+		for _, access := range []optional[SessionAccess]{resolved.sessions, resolved.stewards} {
+			if access.set && access.value != SessionNever {
+				return Definition{}, ErrSession
+			}
 		}
-		resolved.sessions = some(SessionNever)
+		resolved.sessions, resolved.stewards = some(SessionNever), some(SessionNever)
 	}
 	return resolved.over(r.def), nil
 }

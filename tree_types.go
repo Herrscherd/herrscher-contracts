@@ -140,7 +140,7 @@ type Spec struct {
 	Path   []string      `json:"path"`
 	Help   string        `json:"help,omitempty"`
 	Params []SpecParam   `json:"params,omitempty"`
-	Effect Effect        `json:"effect,omitempty"`
+	Effect Effect        `json:"effect"`
 	Access *Access       `json:"access,omitempty"`
 	Tool   bool          `json:"tool,omitempty"`
 	Bound  time.Duration `json:"bound"`

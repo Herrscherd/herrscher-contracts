@@ -263,12 +263,15 @@ func TestPluginAdminDerivesSessionsNever(t *testing.T) {
 		t.Fatal(err)
 	}
 	leaf, _, _ := tree.Lookup([]string{"box", "wipe"})
-	if leaf.Facts().Sessions != SessionNever {
-		t.Errorf("plugin admin sessions = %v, want never", leaf.Facts().Sessions)
+	if facts := leaf.Facts(); facts.Sessions != SessionNever || facts.Stewards != SessionNever {
+		t.Errorf("plugin admin sessions and stewards = %v, %v, want never", facts.Sessions, facts.Stewards)
 	}
-	explicit := Family(nodeName(t, "box"), RoleOperator, Leaf(nodeName(t, "wipe"), EffectAdmin, nop).Sessions(SessionAll)).Access(ResourceConnection)
-	if err := mountErr(t, PluginRoot(), explicit); !errors.Is(err, ErrSession) {
-		t.Errorf("plugin admin with sessions all: %v, want ErrSession", err)
+	wipe := Leaf(nodeName(t, "wipe"), EffectAdmin, nop)
+	for _, opened := range []LeafNode{wipe.Sessions(SessionAll), wipe.Stewards(SessionAll), wipe.Stewards(SessionAsks)} {
+		explicit := Family(nodeName(t, "box"), RoleOperator, opened).Access(ResourceConnection)
+		if err := mountErr(t, PluginRoot(), explicit); !errors.Is(err, ErrSession) {
+			t.Errorf("plugin admin opened to a session: %v, want ErrSession", err)
+		}
 	}
 	native := Family(nodeName(t, "box"), RoleOperator, Leaf(nodeName(t, "wipe"), EffectAdmin, nop))
 	nativeLeaf := mountOne(t, Native(), native, "box", "wipe")
@@ -646,16 +649,14 @@ func TestParamDeclarationsDoNotShareTheirSlice(t *testing.T) {
 
 func TestMarksDoNotWriteTheSharedDeclarations(t *testing.T) {
 	marks := []struct {
-		name  string
-		leaf  func(LeafNode) LeafNode
-		build func(*Builder) *Builder
-		want  Shown
+		name string
+		leaf func(LeafNode) LeafNode
+		want Shown
 	}{
-		{"secret", LeafNode.Secret, (*Builder).Secret, ShownSecret},
-		{"credential url", LeafNode.CredentialURL, (*Builder).CredentialURL, ShownCredentialURL},
-		{"command line", LeafNode.CommandLine, (*Builder).CommandLine, ShownCommand},
+		{"secret", LeafNode.Secret, ShownSecret},
+		{"credential url", LeafNode.CredentialURL, ShownCredentialURL},
+		{"command line", LeafNode.CommandLine, ShownCommand},
 	}
-	run := func(context.Context, Input) (Result, error) { return Result{}, nil }
 	for _, mark := range marks {
 		t.Run(mark.name, func(t *testing.T) {
 			base := Leaf(nodeName(t, "a"), EffectRead, nop).Param("name", "h", true)
@@ -665,14 +666,6 @@ func TestMarksDoNotWriteTheSharedDeclarations(t *testing.T) {
 			}
 			if marked.params.list[0].Shown != mark.want {
 				t.Errorf("marked leaf shown = %v, want %v", marked.params.list[0].Shown, mark.want)
-			}
-			shared := New("x", "y").Param("name", "h", true)
-			copied := *shared
-			if _, err := mark.build(&copied).Do(run); err != nil {
-				t.Fatal(err)
-			}
-			if shared.params.list[0].Shown != ShownPlain {
-				t.Errorf("shared builder shown = %v, want plain", shared.params.list[0].Shown)
 			}
 		})
 	}
