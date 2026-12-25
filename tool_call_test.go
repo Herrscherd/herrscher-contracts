@@ -1,6 +1,7 @@
 package contracts
 
 import (
+	"bytes"
 	"encoding/json"
 	"errors"
 	"strings"
@@ -561,5 +562,5 @@ func TestToolCallValidateRefusesANegativeMeasure(t *testing.T) {
 func sameWire(one, other ToolCall) bool {
 	oneWire, oneErr := json.Marshal(one)
 	otherWire, otherErr := json.Marshal(other)
-	return oneErr == nil && otherErr == nil && string(oneWire) == string(otherWire)
+	return oneErr == nil && otherErr == nil && bytes.Equal(oneWire, otherWire)
 }
