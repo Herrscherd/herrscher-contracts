@@ -77,6 +77,8 @@ type PullRequest struct {
 	LatestReview ReviewID
 	Author       ForgeActor
 	Revision     Revision
+	Additions    *int
+	Deletions    *int
 }
 
 // ReviewID is the opaque identifier of a review the forge reports, compared for equality only, as with [Revision].
