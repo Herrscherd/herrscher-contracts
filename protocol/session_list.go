@@ -47,6 +47,10 @@ type SessionRow struct {
 	PullRequest         *SessionPullRequest    `json:"pullRequest,omitempty"`
 	Issue               *SessionIssue          `json:"issue,omitempty"`
 	TurnStartedAt       *time.Time             `json:"turnStartedAt,omitempty"`
+	TaskDone            bool                   `json:"taskDone,omitempty"`
+	Role                SessionPurpose         `json:"role,omitempty"`
+	OpenPullRequests    int                    `json:"openPullRequests,omitempty"`
+	Activity            string                 `json:"activity,omitempty"`
 }
 
 // MarshalJSON writes the gateways as an array, empty when nil, so the wire never carries null where the schema names an array.
@@ -217,4 +221,17 @@ const (
 // SessionRoles lists every part a session plays in a delegation.
 func SessionRoles() []SessionRole {
 	return []SessionRole{SessionRoleLead, SessionRoleWorker}
+}
+
+// SessionPurpose is the part a session plays beyond its delegation, such as reviewing a pull request.
+type SessionPurpose string
+
+// The purposes a session can play beyond its delegation.
+const (
+	SessionPurposeReview SessionPurpose = "review"
+)
+
+// SessionPurposes lists every purpose a session can play beyond its delegation.
+func SessionPurposes() []SessionPurpose {
+	return []SessionPurpose{SessionPurposeReview}
 }

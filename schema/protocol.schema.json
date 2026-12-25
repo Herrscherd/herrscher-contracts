@@ -2249,6 +2249,21 @@
         "turnStartedAt": {
           "type": "string",
           "format": "date-time"
+        },
+        "taskDone": {
+          "type": "boolean"
+        },
+        "role": {
+          "type": "string",
+          "enum": [
+            "review"
+          ]
+        },
+        "openPullRequests": {
+          "type": "integer"
+        },
+        "activity": {
+          "type": "string"
         }
       },
       "additionalProperties": false,
