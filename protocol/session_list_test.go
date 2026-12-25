@@ -1,6 +1,7 @@
 package protocol_test
 
 import (
+	"encoding/json"
 	"testing"
 
 	"github.com/Herrscherd/herrscher-contracts/protocol"
@@ -32,6 +33,7 @@ func TestSessionListRefusesAWireOutsideTheDaemonShape(t *testing.T) {
 		"coordination role outside": func(s map[string]any) {
 			s["coordination"] = map[string]any{"role": "boss", "lead": "x", "reported": 0, "expected": 0, "complete": false}
 		},
+		"purpose outside the set": func(s map[string]any) { s["role"] = "lead" },
 		"previous agent status outside": func(s map[string]any) {
 			s["previousAgents"] = []any{map[string]any{"name": "a", "status": "gone", "ended_at": "2026-12-04T10:00:00Z"}}
 		},
@@ -83,6 +85,7 @@ func enumRows() map[string]enumField {
 		"role": {words(protocol.SessionRoles()), func(s map[string]any, v string) {
 			s["coordination"] = map[string]any{"role": v, "lead": "alice", "reported": 1, "expected": 2, "complete": false}
 		}},
+		"purpose": {words(protocol.SessionPurposes()), func(s map[string]any, v string) { s["role"] = v }},
 		"previous agent status": {words(protocol.SessionAgentStatuses()), func(s map[string]any, v string) {
 			s["previousAgents"] = []any{map[string]any{"name": "a", "status": v, "ended_at": "2026-12-04T10:00:00Z"}}
 		}},
@@ -122,4 +125,36 @@ func TestApprovalEventsCarryTheOutcomesAndRisksOfTheDaemon(t *testing.T) {
 	if err := frame.Validate(refused); err == nil {
 		t.Fatal("approval risk maybe was accepted")
 	}
+}
+
+func TestSessionRowCarriesTheTaskRoleReviewsAndActivityOnlyWhenKnown(t *testing.T) {
+	unknown := wireOf(t, protocol.SessionRow{ID: "alice-id"})
+	for _, field := range []string{"taskDone", "role", "openPullRequests", "activity"} {
+		if _, present := unknown[field]; present {
+			t.Fatalf("%s written for a session that does not know it: %v", field, unknown[field])
+		}
+	}
+	known := wireOf(t, protocol.SessionRow{
+		ID:               "alice-id",
+		TaskDone:         true,
+		Role:             protocol.SessionPurposeReview,
+		OpenPullRequests: 2,
+		Activity:         "lecture de envfile.go",
+	})
+	if known["taskDone"] != true || known["role"] != "review" || known["openPullRequests"] != float64(2) || known["activity"] != "lecture de envfile.go" {
+		t.Fatalf("known fields not written as set: %v", known)
+	}
+}
+
+func wireOf(t *testing.T, row protocol.SessionRow) map[string]any {
+	t.Helper()
+	raw, err := json.Marshal(row)
+	if err != nil {
+		t.Fatalf("marshal session row: %v", err)
+	}
+	var wire map[string]any
+	if err := json.Unmarshal(raw, &wire); err != nil {
+		t.Fatalf("unmarshal session row: %v", err)
+	}
+	return wire
 }

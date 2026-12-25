@@ -163,6 +163,7 @@ func refineSessionRow(defs jsonschema.Definitions) {
 	setEnum(defs["SessionRow"], "status", protocol.SessionStatuses())
 	setEnum(defs["SessionUsage"], "paused_reason", protocol.SessionPauseReasons())
 	setEnum(defs["SessionCoordination"], "role", protocol.SessionRoles())
+	setEnum(defs["SessionRow"], "role", protocol.SessionPurposes())
 	setEnum(defs["SessionPreviousAgent"], "status", protocol.SessionAgentStatuses())
 	setEnum(defs["SessionPullRequest"], "state", protocol.SessionPullRequestStates())
 	setEnum(defs["SessionPullRequest"], "checks", protocol.SessionChecksStates())

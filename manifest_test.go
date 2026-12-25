@@ -26,3 +26,17 @@ func TestManifestAttachmentHostsDefaultToNone(t *testing.T) {
 		t.Fatalf("AttachmentHosts = %v, not carried by manifest", m.AttachmentHosts)
 	}
 }
+
+func TestManifestDeclaresAShortNameAndThreadsPerSession(t *testing.T) {
+	m := Manifest{ShortName: "Claude", Capabilities: Capabilities{SessionThreads: true}}
+	if m.ShortName != "Claude" {
+		t.Fatalf("ShortName = %q, not carried by manifest", m.ShortName)
+	}
+	if !m.Capabilities.SessionThreads {
+		t.Fatalf("SessionThreads not carried by capabilities")
+	}
+	var none Manifest
+	if none.ShortName != "" || none.Capabilities.SessionThreads {
+		t.Fatalf("ShortName and SessionThreads must default to empty and false, got %q and %v", none.ShortName, none.Capabilities.SessionThreads)
+	}
+}

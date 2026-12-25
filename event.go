@@ -26,6 +26,8 @@ type Event struct {
 	T                  string             `json:"t"`
 	Who                string             `json:"who,omitempty"`
 	Origin             string             `json:"origin,omitempty"`
+	From               string             `json:"from,omitempty"`
+	AuthorID           string             `json:"author_id,omitempty"`
 	Text               string             `json:"text,omitempty"`
 	Notice             *Notice            `json:"notice,omitempty"`
 	Value              string             `json:"value,omitempty"`
@@ -87,7 +89,7 @@ func DecodeEvent(data []byte) (Event, error) {
 
 func eventWireFields() []string {
 	return []string{
-		"t", "who", "origin", "text", "notice", "value", "done", "outcome", "cost", "tokens", "tokens_in",
+		"t", "who", "origin", "from", "author_id", "text", "notice", "value", "done", "outcome", "cost", "tokens", "tokens_in",
 		"cache_read", "cache_create", "models", "injected", "resume", "project",
 		"attachments", "turn", "session_incarnation", "turn_id", "agent", "delegated",
 		"coordination", "queue", "todos", "subagent", "tool_call", "at_ms",
