@@ -20,32 +20,33 @@ func (l SessionList) MarshalJSON() ([]byte, error) {
 
 // SessionRow is one session of the session list as the daemon writes it.
 type SessionRow struct {
-	ID              string                 `json:"id"`
-	Incarnation     string                 `json:"incarnation"`
-	Name            string                 `json:"name"`
-	Agent           string                 `json:"agent"`
-	Host            string                 `json:"host"`
-	Branch          string                 `json:"branch"`
-	Account         string                 `json:"account"`
-	Project         string                 `json:"project"`
-	Repo            string                 `json:"repo"`
-	Status          SessionStatus          `json:"status"`
-	Worktree        string                 `json:"worktree"`
-	Gateways        []string               `json:"gateways"`
-	Parent          string                 `json:"parent,omitempty"`
-	LaunchedAt      string                 `json:"launchedAt,omitempty"`
-	ToolAccess      contracts.ToolAccess   `json:"toolAccess,omitempty"`
-	Coordination    *SessionCoordination   `json:"coordination,omitempty"`
-	Resumable       bool                   `json:"resumable"`
-	Usage           *SessionUsage          `json:"usage,omitempty"`
-	UsageIncomplete bool                   `json:"usage_incomplete,omitempty"`
-	Title           string                 `json:"title,omitempty"`
-	Task            string                 `json:"task,omitempty"`
-	Brief           string                 `json:"brief,omitempty"`
-	PreviousAgents  []SessionPreviousAgent `json:"previousAgents,omitempty"`
-	PullRequest     *SessionPullRequest    `json:"pullRequest,omitempty"`
-	Issue           *SessionIssue          `json:"issue,omitempty"`
-	TurnStartedAt   *time.Time             `json:"turnStartedAt,omitempty"`
+	ID                  string                 `json:"id"`
+	Incarnation         string                 `json:"incarnation"`
+	Name                string                 `json:"name"`
+	Agent               string                 `json:"agent"`
+	Host                string                 `json:"host"`
+	Branch              string                 `json:"branch"`
+	Account             string                 `json:"account"`
+	Project             string                 `json:"project"`
+	Repo                string                 `json:"repo"`
+	Status              SessionStatus          `json:"status"`
+	Worktree            string                 `json:"worktree"`
+	Gateways            []string               `json:"gateways"`
+	Parent              string                 `json:"parent,omitempty"`
+	LaunchedAt          string                 `json:"launchedAt,omitempty"`
+	ToolAccess          contracts.ToolAccess   `json:"toolAccess,omitempty"`
+	Coordination        *SessionCoordination   `json:"coordination,omitempty"`
+	Resumable           bool                   `json:"resumable"`
+	Usage               *SessionUsage          `json:"usage,omitempty"`
+	UsageIncomplete     bool                   `json:"usage_incomplete,omitempty"`
+	Title               string                 `json:"title,omitempty"`
+	Task                string                 `json:"task,omitempty"`
+	Brief               string                 `json:"brief,omitempty"`
+	PreviousAgents      []SessionPreviousAgent `json:"previousAgents,omitempty"`
+	PreviousAgentsTotal int                    `json:"previousAgentsTotal,omitempty"`
+	PullRequest         *SessionPullRequest    `json:"pullRequest,omitempty"`
+	Issue               *SessionIssue          `json:"issue,omitempty"`
+	TurnStartedAt       *time.Time             `json:"turnStartedAt,omitempty"`
 }
 
 // MarshalJSON writes the gateways as an array, empty when nil, so the wire never carries null where the schema names an array.
@@ -76,6 +77,7 @@ type SessionUsage struct {
 	Messages       int                `json:"messages,omitempty"`
 	LastTurnMs     int                `json:"last_turn_ms,omitempty"`
 	LastReply      string             `json:"last_reply,omitempty"`
+	LastReplyAt    string             `json:"last_reply_at,omitempty"`
 }
 
 // SessionCoordination is the place a session holds in a delegation: the lead of a group, or a worker of one.

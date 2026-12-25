@@ -129,3 +129,23 @@ func TestEventCarriesTokenBreakdown(t *testing.T) {
 		t.Fatalf("token breakdown lost: %+v", got)
 	}
 }
+
+func TestEventJSONCarriesTheHandoffSenderAndTheAuthorIdentifier(t *testing.T) {
+	raw, err := json.Marshal(Event{T: "input", Who: "Ana", AuthorID: "42", From: "alpha"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	got := string(raw)
+	for _, want := range []string{`"from":"alpha"`, `"author_id":"42"`} {
+		if !strings.Contains(got, want) {
+			t.Fatalf("wire %s lacks %s", got, want)
+		}
+	}
+	raw, err = json.Marshal(Event{T: "input", Who: "Ana"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if strings.Contains(string(raw), "from") || strings.Contains(string(raw), "author_id") {
+		t.Fatalf("wire %s carries an unknown sender or author", raw)
+	}
+}

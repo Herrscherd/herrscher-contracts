@@ -695,6 +695,12 @@
         "origin": {
           "type": "string"
         },
+        "from": {
+          "type": "string"
+        },
+        "author_id": {
+          "type": "string"
+        },
         "text": {
           "type": "string"
         },
@@ -2231,6 +2237,9 @@
           },
           "type": "array"
         },
+        "previousAgentsTotal": {
+          "type": "integer"
+        },
         "pullRequest": {
           "$ref": "#/$defs/SessionPullRequest"
         },
@@ -2317,6 +2326,9 @@
         },
         "last_reply": {
           "type": "string"
+        },
+        "last_reply_at": {
+          "type": "string"
         }
       },
       "additionalProperties": false,
@@ -2392,6 +2404,27 @@
           "type": "string"
         },
         "output_bytes": {
+          "type": "integer"
+        },
+        "added": {
+          "type": "integer"
+        },
+        "removed": {
+          "type": "integer"
+        },
+        "paths": {
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "results": {
+          "type": "integer"
+        },
+        "files": {
+          "type": "integer"
+        },
+        "lines": {
           "type": "integer"
         }
       },

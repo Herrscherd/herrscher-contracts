@@ -3,6 +3,7 @@ package contracts
 import (
 	"encoding/json"
 	"errors"
+	"reflect"
 	"strings"
 	"testing"
 	"time"
@@ -132,7 +133,7 @@ func TestToolCallUnmarshalDecodesValidWire(t *testing.T) {
 		t.Fatalf("Unmarshal(%s): %v", raw, err)
 	}
 	want := ToolCall{ID: "c1", Tool: "Bash", State: ToolCallSucceeded}
-	if call != want {
+	if !reflect.DeepEqual(call, want) {
 		t.Fatalf("Unmarshal(%s) = %+v, want %+v", raw, call, want)
 	}
 }
@@ -143,7 +144,7 @@ func TestEventWithToolCallKeepsWireForm(t *testing.T) {
 	assertJSONRoundTrip(t, want, wantJSON, func(raw []byte) (any, error) {
 		var got Event
 		err := json.Unmarshal(raw, &got)
-		if err == nil && (got.ToolCall == nil || *got.ToolCall != *want.ToolCall) {
+		if err == nil && (got.ToolCall == nil || !reflect.DeepEqual(*got.ToolCall, *want.ToolCall)) {
 			t.Fatalf("Event decoded ToolCall %+v, want %+v", got.ToolCall, want.ToolCall)
 		}
 		return got, err
@@ -156,7 +157,7 @@ func TestEventWithFailedToolCallKeepsWireForm(t *testing.T) {
 	assertJSONRoundTrip(t, want, wantJSON, func(raw []byte) (any, error) {
 		var got Event
 		err := json.Unmarshal(raw, &got)
-		if err == nil && (got.ToolCall == nil || *got.ToolCall != *want.ToolCall) {
+		if err == nil && (got.ToolCall == nil || !reflect.DeepEqual(*got.ToolCall, *want.ToolCall)) {
 			t.Fatalf("Event decoded ToolCall %+v, want %+v", got.ToolCall, want.ToolCall)
 		}
 		return got, err
@@ -518,4 +519,42 @@ func TestToolCallRefusalsDoNotEchoWireText(t *testing.T) {
 		t.Fatalf("ParseToolCallState(secret) error = %v, want ErrUnknownToolCallState", err)
 	}
 	echotest.RequireNoSecretFragment(t, err.Error(), secret)
+}
+
+func TestToolCallMeasuresMarshalOnlyWhenTheBackendKnowsThem(t *testing.T) {
+	zero := 0
+	ten := 10
+	call := ToolCall{ID: "c1", Tool: "edit", State: ToolCallStarted, Added: &zero, Removed: &ten, Paths: []string{"a.go"}}
+	raw, err := json.Marshal(call)
+	if err != nil {
+		t.Fatal(err)
+	}
+	got := string(raw)
+	for _, want := range []string{`"added":0`, `"removed":10`, `"paths":["a.go"]`} {
+		if !strings.Contains(got, want) {
+			t.Fatalf("wire %s lacks %s", got, want)
+		}
+	}
+	for _, absent := range []string{`"results"`, `"files"`, `"lines"`} {
+		if strings.Contains(got, absent) {
+			t.Fatalf("wire %s carries %s although the backend did not know it", got, absent)
+		}
+	}
+}
+
+func TestToolCallValidateRefusesANegativeMeasure(t *testing.T) {
+	negative := -1
+	measures := map[string]ToolCall{
+		"added":   {Added: &negative},
+		"removed": {Removed: &negative},
+		"results": {Results: &negative},
+		"files":   {Files: &negative},
+		"lines":   {Lines: &negative},
+	}
+	for name, call := range measures {
+		call.ID, call.Tool, call.State = "c1", "edit", ToolCallStarted
+		if err := call.Validate(); !errors.Is(err, ErrInvalidToolCall) {
+			t.Fatalf("negative %s: Validate() = %v, want ErrInvalidToolCall", name, err)
+		}
+	}
 }

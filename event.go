@@ -26,6 +26,8 @@ type Event struct {
 	T                  string             `json:"t"`
 	Who                string             `json:"who,omitempty"`
 	Origin             string             `json:"origin,omitempty"`
+	From               string             `json:"from,omitempty"`
+	AuthorID           string             `json:"author_id,omitempty"`
 	Text               string             `json:"text,omitempty"`
 	Notice             *Notice            `json:"notice,omitempty"`
 	Value              string             `json:"value,omitempty"`

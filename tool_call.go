@@ -17,12 +17,19 @@ type ToolCall struct {
 	Error  string        `json:"error,omitempty"`
 
 	OutputBytes *int `json:"output_bytes,omitempty"`
+
+	Added   *int     `json:"added,omitempty"`
+	Removed *int     `json:"removed,omitempty"`
+	Paths   []string `json:"paths,omitempty"`
+	Results *int     `json:"results,omitempty"`
+	Files   *int     `json:"files,omitempty"`
+	Lines   *int     `json:"lines,omitempty"`
 }
 
 // ErrInvalidToolCall is returned for every refusal of a tool call.
 var ErrInvalidToolCall = errors.New("invalid tool call")
 
-// Validate reports whether the call is well formed: an ID, a Tool and a known State are required, Error is allowed only on a failed call, Detail is refused on a finished call, and OutputBytes is refused when negative or on a call that has not finished.
+// Validate reports whether the call is well formed: an ID, a Tool and a known State are required, Error is allowed only on a failed call, Detail is refused on a finished call, OutputBytes is refused when negative or on a call that has not finished, and a measure is refused when negative.
 func (c ToolCall) Validate() error {
 	switch {
 	case c.ID == "":
@@ -41,12 +48,23 @@ func (c ToolCall) Validate() error {
 		return fmt.Errorf("%w: negative output size", ErrInvalidToolCall)
 	case c.OutputBytes != nil && !c.State.Finished():
 		return fmt.Errorf("%w: output size on a %v call", ErrInvalidToolCall, c.State)
+	case c.hasNegativeMeasure():
+		return fmt.Errorf("%w: negative measure", ErrInvalidToolCall)
 	case c.hasSecondsOffset():
 		return fmt.Errorf("%w: at has an offset with seconds", ErrInvalidToolCall)
 	case c.hasYearOutOfRange():
 		return fmt.Errorf("%w: at has a year outside 0 to 9999", ErrInvalidToolCall)
 	}
 	return nil
+}
+
+func (c ToolCall) hasNegativeMeasure() bool {
+	for _, measure := range []*int{c.Added, c.Removed, c.Results, c.Files, c.Lines} {
+		if measure != nil && *measure < 0 {
+			return true
+		}
+	}
+	return false
 }
 
 func (c ToolCall) hasSecondsOffset() bool {
