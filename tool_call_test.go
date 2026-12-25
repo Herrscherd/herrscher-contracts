@@ -3,7 +3,6 @@ package contracts
 import (
 	"encoding/json"
 	"errors"
-	"reflect"
 	"strings"
 	"testing"
 	"time"
@@ -133,7 +132,7 @@ func TestToolCallUnmarshalDecodesValidWire(t *testing.T) {
 		t.Fatalf("Unmarshal(%s): %v", raw, err)
 	}
 	want := ToolCall{ID: "c1", Tool: "Bash", State: ToolCallSucceeded}
-	if !reflect.DeepEqual(call, want) {
+	if !sameWire(call, want) {
 		t.Fatalf("Unmarshal(%s) = %+v, want %+v", raw, call, want)
 	}
 }
@@ -144,7 +143,7 @@ func TestEventWithToolCallKeepsWireForm(t *testing.T) {
 	assertJSONRoundTrip(t, want, wantJSON, func(raw []byte) (any, error) {
 		var got Event
 		err := json.Unmarshal(raw, &got)
-		if err == nil && (got.ToolCall == nil || !reflect.DeepEqual(*got.ToolCall, *want.ToolCall)) {
+		if err == nil && (got.ToolCall == nil || !sameWire(*got.ToolCall, *want.ToolCall)) {
 			t.Fatalf("Event decoded ToolCall %+v, want %+v", got.ToolCall, want.ToolCall)
 		}
 		return got, err
@@ -157,7 +156,7 @@ func TestEventWithFailedToolCallKeepsWireForm(t *testing.T) {
 	assertJSONRoundTrip(t, want, wantJSON, func(raw []byte) (any, error) {
 		var got Event
 		err := json.Unmarshal(raw, &got)
-		if err == nil && (got.ToolCall == nil || !reflect.DeepEqual(*got.ToolCall, *want.ToolCall)) {
+		if err == nil && (got.ToolCall == nil || !sameWire(*got.ToolCall, *want.ToolCall)) {
 			t.Fatalf("Event decoded ToolCall %+v, want %+v", got.ToolCall, want.ToolCall)
 		}
 		return got, err
@@ -557,4 +556,10 @@ func TestToolCallValidateRefusesANegativeMeasure(t *testing.T) {
 			t.Fatalf("negative %s: Validate() = %v, want ErrInvalidToolCall", name, err)
 		}
 	}
+}
+
+func sameWire(one, other ToolCall) bool {
+	oneWire, oneErr := json.Marshal(one)
+	otherWire, otherErr := json.Marshal(other)
+	return oneErr == nil && otherErr == nil && string(oneWire) == string(otherWire)
 }
