@@ -14,7 +14,7 @@ import (
 
 func richEvent() Event {
 	return Event{
-		T: "reply", Who: "alice", Origin: "discord", AtMillis: 1795000000123, Text: "done", Notice: &Notice{Code: CodeMCPSignInRequired, Args: []Arg{Text("Name", "notion"), Text("Command", "mcp connect notion")}}, Value: "2", Done: true, Outcome: TurnInterrupted, Cost: 0.0042,
+		T: "reply", Who: "alice", Origin: "discord", AuthorID: "42", From: "lead", AtMillis: 1795000000123, Text: "done", Notice: &Notice{Code: CodeMCPSignInRequired, Args: []Arg{Text("Name", "notion"), Text("Command", "mcp connect notion")}}, Value: "2", Done: true, Outcome: TurnInterrupted, Cost: 0.0042,
 		Tokens: 55, TokensIn: 30, CacheRead: 12, CacheCreate: 3,
 		Models:   []ModelUsage{{Model: "opus", In: 30, Out: 55, Cost: 0.004}},
 		Injected: []InjectedPart{{Part: ContextMemory, Tokens: 120}},

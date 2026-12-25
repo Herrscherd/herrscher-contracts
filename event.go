@@ -89,7 +89,7 @@ func DecodeEvent(data []byte) (Event, error) {
 
 func eventWireFields() []string {
 	return []string{
-		"t", "who", "origin", "text", "notice", "value", "done", "outcome", "cost", "tokens", "tokens_in",
+		"t", "who", "origin", "from", "author_id", "text", "notice", "value", "done", "outcome", "cost", "tokens", "tokens_in",
 		"cache_read", "cache_create", "models", "injected", "resume", "project",
 		"attachments", "turn", "session_incarnation", "turn_id", "agent", "delegated",
 		"coordination", "queue", "todos", "subagent", "tool_call", "at_ms",

@@ -118,7 +118,7 @@ func (c *ToolCall) UnmarshalJSON(data []byte) error {
 }
 
 func toolCallWireFields() []string {
-	return []string{"id", "tool", "detail", "state", "error", "output_bytes", "at"}
+	return []string{"id", "tool", "detail", "state", "error", "output_bytes", "at", "added", "removed", "paths", "results", "files", "lines"}
 }
 
 type toolCallWire ToolCall
