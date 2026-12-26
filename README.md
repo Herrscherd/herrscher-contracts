@@ -855,6 +855,9 @@ empty otherwise. It is set on the start only, like `Detail`. It is a name, never
 a path or a body, and a name that is blank or holds a control character is
 refused, as is a `skill` on a finished call.
 
+To count the skills that did open, keep the `skill` of the start under its run and
+`ID`, and count it when the `tool_done` of that `ID` says `succeeded`.
+
 Gateways are host plugins, so they sit inside the boundary. They already
 render `Tool` and `Detail` as the status line, so `Event.ToolCall.Detail`
 reaching a gateway changes nothing. The opt-in rule concerns exporters that send
