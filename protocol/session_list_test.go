@@ -2,7 +2,6 @@ package protocol_test
 
 import (
 	"encoding/json"
-	"reflect"
 	"testing"
 
 	"github.com/Herrscherd/herrscher-contracts/protocol"
@@ -171,11 +170,12 @@ func TestSessionRowCarriesTheFollowingConversationsOnlyWhenThereAreSome(t *testi
 			{Gateway: "mail", Place: "alice@example.test", Level: "agreements"},
 		},
 	})
-	want := []any{
-		map[string]any{"gateway": "discord", "place": "salon-1", "threadCreatedAt": "2026-12-20T10:00:00Z", "level": "all"},
-		map[string]any{"gateway": "mail", "place": "alice@example.test", "level": "agreements"},
+	encoded, err := json.Marshal(known["follows"])
+	if err != nil {
+		t.Fatalf("marshal: %v", err)
 	}
-	if !reflect.DeepEqual(known["follows"], want) {
-		t.Fatalf("follows = %v, want %v", known["follows"], want)
+	want := `[{"gateway":"discord","level":"all","place":"salon-1","threadCreatedAt":"2026-12-20T10:00:00Z"},{"gateway":"mail","level":"agreements","place":"alice@example.test"}]`
+	if string(encoded) != want {
+		t.Fatalf("follows = %s, want %s", encoded, want)
 	}
 }
