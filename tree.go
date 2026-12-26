@@ -139,7 +139,7 @@ func (t *Tree) Specs() []Spec {
 			spec.Access = &Access{Resource: facts.Resource, Level: facts.Effect.Level()}
 		}
 		for _, param := range facts.Params {
-			spec.Params = append(spec.Params, SpecParam{Name: param.Name, Help: param.Help, Required: param.Required, Value: param.ValueRequired, Shown: param.Shown})
+			spec.Params = append(spec.Params, SpecParam{Name: param.Name, Help: param.Help, Required: param.Required, Value: param.ValueRequired, Operand: param.Operand, Shown: param.Shown})
 		}
 		specs = append(specs, spec)
 	}

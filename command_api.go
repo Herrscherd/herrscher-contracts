@@ -8,12 +8,13 @@ import (
 // DefaultBound is how long a command may take to answer when its declaration sets no Bound.
 const DefaultBound = time.Minute
 
-// Param is one declared input.
+// Param is one declared input. Operand says that its value may also be given by position, in the order the operands are declared.
 type Param struct {
 	Name          string
 	Help          string
 	Required      bool
 	ValueRequired bool
+	Operand       bool
 	Shown         Shown
 }
 
@@ -50,12 +51,20 @@ func (p paramSet) with(param Param) paramSet {
 }
 
 func (p paramSet) mark(shown Shown) paramSet {
+	return p.changeLast(func(param *Param) { param.Shown = shown })
+}
+
+func (p paramSet) operand() paramSet {
+	return p.changeLast(func(param *Param) { param.Operand = true })
+}
+
+func (p paramSet) changeLast(change func(*Param)) paramSet {
 	if len(p.list) == 0 {
 		p.markWithoutParam = true
 		return p
 	}
 	marked := slices.Clone(p.list)
-	marked[len(marked)-1].Shown = shown
+	change(&marked[len(marked)-1])
 	p.list = marked
 	return p
 }
