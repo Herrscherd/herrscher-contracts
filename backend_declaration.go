@@ -209,6 +209,11 @@ type LoginStatusReader interface {
 	SignedIn(output []byte) (bool, error)
 }
 
+// LoginIdentityReader is implemented by a backend whose status output also names the account it is signed in as: Login returns that name, and false when the output does not name one.
+type LoginIdentityReader interface {
+	Login(output []byte) (string, bool)
+}
+
 // ErrLoginStatusUnrecognised reports a status output that neither says the CLI is signed in nor that it is not.
 var ErrLoginStatusUnrecognised = errors.New("login status output is not recognised")
 

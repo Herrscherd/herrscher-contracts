@@ -1,5 +1,10 @@
 package contracts
 
+import (
+	"errors"
+	"fmt"
+)
+
 // Category names the role a plugin plays, and the registry queries plugins by it.
 type Category string
 
@@ -80,4 +85,39 @@ type Manifest struct {
 	Config          []Setting
 	AttachmentHosts []string
 	EnvPrefixes     []string
+	// Maker is the name of the publisher of the plugin, empty when it declares none.
+	Maker string
+	// Access is how the plugin's account is reached, empty when it declares none.
+	Access AccessMode
+}
+
+// AccessMode is how a plugin's account is reached, closed to the values its constants name.
+type AccessMode string
+
+const (
+	// AccessSubscription is an account signed in with a subscription.
+	AccessSubscription AccessMode = "subscription"
+	// AccessKey is an account reached with an API key.
+	AccessKey AccessMode = "key"
+	// AccessBoth is an account reached with either a subscription or an API key.
+	AccessBoth AccessMode = "both"
+)
+
+// Errors returned by ValidateManifestFacts, matched with errors.Is.
+var (
+	ErrManifestAccess = errors.New("access is not subscription, key or both")
+	ErrManifestMaker  = errors.New("maker contains a control character")
+)
+
+// ValidateManifestFacts checks the access mode and the maker a plugin declares, wrapping the matching sentinel error when one is refused.
+func ValidateManifestFacts(manifest Manifest) error {
+	switch manifest.Access {
+	case "", AccessSubscription, AccessKey, AccessBoth:
+	default:
+		return fmt.Errorf("manifest %q, field Access: %w", manifest.Kind, ErrManifestAccess)
+	}
+	if hasControlChar(manifest.Maker) {
+		return fmt.Errorf("manifest %q, field Maker: %w", manifest.Kind, ErrManifestMaker)
+	}
+	return nil
 }
