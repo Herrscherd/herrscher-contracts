@@ -68,6 +68,8 @@ var (
 	ErrInvalidForgeLogin = errors.New("not a forge login")
 	// ErrInvalidIssueQuery reports an issue query whose state, sort or direction is outside its closed set.
 	ErrInvalidIssueQuery = errors.New("issue query has a value outside its closed set")
+	// ErrInvalidPullRequestQuery reports a pull request query that names a state outside the declared ones.
+	ErrInvalidPullRequestQuery = errors.New("pull request query names a state outside the declared ones")
 	// ErrUnsupportedIssueFilter reports an issue query that filters by a value the forge cannot apply, such as a mention on a forge without that filter.
 	ErrUnsupportedIssueFilter = errors.New("issue query filters by a value the forge cannot apply")
 	// ErrUnknownTokenSource reports a token source that names no source.

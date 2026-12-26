@@ -263,8 +263,8 @@ func foreignCalls(forge contracts.Forge, foreign contracts.ForgeRepoRef, refs fo
 		}})
 	}
 	if lister, lists := forge.(contracts.PullRequestLister); lists {
-		calls = append(calls, namedCall{"OpenPullRequests", func(ctx context.Context) error {
-			_, err := lister.OpenPullRequests(ctx, foreign, contracts.PageRequest{})
+		calls = append(calls, namedCall{"PullRequests", func(ctx context.Context) error {
+			_, err := lister.PullRequests(ctx, foreign, contracts.PullRequestQuery{}, contracts.PageRequest{})
 			return err
 		}})
 	}
