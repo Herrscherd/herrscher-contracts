@@ -100,13 +100,20 @@ func TestNewBotTokenRefusesAMalformedSecretWithoutEcho(t *testing.T) {
 	}
 }
 
-func TestAgentVoiceWritesItsRuleAndChannels(t *testing.T) {
-	voice := AgentVoice{Agent: "rin", Reply: ReplyInChannels, Channels: []string{"42"}}
+func TestAgentVoiceWritesEveryFieldButItsToken(t *testing.T) {
+	voice := AgentVoice{
+		Agent:    "rin",
+		Reply:    ReplyInChannels,
+		Channels: []string{"42"},
+		Paused:   true,
+		Ignores:  BotTriggers{Mentions: true},
+		Presence: BotPresence{Status: "idle", Activity: "watching", Text: "#dev"},
+	}
 	data, err := json.Marshal(voice)
 	if err != nil {
 		t.Fatalf("json.Marshal(voice) error = %v", err)
 	}
-	want := `{"Agent":"rin","Token":null,"Reply":"channels","Channels":["42"]}`
+	want := `{"Agent":"rin","Token":null,"Reply":"channels","Channels":["42"],"Paused":true,"Ignores":{"Mentions":true,"Replies":false,"Private":false},"Presence":{"Status":"idle","Activity":"watching","Text":"#dev"}}`
 	if string(data) != want {
 		t.Fatalf("json.Marshal(voice) = %s, want %s", data, want)
 	}

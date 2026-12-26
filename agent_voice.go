@@ -119,12 +119,29 @@ func (t BotToken) MarshalJSON() ([]byte, error) {
 	return json.Marshal(redactedBotToken)
 }
 
-// AgentVoice is how one agent speaks on one gateway.
+// AgentVoice is how one agent speaks on one gateway. A Paused agent answers no one and its own bot shows as offline, whatever Reply says. Ignores and Presence apply only to an agent with its own bot: under a rule that lets it answer, Ignores removes triggers outside the channels where it answers everything.
 type AgentVoice struct {
-	Agent    string    `json:"Agent"`
-	Token    BotToken  `json:"Token"`
-	Reply    ReplyRule `json:"Reply"`
-	Channels []string  `json:"Channels"`
+	Agent    string      `json:"Agent"`
+	Token    BotToken    `json:"Token"`
+	Reply    ReplyRule   `json:"Reply"`
+	Channels []string    `json:"Channels"`
+	Paused   bool        `json:"Paused"`
+	Ignores  BotTriggers `json:"Ignores"`
+	Presence BotPresence `json:"Presence"`
+}
+
+// BotTriggers is a set of the things that address a bot: a mention, a reply to one of its messages and a private message. The zero value is the empty set.
+type BotTriggers struct {
+	Mentions bool `json:"Mentions"`
+	Replies  bool `json:"Replies"`
+	Private  bool `json:"Private"`
+}
+
+// BotPresence is what a bot shows next to its name: Status and Activity are values its [BotDesk] offers, where an empty one keeps the default of the platform, and Text completes the activity, as the host composed it.
+type BotPresence struct {
+	Status   string `json:"Status"`
+	Activity string `json:"Activity"`
+	Text     string `json:"Text"`
 }
 
 // AgentDirectory is the optional capability of the [SessionControl] a gateway receives through [SessionControlReceiver], found by a type assertion.
