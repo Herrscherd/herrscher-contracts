@@ -38,6 +38,7 @@ func (fakeTranscripts) NewReader(string) TranscriptReader { return nil }
 func TestDeclaredSessionFactsPass(t *testing.T) {
 	declaration := validDeclaration()
 	declaration.SkillsDir = ".tool/skills"
+	declaration.Install = []string{"npm", "install", "-g", "@example/tool"}
 	declaration.Transcripts = fakeTranscripts{}
 	declaration.Conversations = fakeConversations{}
 	declaration.Gateway = GatewayEnv{Provider: "tool"}
@@ -93,6 +94,8 @@ func TestBackendDeclarationRefusesEachBadFact(t *testing.T) {
 		{"blank secret field", func(d *BackendDeclaration) { d.Login.SecretFields = []string{""} }, ErrDeclarationEmptySecret},
 		{"repeated secret field", func(d *BackendDeclaration) { d.Login.SecretFields = []string{"a", "a"} }, ErrDeclarationDuplicate},
 		{"status with control character", func(d *BackendDeclaration) { d.Status = []string{"tool", "\x00"} }, ErrDeclarationControlChar},
+		{"blank install argument", func(d *BackendDeclaration) { d.Install = []string{"npm", ""} }, ErrDeclarationEmptyCommand},
+		{"install with control character", func(d *BackendDeclaration) { d.Install = []string{"npm\n"} }, ErrDeclarationControlChar},
 		{"home variable with a dash", func(d *BackendDeclaration) { d.Home.Env = "TOOL-HOME" }, ErrDeclarationEnvName},
 		{"home variable starting with a digit", func(d *BackendDeclaration) { d.Home.Env = "1TOOL" }, ErrDeclarationEnvName},
 		{"absolute config directory", func(d *BackendDeclaration) { d.Home.Dir = "/etc/tool" }, ErrDeclarationHomeDir},

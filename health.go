@@ -130,12 +130,13 @@ type ProbeAccess struct {
 	Deep          bool
 }
 
-// ProbeReport is what one health check found.
+// ProbeReport is what one health check found. Version is the version of the CLI or service the probe read, as it prints it, and is empty when the probe did not read one.
 type ProbeReport struct {
 	State   HealthState
 	Latency time.Duration
 	Detail  Notice
 	Remedy  Notice
+	Version string
 }
 
 // HealthProber checks one service of a plugin for one account, without a live instance of the plugin.
