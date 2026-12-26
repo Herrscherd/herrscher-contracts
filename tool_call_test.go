@@ -72,6 +72,8 @@ func invalidToolCalls() map[string]ToolCall {
 		"error on a started call":   {ID: "c1", Tool: "Bash", State: ToolCallStarted, Error: "exit 1"},
 		"error on a succeeded call": {ID: "c1", Tool: "Bash", State: ToolCallSucceeded, Error: "exit 1"},
 		"succeeded with detail":     {ID: "c1", Tool: "Bash", Detail: "ls", State: ToolCallSucceeded},
+		"succeeded with command":    {ID: "c1", Tool: "Bash", Command: "ls", State: ToolCallSucceeded},
+		"failed with command":       {ID: "c1", Tool: "Bash", Command: "ls", State: ToolCallFailed, Error: "exit 1"},
 		"succeeded with skill":      {ID: "c1", Tool: "Skill", Skill: "lint", State: ToolCallSucceeded},
 		"failed with skill":         {ID: "c1", Tool: "Skill", Skill: "lint", State: ToolCallFailed, Error: "exit 1"},
 		"blank skill":               {ID: "c1", Tool: "Skill", Skill: " \t ", State: ToolCallStarted},
@@ -129,6 +131,21 @@ func TestToolCallUnmarshalRefusesMalformedWire(t *testing.T) {
 		if strings.Contains(err.Error(), "ToolCallState") {
 			t.Errorf("%s: Unmarshal(%s) error = %v, names the Go type ToolCallState", name, raw, err)
 		}
+	}
+}
+
+func TestToolCallCarriesTheWholeCommandOfAStartedCall(t *testing.T) {
+	want := ToolCall{ID: "c1", Tool: "Bash", Detail: "go test", Command: "cd core &&\n\tgo test ./...", State: ToolCallStarted}
+	raw, err := json.Marshal(want)
+	if err != nil {
+		t.Fatalf("Marshal: %v", err)
+	}
+	var got ToolCall
+	if err := json.Unmarshal(raw, &got); err != nil {
+		t.Fatalf("Unmarshal(%s): %v", raw, err)
+	}
+	if got.Command != want.Command || got.Detail != want.Detail {
+		t.Fatalf("decoded call = %+v, want the command and the detail of %+v", got, want)
 	}
 }
 

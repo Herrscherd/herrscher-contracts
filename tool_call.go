@@ -9,15 +9,16 @@ import (
 	"unicode"
 )
 
-// ToolCall is one transition of a tool call a backend follows through a turn.
+// ToolCall is one transition of a tool call a backend follows through a turn. Detail is a short label for a person, and Command is the whole command line a shell call runs, both given when the call starts.
 type ToolCall struct {
-	ID     string        `json:"id"`
-	Tool   string        `json:"tool"`
-	Detail string        `json:"detail,omitempty"`
-	Skill  string        `json:"skill,omitempty"`
-	State  ToolCallState `json:"state"`
-	At     time.Time     `json:"at,omitzero"`
-	Error  string        `json:"error,omitempty"`
+	ID      string        `json:"id"`
+	Tool    string        `json:"tool"`
+	Detail  string        `json:"detail,omitempty"`
+	Skill   string        `json:"skill,omitempty"`
+	Command string        `json:"command,omitempty"`
+	State   ToolCallState `json:"state"`
+	At      time.Time     `json:"at,omitzero"`
+	Error   string        `json:"error,omitempty"`
 
 	OutputBytes *int `json:"output_bytes,omitempty"`
 
@@ -32,7 +33,7 @@ type ToolCall struct {
 // ErrInvalidToolCall is returned for every refusal of a tool call.
 var ErrInvalidToolCall = errors.New("invalid tool call")
 
-// Validate reports whether the call is well formed: an ID, a Tool and a known State are required, Error is allowed only on a failed call, Detail is refused on a finished call, Skill is refused on a finished call and when it is blank or has a control character, OutputBytes is refused when negative or on a call that has not finished, and a measure is refused when negative.
+// Validate reports whether the call is well formed: an ID, a Tool and a known State are required, Error is allowed only on a failed call, Detail and Command are refused on a finished call, Skill is refused on a finished call and when it is blank or has a control character, OutputBytes is refused when negative or on a call that has not finished, and a measure is refused when negative.
 func (c ToolCall) Validate() error {
 	switch {
 	case c.ID == "":
@@ -47,6 +48,8 @@ func (c ToolCall) Validate() error {
 		return fmt.Errorf("%w: error on a %v call", ErrInvalidToolCall, c.State)
 	case c.Detail != "" && c.State.Finished():
 		return fmt.Errorf("%w: detail on a %v call", ErrInvalidToolCall, c.State)
+	case c.Command != "" && c.State.Finished():
+		return fmt.Errorf("%w: command on a %v call", ErrInvalidToolCall, c.State)
 	case c.Skill != "" && c.State.Finished():
 		return fmt.Errorf("%w: skill on a %v call", ErrInvalidToolCall, c.State)
 	case c.Skill != "" && !isSkillName(c.Skill):
@@ -129,7 +132,7 @@ func (c *ToolCall) UnmarshalJSON(data []byte) error {
 }
 
 func toolCallWireFields() []string {
-	return []string{"id", "tool", "detail", "skill", "state", "error", "output_bytes", "at", "added", "removed", "paths", "results", "files", "lines"}
+	return []string{"id", "tool", "detail", "skill", "command", "state", "error", "output_bytes", "at", "added", "removed", "paths", "results", "files", "lines"}
 }
 
 type toolCallWire ToolCall
