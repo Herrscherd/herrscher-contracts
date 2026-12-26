@@ -691,8 +691,9 @@ alone reads the forge.
 
 - A `TurnMention` is one pull request or issue the message names by its number.
   `repo` is the full name of the repository, `number` its number there.
-- `kind` is `pull` or `issue`. `state` is `open`, `closed` or `merged`, and an
-  issue is never `merged`.
+- `kind` is `pull` or `issue`. `state` is `open`, `closed` or `merged`. The
+  host sends `merged` for a pull request only; the schema closes each word on its
+  own and does not check that pair.
 - `checks` lists the checks on the head commit of a pull request, each `pending`,
   `passed`, `failed` or `action_required`. An issue has none.
 - `body` and `checks` are omitted when empty.

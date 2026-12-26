@@ -42,7 +42,7 @@ func MentionKinds() []MentionKind {
 	return []MentionKind{MentionPullRequest, MentionIssue}
 }
 
-// MentionState is where a mentioned item stands. An issue is never merged.
+// MentionState is where a mentioned item stands. The host sends [MentionMerged] for a pull request only.
 type MentionState string
 
 // The states a mentioned item can be in.

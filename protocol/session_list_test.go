@@ -118,13 +118,19 @@ func TestMentionsCarryOnlyTheWordsOfTheContract(t *testing.T) {
 			}},
 		}})
 	}
+	var known []map[string]any
 	for _, kind := range contracts.MentionKinds() {
-		for _, state := range contracts.MentionStates() {
-			for _, check := range contracts.MentionCheckStates() {
-				if err := frame.Validate(mentioning(string(kind), string(state), string(check))); err != nil {
-					t.Errorf("%s %s with a check %s refused: %v", kind, state, check, err)
-				}
-			}
+		known = append(known, mentioning(string(kind), "open", "passed"))
+	}
+	for _, state := range contracts.MentionStates() {
+		known = append(known, mentioning("pull", string(state), "passed"))
+	}
+	for _, check := range contracts.MentionCheckStates() {
+		known = append(known, mentioning("pull", "open", string(check)))
+	}
+	for _, mention := range known {
+		if err := frame.Validate(mention); err != nil {
+			t.Errorf("%v refused: %v", mention, err)
 		}
 	}
 	for _, unknown := range []map[string]any{
