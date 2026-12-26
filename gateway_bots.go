@@ -1,0 +1,167 @@
+package contracts
+
+import (
+	"context"
+	"errors"
+	"time"
+
+	"github.com/Herrscherd/herrscher-contracts/i18n"
+)
+
+// BotDesk is the optional port of a gateway that signs agents in as bots of their own; every text it returns is written in the language it is given, and an agent without a bot of its own is refused with [ErrNoOwnBot].
+type BotDesk interface {
+	BotStanding(ctx context.Context, agent string, lang i18n.Language) (BotStanding, error)
+	WriteBotProfile(ctx context.Context, agent string, change BotProfileChange) error
+	// RefreshBot applies at once what [AgentDirectory] now says of the agent: its presence, and whether it is paused.
+	RefreshBot(ctx context.Context, agent string) error
+}
+
+// ErrNoOwnBot reports an agent that speaks through the gateway's own bot, or not at all.
+var ErrNoOwnBot = errors.New("this agent has no bot of its own on this gateway")
+
+// ErrBotProfileRefused reports a profile the platform does not accept as written, such as a picture in a format it does not know.
+var ErrBotProfileRefused = errors.New("the platform refused this bot profile")
+
+// ErrStaySilent is returned by [SessionControl] for a message the agent must leave unanswered, such as one past its limits: the gateway posts nothing, not even a refusal.
+var ErrStaySilent = errors.New("the agent leaves this message unanswered")
+
+// BotDeskOf returns the bot port of gateway, looking through any wrapper that names the gateway it wraps with an Unwrap method, as [Degrade] does.
+func BotDeskOf(gateway Gateway) (BotDesk, bool) {
+	desk, ok := innermostGateway(gateway).(BotDesk)
+	return desk, ok
+}
+
+// BotStanding is how the bot of one agent stands on its platform, read when it is asked: ConnectedAt is zero while the bot is signed out, Latency is zero when it was not measured, and Limits holds what the platform accepts.
+type BotStanding struct {
+	Handle      string
+	Server      string
+	ConnectedAt time.Time
+	Latency     time.Duration
+	Profile     BotProfile
+	Statuses    []BotStatus
+	Activities  []BotOption
+	Application BotApplication
+	Places      []BotPlace
+	Commands    BotCommands
+	Limits      BotLimits
+	Permissions []BotPermission
+	Events      []BotEvent
+}
+
+// BotProfile is the public face of a bot as the platform shows it.
+type BotProfile struct {
+	About    string
+	Nickname string
+	Banner   Picture
+}
+
+// Picture is an image with its format, such as png, and its size in pixels; it has no Data when there is no image.
+type Picture struct {
+	Data   []byte
+	Format string
+	Width  int
+	Height int
+}
+
+// BotProfileChange lists what to write in the public face of a bot: a nil field is left as it is, and an empty text or picture clears it.
+type BotProfileChange struct {
+	About    *string
+	Nickname *string
+	Image    *Picture
+	Banner   *Picture
+}
+
+// BotOption is one value a bot setting accepts, with the label a person reads.
+type BotOption struct {
+	Value string
+	Label string
+}
+
+// BotStatus is one presence a bot can show.
+type BotStatus struct {
+	BotOption
+
+	Tone UITone
+}
+
+// BotApplication is the platform application a bot belongs to; InviteURL adds the bot to a server.
+type BotApplication struct {
+	ID        string
+	InviteURL string
+	Intents   []BotIntent
+}
+
+// BotIntent is one kind of event a bot asks its platform for.
+type BotIntent struct {
+	Name    string
+	Granted bool
+}
+
+// BotPlace is one place where people can reach a bot: Trigger says what makes it answer, Who may speak to it and Reply where the answer goes, and Answers is false where it stays silent.
+type BotPlace struct {
+	Name    string
+	Trigger string
+	Who     string
+	Reply   string
+	Answers bool
+}
+
+// BotCommands lists the commands of a bot, and whether the platform registered them.
+type BotCommands struct {
+	Registered bool
+	Items      []BotCommand
+}
+
+// BotCommand is one command a person can run through a bot.
+type BotCommand struct {
+	Name        string
+	Description []BotText
+}
+
+// BotLimits holds the longest texts a platform accepts, in characters, where zero is unknown.
+type BotLimits struct {
+	Message  int
+	About    int
+	Nickname int
+}
+
+// BotPermission is one thing a bot may be allowed to do on its server; Consequence says what stops working without it.
+type BotPermission struct {
+	Name        string
+	Granted     bool
+	Consequence string
+}
+
+// BotEvent is one thing that happened to the connection of a bot.
+type BotEvent struct {
+	At   time.Time
+	Text []BotText
+}
+
+// BotText is a run of text with one emphasis.
+type BotText struct {
+	Text string
+	Kind BotTextKind
+}
+
+// BotTextKind is the emphasis of a [BotText].
+type BotTextKind uint8
+
+// The emphases a [BotText] can carry.
+const (
+	BotTextPlain BotTextKind = iota
+	BotTextStrong
+	BotTextCode
+)
+
+// String writes the text form of the emphasis: plain, strong or code, and plain for a value that names none.
+func (k BotTextKind) String() string {
+	switch k {
+	case BotTextStrong:
+		return "strong"
+	case BotTextCode:
+		return "code"
+	case BotTextPlain:
+	}
+	return "plain"
+}
