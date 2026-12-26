@@ -637,12 +637,13 @@ func (c Code) OptionalParams() []string {
 }
 
 func (c Code) optionalParams() map[string]ArgKind {
-	switch c {
-	case CodeSessionChecksRed:
+	if c == CodeSessionChecksRed {
 		return map[string]ArgKind{"Check": ArgText, "Failed": ArgText, "Total": ArgText}
-	case CodeSessionPRMerged:
+	}
+	if c == CodeSessionPRMerged {
 		return map[string]ArgKind{"Title": ArgText}
-	case CodeMemoryCeiling, CodeMemoryCeilingLimit:
+	}
+	if c == CodeMemoryCeiling || c == CodeMemoryCeilingLimit {
 		return map[string]ArgKind{commandParam: ArgText, hostParam: ArgText}
 	}
 	return nil
