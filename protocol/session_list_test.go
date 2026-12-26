@@ -158,3 +158,24 @@ func wireOf(t *testing.T, row protocol.SessionRow) map[string]any {
 	}
 	return wire
 }
+
+func TestSessionRowCarriesTheFollowingConversationsOnlyWhenThereAreSome(t *testing.T) {
+	if _, present := wireOf(t, protocol.SessionRow{ID: "alice-id"})["follows"]; present {
+		t.Fatal("follows written for a session that no conversation follows")
+	}
+	known := wireOf(t, protocol.SessionRow{
+		ID: "alice-id",
+		Follows: []protocol.SessionFollow{
+			{Gateway: "discord", Place: "salon-1", ThreadCreatedAt: "2026-12-20T10:00:00Z", Level: "all"},
+			{Gateway: "mail", Place: "alice@example.test", Level: "agreements"},
+		},
+	})
+	encoded, err := json.Marshal(known["follows"])
+	if err != nil {
+		t.Fatalf("marshal: %v", err)
+	}
+	want := `[{"gateway":"discord","level":"all","place":"salon-1","threadCreatedAt":"2026-12-20T10:00:00Z"},{"gateway":"mail","level":"agreements","place":"alice@example.test"}]`
+	if string(encoded) != want {
+		t.Fatalf("follows = %s, want %s", encoded, want)
+	}
+}

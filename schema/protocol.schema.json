@@ -2061,6 +2061,29 @@
         "complete"
       ]
     },
+    "SessionFollow": {
+      "properties": {
+        "gateway": {
+          "type": "string"
+        },
+        "place": {
+          "type": "string"
+        },
+        "threadCreatedAt": {
+          "type": "string"
+        },
+        "level": {
+          "type": "string"
+        }
+      },
+      "additionalProperties": false,
+      "type": "object",
+      "required": [
+        "gateway",
+        "place",
+        "level"
+      ]
+    },
     "SessionIssue": {
       "properties": {
         "number": {
@@ -2264,6 +2287,12 @@
         },
         "activity": {
           "type": "string"
+        },
+        "follows": {
+          "items": {
+            "$ref": "#/$defs/SessionFollow"
+          },
+          "type": "array"
         }
       },
       "additionalProperties": false,

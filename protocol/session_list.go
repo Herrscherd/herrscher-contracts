@@ -51,6 +51,7 @@ type SessionRow struct {
 	Role                SessionPurpose         `json:"role,omitempty"`
 	OpenPullRequests    int                    `json:"openPullRequests,omitempty"`
 	Activity            string                 `json:"activity,omitempty"`
+	Follows             []SessionFollow        `json:"follows,omitempty"`
 }
 
 // MarshalJSON writes the gateways as an array, empty when nil, so the wire never carries null where the schema names an array.
@@ -91,6 +92,14 @@ type SessionCoordination struct {
 	Reported int         `json:"reported"`
 	Expected int         `json:"expected"`
 	Complete bool        `json:"complete"`
+}
+
+// SessionFollow is one conversation that follows a session, at the level it receives: all, or agreements only.
+type SessionFollow struct {
+	Gateway         string `json:"gateway"`
+	Place           string `json:"place"`
+	ThreadCreatedAt string `json:"threadCreatedAt,omitempty"`
+	Level           string `json:"level"`
 }
 
 // SessionPreviousAgent is a sub-agent a session kept once that sub-agent was closed.

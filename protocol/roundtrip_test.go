@@ -461,3 +461,20 @@ func encoded(payload any) string {
 func intPointer(v int) *int {
 	return &v
 }
+
+func TestSessionFollowsValidateAgainstTheSchema(t *testing.T) {
+	compiler := compiledSchema(t)
+	alice := sessionRowExample()
+	alice.Follows = []protocol.SessionFollow{{Gateway: "discord", Place: "salon-1", ThreadCreatedAt: "2026-12-20T10:00:00Z", Level: "all"}, {Gateway: "mail", Place: "alice@example.test", Level: "agreements"}}
+	encoded, err := json.Marshal(protocol.SessionList{alice})
+	if err != nil {
+		t.Fatalf("marshal: %v", err)
+	}
+	var decoded any
+	if err := json.Unmarshal(encoded, &decoded); err != nil {
+		t.Fatalf("unmarshal: %v", err)
+	}
+	if err := validatorFor(t, compiler, "SessionList").Validate(decoded); err != nil {
+		t.Fatalf("wire %s refused: %v", encoded, err)
+	}
+}
