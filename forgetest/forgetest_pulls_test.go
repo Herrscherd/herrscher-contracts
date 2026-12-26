@@ -12,31 +12,34 @@ type pullLister struct {
 	fakeForge
 }
 
-func (f pullLister) OpenPullRequests(context.Context, contracts.ForgeRepoRef, contracts.PageRequest) (contracts.Page[contracts.PullRequestSummary], error) {
+func (f pullLister) PullRequests(context.Context, contracts.ForgeRepoRef, contracts.PullRequestQuery, contracts.PageRequest) (contracts.Page[contracts.PullRequestSummary], error) {
 	return contracts.Page[contracts.PullRequestSummary]{}, f.refusal()
 }
 
-func TestCheckRefusesForeignHostChecksOpenPullRequests(t *testing.T) {
+func TestCheckRefusesForeignHostChecksPullRequests(t *testing.T) {
 	rec := &recorder{}
 	checkRefusesForeignHost(rec, pullLister{}, foreignRepo(t), callTimeout)
 	if len(rec.failures) != forgeReads+1 {
-		t.Fatalf("forge serving a foreign host reported %d failures, want every read and OpenPullRequests: %q", len(rec.failures), rec.failures)
+		t.Fatalf("forge serving a foreign host reported %d failures, want every read and PullRequests: %q", len(rec.failures), rec.failures)
 	}
-	if !strings.Contains(rec.failures[forgeReads], "OpenPullRequests") {
-		t.Fatalf("last failure %q does not name OpenPullRequests", rec.failures[forgeReads])
+	if !strings.Contains(rec.failures[forgeReads], "PullRequests") {
+		t.Fatalf("last failure %q does not name PullRequests", rec.failures[forgeReads])
 	}
 	CheckRefusesForeignHost(t, pullLister{fakeForge: fakeForge{refuses: true}}, foreignRepo(t))
 }
 
 type unvalidatedPullLister struct{}
 
-func (unvalidatedPullLister) OpenPullRequests(context.Context, contracts.ForgeRepoRef, contracts.PageRequest) (contracts.Page[contracts.PullRequestSummary], error) {
+func (unvalidatedPullLister) PullRequests(context.Context, contracts.ForgeRepoRef, contracts.PullRequestQuery, contracts.PageRequest) (contracts.Page[contracts.PullRequestSummary], error) {
 	return contracts.Page[contracts.PullRequestSummary]{}, nil
 }
 
 type validatingPullLister struct{}
 
-func (validatingPullLister) OpenPullRequests(_ context.Context, _ contracts.ForgeRepoRef, page contracts.PageRequest) (contracts.Page[contracts.PullRequestSummary], error) {
+func (validatingPullLister) PullRequests(_ context.Context, _ contracts.ForgeRepoRef, query contracts.PullRequestQuery, page contracts.PageRequest) (contracts.Page[contracts.PullRequestSummary], error) {
+	if err := query.Validate(); err != nil {
+		return contracts.Page[contracts.PullRequestSummary]{}, err
+	}
 	if err := page.Validate(); err != nil {
 		return contracts.Page[contracts.PullRequestSummary]{}, err
 	}
@@ -46,8 +49,8 @@ func (validatingPullLister) OpenPullRequests(_ context.Context, _ contracts.Forg
 func TestCheckPullRequestListerRefusesInvalidInputFailsAForgeThatAcceptsIt(t *testing.T) {
 	rec := &recorder{}
 	checkPullRequestListerRefusesInvalidInput(rec, unvalidatedPullLister{}, foreignRepo(t), callTimeout)
-	if len(rec.failures) != 2 {
-		t.Fatalf("lister accepting every limit reported %d failures, want 2: %q", len(rec.failures), rec.failures)
+	if len(rec.failures) != 3 {
+		t.Fatalf("lister accepting every input reported %d failures, want 3: %q", len(rec.failures), rec.failures)
 	}
 	CheckPullRequestListerRefusesInvalidInput(t, validatingPullLister{}, foreignRepo(t))
 }

@@ -2,21 +2,46 @@ package contracts
 
 import (
 	"context"
+	"fmt"
 	"slices"
 	"time"
 )
 
-// PullRequestLister is the optional interface of a forge that lists the open pull requests of a repository, which a plugin implements beside [Forge].
+// PullRequestLister is the optional interface of a forge that lists the pull requests of a repository, which a plugin implements beside [Forge].
 type PullRequestLister interface {
-	// OpenPullRequests lists one page of the open pull requests of repo, and returns [ErrForgeWrongHost] for a repository on another host and [ErrInvalidPageLimit] for a page limit outside 0 to [MaxPageLimit].
-	OpenPullRequests(ctx context.Context, repo ForgeRepoRef, page PageRequest) (Page[PullRequestSummary], error)
+	// PullRequests lists one page of the pull requests of repo that query selects, the most recently updated first, and returns [ErrForgeWrongHost] for a repository on another host, [ErrInvalidPullRequestQuery] for a state outside the declared ones and [ErrInvalidPageLimit] for a page limit outside 0 to [MaxPageLimit].
+	PullRequests(ctx context.Context, repo ForgeRepoRef, query PullRequestQuery, page PageRequest) (Page[PullRequestSummary], error)
 }
 
-// PullRequestSummary is one open pull request as a listing reports it: the fields a listing carries, without the merge state and revision of [PullRequest].
+// PullRequestQuery selects the pull requests of a listing by state: the states in States, or the open ones alone when States is empty.
+type PullRequestQuery struct {
+	States []PullRequestState
+}
+
+// Listed is the states a listing reads: [PullRequestOpen] when States is empty, and a copy of States otherwise.
+func (q PullRequestQuery) Listed() []PullRequestState {
+	if len(q.States) == 0 {
+		return []PullRequestState{PullRequestOpen}
+	}
+	return slices.Clone(q.States)
+}
+
+// Validate returns an error matching [ErrInvalidPullRequestQuery] when a state of States is not one of the declared states.
+func (q PullRequestQuery) Validate() error {
+	for index := range q.States {
+		if !q.States[index].isKnown() {
+			return fmt.Errorf("state %d: %w", int(q.States[index]), ErrInvalidPullRequestQuery)
+		}
+	}
+	return nil
+}
+
+// PullRequestSummary is one pull request as a listing reports it: the fields a listing carries, without the merge state and revision of [PullRequest].
 type PullRequestSummary struct {
 	ref       PullRequestRef
 	title     string
 	url       string
+	state     PullRequestState
 	head      BranchName
 	base      BranchName
 	draft     bool
@@ -27,11 +52,12 @@ type PullRequestSummary struct {
 	checks    ChecksState
 }
 
-// PullRequestFields are the fields a listing gives for one open pull request, as [NewPullRequestSummary] takes them.
+// PullRequestFields are the fields a listing gives for one pull request, as [NewPullRequestSummary] takes them.
 type PullRequestFields struct {
 	Ref       PullRequestRef
 	Title     string
 	URL       string
+	State     PullRequestState
 	Head      BranchName
 	Base      BranchName
 	Draft     bool
@@ -42,15 +68,19 @@ type PullRequestFields struct {
 	Checks    ChecksState
 }
 
-// NewPullRequestSummary builds the summary of the pull request described by fields, with its title, URL and author login bounded like a repository description, and returns [ErrInvalidRef] for a zero ref or an empty head or base branch. A zero Checks is [ChecksUnknown].
+// NewPullRequestSummary builds the summary of the pull request described by fields, with its title, URL and author login bounded like a repository description. It returns [ErrInvalidRef] for a zero ref or an empty head or base branch, and an error matching [ErrUnknownPullRequestState] for a state that is not declared. A zero Checks is [ChecksUnknown].
 func NewPullRequestSummary(fields PullRequestFields) (PullRequestSummary, error) {
 	if fields.Ref.number == 0 || fields.Head.IsZero() || fields.Base.IsZero() {
 		return PullRequestSummary{}, ErrInvalidRef
+	}
+	if !fields.State.isKnown() {
+		return PullRequestSummary{}, fmt.Errorf("pull request %d state %d: %w", fields.Ref.number, int(fields.State), ErrUnknownPullRequestState)
 	}
 	return PullRequestSummary{
 		ref:       fields.Ref,
 		title:     truncateDescription(fields.Title),
 		url:       truncateDescription(fields.URL),
+		state:     fields.State,
 		head:      fields.Head,
 		base:      fields.Base,
 		draft:     fields.Draft,
@@ -70,6 +100,9 @@ func (s PullRequestSummary) Title() string { return s.title }
 
 // URL is the web address of the pull request, bounded to the size of a repository description.
 func (s PullRequestSummary) URL() string { return s.url }
+
+// State is where the pull request stands: open, merged or closed.
+func (s PullRequestSummary) State() PullRequestState { return s.state }
 
 // Head is the branch that carries the change.
 func (s PullRequestSummary) Head() BranchName { return s.head }
@@ -92,5 +125,5 @@ func (s PullRequestSummary) Labels() []string { return slices.Clone(s.labels) }
 // Assignees are the accounts assigned to the pull request.
 func (s PullRequestSummary) Assignees() []ForgeActor { return slices.Clone(s.assignees) }
 
-// Checks is the state of the checks on the head commit of the pull request, [ChecksUnknown] when the forge says nothing.
+// Checks is the state of the checks on the head commit of the pull request, [ChecksUnknown] when the forge says nothing or the listing did not read them.
 func (s PullRequestSummary) Checks() ChecksState { return s.checks }
