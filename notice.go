@@ -135,7 +135,7 @@ const (
 	CodeConnectorSignInLinkStays
 	// CodeConnectorReconnect reports that the provider refused to renew the access of the instance Instance of the family Family, of kind Kind, which must be signed in again.
 	CodeConnectorReconnect
-	// CodeSessionPRMerged reports that the pull request of the session Name was merged, Number being its number.
+	// CodeSessionPRMerged reports that the pull request of the session Name was merged, Number being its number, and Title, when known, its title.
 	CodeSessionPRMerged
 	// CodeSessionPRClosed reports that the pull request of the session Name was closed without merging, Number being its number.
 	CodeSessionPRClosed
@@ -267,15 +267,15 @@ const (
 	CodeQuotaLow
 	// CodeSkillPending reports that the skill Key was learned and waits for its validation before it is shared.
 	CodeSkillPending
-	// CodeSessionChecksRed reports that the checks of the pull request Number of the session Name are red.
+	// CodeSessionChecksRed reports that the checks of the pull request Number of the session Name are red, Check being the name of the failed check, and Failed and Total, when known, the number of failed checks and of checks on the head commit.
 	CodeSessionChecksRed
 	// CodeMCPImportTracked reports that the MCP import from the file From was refused: git tracks it and the import did not trust it.
 	CodeMCPImportTracked
 	// CodeApprovalReminder reports that the approval Approval of the session Name still waits for an answer.
 	CodeApprovalReminder
-	// CodeMemoryCeiling reports that the process of the session Name was killed with SIGKILL after the kernel counted an out-of-memory kill in its cgroup, which sets no finite memory limit.
+	// CodeMemoryCeiling reports that the process of the session Name was killed with SIGKILL after the kernel counted an out-of-memory kill in its cgroup, which sets no finite memory limit, Command being the command running when it was stopped and Host, when known, the host of the session.
 	CodeMemoryCeiling
-	// CodeMemoryCeilingLimit reports that the process of the session Name reached its memory limit Limit, in bytes, and was killed with SIGKILL after the kernel counted an out-of-memory kill in its cgroup.
+	// CodeMemoryCeilingLimit reports that the process of the session Name reached its memory limit Limit, in bytes, and was killed with SIGKILL after the kernel counted an out-of-memory kill in its cgroup, Command being the command running when it was stopped and Host, when known, the host of the session.
 	CodeMemoryCeilingLimit
 	// CodeHeldNoticesLost reports that Count notices held by the quiet window could not be delivered.
 	CodeHeldNoticesLost
@@ -639,7 +639,7 @@ func (c Code) OptionalParams() []string {
 func (c Code) optionalParams() map[string]ArgKind {
 	switch c {
 	case CodeSessionChecksRed:
-		return map[string]ArgKind{"Test": ArgText, "Failed": ArgText, "Total": ArgText}
+		return map[string]ArgKind{"Check": ArgText, "Failed": ArgText, "Total": ArgText}
 	case CodeSessionPRMerged:
 		return map[string]ArgKind{"Title": ArgText}
 	case CodeMemoryCeiling, CodeMemoryCeilingLimit:

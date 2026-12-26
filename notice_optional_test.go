@@ -16,7 +16,7 @@ func TestOptionalArgsMayBeOmittedOrGiven(t *testing.T) {
 		{"merged without title", Notice{Code: CodeSessionPRMerged, Args: []Arg{Text("Name", "s"), Text("Number", "4")}}},
 		{"merged with title", Notice{Code: CodeSessionPRMerged, Args: []Arg{Text("Name", "s"), Text("Number", "4"), Text("Title", "fix")}}},
 		{"checks red without facts", Notice{Code: CodeSessionChecksRed, Args: []Arg{Text("Name", "s"), Text("Number", "4")}}},
-		{"checks red with facts", Notice{Code: CodeSessionChecksRed, Args: []Arg{Text("Name", "s"), Text("Number", "4"), Text("Test", "t"), Text("Failed", "1"), Text("Total", "9")}}},
+		{"checks red with facts", Notice{Code: CodeSessionChecksRed, Args: []Arg{Text("Name", "s"), Text("Number", "4"), Text("Check", "t"), Text("Failed", "1"), Text("Total", "9")}}},
 		{"ceiling without host", Notice{Code: CodeMemoryCeiling, Args: []Arg{Text("Name", "s")}}},
 		{"ceiling with command and host", Notice{Code: CodeMemoryCeiling, Args: []Arg{Text("Name", "s"), Text("Command", "go"), Text("Host", "h")}}},
 		{"ceiling limit with command and host", Notice{Code: CodeMemoryCeilingLimit, Args: []Arg{Text("Name", "s"), Text("Limit", "10"), Text("Command", "go"), Text("Host", "h")}}},
@@ -34,7 +34,7 @@ func TestRequiredArgStaysRequired(t *testing.T) {
 		name   string
 		notice Notice
 	}{
-		{"checks red without number", Notice{Code: CodeSessionChecksRed, Args: []Arg{Text("Name", "s"), Text("Test", "t")}}},
+		{"checks red without number", Notice{Code: CodeSessionChecksRed, Args: []Arg{Text("Name", "s"), Text("Check", "t")}}},
 		{"merged without number", Notice{Code: CodeSessionPRMerged, Args: []Arg{Text("Name", "s"), Text("Title", "fix")}}},
 		{"limit without limit", Notice{Code: CodeMemoryCeilingLimit, Args: []Arg{Text("Name", "s"), Text("Host", "h")}}},
 	}
@@ -59,7 +59,7 @@ func TestOptionalArgKindAndNameAreChecked(t *testing.T) {
 }
 
 func TestOptionalParamsAreListedApart(t *testing.T) {
-	if got, want := CodeSessionChecksRed.OptionalParams(), []string{"Failed", "Test", "Total"}; !slices.Equal(got, want) {
+	if got, want := CodeSessionChecksRed.OptionalParams(), []string{"Check", "Failed", "Total"}; !slices.Equal(got, want) {
 		t.Errorf("checks red optional params = %v, want %v", got, want)
 	}
 	if got := CodeSessionPRClosed.OptionalParams(); len(got) != 0 {

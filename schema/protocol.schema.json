@@ -1343,6 +1343,9 @@
               "params": [
                 "Name",
                 "Number"
+              ],
+              "optional": [
+                "Title"
               ]
             },
             {
@@ -1898,6 +1901,11 @@
               "params": [
                 "Name",
                 "Number"
+              ],
+              "optional": [
+                "Check",
+                "Failed",
+                "Total"
               ]
             },
             {
@@ -1920,6 +1928,10 @@
               "key": "memory.ceiling",
               "params": [
                 "Name"
+              ],
+              "optional": [
+                "Command",
+                "Host"
               ]
             },
             {
@@ -1928,6 +1940,10 @@
               "params": [
                 "Limit",
                 "Name"
+              ],
+              "optional": [
+                "Command",
+                "Host"
               ]
             },
             {
@@ -2595,7 +2611,11 @@
           "type": "integer"
         },
         "tests": {
-          "type": "string"
+          "type": "string",
+          "enum": [
+            "passed",
+            "failed"
+          ]
         },
         "duration_ms": {
           "type": "integer"
