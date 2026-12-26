@@ -329,6 +329,29 @@ func TestSecretMarksOnlyTheLastParam(t *testing.T) {
 	}
 }
 
+func TestOperandMarksOnlyTheLastParam(t *testing.T) {
+	base := Leaf(nodeName(t, "create"), EffectRead, nop).Role(RoleViewer).Param("tags", "h", false).Param("name", "h", true)
+	var tree Tree
+	if err := tree.Insert(Native(), base.Operand()); err != nil {
+		t.Fatal(err)
+	}
+	params := tree.Specs()[0].Params
+	if len(params) != 2 || params[0].Operand || !params[1].Operand || params[1].Shown != ShownPlain {
+		t.Errorf("params = %+v, want only name as a plain operand", params)
+	}
+	if base.params.list[1].Operand {
+		t.Error("the mark reached the leaf it was made from")
+	}
+	leaf, _, _ := tree.Lookup([]string{"create"})
+	if facts := leaf.Facts(); !facts.Params[1].Operand {
+		t.Errorf("facts params = %+v, want name as an operand", facts.Params)
+	}
+	bare := Family(nodeName(t, "a"), RoleViewer, Leaf(nodeName(t, "b"), EffectRead, nop).Operand())
+	if err := mountErr(t, Native(), bare); !errors.Is(err, ErrParam) {
+		t.Errorf("operand without param: %v, want ErrParam", err)
+	}
+}
+
 func TestPluginPathTakenWhenTwoContributionsClash(t *testing.T) {
 	var tree Tree
 	first := Family(nodeName(t, "box"), RoleOperator, Leaf(nodeName(t, "put"), EffectWrite, nop)).Access(ResourceConnection)

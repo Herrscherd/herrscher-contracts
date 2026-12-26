@@ -310,6 +310,12 @@ func (l LeafNode) ValueParam(name, helpKey string, required bool) LeafNode {
 	return l
 }
 
+// Operand lets the value of the last declared parameter be given by position, without its flag.
+func (l LeafNode) Operand() LeafNode {
+	l.params = l.params.operand()
+	return l
+}
+
 // Secret hides the value of the last declared parameter from every output.
 func (l LeafNode) Secret() LeafNode { return l.shown(ShownSecret) }
 

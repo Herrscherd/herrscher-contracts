@@ -152,5 +152,6 @@ type SpecParam struct {
 	Help     string `json:"help,omitempty"`
 	Required bool   `json:"required,omitempty"`
 	Value    bool   `json:"value,omitempty"`
+	Operand  bool   `json:"operand,omitempty"`
 	Shown    Shown  `json:"shown,omitempty"`
 }
