@@ -2,6 +2,7 @@ package protocol_test
 
 import (
 	"encoding/json"
+	"reflect"
 	"testing"
 
 	"github.com/Herrscherd/herrscher-contracts/protocol"
@@ -157,4 +158,24 @@ func wireOf(t *testing.T, row protocol.SessionRow) map[string]any {
 		t.Fatalf("unmarshal session row: %v", err)
 	}
 	return wire
+}
+
+func TestSessionRowCarriesTheFollowingConversationsOnlyWhenThereAreSome(t *testing.T) {
+	if _, present := wireOf(t, protocol.SessionRow{ID: "alice-id"})["follows"]; present {
+		t.Fatal("follows written for a session that no conversation follows")
+	}
+	known := wireOf(t, protocol.SessionRow{
+		ID: "alice-id",
+		Follows: []protocol.SessionFollow{
+			{Gateway: "discord", Place: "salon-1", ThreadCreatedAt: "2026-12-20T10:00:00Z", Level: "all"},
+			{Gateway: "mail", Place: "alice@example.test", Level: "agreements"},
+		},
+	})
+	want := []any{
+		map[string]any{"gateway": "discord", "place": "salon-1", "threadCreatedAt": "2026-12-20T10:00:00Z", "level": "all"},
+		map[string]any{"gateway": "mail", "place": "alice@example.test", "level": "agreements"},
+	}
+	if !reflect.DeepEqual(known["follows"], want) {
+		t.Fatalf("follows = %v, want %v", known["follows"], want)
+	}
 }
