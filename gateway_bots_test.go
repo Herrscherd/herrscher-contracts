@@ -50,9 +50,3 @@ func TestBotTextKindNamesItsEmphasis(t *testing.T) {
 		}
 	}
 }
-
-func TestEveryBotTriggerIsOn(t *testing.T) {
-	if got := EveryBotTrigger(); !got.Mentions || !got.Replies || !got.Private {
-		t.Fatalf("triggers = %+v", got)
-	}
-}

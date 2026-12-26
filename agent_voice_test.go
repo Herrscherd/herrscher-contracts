@@ -106,14 +106,14 @@ func TestAgentVoiceWritesEveryFieldButItsToken(t *testing.T) {
 		Reply:    ReplyInChannels,
 		Channels: []string{"42"},
 		Paused:   true,
-		Answers:  BotTriggers{Mentions: true},
+		Ignores:  BotTriggers{Mentions: true},
 		Presence: BotPresence{Status: "idle", Activity: "watching", Text: "#dev"},
 	}
 	data, err := json.Marshal(voice)
 	if err != nil {
 		t.Fatalf("json.Marshal(voice) error = %v", err)
 	}
-	want := `{"Agent":"rin","Token":null,"Reply":"channels","Channels":["42"],"Paused":true,"Answers":{"Mentions":true,"Replies":false,"Private":false},"Presence":{"Status":"idle","Activity":"watching","Text":"#dev"}}`
+	want := `{"Agent":"rin","Token":null,"Reply":"channels","Channels":["42"],"Paused":true,"Ignores":{"Mentions":true,"Replies":false,"Private":false},"Presence":{"Status":"idle","Activity":"watching","Text":"#dev"}}`
 	if string(data) != want {
 		t.Fatalf("json.Marshal(voice) = %s, want %s", data, want)
 	}

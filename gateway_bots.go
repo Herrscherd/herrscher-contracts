@@ -10,7 +10,9 @@ import (
 
 // BotDesk is the optional port of a gateway that signs agents in as bots of their own; every text it returns is written in the language it is given, and an agent without a bot of its own is refused with [ErrNoOwnBot].
 type BotDesk interface {
+	// BotStanding reads what the platform can tell, and marks the standing Partial when a part of it could not be read.
 	BotStanding(ctx context.Context, agent string, lang i18n.Language) (BotStanding, error)
+	// WriteBotProfile checks the whole change before it writes any of it, then writes its fields one by one: a caller reads the profile again after an error.
 	WriteBotProfile(ctx context.Context, agent string, change BotProfileChange) error
 	// RefreshBot applies at once what [AgentDirectory] now says of the agent: its presence, and whether it is paused.
 	RefreshBot(ctx context.Context, agent string) error
@@ -19,8 +21,8 @@ type BotDesk interface {
 // ErrNoOwnBot reports an agent that speaks through the gateway's own bot, or not at all.
 var ErrNoOwnBot = errors.New("this agent has no bot of its own on this gateway")
 
-// ErrBotProfileRefused reports a profile the platform does not accept as written, such as a picture in a format it does not know.
-var ErrBotProfileRefused = errors.New("the platform refused this bot profile")
+// ErrBotProfileRefused reports a profile that does not fit the platform, such as a picture in a format it does not know, whether the gateway or the platform itself refused it.
+var ErrBotProfileRefused = errors.New("this bot profile does not fit the platform")
 
 // ErrStaySilent is returned by [SessionControl] for a message the agent must leave unanswered, such as one past its limits: the gateway posts nothing, not even a refusal.
 var ErrStaySilent = errors.New("the agent leaves this message unanswered")
@@ -31,8 +33,9 @@ func BotDeskOf(gateway Gateway) (BotDesk, bool) {
 	return desk, ok
 }
 
-// BotStanding is how the bot of one agent stands on its platform, read when it is asked: ConnectedAt is zero while the bot is signed out, Latency is zero when it was not measured, and Limits holds what the platform accepts.
+// BotStanding is how the bot of one agent stands on its platform, read when it is asked: ConnectedAt is zero while the bot is signed out, Latency is zero when it was not measured, and Limits holds what the platform accepts. Partial is true when a part could not be read, and that part is then empty without meaning there is nothing.
 type BotStanding struct {
+	Partial     bool
 	Handle      string
 	Server      string
 	ConnectedAt time.Time
@@ -97,7 +100,7 @@ type BotIntent struct {
 	Granted bool
 }
 
-// BotPlace is one place where people can reach a bot: Trigger says what makes it answer, Who may speak to it and Reply where the answer goes, and Answers is false where it stays silent.
+// BotPlace is one place where people can reach a bot: Trigger says what makes it answer, Who names the people the gateway itself lets through and is empty when it lets everyone through, Reply says where the answer goes, and Answers is false where it stays silent.
 type BotPlace struct {
 	Name    string
 	Trigger string
