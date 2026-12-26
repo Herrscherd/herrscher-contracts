@@ -66,6 +66,10 @@ type ModelSpec struct {
 	ContextWindow int
 	Hidden        bool
 	Default       bool
+	// Description is the catalog key of what the model is for, empty when the vendor says nothing.
+	Description string
+	// Role is the catalog key of the role the model plays as a subagent, empty when it has none.
+	Role string
 }
 
 // ValidateModels checks the integrity of a backend's catalog.
