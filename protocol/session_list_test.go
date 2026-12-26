@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"testing"
 
+	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher-contracts/protocol"
 )
 
@@ -104,6 +105,41 @@ func words[T ~string](values []T) []string {
 		out = append(out, string(value))
 	}
 	return out
+}
+
+func TestMentionsCarryOnlyTheWordsOfTheContract(t *testing.T) {
+	frame := validatorFor(t, compiledSchema(t), "EventFrame")
+	mentioning := func(kind, state, check string) map[string]any {
+		return eventFrame(map[string]any{"t": "input", "session": "s", "turn": map[string]any{
+			"place": map[string]any{"room": "general"}, "speaker": map[string]any{"name": "alice"},
+			"mentions": []any{map[string]any{
+				"repo": "studio/game", "number": 12, "kind": kind, "state": state, "title": "fix the schema",
+				"checks": []any{map[string]any{"name": "build", "state": check}},
+			}},
+		}})
+	}
+	var known []map[string]any
+	for _, kind := range contracts.MentionKinds() {
+		known = append(known, mentioning(string(kind), "open", "passed"))
+	}
+	for _, state := range contracts.MentionStates() {
+		known = append(known, mentioning("pull", string(state), "passed"))
+	}
+	for _, check := range contracts.MentionCheckStates() {
+		known = append(known, mentioning("pull", "open", string(check)))
+	}
+	for _, mention := range known {
+		if err := frame.Validate(mention); err != nil {
+			t.Errorf("%v refused: %v", mention, err)
+		}
+	}
+	for _, unknown := range []map[string]any{
+		mentioning("PR", "open", "passed"), mentioning("pull", "draft", "passed"), mentioning("pull", "open", "Passed"),
+	} {
+		if err := frame.Validate(unknown); err == nil {
+			t.Errorf("a mention with an unknown word was accepted: %v", unknown)
+		}
+	}
 }
 
 func TestApprovalEventsCarryTheOutcomesAndRisksOfTheDaemon(t *testing.T) {

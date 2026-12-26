@@ -2458,6 +2458,9 @@
         "skill": {
           "type": "string"
         },
+        "command": {
+          "type": "string"
+        },
         "state": {
           "$ref": "#/$defs/ToolCallState"
         },
@@ -2509,6 +2512,28 @@
         "failed"
       ]
     },
+    "TurnCheck": {
+      "properties": {
+        "name": {
+          "type": "string"
+        },
+        "state": {
+          "type": "string",
+          "enum": [
+            "pending",
+            "passed",
+            "failed",
+            "action_required"
+          ]
+        }
+      },
+      "additionalProperties": false,
+      "type": "object",
+      "required": [
+        "name",
+        "state"
+      ]
+    },
     "TurnContext": {
       "properties": {
         "place": {
@@ -2538,6 +2563,12 @@
         "quoted": {
           "$ref": "#/$defs/TurnMessage"
         },
+        "mentions": {
+          "items": {
+            "$ref": "#/$defs/TurnMention"
+          },
+          "type": "array"
+        },
         "playbook": {
           "type": "string"
         }
@@ -2547,6 +2578,52 @@
       "required": [
         "place",
         "speaker"
+      ]
+    },
+    "TurnMention": {
+      "properties": {
+        "repo": {
+          "type": "string"
+        },
+        "number": {
+          "type": "integer"
+        },
+        "kind": {
+          "type": "string",
+          "enum": [
+            "pull",
+            "issue"
+          ]
+        },
+        "state": {
+          "type": "string",
+          "enum": [
+            "open",
+            "closed",
+            "merged"
+          ]
+        },
+        "title": {
+          "type": "string"
+        },
+        "body": {
+          "type": "string"
+        },
+        "checks": {
+          "items": {
+            "$ref": "#/$defs/TurnCheck"
+          },
+          "type": "array"
+        }
+      },
+      "additionalProperties": false,
+      "type": "object",
+      "required": [
+        "repo",
+        "number",
+        "kind",
+        "state",
+        "title"
       ]
     },
     "TurnMessage": {
