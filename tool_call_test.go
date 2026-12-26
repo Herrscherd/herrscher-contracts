@@ -72,6 +72,10 @@ func invalidToolCalls() map[string]ToolCall {
 		"error on a started call":   {ID: "c1", Tool: "Bash", State: ToolCallStarted, Error: "exit 1"},
 		"error on a succeeded call": {ID: "c1", Tool: "Bash", State: ToolCallSucceeded, Error: "exit 1"},
 		"succeeded with detail":     {ID: "c1", Tool: "Bash", Detail: "ls", State: ToolCallSucceeded},
+		"succeeded with skill":      {ID: "c1", Tool: "Skill", Skill: "lint", State: ToolCallSucceeded},
+		"failed with skill":         {ID: "c1", Tool: "Skill", Skill: "lint", State: ToolCallFailed, Error: "exit 1"},
+		"blank skill":               {ID: "c1", Tool: "Skill", Skill: " \t ", State: ToolCallStarted},
+		"skill with control char":   {ID: "c1", Tool: "Skill", Skill: "li\nnt", State: ToolCallStarted},
 		"failed with detail":        {ID: "c1", Tool: "Bash", Detail: "ls", State: ToolCallFailed, Error: "exit 1"},
 		"unknown state value":       {ID: "c1", Tool: "Bash", State: ToolCallState(42)},
 		"sub-minute offset":         {ID: "c1", Tool: "Bash", State: ToolCallStarted, At: time.Date(2026, 11, 22, 10, 0, 0, 0, time.FixedZone("lmt", 19*60+32))},
@@ -109,6 +113,8 @@ func TestToolCallUnmarshalRefusesMalformedWire(t *testing.T) {
 		"absent tool":           `{"id":"c1","state":"started"}`,
 		"error on succeeded":    `{"id":"c1","tool":"Bash","state":"succeeded","error":"exit 1"}`,
 		"succeeded with detail": `{"id":"c1","tool":"Bash","state":"succeeded","detail":"ls"}`,
+		"succeeded with skill":  `{"id":"c1","tool":"Skill","state":"succeeded","skill":"lint"}`,
+		"blank skill":           `{"id":"c1","tool":"Skill","state":"started","skill":"   "}`,
 		"failed with detail":    `{"id":"c1","tool":"Bash","state":"failed","detail":"ls","error":"exit 1"}`,
 		"negative output size":  `{"id":"c1","tool":"Bash","state":"succeeded","output_bytes":-1}`,
 		"output size on start":  `{"id":"c1","tool":"Bash","state":"started","output_bytes":10}`,
@@ -224,6 +230,7 @@ func TestToolCallMarshalRoundTripsValidCalls(t *testing.T) {
 	at := time.Date(2026, 11, 22, 10, 0, 0, 0, time.UTC)
 	cases := map[string]ToolCall{
 		"started":                            {ID: "c1", Tool: "Bash", Detail: "ls", State: ToolCallStarted},
+		"started with skill":                 {ID: "c1", Tool: "Skill", Skill: "release notes", State: ToolCallStarted},
 		"succeeded":                          {ID: "c1", Tool: "Bash", State: ToolCallSucceeded},
 		"failed with error":                  {ID: "c1", Tool: "Bash", State: ToolCallFailed, Error: "exit 1"},
 		"failed with stamped at":             {ID: "c1", Tool: "Bash", State: ToolCallFailed, At: at, Error: "exit 1"},
@@ -266,7 +273,7 @@ func sameSize(a, b *int) bool {
 func sameToolCall(a, b ToolCall) bool {
 	_, aOffset := a.At.Zone()
 	_, bOffset := b.At.Zone()
-	return a.ID == b.ID && a.Tool == b.Tool && a.Detail == b.Detail && a.State == b.State &&
+	return a.ID == b.ID && a.Tool == b.Tool && a.Detail == b.Detail && a.Skill == b.Skill && a.State == b.State &&
 		a.Error == b.Error && sameSize(a.OutputBytes, b.OutputBytes) && a.At.Equal(b.At) && aOffset == bOffset
 }
 
@@ -563,4 +570,58 @@ func sameWire(one, other ToolCall) bool {
 	oneWire, oneErr := json.Marshal(one)
 	otherWire, otherErr := json.Marshal(other)
 	return oneErr == nil && otherErr == nil && slices.Equal(oneWire, otherWire)
+}
+
+func TestToolCallWritesSkillOnStartedCall(t *testing.T) {
+	raw, err := json.Marshal(ToolCall{ID: "c1", Tool: "Skill", Skill: "lint", State: ToolCallStarted})
+	if err != nil {
+		t.Fatalf("Marshal: %v", err)
+	}
+	const want = `{"id":"c1","tool":"Skill","skill":"lint","state":"started"}`
+	if string(raw) != want {
+		t.Fatalf("Marshal of a started call with skill = %s, want %s", raw, want)
+	}
+}
+
+func TestToolCallOmitsSkillWhenAbsent(t *testing.T) {
+	raw, err := json.Marshal(ToolCall{ID: "c1", Tool: "Bash", State: ToolCallStarted})
+	if err != nil {
+		t.Fatalf("Marshal: %v", err)
+	}
+	if strings.Contains(string(raw), "skill") {
+		t.Fatalf("Marshal of a call without skill = %s, want no skill key", raw)
+	}
+}
+
+func TestToolCallUnmarshalReadsSkillFromItsWireKey(t *testing.T) {
+	const raw = `{"id":"c1","tool":"Skill","state":"started","skill":"lint"}`
+	var call ToolCall
+	if err := json.Unmarshal([]byte(raw), &call); err != nil {
+		t.Fatalf("Unmarshal(%s): %v", raw, err)
+	}
+	if call.Skill != "lint" {
+		t.Fatalf("Unmarshal(%s).Skill = %q, want lint", raw, call.Skill)
+	}
+}
+
+func TestToolCallUnmarshalNamesWrongTypeSkillInWireSpelling(t *testing.T) {
+	const raw = `{"id":"c1","tool":"Skill","state":"started","skill":["lint"]}`
+	var call ToolCall
+	err := json.Unmarshal([]byte(raw), &call)
+	if !errors.Is(err, ErrInvalidToolCall) || !strings.Contains(err.Error(), "skill has the wrong JSON type") {
+		t.Fatalf("Unmarshal(%s) error = %v, want ErrInvalidToolCall naming skill in its wire spelling", raw, err)
+	}
+}
+
+func TestToolCallRefusalsDoNotEchoSkill(t *testing.T) {
+	const secret = "token=sk-live-7f3a9c"
+	cases := map[string]error{
+		"skill on a finished call":  ToolCall{ID: "c1", Tool: "Skill", Skill: secret, State: ToolCallSucceeded}.Validate(),
+		"skill with a control char": ToolCall{ID: "c1", Tool: "Skill", Skill: secret + "\n", State: ToolCallStarted}.Validate(),
+	}
+	for name, err := range cases {
+		t.Run(name, func(t *testing.T) {
+			echotest.RequireRefusalWithoutEcho(t, err, ErrInvalidToolCall, secret)
+		})
+	}
 }

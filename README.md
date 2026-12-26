@@ -851,6 +851,15 @@ refuse a year outside that range the same way.
 secrets. It is set on the start only. An exporter must not send it outside the
 host unless the operator opts in.
 
+`ToolCall.Skill` (JSON `skill`, omitted when empty) is the name of the skill the
+call opens, set only when the backend's tool is the one that opens a skill and
+empty otherwise. It is set on the start only, like `Detail`. It is a name, never
+a path or a body, and a name that is blank or holds a control character is
+refused, as is a `skill` on a finished call.
+
+To count the skills that did open, keep the `skill` of the start under its run and
+`ID`, and count it when the `tool_done` of that `ID` says `succeeded`.
+
 Gateways are host plugins, so they sit inside the boundary. They already
 render `Tool` and `Detail` as the status line, so `Event.ToolCall.Detail`
 reaching a gateway changes nothing. The opt-in rule concerns exporters that send
@@ -880,7 +889,8 @@ A failed call on the wire, pretty-printed for reading:
 
 A `ToolCall` is parsed once, at the boundary. Decoding refuses a call with no
 `state`, an unknown state, an empty `id`, an empty `tool`, an `error` on a state
-other than `failed`, or a `detail` on a finished call (`succeeded` or `failed`).
+other than `failed`, a `detail` or a `skill` on a finished call (`succeeded` or
+`failed`), or a `skill` that is blank or holds a control character.
 Each refusal matches `ErrInvalidToolCall` with `errors.Is`. A call whose fields
 have the wrong JSON type, whose state text names no state, or whose `at` is not
 an RFC 3339 time, is refused the same way. A state text that names no state also
@@ -893,8 +903,8 @@ same rules to a call built in Go, and `ToolCall.MarshalJSON` runs it, so an
 invalid call never reaches the wire.
 
 No refusal echoes the input it refuses. A message names the rule that failed or
-the field that has the wrong JSON type, never the text of `detail`, `error`,
-`state`, `at`, `tool` or `kind`, so a secret that lands in a malformed field
+the field that has the wrong JSON type, never the text of `detail`, `skill`,
+`error`, `state`, `at`, `tool` or `kind`, so a secret that lands in a malformed field
 stays out of logs. A field is named in its wire spelling from a fixed list, so a
 key the input wrote differently (`ID` for `id`) is never echoed either.
 `ParseToolCallState` does not quote the text it was given either. A refusal may

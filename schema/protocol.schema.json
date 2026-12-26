@@ -2436,6 +2436,9 @@
         "detail": {
           "type": "string"
         },
+        "skill": {
+          "type": "string"
+        },
         "state": {
           "$ref": "#/$defs/ToolCallState"
         },
