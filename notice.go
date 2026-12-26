@@ -631,6 +631,23 @@ func (c Code) Params() []string {
 	return slices.Sorted(maps.Keys(declared))
 }
 
+// OptionalParams returns the names of the parameters the code takes only when the host knows them, sorted by name, or nil when it takes none.
+func (c Code) OptionalParams() []string {
+	return slices.Sorted(maps.Keys(c.optionalParams()))
+}
+
+func (c Code) optionalParams() map[string]ArgKind {
+	switch c {
+	case CodeSessionChecksRed:
+		return map[string]ArgKind{"Test": ArgText, "Failed": ArgText, "Total": ArgText}
+	case CodeSessionPRMerged:
+		return map[string]ArgKind{"Title": ArgText}
+	case CodeMemoryCeiling, CodeMemoryCeilingLimit:
+		return map[string]ArgKind{commandParam: ArgText, hostParam: ArgText}
+	}
+	return nil
+}
+
 func (c Code) params() (map[string]ArgKind, bool) {
 	switch c {
 	case CodeSessionNotFound, CodeSessionExists, CodeUnknownAgent, CodeSessionCreated, CodeSessionClosed:
@@ -999,6 +1016,7 @@ func (n Notice) params() (map[string]any, error) {
 	if !known {
 		return nil, fmt.Errorf("code %d: %w", uint16(n.Code), ErrUnknownCode)
 	}
+	optional := n.Code.optionalParams()
 	params := make(map[string]any, len(n.Args))
 	for _, arg := range n.Args {
 		value, valid := arg.param()
@@ -1008,7 +1026,7 @@ func (n Notice) params() (map[string]any, error) {
 		if err := arg.checkKind(); err != nil {
 			return nil, err
 		}
-		if want, expected := declared[arg.name]; !expected || want != arg.kind {
+		if !declaresArg(arg, declared, optional) {
 			return nil, fmt.Errorf("argument of kind %d does not match code %q: %w", uint8(arg.kind), n.Code.Key(), ErrNoticeArgs)
 		}
 		if _, given := params[arg.name]; given {
@@ -1019,10 +1037,20 @@ func (n Notice) params() (map[string]any, error) {
 		}
 		params[arg.name] = value
 	}
-	if len(params) != len(declared) {
-		return nil, fmt.Errorf("code %q takes %v, given %v: %w", n.Code.Key(), n.Code.Params(), slices.Sorted(maps.Keys(params)), ErrNoticeArgs)
+	for name := range declared {
+		if _, given := params[name]; !given {
+			return nil, fmt.Errorf("code %q takes %v, given %v: %w", n.Code.Key(), n.Code.Params(), slices.Sorted(maps.Keys(params)), ErrNoticeArgs)
+		}
 	}
 	return params, nil
+}
+
+func declaresArg(arg Arg, declared, optional map[string]ArgKind) bool {
+	want, expected := declared[arg.name]
+	if !expected {
+		want, expected = optional[arg.name]
+	}
+	return expected && want == arg.kind
 }
 
 func (n Notice) checkText(name string, value any) error {

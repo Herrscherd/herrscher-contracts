@@ -758,6 +758,9 @@
         "turn": {
           "$ref": "#/$defs/TurnContext"
         },
+        "summary": {
+          "$ref": "#/$defs/TurnSummary"
+        },
         "session_incarnation": {
           "type": "string"
         },
@@ -2585,6 +2588,27 @@
       },
       "additionalProperties": false,
       "type": "object"
+    },
+    "TurnSummary": {
+      "properties": {
+        "files": {
+          "type": "integer"
+        },
+        "tests": {
+          "type": "string"
+        },
+        "duration_ms": {
+          "type": "integer"
+        },
+        "ready_to_push": {
+          "type": "boolean"
+        }
+      },
+      "additionalProperties": false,
+      "type": "object",
+      "required": [
+        "ready_to_push"
+      ]
     },
     "UIAction": {
       "properties": {
