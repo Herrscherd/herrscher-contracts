@@ -188,6 +188,7 @@ type Issue struct {
 	URL           string
 	Author        ForgeActor
 	Labels        []string
+	Assignees     []ForgeActor
 	State         IssueState
 	CreatedAt     time.Time
 	UpdatedAt     time.Time

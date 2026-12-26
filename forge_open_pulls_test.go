@@ -5,6 +5,7 @@ import (
 	"errors"
 	"strings"
 	"testing"
+	"time"
 )
 
 type unlistedForge struct {
@@ -48,7 +49,7 @@ func TestNewPullRequestSummaryBoundsItsTextAndKeepsItsBranches(t *testing.T) {
 		t.Fatal(err)
 	}
 	long := strings.Repeat("é", maxDescriptionBytes)
-	summary, err := NewPullRequestSummary(ref, long, long, head, base, true, long)
+	summary, err := NewPullRequestSummary(PullRequestFields{Ref: ref, Title: long, URL: long, Head: head, Base: base, Draft: true, Author: long})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -82,8 +83,62 @@ func TestNewPullRequestSummaryRefusesAZeroRefOrBranch(t *testing.T) {
 		"zero base": {ref, branch, BranchName{}},
 	}
 	for name, c := range cases {
-		if _, err := NewPullRequestSummary(c.ref, "t", "u", c.head, c.base, false, "a"); !errors.Is(err, ErrInvalidRef) {
+		if _, err := NewPullRequestSummary(PullRequestFields{Ref: c.ref, Title: "t", URL: "u", Head: c.head, Base: c.base, Author: "a"}); !errors.Is(err, ErrInvalidRef) {
 			t.Errorf("%s: error = %v, want ErrInvalidRef", name, err)
 		}
+	}
+}
+
+func TestPullRequestSummaryCarriesItsListingDetailsAndCopiesThem(t *testing.T) {
+	repo, err := ParseRepoRef("github.com/octo/hello")
+	if err != nil {
+		t.Fatal(err)
+	}
+	ref, err := NewPullRequestRef(repo, 7)
+	if err != nil {
+		t.Fatal(err)
+	}
+	branch, err := ParseBranchName("main")
+	if err != nil {
+		t.Fatal(err)
+	}
+	updated := time.Date(2026, 12, 20, 8, 30, 0, 0, time.UTC)
+	labels := []string{"bug"}
+	assignees := []ForgeActor{{Login: "alice"}}
+	summary, err := NewPullRequestSummary(PullRequestFields{Ref: ref, Head: branch, Base: branch, UpdatedAt: updated, Labels: labels, Assignees: assignees, Checks: ChecksFailed})
+	if err != nil {
+		t.Fatal(err)
+	}
+	labels[0], assignees[0].Login = "changed", "mallory"
+	if !summary.UpdatedAt().Equal(updated) || summary.Checks() != ChecksFailed {
+		t.Fatalf("summary = updatedAt %v, checks %v, want the date and checks it was built with", summary.UpdatedAt(), summary.Checks())
+	}
+	if got := summary.Labels(); len(got) != 1 || got[0] != "bug" {
+		t.Fatalf("labels = %v, want a copy of the labels it was built with", got)
+	}
+	if got := summary.Assignees(); len(got) != 1 || got[0].Login != "alice" {
+		t.Fatalf("assignees = %v, want a copy of the assignees it was built with", got)
+	}
+}
+
+func TestPullRequestSummaryWithoutChecksReportsUnknown(t *testing.T) {
+	repo, err := ParseRepoRef("github.com/octo/hello")
+	if err != nil {
+		t.Fatal(err)
+	}
+	ref, err := NewPullRequestRef(repo, 7)
+	if err != nil {
+		t.Fatal(err)
+	}
+	branch, err := ParseBranchName("main")
+	if err != nil {
+		t.Fatal(err)
+	}
+	summary, err := NewPullRequestSummary(PullRequestFields{Ref: ref, Head: branch, Base: branch})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if summary.Checks() != ChecksUnknown || !summary.UpdatedAt().IsZero() {
+		t.Fatalf("summary = checks %v, updatedAt %v, want unknown checks and no date", summary.Checks(), summary.UpdatedAt())
 	}
 }
