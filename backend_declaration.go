@@ -188,11 +188,12 @@ func validateOwnedPaths(paths []string) error {
 	return nil
 }
 
-// TokenDeclaration is a token a connection holds in the vault instead of a profile folder: the variable the CLI reads it from, the prefix its vault entries take and the command that issues a new token. An empty Env means the backend holds no such token.
+// TokenDeclaration is a token a connection holds in the vault instead of a profile folder: the variable the CLI reads it from, the prefix its vault entries take, the command that issues a new token and the service that issues it, as a person knows it. An empty Env means the backend holds no such token.
 type TokenDeclaration struct {
 	Env          string
 	VaultPrefix  string
 	SetupCommand []string
+	Issuer       string
 }
 
 // UsageDeclaration is how the backend's usage shows in the panels: its display name, the glyph that marks it, its tone as a 0xRRGGBB colour and its place in the list, lower first. An empty Name means the backend has no look of its own. Unpriced lists the model names of its transcripts that name no model with a price.
@@ -230,13 +231,13 @@ func SignedInFromText(output []byte) (bool, error) {
 }
 
 func (t TokenDeclaration) validate() error {
-	if t.Env == "" && t.VaultPrefix == "" && len(t.SetupCommand) == 0 {
+	if t.Env == "" && t.VaultPrefix == "" && len(t.SetupCommand) == 0 && t.Issuer == "" {
 		return nil
 	}
 	if !validEnvName(t.Env) {
 		return ErrDeclarationEnvName
 	}
-	if hasControlChar(t.VaultPrefix) {
+	if hasControlChar(t.VaultPrefix) || hasControlChar(t.Issuer) {
 		return ErrDeclarationControlChar
 	}
 	return validateCommand(t.SetupCommand, true)
@@ -249,11 +250,12 @@ func (u UsageDeclaration) validate() error {
 	return validateNames(u.Unpriced, ErrDeclarationUnpriced)
 }
 
-// LoginDeclaration is the command that signs the user in, the form it takes and the setting keys it stores as secrets.
+// LoginDeclaration is the command that signs the user in, the form it takes, the setting keys it stores as secrets and the service that issues the login, as a person knows it. An empty Issuer means the backend names none.
 type LoginDeclaration struct {
 	Command      []string
 	Form         LoginForm
 	SecretFields []string
+	Issuer       string
 }
 
 // HomeDeclaration names the variable that points the CLI at a profile directory, the config directory it uses by default under the user's home, and the other variables it reads at launch.
@@ -389,6 +391,9 @@ func (l LoginDeclaration) validate() error {
 	}
 	if !l.Form.known() {
 		return ErrDeclarationLoginForm
+	}
+	if hasControlChar(l.Issuer) {
+		return ErrDeclarationControlChar
 	}
 	return validateNames(l.SecretFields, ErrDeclarationEmptySecret)
 }

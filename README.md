@@ -736,8 +736,9 @@ A `LimitReader` returns a `LimitReport`: the `Plan` the vendor names for the
 account, as the vendor writes it (such as `Max 20×` or `Plus`, empty when
 unknown), and its `Limits`, each window the vendor reports, scoped to the whole
 account (`Scope` empty) or to a sub-scope the vendor names, such as a model
-family. `ResetsAt` and `Span` are zero when the vendor gives none. It never
-spends a turn to read them. A vendor that names a plan but exposes no quota
+family. `ResetsAt` and `Span` are zero when the vendor gives none. `RenewedAt`
+is when the login of the account was last renewed, zero when the reader does not
+know. It never spends a turn to read them. A vendor that names a plan but exposes no quota
 returns a report with that `Plan`, no `Limits` and a nil error.
 `ErrLimitsUnavailable` means nothing could be read for the account: no usable
 credential (missing, or past its expiry date), or a vendor that names neither a
