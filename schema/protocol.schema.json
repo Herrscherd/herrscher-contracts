@@ -2080,7 +2080,6 @@
       "type": "object",
       "required": [
         "gateway",
-        "place",
         "level"
       ]
     },
