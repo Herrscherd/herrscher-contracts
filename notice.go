@@ -135,7 +135,7 @@ const (
 	CodeConnectorSignInLinkStays
 	// CodeConnectorReconnect reports that the provider refused to renew the access of the instance Instance of the family Family, of kind Kind, which must be signed in again.
 	CodeConnectorReconnect
-	// CodeSessionPRMerged reports that the pull request of the session Name was merged, Number being its number.
+	// CodeSessionPRMerged reports that the pull request of the session Name was merged, Number being its number, and Title, when known, its title.
 	CodeSessionPRMerged
 	// CodeSessionPRClosed reports that the pull request of the session Name was closed without merging, Number being its number.
 	CodeSessionPRClosed
@@ -267,15 +267,15 @@ const (
 	CodeQuotaLow
 	// CodeSkillPending reports that the skill Key was learned and waits for its validation before it is shared.
 	CodeSkillPending
-	// CodeSessionChecksRed reports that the checks of the pull request Number of the session Name are red.
+	// CodeSessionChecksRed reports that the checks of the pull request Number of the session Name are red, Check being the name of the failed check, and Failed and Total, when known, the number of failed checks and of checks on the head commit.
 	CodeSessionChecksRed
 	// CodeMCPImportTracked reports that the MCP import from the file From was refused: git tracks it and the import did not trust it.
 	CodeMCPImportTracked
 	// CodeApprovalReminder reports that the approval Approval of the session Name still waits for an answer.
 	CodeApprovalReminder
-	// CodeMemoryCeiling reports that the process of the session Name was killed with SIGKILL after the kernel counted an out-of-memory kill in its cgroup, which sets no finite memory limit.
+	// CodeMemoryCeiling reports that the process of the session Name was killed with SIGKILL after the kernel counted an out-of-memory kill in its cgroup, which sets no finite memory limit, Command being the command running when it was stopped and Host, when known, the host of the session.
 	CodeMemoryCeiling
-	// CodeMemoryCeilingLimit reports that the process of the session Name reached its memory limit Limit, in bytes, and was killed with SIGKILL after the kernel counted an out-of-memory kill in its cgroup.
+	// CodeMemoryCeilingLimit reports that the process of the session Name reached its memory limit Limit, in bytes, and was killed with SIGKILL after the kernel counted an out-of-memory kill in its cgroup, Command being the command running when it was stopped and Host, when known, the host of the session.
 	CodeMemoryCeilingLimit
 	// CodeHeldNoticesLost reports that Count notices held by the quiet window could not be delivered.
 	CodeHeldNoticesLost
@@ -629,6 +629,24 @@ func (c Code) Key() string {
 func (c Code) Params() []string {
 	declared, _ := c.params()
 	return slices.Sorted(maps.Keys(declared))
+}
+
+// OptionalParams returns the names of the parameters the code takes only when the host knows them, sorted by name, or nil when it takes none.
+func (c Code) OptionalParams() []string {
+	return slices.Sorted(maps.Keys(c.optionalParams()))
+}
+
+func (c Code) optionalParams() map[string]ArgKind {
+	if c == CodeSessionChecksRed {
+		return map[string]ArgKind{"Check": ArgText, "Failed": ArgText, "Total": ArgText}
+	}
+	if c == CodeSessionPRMerged {
+		return map[string]ArgKind{"Title": ArgText}
+	}
+	if c == CodeMemoryCeiling || c == CodeMemoryCeilingLimit {
+		return map[string]ArgKind{commandParam: ArgText, hostParam: ArgText}
+	}
+	return nil
 }
 
 func (c Code) params() (map[string]ArgKind, bool) {
@@ -999,6 +1017,7 @@ func (n Notice) params() (map[string]any, error) {
 	if !known {
 		return nil, fmt.Errorf("code %d: %w", uint16(n.Code), ErrUnknownCode)
 	}
+	optional := n.Code.optionalParams()
 	params := make(map[string]any, len(n.Args))
 	for _, arg := range n.Args {
 		value, valid := arg.param()
@@ -1008,7 +1027,7 @@ func (n Notice) params() (map[string]any, error) {
 		if err := arg.checkKind(); err != nil {
 			return nil, err
 		}
-		if want, expected := declared[arg.name]; !expected || want != arg.kind {
+		if !declaresArg(arg, declared, optional) {
 			return nil, fmt.Errorf("argument of kind %d does not match code %q: %w", uint8(arg.kind), n.Code.Key(), ErrNoticeArgs)
 		}
 		if _, given := params[arg.name]; given {
@@ -1019,10 +1038,20 @@ func (n Notice) params() (map[string]any, error) {
 		}
 		params[arg.name] = value
 	}
-	if len(params) != len(declared) {
-		return nil, fmt.Errorf("code %q takes %v, given %v: %w", n.Code.Key(), n.Code.Params(), slices.Sorted(maps.Keys(params)), ErrNoticeArgs)
+	for name := range declared {
+		if _, given := params[name]; !given {
+			return nil, fmt.Errorf("code %q takes %v, given %v: %w", n.Code.Key(), n.Code.Params(), slices.Sorted(maps.Keys(params)), ErrNoticeArgs)
+		}
 	}
 	return params, nil
+}
+
+func declaresArg(arg Arg, declared, optional map[string]ArgKind) bool {
+	want, expected := declared[arg.name]
+	if !expected {
+		want, expected = optional[arg.name]
+	}
+	return expected && want == arg.kind
 }
 
 func (n Notice) checkText(name string, value any) error {

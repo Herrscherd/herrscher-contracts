@@ -44,6 +44,7 @@ type Event struct {
 	Project            string             `json:"project,omitempty"`
 	Attachments        []string           `json:"attachments,omitempty"`
 	Turn               *TurnContext       `json:"turn,omitempty"`
+	Summary            *TurnSummary       `json:"summary,omitempty"`
 	SessionIncarnation string             `json:"session_incarnation,omitempty"`
 	TurnID             string             `json:"turn_id,omitempty"`
 	Agent              string             `json:"agent,omitempty"`
@@ -84,6 +85,9 @@ func DecodeEvent(data []byte) (Event, error) {
 			return Event{}, fmt.Errorf("%w: queue: %w", ErrInvalidEvent, err)
 		}
 	}
+	if decoded.Summary != nil && !decoded.Summary.valid() {
+		return Event{}, fmt.Errorf("%w: summary", ErrInvalidEvent)
+	}
 	return Event(decoded), nil
 }
 
@@ -91,7 +95,7 @@ func eventWireFields() []string {
 	return []string{
 		"t", "who", "origin", "from", "author_id", "text", "notice", "value", "done", "outcome", "cost", "tokens", "tokens_in",
 		"cache_read", "cache_create", "models", "injected", "resume", "project",
-		"attachments", "turn", "session_incarnation", "turn_id", "agent", "delegated",
+		"attachments", "turn", "summary", "session_incarnation", "turn_id", "agent", "delegated",
 		"coordination", "queue", "todos", "subagent", "tool_call", "at_ms",
 	}
 }

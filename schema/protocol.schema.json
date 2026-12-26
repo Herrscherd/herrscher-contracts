@@ -758,6 +758,9 @@
         "turn": {
           "$ref": "#/$defs/TurnContext"
         },
+        "summary": {
+          "$ref": "#/$defs/TurnSummary"
+        },
         "session_incarnation": {
           "type": "string"
         },
@@ -1340,6 +1343,9 @@
               "params": [
                 "Name",
                 "Number"
+              ],
+              "optional": [
+                "Title"
               ]
             },
             {
@@ -1895,6 +1901,11 @@
               "params": [
                 "Name",
                 "Number"
+              ],
+              "optional": [
+                "Check",
+                "Failed",
+                "Total"
               ]
             },
             {
@@ -1917,6 +1928,10 @@
               "key": "memory.ceiling",
               "params": [
                 "Name"
+              ],
+              "optional": [
+                "Command",
+                "Host"
               ]
             },
             {
@@ -1925,6 +1940,10 @@
               "params": [
                 "Limit",
                 "Name"
+              ],
+              "optional": [
+                "Command",
+                "Host"
               ]
             },
             {
@@ -2585,6 +2604,31 @@
       },
       "additionalProperties": false,
       "type": "object"
+    },
+    "TurnSummary": {
+      "properties": {
+        "files": {
+          "type": "integer"
+        },
+        "tests": {
+          "type": "string",
+          "enum": [
+            "passed",
+            "failed"
+          ]
+        },
+        "duration_ms": {
+          "type": "integer"
+        },
+        "ready_to_push": {
+          "type": "boolean"
+        }
+      },
+      "additionalProperties": false,
+      "type": "object",
+      "required": [
+        "ready_to_push"
+      ]
     },
     "UIAction": {
       "properties": {

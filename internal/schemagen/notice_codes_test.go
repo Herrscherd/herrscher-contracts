@@ -51,8 +51,35 @@ func TestGeneratedNoticeCodesMatchCodes(t *testing.T) {
 		if entry.Key != value.Key() {
 			t.Errorf("code %d: key %q, want %q", value, entry.Key, value.Key())
 		}
+		if !slices.Equal(entry.Optional, value.OptionalParams()) {
+			t.Errorf("code %d (%s): optional %v, want %v", value, value.Key(), entry.Optional, value.OptionalParams())
+		}
 		if !slices.Equal(entry.Params, value.Params()) {
 			t.Errorf("code %d (%s): params %v, want %v", value, value.Key(), entry.Params, value.Params())
 		}
+	}
+}
+
+func TestGeneratedTurnSummaryTestsIsAnEnum(t *testing.T) {
+	data, err := Marshal()
+	if err != nil {
+		t.Fatalf("generate schema: %v", err)
+	}
+	var schema struct {
+		Definitions struct {
+			Summary struct {
+				Properties struct {
+					Tests struct {
+						Enum []string `json:"enum"`
+					} `json:"tests"`
+				} `json:"properties"`
+			} `json:"TurnSummary"`
+		} `json:"$defs"`
+	}
+	if err := json.Unmarshal(data, &schema); err != nil {
+		t.Fatalf("decode generated schema: %v", err)
+	}
+	if want := []string{"passed", "failed"}; !slices.Equal(schema.Definitions.Summary.Properties.Tests.Enum, want) {
+		t.Errorf("TurnSummary.tests enum %v, want %v", schema.Definitions.Summary.Properties.Tests.Enum, want)
 	}
 }

@@ -85,6 +85,7 @@ func Build() (*jsonschema.Schema, error) {
 	refineApproval(defs)
 	refineNotice(defs)
 	refineSessionRow(defs)
+	refineTurnSummary(defs)
 	return &jsonschema.Schema{
 		Version:     jsonschema.Version,
 		ID:          SchemaID,
@@ -173,15 +174,20 @@ func setEnum[T ~string](def *jsonschema.Schema, property string, values []T) {
 	def.Properties.Set(property, enumSchema(values))
 }
 
+func refineTurnSummary(defs jsonschema.Definitions) {
+	setEnum(defs["TurnSummary"], "tests", []contracts.TestsVerdict{contracts.TestsPassed, contracts.TestsFailed})
+}
+
 func refineNotice(defs jsonschema.Definitions) {
 	code, _ := defs["Notice"].Properties.Get("code")
 	code.Extras = map[string]any{noticeCodesExtra: noticeCodeList()}
 }
 
 type noticeCode struct {
-	Code   uint16   `json:"code"`
-	Key    string   `json:"key"`
-	Params []string `json:"params"`
+	Code     uint16   `json:"code"`
+	Key      string   `json:"key"`
+	Params   []string `json:"params"`
+	Optional []string `json:"optional,omitempty"`
 }
 
 func noticeCodeList() []noticeCode {
@@ -192,7 +198,7 @@ func noticeCodeList() []noticeCode {
 		if params == nil {
 			params = []string{}
 		}
-		listed = append(listed, noticeCode{Code: uint16(code), Key: code.Key(), Params: params})
+		listed = append(listed, noticeCode{Code: uint16(code), Key: code.Key(), Params: params, Optional: code.OptionalParams()})
 	}
 	return listed
 }
