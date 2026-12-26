@@ -14,7 +14,11 @@ func fullTurnContext() TurnContext {
 		Capabilities: []string{"dm", "reactions"},
 		Recent:       []TurnMessage{{Author: "leo", Text: "hello"}},
 		Quoted:       &TurnMessage{Author: "leo", Text: "earlier"},
-		Playbook:     "pr-job",
+		Mentions: []TurnMention{{
+			Repo: "studio/game", Number: 12, Kind: MentionPullRequest, State: "open", Title: "fix the schema", Body: "why it broke",
+			Checks: []TurnCheck{{Name: "build", State: "failed"}},
+		}},
+		Playbook: "pr-job",
 	}
 }
 
@@ -24,7 +28,7 @@ func TestTurnContextKeepsItsWire(t *testing.T) {
 	if err != nil {
 		t.Fatalf("json.Marshal() error = %v", err)
 	}
-	const wire = `{"t":"input","who":"jane","text":"salut","turn":{"place":{"platform":"Discord","platform_kind":"discord","server":"herrscher","room":"general","room_kind":"channel"},"speaker":{"name":"jane","id":"42"},"shared":true,"opening":true,"capabilities":["dm","reactions"],"recent":[{"author":"leo","text":"hello"}],"quoted":{"author":"leo","text":"earlier"},"playbook":"pr-job"}}`
+	const wire = `{"t":"input","who":"jane","text":"salut","turn":{"place":{"platform":"Discord","platform_kind":"discord","server":"herrscher","room":"general","room_kind":"channel"},"speaker":{"name":"jane","id":"42"},"shared":true,"opening":true,"capabilities":["dm","reactions"],"recent":[{"author":"leo","text":"hello"}],"quoted":{"author":"leo","text":"earlier"},"mentions":[{"repo":"studio/game","number":12,"kind":"pull","state":"open","title":"fix the schema","body":"why it broke","checks":[{"name":"build","state":"failed"}]}],"playbook":"pr-job"}}`
 	if string(raw) != wire {
 		t.Fatalf("wire JSON:\n got %s\nwant %s", raw, wire)
 	}

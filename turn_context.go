@@ -28,6 +28,29 @@ type TurnMessage struct {
 	Text   string `json:"text"`
 }
 
+// Kinds of item a [TurnMention] can name.
+const (
+	MentionPullRequest = "pull"
+	MentionIssue       = "issue"
+)
+
+// TurnCheck is one check on the head commit of a mentioned pull request, with its state as [ChecksState.String] writes it.
+type TurnCheck struct {
+	Name  string `json:"name"`
+	State string `json:"state"`
+}
+
+// TurnMention is what the forge says of a pull request or an issue the message names by its number. The host leaves out a mention it could not read.
+type TurnMention struct {
+	Repo   string      `json:"repo"`
+	Number int         `json:"number"`
+	Kind   string      `json:"kind"`
+	State  string      `json:"state"`
+	Title  string      `json:"title"`
+	Body   string      `json:"body,omitempty"`
+	Checks []TurnCheck `json:"checks,omitempty"`
+}
+
 // TurnContext is what a gateway knows about the conversation an inbound message belongs to. The host renders it into the context of the turn; the message itself stays in [Inbound.Text].
 type TurnContext struct {
 	Place        TurnPlace     `json:"place"`
@@ -37,9 +60,10 @@ type TurnContext struct {
 	Capabilities []string      `json:"capabilities,omitempty"`
 	Recent       []TurnMessage `json:"recent,omitempty"`
 	Quoted       *TurnMessage  `json:"quoted,omitempty"`
+	Mentions     []TurnMention `json:"mentions,omitempty"`
 	Playbook     string        `json:"playbook,omitempty"`
 }
 
 func turnContextWireFields() []string {
-	return []string{"place", "speaker", "shared", "opening", "capabilities", "recent", "quoted", "playbook"}
+	return []string{"place", "speaker", "shared", "opening", "capabilities", "recent", "quoted", "mentions", "playbook"}
 }
