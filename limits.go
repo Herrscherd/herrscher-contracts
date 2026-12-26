@@ -86,10 +86,11 @@ type Limit struct {
 	Span        time.Duration
 }
 
-// LimitReport is what a [LimitReader] returns for one account: the plan the vendor names and the limits it reports.
+// LimitReport is what a [LimitReader] returns for one account: the plan the vendor names, the limits it reports and when the login of the account was last renewed, zero when the reader does not know.
 type LimitReport struct {
-	Plan   string
-	Limits []Limit
+	Plan      string
+	Limits    []Limit
+	RenewedAt time.Time
 }
 
 // LimitReader reads the plan and the usage limits of one account without a live instance of the backend and without spending a turn.

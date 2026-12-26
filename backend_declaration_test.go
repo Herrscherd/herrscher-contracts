@@ -43,6 +43,8 @@ func TestDeclaredSessionFactsPass(t *testing.T) {
 	declaration.Conversations = fakeConversations{}
 	declaration.Gateway = GatewayEnv{Provider: "tool"}
 	declaration.Upstream = UpstreamDeclaration{BaseURL: "https://api.example.test/v1", Auth: GatewayAuthBearer, Telemetry: "tool_ai"}
+	declaration.Login.Issuer = "tool.example.test"
+	declaration.Token = TokenDeclaration{Env: "TOOL_KEY", Issuer: "Console"}
 	declaration.Usage.Unpriced = []string{"preview"}
 	declaration.Keybindings = KeybindingsDeclaration{Path: ".tool/keys.json", Actions: []string{"chat:submit"}, Contexts: []string{"Chat"}, SchemaURL: "https://example.test/keys.json", DocsURL: "https://example.test/docs"}
 	if err := declaration.Validate(); err != nil {
@@ -135,6 +137,9 @@ func TestBackendDeclarationRefusesEachBadFact(t *testing.T) {
 		{"token setup command with a blank argument", func(d *BackendDeclaration) {
 			d.Token = TokenDeclaration{Env: "TOK", VaultPrefix: "p.", SetupCommand: []string{"tool", ""}}
 		}, ErrDeclarationEmptyCommand},
+		{"login issuer with a control character", func(d *BackendDeclaration) { d.Login.Issuer = "a\tb" }, ErrDeclarationControlChar},
+		{"token issuer with a control character", func(d *BackendDeclaration) { d.Token = TokenDeclaration{Env: "TOOL_KEY", Issuer: "a\tb"} }, ErrDeclarationControlChar},
+		{"token issuer without a token", func(d *BackendDeclaration) { d.Token = TokenDeclaration{Issuer: "console.example"} }, ErrDeclarationEnvName},
 		{"usage name with a control character", func(d *BackendDeclaration) { d.Usage = UsageDeclaration{Name: "a\tb"} }, ErrDeclarationControlChar},
 		{"skills directory escaping the project", func(d *BackendDeclaration) { d.SkillsDir = "../skills" }, ErrDeclarationSkillsDir},
 		{"key bindings outside the home", func(d *BackendDeclaration) { d.Keybindings.Path = "../keys.json" }, ErrDeclarationKeybindings},
