@@ -168,13 +168,14 @@ func TestSessionRowCarriesTheFollowingConversationsOnlyWhenThereAreSome(t *testi
 		Follows: []protocol.SessionFollow{
 			{Gateway: "discord", Place: "salon-1", ThreadCreatedAt: "2026-12-20T10:00:00Z", Level: "all"},
 			{Gateway: "mail", Place: "alice@example.test", Level: "agreements"},
+			{Gateway: "chat", Level: "all"},
 		},
 	})
 	encoded, err := json.Marshal(known["follows"])
 	if err != nil {
 		t.Fatalf("marshal: %v", err)
 	}
-	want := `[{"gateway":"discord","level":"all","place":"salon-1","threadCreatedAt":"2026-12-20T10:00:00Z"},{"gateway":"mail","level":"agreements","place":"alice@example.test"}]`
+	want := `[{"gateway":"discord","level":"all","place":"salon-1","threadCreatedAt":"2026-12-20T10:00:00Z"},{"gateway":"mail","level":"agreements","place":"alice@example.test"},{"gateway":"chat","level":"all"}]`
 	if string(encoded) != want {
 		t.Fatalf("follows = %s, want %s", encoded, want)
 	}

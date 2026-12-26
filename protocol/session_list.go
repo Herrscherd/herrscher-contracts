@@ -97,7 +97,7 @@ type SessionCoordination struct {
 // SessionFollow is one conversation that follows a session, at the level it receives: all, or agreements only.
 type SessionFollow struct {
 	Gateway         string `json:"gateway"`
-	Place           string `json:"place"`
+	Place           string `json:"place,omitempty"`
 	ThreadCreatedAt string `json:"threadCreatedAt,omitempty"`
 	Level           string `json:"level"`
 }

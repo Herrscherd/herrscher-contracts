@@ -465,7 +465,7 @@ func intPointer(v int) *int {
 func TestSessionFollowsValidateAgainstTheSchema(t *testing.T) {
 	compiler := compiledSchema(t)
 	alice := sessionRowExample()
-	alice.Follows = []protocol.SessionFollow{{Gateway: "discord", Place: "salon-1", ThreadCreatedAt: "2026-12-20T10:00:00Z", Level: "all"}, {Gateway: "mail", Place: "alice@example.test", Level: "agreements"}}
+	alice.Follows = []protocol.SessionFollow{{Gateway: "discord", Place: "salon-1", ThreadCreatedAt: "2026-12-20T10:00:00Z", Level: "all"}, {Gateway: "mail", Place: "alice@example.test", Level: "agreements"}, {Gateway: "chat", Level: "all"}}
 	encoded, err := json.Marshal(protocol.SessionList{alice})
 	if err != nil {
 		t.Fatalf("marshal: %v", err)

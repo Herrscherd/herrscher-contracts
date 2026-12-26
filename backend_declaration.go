@@ -44,9 +44,10 @@ var (
 	ErrDeclarationKeybindings    = errors.New("key bindings need a file path relative to the home directory, named actions and contexts, and absolute https URLs")
 )
 
-// BackendDeclaration is what a backend plugin declares about the CLI it runs. The host builds the account registry, the vault, the choice per agent, the quota failover, the usage, the health and the launch environment from it, and names no backend. SkillsDir is the directory the CLI loads skills from, relative to a project or to the user's home.
+// BackendDeclaration is what a backend plugin declares about the CLI it runs. The host builds the account registry, the vault, the choice per agent, the quota failover, the usage, the health and the launch environment from it, and names no backend. SkillsDir is the directory the CLI loads skills from, relative to a project or to the user's home. Install is the command that installs the CLI, which the host shows and never runs on its own; empty when the plugin declares none.
 type BackendDeclaration struct {
 	Login         LoginDeclaration
+	Install       []string
 	Status        []string
 	Home          HomeDeclaration
 	Gateway       GatewayEnv
@@ -318,8 +319,8 @@ func (d BackendDeclaration) Validate() error {
 	if err := d.Login.validate(); err != nil {
 		return fmt.Errorf("login: %w", err)
 	}
-	if err := validateCommand(d.Status, true); err != nil {
-		return fmt.Errorf("status: %w", err)
+	if err := d.validateCommands(); err != nil {
+		return err
 	}
 	if err := d.Home.validate(); err != nil {
 		return fmt.Errorf("home: %w", err)
@@ -352,6 +353,16 @@ func (d BackendDeclaration) Validate() error {
 		return err
 	}
 	return validateApproval(d.Approval)
+}
+
+func (d BackendDeclaration) validateCommands() error {
+	if err := validateCommand(d.Status, true); err != nil {
+		return fmt.Errorf("status: %w", err)
+	}
+	if err := validateCommand(d.Install, true); err != nil {
+		return fmt.Errorf("install: %w", err)
+	}
+	return nil
 }
 
 func (d BackendDeclaration) validateSession() error {

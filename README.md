@@ -645,7 +645,8 @@ A backend declares the facts of the CLI it runs, and the host builds the account
 registry, the vault, the choice per agent, quota failover, usage, health and the
 launch environment from them. `BackendDeclaration` holds: `Login` (the command,
 its `LoginForm` of `browser`, `device` or `key`, and the setting keys stored as
-secrets), `Status` (the argv whose exit 0 means signed in), `Home`, `Quota`
+secrets), `Install` (the argv that installs the CLI, which the host shows and
+never runs on its own), `Status` (the argv whose exit 0 means signed in), `Home`, `Quota`
 (phrases the CLI prints when its quota is spent), `Gateway` (the variables of a
 gateway route and the key pool they come from), `Upstream` (the service that key
 pool reaches: base URL, `GatewayAuth` and telemetry name), `Usage` (how usage
@@ -699,7 +700,8 @@ A probe reports a `ProbeReport` rather than an error: its `State`, the
 that are `Notice` values, codes the client renders, never sentences. The
 `CodeHealth` codes cover the usual findings (not logged in, rate limited,
 credentials refused, unreachable, a missing variable) and remedies. `Remedy`
-is the zero `Notice` when there is nothing to do. `HealthOff` means not set up
+is the zero `Notice` when there is nothing to do. `Version` is the version of
+the CLI or service the probe read, empty when it read none. `HealthOff` means not set up
 or not logged in: it never fails a check on its own. `HealthUnknown` means the
 state cannot be read, because the backend declares no way to check it. `WorstHealth`
 ranks the states `down`, then `degraded`, then `unknown`, then `ok`, then `off`,
