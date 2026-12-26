@@ -86,6 +86,7 @@ func Build() (*jsonschema.Schema, error) {
 	refineNotice(defs)
 	refineSessionRow(defs)
 	refineTurnSummary(defs)
+	refineMention(defs)
 	return &jsonschema.Schema{
 		Version:     jsonschema.Version,
 		ID:          SchemaID,
@@ -172,6 +173,12 @@ func refineSessionRow(defs jsonschema.Definitions) {
 
 func setEnum[T ~string](def *jsonschema.Schema, property string, values []T) {
 	def.Properties.Set(property, enumSchema(values))
+}
+
+func refineMention(defs jsonschema.Definitions) {
+	setEnum(defs["TurnMention"], "kind", contracts.MentionKinds())
+	setEnum(defs["TurnMention"], "state", contracts.MentionStates())
+	setEnum(defs["TurnCheck"], "state", contracts.MentionCheckStates())
 }
 
 func refineTurnSummary(defs jsonschema.Definitions) {

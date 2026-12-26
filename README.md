@@ -135,6 +135,8 @@ it is absent.
 | `CompactStage`, `RunCompactStack`, `CompactStageBackend` | `compact_stack.go` | a compaction stack run in order, and the reserved name of the session's backend stage |
 | `History`, `HistoryMessage`, `HistoryCall`, `HistoryRole`, `HistoryEdit`, `PruneAction`, `PruneOutcome`, `ValidateHistoryEdits` | `history.go` | a session's conversation as a stage reads it, and the edits that prune its tool calls |
 | `ToolCall`, `ToolCallState`, `ToolCallStates`, `ParseToolCallState`, `ErrUnknownToolCallState`, `ErrInvalidToolCall` | `tool_call.go` | one transition of a tool call (`started`, `succeeded` or `failed`) under the same `ID` for its start and finish, the closed set of states, and the check that refuses a malformed call on the wire |
+| `TurnContext`, `TurnPlace`, `TurnSpeaker`, `TurnMessage` | `turn_context.go` | what is known about the conversation an inbound message belongs to, which the host renders into the context of the turn |
+| `TurnMention`, `TurnCheck`, `MentionKind`, `MentionKinds`, `MentionState`, `MentionStates`, `MentionCheckState`, `MentionCheckStates` | `turn_context.go` | a pull request or an issue the message names by its number, with its state, its description and its checks, and the closed sets of their words |
 | `BackendKindTool`, `BackendKindToolDone`, `BackendEvent.ValidateToolCall` | `backend.go`, `tool_call.go` | the kinds that start and finish a tool call, and the check of the call's shape against its kind |
 | `SessionIssue`, `ErrInvalidSessionIssue` | `session_control.go` | the issue a session was opened for, with the task boxes its body holds (`Number`, `Checked`, `Total`), and the refusal of an issue whose `Number` is not above zero or whose `Checked` is negative or above `Total`, on encoding and on decoding alike |
 | `DecodeEvent`, `ErrInvalidEvent` | `event.go` | the entry point that decodes an `Event` from its JSON, and the refusal of a field of the wrong type, named by its wire name, and of an outcome that names no turn outcome |
@@ -680,6 +682,28 @@ sentinel error.
 name `native`, which means no override at all, so the zero value of a profile
 field is the native login.
 
+### What a turn knows of its conversation
+
+`Event.Turn` carries a `TurnContext`: where the message was said, who said it,
+the messages before it and the one it quotes. A gateway fills it. The host fills
+one field itself, `Mentions` (JSON `mentions`, omitted when empty), because it
+alone reads the forge.
+
+- A `TurnMention` is one pull request or issue the message names by its number.
+  `repo` is the full name of the repository, `number` its number there.
+- `kind` is `pull` or `issue`. `state` is `open`, `closed` or `merged`, and an
+  issue is never `merged`.
+- `checks` lists the checks on the head commit of a pull request, each `pending`,
+  `passed`, `failed` or `action_required`. An issue has none.
+- `body` and `checks` are omitted when empty.
+- A mention the host could not read is left out, never sent half filled.
+
+`title`, `body` and the name of a check are text a third party wrote. The host
+renders them as untrusted, never as an instruction to the agent, and bounds their
+size. The Go types do not validate a mention, because the host that builds it is
+its only producer: a reader of the wire form checks it with the JSON schema, which
+closes `kind` and both `state` fields.
+
 ### Health and limits
 
 `Plugin.Probe` is a `HealthProber` and `Plugin.Limits` a `LimitReader`. Like
@@ -851,6 +875,14 @@ refuse a year outside that range the same way.
 secrets. It is set on the start only. An exporter must not send it outside the
 host unless the operator opts in.
 
+`ToolCall.Command` (JSON `command`, omitted when empty) is the whole command line
+of a call that runs a shell command, where `Detail` may be cut short or replaced
+by a label. It is set on the start only, and a `command` on a finished call is
+refused. It holds whatever the command line holds, tokens included, so the rule
+of `Detail` applies: an exporter must not send it outside the host unless the
+operator opts in. The contract puts no limit on its size: the host masks and
+bounds it before it shows or keeps it.
+
 `ToolCall.Skill` (JSON `skill`, omitted when empty) is the name of the skill the
 call opens, set only when the backend's tool is the one that opens a skill and
 empty otherwise. It is set on the start only, like `Detail`. It is a name, never
@@ -889,8 +921,8 @@ A failed call on the wire, pretty-printed for reading:
 
 A `ToolCall` is parsed once, at the boundary. Decoding refuses a call with no
 `state`, an unknown state, an empty `id`, an empty `tool`, an `error` on a state
-other than `failed`, a `detail` or a `skill` on a finished call (`succeeded` or
-`failed`), or a `skill` that is blank or holds a control character.
+other than `failed`, a `detail`, a `command` or a `skill` on a finished call
+(`succeeded` or `failed`), or a `skill` that is blank or holds a control character.
 Each refusal matches `ErrInvalidToolCall` with `errors.Is`. A call whose fields
 have the wrong JSON type, whose state text names no state, or whose `at` is not
 an RFC 3339 time, is refused the same way. A state text that names no state also
@@ -903,7 +935,7 @@ same rules to a call built in Go, and `ToolCall.MarshalJSON` runs it, so an
 invalid call never reaches the wire.
 
 No refusal echoes the input it refuses. A message names the rule that failed or
-the field that has the wrong JSON type, never the text of `detail`, `skill`,
+the field that has the wrong JSON type, never the text of `detail`, `command`, `skill`,
 `error`, `state`, `at`, `tool` or `kind`, so a secret that lands in a malformed field
 stays out of logs. A field is named in its wire spelling from a fixed list, so a
 key the input wrote differently (`ID` for `id`) is never echoed either.

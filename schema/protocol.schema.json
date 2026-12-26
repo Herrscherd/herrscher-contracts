@@ -2518,7 +2518,13 @@
           "type": "string"
         },
         "state": {
-          "type": "string"
+          "type": "string",
+          "enum": [
+            "pending",
+            "passed",
+            "failed",
+            "action_required"
+          ]
         }
       },
       "additionalProperties": false,
@@ -2583,10 +2589,19 @@
           "type": "integer"
         },
         "kind": {
-          "type": "string"
+          "type": "string",
+          "enum": [
+            "pull",
+            "issue"
+          ]
         },
         "state": {
-          "type": "string"
+          "type": "string",
+          "enum": [
+            "open",
+            "closed",
+            "merged"
+          ]
         },
         "title": {
           "type": "string"

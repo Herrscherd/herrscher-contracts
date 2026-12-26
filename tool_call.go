@@ -9,7 +9,7 @@ import (
 	"unicode"
 )
 
-// ToolCall is one transition of a tool call a backend follows through a turn. Detail is a short label for a person, and Command is the whole command line a shell call runs, both given when the call starts.
+// ToolCall is one transition of a tool call a backend follows through a turn. Detail is a short label for a person, and Command is the whole command line a shell call runs, both given when the call starts. Command can hold secrets and has no size limit of its own: the host masks and bounds it before it shows or keeps it.
 type ToolCall struct {
 	ID      string        `json:"id"`
 	Tool    string        `json:"tool"`
