@@ -35,7 +35,7 @@ type (
 	ForgeFactory func(ctx context.Context, cfg contracts.PluginConfig, host contracts.ForgeHost, creds contracts.ForgeCredentials) (contracts.Forge, error)
 )
 
-// Plugin is what a plugin declares about itself. UI is the plugin's own ui folder, nil when the plugin adds nothing to a client's interface: it holds [contracts.UIDeclarationFile] and the [contracts.UIIconDir] folder, and [LoadUI] reads it.
+// Plugin is what a plugin declares about itself. UI is the plugin's own ui folder, nil when the plugin adds nothing to a client's interface: it holds [ui.DeclarationFile] and the [ui.IconDir] folder, and [LoadUI] reads it.
 type Plugin struct {
 	Manifest         contracts.Manifest
 	Gateway          GatewayFactory

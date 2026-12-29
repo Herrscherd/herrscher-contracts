@@ -1,4 +1,4 @@
-package contracts
+package ui
 
 import (
 	"fmt"
@@ -177,24 +177,24 @@ type GalleryTriageStep struct {
 	Detail string `json:"detail,omitempty"`
 }
 
-func (b *UIBlock) gallery(wholeView bool) error {
+func (b *Block) gallery(wholeView bool) error {
 	if b.Type != BlockGallery {
 		if len(b.Writes) > 0 {
-			return ErrUIGallery
+			return ErrGallery
 		}
 		return nil
 	}
 	if !wholeView || b.Bind == nil || len(b.Bind.Verb) != 2 || b.Bind.Verb[1] != galleryListVerb {
-		return ErrUIGallery
+		return ErrGallery
 	}
 	for index, write := range b.Writes {
 		if !slices.Contains(GalleryWrites(), write) || slices.Contains(b.Writes[:index], write) {
-			return fmt.Errorf("write %q: %w", write, ErrUIGallery)
+			return fmt.Errorf("write %q: %w", write, ErrGallery)
 		}
 	}
 	return nil
 }
 
-func (b *UIBlock) galleryVerb(operation GalleryOperation) []string {
+func (b *Block) galleryVerb(operation GalleryOperation) []string {
 	return []string{b.Bind.Verb[0], string(operation)}
 }

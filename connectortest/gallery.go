@@ -9,6 +9,7 @@ import (
 	"testing"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher-contracts/ui"
 )
 
 const maxGalleryRating = 5
@@ -30,34 +31,34 @@ func galleryValues(names ...string) []contracts.OperationParam {
 	return params
 }
 
-func galleryCallOf(operation contracts.GalleryOperation) galleryCall {
+func galleryCallOf(operation ui.GalleryOperation) galleryCall {
 	bank := contracts.OperationParam{Name: "bank", Role: contracts.ParamTarget}
 	lot := contracts.OperationParam{Name: "lot", Role: contracts.ParamScopedPath}
 	file := contracts.OperationParam{Name: "file", Role: contracts.ParamLocalSource}
 	author := contracts.OperationParam{Name: "author", Role: contracts.ParamValue, OperatorOnly: true}
 	switch operation {
-	case contracts.GallerySearchRead:
+	case ui.GallerySearchRead:
 		return galleryCall{
 			effect: contracts.EffectRead, given: append(galleryValues("order", "limit"), bank),
 			mayGive: galleryValues("project", "collection", "status", "rating", "generator", "source", "tag", "find", "after"),
 		}
-	case contracts.GalleryShowRead:
+	case ui.GalleryShowRead:
 		return galleryCall{effect: contracts.EffectRead, given: append(galleryValues("entry"), bank)}
-	case contracts.GalleryContentRead:
+	case ui.GalleryContentRead:
 		return galleryCall{effect: contracts.EffectRead, given: append(galleryValues("hash"), bank)}
-	case contracts.GalleryAnnotateWrite:
+	case ui.GalleryAnnotateWrite:
 		return galleryCall{
 			effect: contracts.EffectWrite, given: append(galleryValues("entry"), bank, lot),
 			mayGive: galleryValues("status", "rating", "tag", "untag"),
 		}
-	case contracts.GalleryStoreWrite:
+	case ui.GalleryStoreWrite:
 		return galleryCall{effect: contracts.EffectWrite, given: []contracts.OperationParam{bank, lot, file}, mayGive: galleryValues("name")}
-	case contracts.GalleryTriageWrite:
+	case ui.GalleryTriageWrite:
 		return galleryCall{
 			effect: contracts.EffectWrite, proposable: true, given: append(galleryValues("changes"), bank, lot),
 			mayGive: append(galleryValues("summary", "steps"), author),
 		}
-	case contracts.GalleryOverviewRead:
+	case ui.GalleryOverviewRead:
 		return galleryCall{effect: contracts.EffectRead, given: []contracts.OperationParam{bank}}
 	default:
 		return galleryCall{}
@@ -65,14 +66,14 @@ func galleryCallOf(operation contracts.GalleryOperation) galleryCall {
 }
 
 // CheckGallery fails the test unless connector answers every call a gallery block makes to its family: the four reads, and the writes the block declares, each with the effect and the params the client gives, and no other required param.
-func CheckGallery(tb testing.TB, connector *contracts.Connector, writes ...contracts.GalleryOperation) {
+func CheckGallery(tb testing.TB, connector *contracts.Connector, writes ...ui.GalleryOperation) {
 	tb.Helper()
 	checkGallery(tb, connector, writes)
 }
 
-func checkGallery(report reporter, connector *contracts.Connector, writes []contracts.GalleryOperation) {
+func checkGallery(report reporter, connector *contracts.Connector, writes []ui.GalleryOperation) {
 	report.Helper()
-	for _, operation := range slices.Concat(contracts.GalleryReads(), writes) {
+	for _, operation := range slices.Concat(ui.GalleryReads(), writes) {
 		spec, declared := connector.Operation(string(operation))
 		if !declared {
 			report.Errorf("%s: the family does not declare the operation", operation)
@@ -107,12 +108,12 @@ func checkGalleryParams(report reporter, spec *contracts.OperationSpec, call *ga
 }
 
 // CheckGalleryAnswer fails the test unless data, what a read or the annotate operation returned, is an answer the client can draw: the JSON of the matching type of the contract, with the values it needs.
-func CheckGalleryAnswer(tb testing.TB, operation contracts.GalleryOperation, data any) {
+func CheckGalleryAnswer(tb testing.TB, operation ui.GalleryOperation, data any) {
 	tb.Helper()
 	checkGalleryAnswer(tb, operation, data)
 }
 
-func checkGalleryAnswer(report reporter, operation contracts.GalleryOperation, data any) {
+func checkGalleryAnswer(report reporter, operation ui.GalleryOperation, data any) {
 	report.Helper()
 	encoded, err := json.Marshal(data)
 	if err != nil {
@@ -124,24 +125,24 @@ func checkGalleryAnswer(report reporter, operation contracts.GalleryOperation, d
 	}
 }
 
-func galleryAnswerError(operation contracts.GalleryOperation, encoded []byte) error {
+func galleryAnswerError(operation ui.GalleryOperation, encoded []byte) error {
 	switch operation {
-	case contracts.GalleryOverviewRead:
-		overview, err := decoded[contracts.GalleryOverview](encoded)
+	case ui.GalleryOverviewRead:
+		overview, err := decoded[ui.GalleryOverview](encoded)
 		return errors.Join(err, overviewError(&overview))
-	case contracts.GallerySearchRead:
-		page, err := decoded[contracts.GalleryPage](encoded)
+	case ui.GallerySearchRead:
+		page, err := decoded[ui.GalleryPage](encoded)
 		return errors.Join(err, pageError(&page))
-	case contracts.GalleryShowRead, contracts.GalleryAnnotateWrite:
-		detail, err := decoded[contracts.GalleryDetail](encoded)
+	case ui.GalleryShowRead, ui.GalleryAnnotateWrite:
+		detail, err := decoded[ui.GalleryDetail](encoded)
 		return errors.Join(err, detailError(&detail))
-	case contracts.GalleryContentRead:
-		content, err := decoded[contracts.GalleryContent](encoded)
+	case ui.GalleryContentRead:
+		content, err := decoded[ui.GalleryContent](encoded)
 		if len(content.Data) == 0 || !slices.Contains([]string{"png", "jpeg", "webp", "gif"}, content.Format) {
 			return errors.Join(err, fmt.Errorf("format %q with %d bytes: %w", content.Format, len(content.Data), errGalleryAnswer))
 		}
 		return err
-	case contracts.GalleryStoreWrite, contracts.GalleryTriageWrite:
+	case ui.GalleryStoreWrite, ui.GalleryTriageWrite:
 		return fmt.Errorf("the client draws no answer of it: %w", errGalleryAnswer)
 	default:
 		return fmt.Errorf("no operation of a gallery: %w", errGalleryAnswer)
@@ -154,7 +155,7 @@ func decoded[T any](encoded []byte) (T, error) {
 	return answer, err
 }
 
-func overviewError(overview *contracts.GalleryOverview) error {
+func overviewError(overview *ui.GalleryOverview) error {
 	if overview.Projects == nil || overview.Generators == nil {
 		return fmt.Errorf("no list of projects or no list of generators: %w", errGalleryAnswer)
 	}
@@ -175,7 +176,7 @@ func overviewError(overview *contracts.GalleryOverview) error {
 	return nil
 }
 
-func pageError(page *contracts.GalleryPage) error {
+func pageError(page *ui.GalleryPage) error {
 	if page.Entries == nil {
 		return fmt.Errorf("no list of entries: %w", errGalleryAnswer)
 	}
@@ -185,7 +186,7 @@ func pageError(page *contracts.GalleryPage) error {
 	return entriesError(page.Entries)
 }
 
-func detailError(detail *contracts.GalleryDetail) error {
+func detailError(detail *ui.GalleryDetail) error {
 	failure := errors.Join(entryError(&detail.Entry), entriesError(detail.Near))
 	if detail.Journal == nil || detail.Near == nil {
 		failure = errors.Join(failure, fmt.Errorf("no journal or no list of near entries: %w", errGalleryAnswer))
@@ -198,7 +199,7 @@ func detailError(detail *contracts.GalleryDetail) error {
 	return failure
 }
 
-func entriesError(entries []contracts.GalleryEntry) error {
+func entriesError(entries []ui.GalleryEntry) error {
 	var failure error
 	for index := range entries {
 		failure = errors.Join(failure, entryError(&entries[index]))
@@ -210,10 +211,10 @@ func galleryFolder(name string) bool {
 	return name != "" && !strings.Contains(name, "/")
 }
 
-func entryError(entry *contracts.GalleryEntry) error {
-	named := entry.ID > 0 && entry.ID <= contracts.MaxGalleryID && galleryFolder(entry.Project) && galleryFolder(entry.Collection) && entry.Name != "" && !entry.CreatedAt.IsZero()
+func entryError(entry *ui.GalleryEntry) error {
+	named := entry.ID > 0 && entry.ID <= ui.MaxGalleryID && galleryFolder(entry.Project) && galleryFolder(entry.Collection) && entry.Name != "" && !entry.CreatedAt.IsZero()
 	drawn := entry.Image.Hash != "" && entry.Image.Width > 0 && entry.Image.Height > 0
-	judged := slices.Contains(contracts.GalleryVerdicts(), entry.Annotation.Status) &&
+	judged := slices.Contains(ui.GalleryVerdicts(), entry.Annotation.Status) &&
 		entry.Annotation.Rating >= 0 && entry.Annotation.Rating <= maxGalleryRating
 	if !named || !drawn || !judged {
 		return fmt.Errorf("entry %d %q: %w", entry.ID, entry.Name, errGalleryAnswer)

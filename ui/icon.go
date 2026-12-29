@@ -1,4 +1,4 @@
-package contracts
+package ui
 
 import (
 	"bytes"
@@ -12,8 +12,8 @@ import (
 	"strings"
 )
 
-// ErrUIIconFile reports an icon file of a plugin a client may not draw: a name that is not lowercase letters, digits and hyphens ending in .svg, a file too large, a folder of more than 128 icons, or an SVG that runs code, loads anything or holds an element outside the shapes of an icon.
-var ErrUIIconFile = errors.New("ui icon file is not a plain SVG icon")
+// ErrIconFile reports an icon file of a plugin a client may not draw: a name that is not lowercase letters, digits and hyphens ending in .svg, a file too large, a folder of more than 128 icons, or an SVG that runs code, loads anything or holds an element outside the shapes of an icon.
+var ErrIconFile = errors.New("ui icon file is not a plain SVG icon")
 
 const (
 	iconExtension     = ".svg"
@@ -41,21 +41,21 @@ func readUIIcons(folder fs.FS) (map[string]string, error) {
 		return make(map[string]string), nil
 	}
 	if err != nil {
-		return nil, fmt.Errorf("%s: %w", UIIconDir, err)
+		return nil, fmt.Errorf("%s: %w", IconDir, err)
 	}
 	if len(entries) > uiMaxIcons {
-		return nil, fmt.Errorf("%s holds more than %d icons: %w", UIIconDir, uiMaxIcons, ErrUIIconFile)
+		return nil, fmt.Errorf("%s holds more than %d icons: %w", IconDir, uiMaxIcons, ErrIconFile)
 	}
 	icons := make(map[string]string, len(entries))
 	for _, entry := range entries {
 		name := entry.Name()
 		stem, isSVG := strings.CutSuffix(name, iconExtension)
 		if !entry.Type().IsRegular() || !isSVG || len(name) > uiMaxIconNameLength || !validUIName(stem, "-") {
-			return nil, fmt.Errorf("icon %q: %w", name, ErrUIIconFile)
+			return nil, fmt.Errorf("icon %q: %w", name, ErrIconFile)
 		}
-		data, err := readCapped(folder, path.Join(UIIconDir, name), uiMaxIconBytes)
-		if errors.Is(err, ErrUITooLarge) {
-			return nil, fmt.Errorf("icon %q: %w", name, ErrUIIconFile)
+		data, err := readCapped(folder, path.Join(IconDir, name), uiMaxIconBytes)
+		if errors.Is(err, ErrTooLarge) {
+			return nil, fmt.Errorf("icon %q: %w", name, ErrIconFile)
 		}
 		if err != nil {
 			return nil, err
@@ -69,7 +69,7 @@ func readUIIcons(folder fs.FS) (map[string]string, error) {
 }
 
 func iconEntries(folder fs.FS) ([]fs.DirEntry, error) {
-	dir, err := folder.Open(UIIconDir)
+	dir, err := folder.Open(IconDir)
 	if err != nil {
 		return nil, err
 	}
@@ -83,7 +83,7 @@ func iconEntries(folder fs.FS) ([]fs.DirEntry, error) {
 func readAtMostIcons(dir fs.File) ([]fs.DirEntry, error) {
 	reader, ok := dir.(fs.ReadDirFile)
 	if !ok {
-		return nil, fmt.Errorf("%s: %w", UIIconDir, ErrUIIconFile)
+		return nil, fmt.Errorf("%s: %w", IconDir, ErrIconFile)
 	}
 	entries, err := reader.ReadDir(uiMaxIcons + 1)
 	if errors.Is(err, io.EOF) {
@@ -102,10 +102,10 @@ func checkIcon(data []byte) error {
 			return nil
 		}
 		if err != nil {
-			return fmt.Errorf("%w: %w", ErrUIIconFile, err)
+			return fmt.Errorf("%w: %w", ErrIconFile, err)
 		}
 		if err := walk.step(token); err != nil {
-			return errors.Join(ErrUIIconFile, err)
+			return errors.Join(ErrIconFile, err)
 		}
 	}
 }
@@ -124,17 +124,17 @@ func (w *iconWalk) step(token xml.Token) error {
 		}
 		w.depth++
 		if w.roots > 1 {
-			return ErrUIIconFile
+			return ErrIconFile
 		}
 		return checkIconElement(element, root)
 	case xml.EndElement:
 		w.depth--
 	case xml.ProcInst:
 		if element.Target != "xml" {
-			return ErrUIIconFile
+			return ErrIconFile
 		}
 	case xml.Directive:
-		return ErrUIIconFile
+		return ErrIconFile
 	case xml.CharData, xml.Comment:
 	}
 	return nil
@@ -142,14 +142,14 @@ func (w *iconWalk) step(token xml.Token) error {
 
 func checkIconElement(element xml.StartElement, root bool) error {
 	if element.Name.Space != svgNamespace && element.Name.Space != "" {
-		return ErrUIIconFile
+		return ErrIconFile
 	}
 	if !slices.Contains(iconElements(), element.Name.Local) || root != (element.Name.Local == "svg") {
-		return ErrUIIconFile
+		return ErrIconFile
 	}
 	for _, attribute := range element.Attr {
 		if !iconAttributeAllowed(attribute) {
-			return fmt.Errorf("attribute %q: %w", attribute.Name.Local, ErrUIIconFile)
+			return fmt.Errorf("attribute %q: %w", attribute.Name.Local, ErrIconFile)
 		}
 	}
 	return nil

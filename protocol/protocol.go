@@ -7,7 +7,7 @@ import (
 	"fmt"
 	"slices"
 
-	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher-contracts/ui"
 )
 
 // Version is the version of the protocol.
@@ -90,7 +90,7 @@ type EventCursor struct {
 }
 
 // UIContributions is what the plugins of the daemon add to a client's interface, one bundle per plugin that has a ui folder, the ok field of a command given ui contributions --json.
-type UIContributions []contracts.UIBundle
+type UIContributions []ui.Bundle
 
 // UICatalog is the JSON a command answers with its ok field for ui catalog --json: one bundle per plugin that ui contributions serves, with its messages in the language the caller asked for.
 type UICatalog []UICatalogBundle

@@ -1,7 +1,7 @@
 package plugin
 
 import (
-	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher-contracts/ui"
 )
 
 // ValidateUI checks the ui folder a plugin declares, nil included, wrapping the matching sentinel error when it is refused.
@@ -13,7 +13,7 @@ func ValidateUI(plugin *Plugin) error {
 	return err
 }
 
-// LoadUI reads and checks the ui folder of a plugin, returning [contracts.ErrUIAbsent] when it has none.
-func LoadUI(plugin *Plugin) (contracts.UIBundle, error) {
-	return contracts.LoadUISource(&contracts.UISource{Kind: plugin.Manifest.Kind, Folder: plugin.UI, Catalog: plugin.Catalog, Settings: plugin.Manifest.Config})
+// LoadUI reads and checks the ui folder of a plugin, returning [ui.ErrAbsent] when it has none.
+func LoadUI(plugin *Plugin) (ui.Bundle, error) {
+	return ui.Load(&ui.Source{Kind: plugin.Manifest.Kind, Folder: plugin.UI, Catalog: plugin.Catalog, Settings: plugin.Manifest.Config})
 }
