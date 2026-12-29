@@ -12,6 +12,16 @@ type Notice struct {
 	Args []Arg `json:"Args"`
 }
 
+// Detail returns the text of the Detail argument, or "" when the notice has none.
+func (n Notice) Detail() string {
+	for _, arg := range n.Args {
+		if arg.Name() == detailParam {
+			return fmt.Sprint(arg.Value())
+		}
+	}
+	return ""
+}
+
 func (n Notice) params() (map[string]any, error) {
 	entry, known := n.Code.row()
 	if !known {
