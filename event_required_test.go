@@ -30,6 +30,7 @@ func TestClosedVocabularyIsRefusedAtWriteTime(t *testing.T) {
 		{"error code unknown", ErrorEvent{Code: "bogus"}},
 		{"compact trigger zero", CompactEvent{Trigger: 0}},
 		{"compact trigger unknown", CompactEvent{Trigger: CompactTrigger(99)}},
+		{"approval answer decision unknown", ApprovalAnswerEvent{Answer: ApprovalAnswer{ID: "ap-1", Decision: "bogus"}}},
 		{"history failure empty", HistoryErrorEvent{Failure: ""}},
 		{"history failure unknown", HistoryErrorEvent{Failure: "bogus"}},
 	}
@@ -57,6 +58,18 @@ func TestAMissingRequiredFieldIsRefusedAtWriteTime(t *testing.T) {
 		SubagentEvent{},
 		ApprovalAskEvent{},
 		TurnFilesEvent{Files: []OutboundFile{{Name: "a.pdf"}}},
+		ApprovalAnswerEvent{Answer: ApprovalAnswer{Decision: DecisionAllow}},
+		CompactEvent{Trigger: TriggerManual},
+		CompactProgressEvent{Line: "x"},
+		CompactResultEvent{Note: "x"},
+		CompactErrorEvent{Text: "x"},
+		HistoryReadEvent{},
+		HistoryEvent{Text: "x"},
+		HistoryPruneEvent{Text: "x"},
+		HistoryPrunedEvent{Text: "x"},
+		HistoryErrorEvent{Failure: HistoryFailureOther},
+		ContextProbeEvent{},
+		ContextSizesEvent{},
 	} {
 		t.Run(fmt.Sprintf("%T", body), func(t *testing.T) {
 			if _, err := json.Marshal(Event{Body: body}); !errors.Is(err, ErrInvalidEvent) {
@@ -68,12 +81,26 @@ func TestAMissingRequiredFieldIsRefusedAtWriteTime(t *testing.T) {
 
 func TestAMissingRequiredFieldIsRefusedAtReadTime(t *testing.T) {
 	for name, wire := range map[string]string{
-		"status notice":       `{"t":"status","notice":{"code":0}}`,
-		"notice":              `{"t":"notice","notice":{"code":0}}`,
-		"status coordination": `{"t":"status","coordination":{"kind":"","source_session":"s"}}`,
-		"subagent":            `{"t":"subagent","subagent":{"id":"","state":"running"}}`,
-		"approval ask":        `{"t":"approval_ask","value":"{\"ID\":\"\",\"Tool\":\"Bash\",\"Subject\":\"ls\"}"}`,
-		"turn files":          `{"t":"turn_files","value":"{\"files\":[{\"Name\":\"a.pdf\"}]}"}`,
+		"status notice":            `{"t":"status","notice":{"code":0}}`,
+		"notice":                   `{"t":"notice","notice":{"code":0}}`,
+		"status coordination":      `{"t":"status","coordination":{"kind":"","source_session":"s"}}`,
+		"subagent":                 `{"t":"subagent","subagent":{"id":"","state":"running"}}`,
+		"approval ask":             `{"t":"approval_ask","value":"{\"ID\":\"\",\"Tool\":\"Bash\",\"Subject\":\"ls\"}"}`,
+		"approval answer id":       `{"t":"approval_answer","value":"{\"ID\":\"\",\"Decision\":\"allow\"}"}`,
+		"approval answer decision": `{"t":"approval_answer","value":"{\"ID\":\"ap-1\"}"}`,
+		"approval answer unknown":  `{"t":"approval_answer","value":"{\"ID\":\"ap-1\",\"Decision\":\"bogus\"}"}`,
+		"compact":                  `{"t":"compact","value":"manual"}`,
+		"compact progress":         `{"t":"compact_progress","text":"x"}`,
+		"compact result":           `{"t":"compact_result","text":"x"}`,
+		"compact error":            `{"t":"compact_error","text":"x"}`,
+		"history read":             `{"t":"history_read"}`,
+		"history":                  `{"t":"history","text":"x"}`,
+		"history prune":            `{"t":"history_prune","text":"x"}`,
+		"history pruned":           `{"t":"history_pruned","text":"x"}`,
+		"history error":            `{"t":"history_error","value":"invalid_edit"}`,
+		"context probe":            `{"t":"context_probe"}`,
+		"context sizes":            `{"t":"context_sizes"}`,
+		"turn files":               `{"t":"turn_files","value":"{\"files\":[{\"Name\":\"a.pdf\"}]}"}`,
 	} {
 		t.Run(name, func(t *testing.T) {
 			if _, err := DecodeEvent([]byte(wire)); !errors.Is(err, ErrInvalidEvent) {

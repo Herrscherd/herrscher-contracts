@@ -160,14 +160,18 @@ func (e Event) toWire() (eventWire, error) {
 		return wire, fmt.Errorf("%w: %w", ErrInvalidEvent, ErrMissingEventBody)
 	}
 	wire.T = string(e.Body.Type())
-	if err := checkVocabulary(e.Body); err != nil {
-		return wire, err
-	}
-	if err := checkRequired(e.Body); err != nil {
+	if err := checkBody(e.Body); err != nil {
 		return wire, err
 	}
 	err := writeBody(&wire, e.Body)
 	return wire, err
+}
+
+func checkBody(body EventBody) error {
+	if err := checkVocabulary(body); err != nil {
+		return err
+	}
+	return checkRequired(body)
 }
 
 func checkVocabulary(eventBody EventBody) error {
@@ -197,6 +201,8 @@ func checkVocabulary(eventBody EventBody) error {
 		return triggerError(body.Trigger)
 	case HistoryErrorEvent:
 		return memberError(body.Failure, ParseHistoryFailure)
+	case ApprovalAnswerEvent:
+		return memberError(body.Answer.Decision, ParseApprovalDecision)
 	}
 	return nil
 }
@@ -212,11 +218,39 @@ func checkRequired(eventBody EventBody) error {
 	case SubagentEvent:
 		return requiredError(body.Subagent.ID != "", EventSubagent, "subagent.id")
 	case ApprovalAskEvent:
-		return requiredError(body.Request.ID != "", EventApprovalAsk, "ID")
+		return requiredError(body.Request.ID != "", EventApprovalAsk, "value.ID")
+	case ApprovalAnswerEvent:
+		return requiredError(body.Answer.ID != "", EventApprovalAnswer, "value.ID")
 	case TurnFilesEvent:
-		return requiredError(len(body.Files) == 0 || body.Dir != "", EventTurnFiles, "dir")
+		return requiredError(len(body.Files) == 0 || body.Dir != "", EventTurnFiles, "value.dir")
+	case CompactEvent:
+		return callIDError(body.CallID, body.Type())
+	case CompactProgressEvent:
+		return callIDError(body.CallID, body.Type())
+	case CompactResultEvent:
+		return callIDError(body.CallID, body.Type())
+	case CompactErrorEvent:
+		return callIDError(body.CallID, body.Type())
+	case HistoryReadEvent:
+		return callIDError(body.CallID, body.Type())
+	case HistoryEvent:
+		return callIDError(body.CallID, body.Type())
+	case HistoryPruneEvent:
+		return callIDError(body.CallID, body.Type())
+	case HistoryPrunedEvent:
+		return callIDError(body.CallID, body.Type())
+	case HistoryErrorEvent:
+		return callIDError(body.CallID, body.Type())
+	case ContextProbeEvent:
+		return callIDError(body.CallID, body.Type())
+	case ContextSizesEvent:
+		return callIDError(body.CallID, body.Type())
 	}
 	return nil
+}
+
+func callIDError(callID string, kind EventType) error {
+	return requiredError(callID != "", kind, "who")
 }
 
 func requiredError(present bool, kind EventType, field string) error {
@@ -474,7 +508,7 @@ func (w eventWire) toEvent() (Event, error) {
 	if err != nil {
 		return Event{}, err
 	}
-	if err := checkRequired(body); err != nil {
+	if err := checkBody(body); err != nil {
 		return Event{}, err
 	}
 	return Event{
