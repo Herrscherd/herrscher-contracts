@@ -66,16 +66,16 @@ func galleryCallOf(operation ui.GalleryOperation) galleryCall {
 	}
 }
 
-// CheckGallery fails the test unless connector answers every call a gallery block makes to its family: the four reads, and the writes the block declares, each with the effect and the params the client gives, and no other required param.
-func CheckGallery(tb testing.TB, connector *connector.Connector, writes ...ui.GalleryOperation) {
+// CheckGallery fails the test unless family answers every call a gallery block makes to it: the four reads, and the writes the block declares, each with the effect and the params the client gives, and no other required param.
+func CheckGallery(tb testing.TB, family *connector.Connector, writes ...ui.GalleryOperation) {
 	tb.Helper()
-	checkGallery(tb, connector, writes)
+	checkGallery(tb, family, writes)
 }
 
-func checkGallery(report reporter, connector *connector.Connector, writes []ui.GalleryOperation) {
+func checkGallery(report reporter, family *connector.Connector, writes []ui.GalleryOperation) {
 	report.Helper()
 	for _, operation := range slices.Concat(ui.GalleryReads(), writes) {
-		spec, declared := connector.Operation(string(operation))
+		spec, declared := family.Operation(string(operation))
 		if !declared {
 			report.Errorf("%s: the family does not declare the operation", operation)
 			continue

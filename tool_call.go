@@ -168,7 +168,7 @@ func (s ToolCallState) String() string {
 	case ToolCallSucceeded:
 		return "succeeded"
 	case ToolCallFailed:
-		return "failed"
+		return failedName
 	}
 	return fmt.Sprintf("ToolCallState(%d)", int(s))
 }

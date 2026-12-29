@@ -148,9 +148,9 @@ func (f reviewingForge) admit(fault verbFault, head forge.CommitSHA, write func(
 
 func anchorFailures(t *testing.T, book *reviewBook, faults reviewFaults) []string {
 	t.Helper()
-	forge := reviewingForge{book: book, faults: faults}
+	reviewer := reviewingForge{book: book, faults: faults}
 	rec := &recorder{}
-	checkReviewerAnchorsOnHead(rec, forge, forge, reviewTarget(t))
+	checkReviewerAnchorsOnHead(rec, reviewer, reviewer, reviewTarget(t))
 	return rec.failures
 }
 
@@ -221,8 +221,8 @@ func (endlessThreadsForge) ReviewThreads(context.Context, forge.PullRequestRef, 
 
 func TestCheckReviewerAnchorsOnHeadReportsAThreadListingThatNeverEnds(t *testing.T) {
 	rec := &recorder{}
-	forge := endlessThreadsForge{reviewingForge{book: newReviewBook(t, currentHeadText)}}
-	checkReviewerAnchorsOnHead(rec, forge, forge, reviewTarget(t))
+	reviewer := endlessThreadsForge{reviewingForge{book: newReviewBook(t, currentHeadText)}}
+	checkReviewerAnchorsOnHead(rec, reviewer, reviewer, reviewTarget(t))
 	if !containsFailure(rec.failures, "page budget") {
 		t.Fatalf("thread listing that never ends reported %q, want the page budget", rec.failures)
 	}
@@ -261,12 +261,12 @@ func (f slowThreadsForge) ReviewThreads(ctx context.Context, _ forge.PullRequest
 func TestCheckReviewerAnchorsOnHeadReportsAThreadListingPastTheSharedBudget(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		rec := &recorder{}
-		forge := slowThreadsForge{
+		reviewer := slowThreadsForge{
 			reviewingForge: reviewingForge{book: newReviewBook(t, currentHeadText)},
 			pace:           9 * time.Second,
 			pages:          15,
 		}
-		checkReviewerAnchorsOnHead(rec, forge, forge, reviewTarget(t))
+		checkReviewerAnchorsOnHead(rec, reviewer, reviewer, reviewTarget(t))
 		if !containsFailure(rec.failures, "walk budget") {
 			t.Fatalf("slow thread listing past the budget reported %q, want the walk budget", rec.failures)
 		}
@@ -282,10 +282,10 @@ func TestCheckReviewerAnchorsOnHeadCatchesAMergeThatDoesNotMerge(t *testing.T) {
 
 func TestCheckReviewerAnchorsOnHeadReportsATargetWithAnInvalidDiffPath(t *testing.T) {
 	rec := &recorder{}
-	forge := reviewingForge{book: newReviewBook(t, currentHeadText)}
+	reviewer := reviewingForge{book: newReviewBook(t, currentHeadText)}
 	target := reviewTarget(t)
 	target.Path = ""
-	checkReviewerAnchorsOnHead(rec, forge, forge, target)
+	checkReviewerAnchorsOnHead(rec, reviewer, reviewer, target)
 	if len(rec.failures) != 1 || !strings.Contains(rec.failures[0], "review target") {
 		t.Fatalf("target with an empty path reported %q, want one failure naming the review target", rec.failures)
 	}

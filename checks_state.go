@@ -5,6 +5,8 @@ import (
 	"fmt"
 )
 
+const failedName = "failed"
+
 // ChecksState is the summary of the checks on a pull request's head commit.
 type ChecksState int
 
@@ -35,7 +37,7 @@ func (s ChecksState) String() string {
 	case ChecksPassed:
 		return "passed"
 	case ChecksFailed:
-		return "failed"
+		return failedName
 	case ChecksActionRequired:
 		return "action_required"
 	}
