@@ -1,9 +1,10 @@
-package contracts
+package plugin
 
 import (
 	"errors"
 	"io/fs"
 
+	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher-contracts/internal/catalogkeys"
 )
 
@@ -11,7 +12,7 @@ import (
 var ErrModelText = errors.New("model text is not a key of the plugin's catalog")
 
 // ValidateModelTexts checks that the description and role of each model are keys of the plugin's catalog, wrapping ErrModelText when one is not.
-func ValidateModelTexts(catalog fs.FS, models []ModelSpec) error {
+func ValidateModelTexts(catalog fs.FS, models []contracts.ModelSpec) error {
 	texts, err := catalogkeys.Load(catalog, ErrModelText)
 	if err != nil {
 		return err

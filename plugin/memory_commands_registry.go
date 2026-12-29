@@ -1,4 +1,4 @@
-package contracts
+package plugin
 
 // EnvPrefixes returns the environment prefixes the registered plugins declare in their manifests, in registration order.
 func (r *Registry) EnvPrefixes() []string {

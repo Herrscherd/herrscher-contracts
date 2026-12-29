@@ -53,7 +53,7 @@ func (p RoutePolicy) Allows(route Route) bool {
 	return true
 }
 
-// ModelSpec is one model a vendor serves, as its [ModelDiscoverer] reads it. Default marks the model the vendor runs when none is named, Hidden one it still runs but no longer offers. A zero ContextWindow and empty Efforts mean the vendor says nothing about them.
+// ModelSpec is one model a vendor serves, as its [plugin.ModelDiscoverer] reads it. Default marks the model the vendor runs when none is named, Hidden one it still runs but no longer offers. A zero ContextWindow and empty Efforts mean the vendor says nothing about them.
 type ModelSpec struct {
 	ID            string
 	Label         string

@@ -1,4 +1,4 @@
-package contracts_test
+package plugin_test
 
 import (
 	"errors"
@@ -6,9 +6,9 @@ import (
 	"testing"
 	"testing/fstest"
 
-	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher-contracts/i18n"
 	"github.com/Herrscherd/herrscher-contracts/i18n/i18ntest"
+	"github.com/Herrscherd/herrscher-contracts/plugin"
 )
 
 func helloCatalog(french string) fs.FS {
@@ -18,9 +18,9 @@ func helloCatalog(french string) fs.FS {
 	}
 }
 
-func catalogsOf(t *testing.T, plugins ...contracts.Plugin) []fs.FS {
+func catalogsOf(t *testing.T, plugins ...plugin.Plugin) []fs.FS {
 	t.Helper()
-	var registry contracts.Registry
+	var registry plugin.Registry
 	for idx := range plugins {
 		registry.Register(plugins[idx])
 	}
@@ -34,7 +34,7 @@ func catalogsOf(t *testing.T, plugins ...contracts.Plugin) []fs.FS {
 
 func TestPluginCatalogIsReadWithoutAnInstance(t *testing.T) {
 	t.Parallel()
-	catalogs := catalogsOf(t, contracts.Plugin{Catalog: helloCatalog("bonjour {{.Name}}")})
+	catalogs := catalogsOf(t, plugin.Plugin{Catalog: helloCatalog("bonjour {{.Name}}")})
 	i18ntest.Check(t, catalogs[0])
 	catalog, err := i18n.NewCatalog(nil, catalogs...)
 	if err != nil {
@@ -51,7 +51,7 @@ func TestPluginCatalogIsReadWithoutAnInstance(t *testing.T) {
 
 func TestPluginWithoutCatalogIsIgnored(t *testing.T) {
 	t.Parallel()
-	catalogs := catalogsOf(t, contracts.Plugin{}, contracts.Plugin{Catalog: helloCatalog("bonjour {{.Name}}")})
+	catalogs := catalogsOf(t, plugin.Plugin{}, plugin.Plugin{Catalog: helloCatalog("bonjour {{.Name}}")})
 	catalog, err := i18n.NewCatalog(nil, catalogs...)
 	if err != nil {
 		t.Fatalf("NewCatalog: %v", err)
@@ -67,9 +67,10 @@ func TestPluginWithoutCatalogIsIgnored(t *testing.T) {
 
 func TestPluginCatalogsDefiningTheSameKeyAreRefused(t *testing.T) {
 	t.Parallel()
-	catalogs := catalogsOf(t,
-		contracts.Plugin{Catalog: helloCatalog("bonjour {{.Name}}")},
-		contracts.Plugin{Catalog: helloCatalog("salut {{.Name}}")},
+	catalogs := catalogsOf(
+		t,
+		plugin.Plugin{Catalog: helloCatalog("bonjour {{.Name}}")},
+		plugin.Plugin{Catalog: helloCatalog("salut {{.Name}}")},
 	)
 	_, err := i18n.NewCatalog(nil, catalogs...)
 	if !errors.Is(err, i18n.ErrDuplicateKey) {

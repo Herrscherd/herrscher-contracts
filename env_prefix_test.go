@@ -2,7 +2,6 @@ package contracts
 
 import (
 	"errors"
-	"slices"
 	"testing"
 )
 
@@ -41,25 +40,5 @@ func TestAnEnvPrefixNamingAPluginsOwnVariablesIsAccepted(t *testing.T) {
 		if err := ValidEnvPrefix(prefix); err != nil {
 			t.Fatalf("ValidEnvPrefix(%q) = %v, want nil", prefix, err)
 		}
-	}
-}
-
-func TestRegisteringAPluginRefusesAnEnvPrefixTyped(t *testing.T) {
-	var reg Registry
-	reg.Register(Plugin{Manifest: Manifest{Kind: "bad", Category: CategoryMemory, EnvPrefixes: []string{"HOME"}}})
-	want := []PluginRefusal{{Kind: "bad", Prefix: "HOME", Rule: EnvPrefixShape}}
-	if got := reg.Refusals(); !slices.Equal(got, want) {
-		t.Fatalf("Refusals() = %+v, want %+v", got, want)
-	}
-	if len(reg.Plugins()) != 0 {
-		t.Fatal("a plugin with a refused prefix was registered anyway")
-	}
-}
-
-func TestRegisteringAPluginWithValidPrefixesRefusesNothing(t *testing.T) {
-	var reg Registry
-	reg.Register(Plugin{Manifest: Manifest{Kind: "ok", Category: CategoryMemory, EnvPrefixes: []string{"OBSIDIAN_"}}})
-	if got := reg.Refusals(); len(got) != 0 {
-		t.Fatalf("Refusals() = %+v, want none", got)
 	}
 }

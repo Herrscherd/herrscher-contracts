@@ -1,4 +1,4 @@
-package contracts_test
+package plugin_test
 
 import (
 	"context"
@@ -8,6 +8,7 @@ import (
 	"testing/fstest"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher-contracts/plugin"
 )
 
 type contributor struct{}
@@ -25,21 +26,15 @@ func (contributor) Commands() ([]contracts.Command, error) {
 	return []contracts.Command{contracts.Group(channel, leaf)}, nil
 }
 
-func (contributor) Delete(context.Context, string, string) error       { return nil }
-func (contributor) Edit(context.Context, string, string, string) error { return nil }
-
-var (
-	_ contracts.CommandSource = contributor{}
-	_ contracts.MessageEditor = contributor{}
-)
+var _ plugin.CommandSource = contributor{}
 
 func TestPluginSkillsDoNotRequireBuildingThePort(t *testing.T) {
 	built := false
-	p := contracts.Plugin{
+	p := plugin.Plugin{
 		Manifest: contracts.Manifest{Kind: "fake", Category: contracts.CategoryGateway},
-		Gateway: func(context.Context, contracts.PluginConfig) (contracts.GatewaySet, error) {
+		Gateway: func(context.Context, contracts.PluginConfig) (plugin.GatewaySet, error) {
 			built = true
-			return contracts.GatewaySet{}, errors.New("no token")
+			return plugin.GatewaySet{}, errors.New("no token")
 		},
 		Skills: func(context.Context, contracts.PluginConfig) (fs.FS, error) {
 			return fstest.MapFS{"demo/SKILL.md": &fstest.MapFile{Data: []byte("# demo")}}, nil
@@ -55,13 +50,13 @@ func TestPluginSkillsDoNotRequireBuildingThePort(t *testing.T) {
 	if built {
 		t.Error("reading a plugin's skills must not build its port")
 	}
-	if bare := (contracts.Plugin{}); bare.Skills != nil {
+	if bare := (plugin.Plugin{}); bare.Skills != nil {
 		t.Fatal("contributing no skills must be the zero value")
 	}
 }
 
 func TestASkillsPluginMayDecline(t *testing.T) {
-	p := contracts.Plugin{
+	p := plugin.Plugin{
 		Manifest: contracts.Manifest{Kind: "superset", Category: contracts.CategorySkills},
 		Skills: func(context.Context, contracts.PluginConfig) (fs.FS, error) {
 			return nil, errors.New("no Superset install at /nowhere")

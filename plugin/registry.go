@@ -1,65 +1,56 @@
-package contracts
+package plugin
 
 import (
 	"context"
 	"errors"
 	"io/fs"
 	"slices"
+
+	contracts "github.com/Herrscherd/herrscher-contracts"
 )
-
-// PluginConfig is the neutral settings bag a factory receives at startup.
-type PluginConfig struct{ Settings map[string]string }
-
-// Get returns a setting (empty if absent), nil-map safe.
-func (c PluginConfig) Get(key string) string {
-	if c.Settings == nil {
-		return ""
-	}
-	return c.Settings[key]
-}
 
 // GatewaySet is the coherent channel a gateway plugin provides to the host: the outbound messaging port plus every port the daemon and bridge loops need, all built from one PluginConfig.
 type GatewaySet struct {
-	Gateway Gateway
-	Reader  ChannelReader
-	Admin   ChannelAdmin
-	Prober  Prober
+	Gateway contracts.Gateway
+	Reader  contracts.ChannelReader
+	Admin   contracts.ChannelAdmin
+	Prober  contracts.Prober
 }
 
 type (
 	// GatewayFactory builds a live gateway from runtime config.
-	GatewayFactory func(ctx context.Context, cfg PluginConfig) (GatewaySet, error)
+	GatewayFactory func(ctx context.Context, cfg contracts.PluginConfig) (GatewaySet, error)
 	// BackendFactory builds a live backend from runtime config, registered the same way as a GatewayFactory.
-	BackendFactory func(ctx context.Context, cfg PluginConfig) (Backend, error)
+	BackendFactory func(ctx context.Context, cfg contracts.PluginConfig) (contracts.Backend, error)
 	// MemoryFactory builds a live memory from runtime config, registered the same way as a GatewayFactory.
-	MemoryFactory func(ctx context.Context, cfg PluginConfig) (Memory, error)
+	MemoryFactory func(ctx context.Context, cfg contracts.PluginConfig) (contracts.Memory, error)
 	// OrchestratorFactory builds a session-scoped Orchestrator.
-	OrchestratorFactory func(ctx context.Context, cfg PluginConfig, mem Memory) (Orchestrator, error)
+	OrchestratorFactory func(ctx context.Context, cfg contracts.PluginConfig, mem contracts.Memory) (contracts.Orchestrator, error)
 	// SkillsFactory produces the plugin's playbook tree, one directory per skill.
-	SkillsFactory func(ctx context.Context, cfg PluginConfig) (fs.FS, error)
+	SkillsFactory func(ctx context.Context, cfg contracts.PluginConfig) (fs.FS, error)
 	// CompactorFactory builds a compaction stage from runtime config, registered the same way as a GatewayFactory.
-	CompactorFactory func(ctx context.Context, cfg PluginConfig) (Compactor, error)
+	CompactorFactory func(ctx context.Context, cfg contracts.PluginConfig) (contracts.Compactor, error)
 	// ForgeFactory builds the live forge of one forge host, registered the same way as a GatewayFactory.
-	ForgeFactory func(ctx context.Context, cfg PluginConfig, host ForgeHost, creds ForgeCredentials) (Forge, error)
+	ForgeFactory func(ctx context.Context, cfg contracts.PluginConfig, host contracts.ForgeHost, creds contracts.ForgeCredentials) (contracts.Forge, error)
 )
 
-// Plugin is what a plugin declares about itself. UI is the plugin's own ui folder, nil when the plugin adds nothing to a client's interface: it holds [UIDeclarationFile] and the [UIIconDir] folder, and [LoadUI] reads it.
+// Plugin is what a plugin declares about itself. UI is the plugin's own ui folder, nil when the plugin adds nothing to a client's interface: it holds [contracts.UIDeclarationFile] and the [contracts.UIIconDir] folder, and [LoadUI] reads it.
 type Plugin struct {
-	Manifest         Manifest
+	Manifest         contracts.Manifest
 	Gateway          GatewayFactory
 	Backend          BackendFactory
 	Memory           MemoryFactory
 	Orchestrator     OrchestratorFactory
 	Compactor        CompactorFactory
 	Forge            ForgeFactory
-	ForgeDeclaration *ForgeDeclaration
-	SecretShapes     []SecretShape
-	Connector        *Connector
-	Declaration      *BackendDeclaration
+	ForgeDeclaration *contracts.ForgeDeclaration
+	SecretShapes     []contracts.SecretShape
+	Connector        *contracts.Connector
+	Declaration      *contracts.BackendDeclaration
 	Skills           SkillsFactory
 	Discover         ModelDiscoverer
-	Probe            HealthProber
-	Limits           LimitReader
+	Probe            contracts.HealthProber
+	Limits           contracts.LimitReader
 	Catalog          fs.FS
 	MemoryCommands   MemoryCommands
 	Setup            *SetupDeclaration
@@ -68,28 +59,28 @@ type Plugin struct {
 
 // CommandSource is an optional capability of a live plugin instance: the verbs it contributes to the daemon's own command registry.
 type CommandSource interface {
-	Commands() ([]Command, error)
+	Commands() ([]contracts.Command, error)
 }
 
 // Registry collects plugins and queries them by category.
 type Registry struct {
 	plugins  []Plugin
-	refusals []PluginRefusal
+	refusals []Refusal
 }
 
-// PluginRefusal records a plugin Register refused, with the environment prefix it declared and the rule that prefix breaks.
-type PluginRefusal struct {
+// Refusal records a plugin Register refused, with the environment prefix it declared and the rule that prefix breaks.
+type Refusal struct {
 	Kind   string
 	Prefix string
-	Rule   EnvPrefixRule
+	Rule   contracts.EnvPrefixRule
 }
 
 // Register adds p to the registry, after the plugins registered before it.
 func (r *Registry) Register(plugin Plugin) {
 	for _, prefix := range plugin.Manifest.EnvPrefixes {
-		var refused *EnvPrefixError
-		if errors.As(ValidEnvPrefix(prefix), &refused) {
-			r.refusals = append(r.refusals, PluginRefusal{Kind: plugin.Manifest.Kind, Prefix: refused.Prefix, Rule: refused.Rule})
+		var refused *contracts.EnvPrefixError
+		if errors.As(contracts.ValidEnvPrefix(prefix), &refused) {
+			r.refusals = append(r.refusals, Refusal{Kind: plugin.Manifest.Kind, Prefix: refused.Prefix, Rule: refused.Rule})
 			return
 		}
 	}
@@ -97,7 +88,7 @@ func (r *Registry) Register(plugin Plugin) {
 }
 
 // Refusals returns the plugins Register refused, so the host fails to start rather than run without them.
-func (r *Registry) Refusals() []PluginRefusal { return slices.Clone(r.refusals) }
+func (r *Registry) Refusals() []Refusal { return slices.Clone(r.refusals) }
 
 // PreferBackend moves the backend plugins whose Manifest Kind is kind ahead of the others, keeping the registration order within each group.
 func (r *Registry) PreferBackend(kind string) {
@@ -112,7 +103,7 @@ func (r *Registry) PreferBackend(kind string) {
 }
 
 func preferenceRank(plugin Plugin, kind string) int {
-	if plugin.Manifest.Category == CategoryBackend && plugin.Manifest.Kind == kind {
+	if plugin.Manifest.Category == contracts.CategoryBackend && plugin.Manifest.Kind == kind {
 		return 0
 	}
 	return 1
@@ -121,7 +112,7 @@ func preferenceRank(plugin Plugin, kind string) int {
 // Plugins returns every registered plugin, in registration order as reordered by PreferBackend.
 func (r *Registry) Plugins() []Plugin { return slices.Clone(r.plugins) }
 
-func (r *Registry) byCategory(category Category) []Plugin {
+func (r *Registry) byCategory(category contracts.Category) []Plugin {
 	var out []Plugin
 	for index := range r.plugins {
 		if r.plugins[index].Manifest.Category == category {
@@ -132,29 +123,29 @@ func (r *Registry) byCategory(category Category) []Plugin {
 }
 
 // Gateways returns the registered plugins of the gateway category.
-func (r *Registry) Gateways() []Plugin { return r.byCategory(CategoryGateway) }
+func (r *Registry) Gateways() []Plugin { return r.byCategory(contracts.CategoryGateway) }
 
 // Backends returns the registered plugins of the backend category.
-func (r *Registry) Backends() []Plugin { return r.byCategory(CategoryBackend) }
+func (r *Registry) Backends() []Plugin { return r.byCategory(contracts.CategoryBackend) }
 
 // Memories returns the registered plugins of the memory category.
-func (r *Registry) Memories() []Plugin { return r.byCategory(CategoryMemory) }
+func (r *Registry) Memories() []Plugin { return r.byCategory(contracts.CategoryMemory) }
 
 // Orchestrators returns the registered plugins of the orchestrator category.
-func (r *Registry) Orchestrators() []Plugin { return r.byCategory(CategoryOrchestrator) }
+func (r *Registry) Orchestrators() []Plugin { return r.byCategory(contracts.CategoryOrchestrator) }
 
 // Skills returns the plugins whose whole contribution is playbooks.
-func (r *Registry) Skills() []Plugin { return r.byCategory(CategorySkills) }
+func (r *Registry) Skills() []Plugin { return r.byCategory(contracts.CategorySkills) }
 
 // Compactors returns the registered plugins of the compactor category.
-func (r *Registry) Compactors() []Plugin { return r.byCategory(CategoryCompactor) }
+func (r *Registry) Compactors() []Plugin { return r.byCategory(contracts.CategoryCompactor) }
 
 // Forges returns the registered plugins of the forge category.
-func (r *Registry) Forges() []Plugin { return r.byCategory(CategoryForge) }
+func (r *Registry) Forges() []Plugin { return r.byCategory(contracts.CategoryForge) }
 
 // SecretShapes returns the token forms every registered plugin declares, in registration order.
-func (r *Registry) SecretShapes() []SecretShape {
-	var out []SecretShape
+func (r *Registry) SecretShapes() []contracts.SecretShape {
+	var out []contracts.SecretShape
 	for index := range r.plugins {
 		out = append(out, r.plugins[index].SecretShapes...)
 	}
