@@ -7,11 +7,12 @@ import (
 	"testing"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
+	forgeport "github.com/Herrscherd/herrscher-contracts/forge"
 )
 
 // ReviewTarget names the pull request a review check acts on: an open pull request whose diff holds line Line of Path on the right side. The check merges that pull request, so it must be one the plugin's tests own.
 type ReviewTarget struct {
-	Pull contracts.PullRequestRef
+	Pull forgeport.PullRequestRef
 	Path string
 	Line int
 }
@@ -23,39 +24,39 @@ const (
 	commentText     = "conformance comment"
 )
 
-// CheckReviewerRefusesInvalidInput calls SubmitReview, CommentOnLine and MergeAtHead of reviewer with the zero value of their input, and fails the test unless each returns an error matching [contracts.ErrInvalidRef].
-func CheckReviewerRefusesInvalidInput(tb testing.TB, reviewer contracts.ForgeReviewer) {
+// CheckReviewerRefusesInvalidInput calls SubmitReview, CommentOnLine and MergeAtHead of reviewer with the zero value of their input, and fails the test unless each returns an error matching [forge.ErrInvalidRef].
+func CheckReviewerRefusesInvalidInput(tb testing.TB, reviewer forgeport.Reviewer) {
 	tb.Helper()
 	checkReviewerRefusesInvalidInput(tb, reviewer)
 }
 
-func checkReviewerRefusesInvalidInput(report reporter, reviewer contracts.ForgeReviewer) {
+func checkReviewerRefusesInvalidInput(report reporter, reviewer forgeport.Reviewer) {
 	report.Helper()
 	calls := []namedCall{
 		{"SubmitReview", func(ctx context.Context) error {
-			return reviewer.SubmitReview(ctx, contracts.ReviewSubmission{})
+			return reviewer.SubmitReview(ctx, forgeport.ReviewSubmission{})
 		}},
 		{"CommentOnLine", func(ctx context.Context) error {
-			return reviewer.CommentOnLine(ctx, contracts.LineComment{})
+			return reviewer.CommentOnLine(ctx, forgeport.LineComment{})
 		}},
 		{"MergeAtHead", func(ctx context.Context) error {
-			return reviewer.MergeAtHead(ctx, contracts.PullRequestMerge{})
+			return reviewer.MergeAtHead(ctx, forgeport.PullRequestMerge{})
 		}},
 	}
 	for _, call := range calls {
-		if callErr := runWithDeadline(call, callTimeout); !errors.Is(callErr, contracts.ErrInvalidRef) {
+		if callErr := runWithDeadline(call, callTimeout); !errors.Is(callErr, forgeport.ErrInvalidRef) {
 			report.Errorf("%s with a zero value: error = %v, want ErrInvalidRef", call.name, callErr)
 		}
 	}
 }
 
-// CheckReviewerAnchorsOnHead reads the head of target through forge, then fails the test unless a review, a line comment and a merge anchored on that head succeed, and a review, a line comment and a merge anchored on another head return [contracts.ErrHeadMoved] without writing anything. It merges target last, so target is closed by the check.
-func CheckReviewerAnchorsOnHead(tb testing.TB, forge contracts.Forge, reviewer contracts.ForgeReviewer, target ReviewTarget) {
+// CheckReviewerAnchorsOnHead reads the head of target through forge, then fails the test unless a review, a line comment and a merge anchored on that head succeed, and a review, a line comment and a merge anchored on another head return [forge.ErrHeadMoved] without writing anything. It merges target last, so target is closed by the check.
+func CheckReviewerAnchorsOnHead(tb testing.TB, forge forgeport.Forge, reviewer forgeport.Reviewer, target ReviewTarget) {
 	tb.Helper()
 	checkReviewerAnchorsOnHead(tb, forge, reviewer, target)
 }
 
-func checkReviewerAnchorsOnHead(report reporter, forge contracts.Forge, reviewer contracts.ForgeReviewer, target ReviewTarget) {
+func checkReviewerAnchorsOnHead(report reporter, forge forgeport.Forge, reviewer forgeport.Reviewer, target ReviewTarget) {
 	report.Helper()
 	current, err := readPullRequest(forge, target.Pull)
 	if err != nil {
@@ -93,7 +94,7 @@ func checkReviewerAnchorsOnHead(report reporter, forge contracts.Forge, reviewer
 	}
 }
 
-func checkRefusedWithoutWriting(report reporter, forge contracts.Forge, ref contracts.PullRequestRef, calls []namedCall) {
+func checkRefusedWithoutWriting(report reporter, forge forgeport.Forge, ref forgeport.PullRequestRef, calls []namedCall) {
 	report.Helper()
 	before, err := readReviewSnapshot(forge, ref)
 	if err != nil {
@@ -101,7 +102,7 @@ func checkRefusedWithoutWriting(report reporter, forge contracts.Forge, ref cont
 		return
 	}
 	for _, call := range calls {
-		if callErr := runWithDeadline(call, callTimeout); !errors.Is(callErr, contracts.ErrHeadMoved) {
+		if callErr := runWithDeadline(call, callTimeout); !errors.Is(callErr, forgeport.ErrHeadMoved) {
 			report.Errorf("%s on a head that moved: error = %v, want ErrHeadMoved", call.name, callErr)
 		}
 		var after reviewSnapshot
@@ -118,28 +119,28 @@ func checkRefusedWithoutWriting(report reporter, forge contracts.Forge, ref cont
 }
 
 type reviewActions struct {
-	review  contracts.ReviewSubmission
-	comment contracts.LineComment
-	merge   contracts.PullRequestMerge
+	review  forgeport.ReviewSubmission
+	comment forgeport.LineComment
+	merge   forgeport.PullRequestMerge
 }
 
-func newReviewActions(target ReviewTarget, head contracts.CommitSHA) (reviewActions, error) {
-	review, err := contracts.NewReviewSubmission(target.Pull, head, contracts.ReviewVerdictComment, reviewText)
+func newReviewActions(target ReviewTarget, head forgeport.CommitSHA) (reviewActions, error) {
+	review, err := forgeport.NewReviewSubmission(target.Pull, head, forgeport.ReviewVerdictComment, reviewText)
 	if err != nil {
 		return reviewActions{}, err
 	}
-	comment, err := contracts.NewLineComment(target.Pull, head, target.Path, target.Line, contracts.DiffSideRight, commentText)
+	comment, err := forgeport.NewLineComment(target.Pull, head, target.Path, target.Line, forgeport.DiffSideRight, commentText)
 	if err != nil {
 		return reviewActions{}, err
 	}
-	merge, err := contracts.NewPullRequestMerge(target.Pull, contracts.MergeMethodMerge, head)
+	merge, err := forgeport.NewPullRequestMerge(target.Pull, forgeport.MergeMethodMerge, head)
 	if err != nil {
 		return reviewActions{}, err
 	}
 	return reviewActions{review: review, comment: comment, merge: merge}, nil
 }
 
-func (a reviewActions) calls(reviewer contracts.ForgeReviewer) []namedCall {
+func (a reviewActions) calls(reviewer forgeport.Reviewer) []namedCall {
 	return []namedCall{
 		{"SubmitReview", func(ctx context.Context) error {
 			return reviewer.SubmitReview(ctx, a.review)
@@ -154,13 +155,13 @@ func (a reviewActions) calls(reviewer contracts.ForgeReviewer) []namedCall {
 }
 
 type reviewSnapshot struct {
-	head    contracts.CommitSHA
+	head    forgeport.CommitSHA
 	state   contracts.PullRequestState
-	latest  contracts.ReviewID
+	latest  forgeport.ReviewID
 	threads int
 }
 
-func readReviewSnapshot(forge contracts.Forge, ref contracts.PullRequestRef) (reviewSnapshot, error) {
+func readReviewSnapshot(forge forgeport.Forge, ref forgeport.PullRequestRef) (reviewSnapshot, error) {
 	pull, err := readPullRequest(forge, ref)
 	if err != nil {
 		return reviewSnapshot{}, err
@@ -172,13 +173,13 @@ func readReviewSnapshot(forge contracts.Forge, ref contracts.PullRequestRef) (re
 	return reviewSnapshot{head: pull.HeadSHA, state: pull.State, latest: pull.LatestReview, threads: threads}, nil
 }
 
-func readThreadCount(forge contracts.Forge, ref contracts.PullRequestRef) (int, error) {
+func readThreadCount(forge forgeport.Forge, ref forgeport.PullRequestRef) (int, error) {
 	ctx, cancel := context.WithTimeout(context.Background(), listingTimeout)
 	defer cancel()
 	count := 0
-	err := walkPages(ctx, callTimeout, func(callCtx context.Context, cursor contracts.PageCursor) (contracts.Page[contracts.ReviewThread], error) {
-		return forge.ReviewThreads(callCtx, ref, contracts.PageRequest{Cursor: cursor})
-	}, func(threads []contracts.ReviewThread) {
+	err := walkPages(ctx, callTimeout, func(callCtx context.Context, cursor forgeport.PageCursor) (forgeport.Page[forgeport.ReviewThread], error) {
+		return forge.ReviewThreads(callCtx, ref, forgeport.PageRequest{Cursor: cursor})
+	}, func(threads []forgeport.ReviewThread) {
 		count += len(threads)
 	})
 	if err != nil {
@@ -187,19 +188,19 @@ func readThreadCount(forge contracts.Forge, ref contracts.PullRequestRef) (int, 
 	return count, nil
 }
 
-func readPullRequest(forge contracts.Forge, ref contracts.PullRequestRef) (contracts.PullRequest, error) {
-	return withDeadline(context.Background(), callTimeout, func(ctx context.Context) (contracts.PullRequest, error) {
+func readPullRequest(forge forgeport.Forge, ref forgeport.PullRequestRef) (forgeport.PullRequest, error) {
+	return withDeadline(context.Background(), callTimeout, func(ctx context.Context) (forgeport.PullRequest, error) {
 		return forge.PullRequest(ctx, ref, "")
 	})
 }
 
-func staleHead(current contracts.CommitSHA) (contracts.CommitSHA, error) {
-	candidate, err := contracts.ParseCommitSHA(staleCommitText)
+func staleHead(current forgeport.CommitSHA) (forgeport.CommitSHA, error) {
+	candidate, err := forgeport.ParseCommitSHA(staleCommitText)
 	if err != nil {
-		return contracts.CommitSHA{}, err
+		return forgeport.CommitSHA{}, err
 	}
 	if candidate != current {
 		return candidate, nil
 	}
-	return contracts.ParseCommitSHA(otherCommitText)
+	return forgeport.ParseCommitSHA(otherCommitText)
 }

@@ -1,16 +1,9 @@
 package contracts
 
 import (
-	"context"
 	"errors"
 	"fmt"
 )
-
-// HistoryEditor is an OPTIONAL capability of a live backend instance: it reads the conversation the model sees on its next turn, and prunes tool calls from it in place.
-type HistoryEditor interface {
-	ReadHistory(ctx context.Context) (History, error)
-	PruneHistory(ctx context.Context, edits []HistoryEdit) (PruneOutcome, error)
-}
 
 // History is the conversation of one session, oldest message first, from the point the model sees it: a conversation compacted earlier starts after that compaction.
 type History struct {
@@ -172,7 +165,7 @@ type HistoryEdit struct {
 	KeepTail  int
 }
 
-// PruneOutcome is what [HistoryEditor.PruneHistory] reports.
+// PruneOutcome is what [backend.HistoryEditor.PruneHistory] reports.
 type PruneOutcome struct {
 	Edited      int
 	CharsBefore int
@@ -182,7 +175,7 @@ type PruneOutcome struct {
 // ErrInvalidHistoryEdit is returned by [ValidateHistoryEdits] for an edit that names no call, names a call twice, has an unknown action, a negative KeepChars or KeepTail, or a KeepTail on a PruneCall.
 var ErrInvalidHistoryEdit = errors.New("invalid history edit")
 
-// ErrUnknownHistoryCall is returned by a [HistoryEditor] for an edit whose CallID is not a call of the history.
+// ErrUnknownHistoryCall is returned by a [backend.HistoryEditor] for an edit whose CallID is not a call of the history.
 var ErrUnknownHistoryCall = errors.New("unknown history call")
 
 // ValidateHistoryEdits checks edits before they are applied: each names a call once, with a known action, a KeepChars and a KeepTail that are not negative, and no KeepTail on a PruneCall.

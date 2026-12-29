@@ -168,7 +168,7 @@ func (s ToolCallState) String() string {
 	case ToolCallSucceeded:
 		return "succeeded"
 	case ToolCallFailed:
-		return "failed"
+		return failedName
 	}
 	return fmt.Sprintf("ToolCallState(%d)", int(s))
 }
@@ -210,55 +210,5 @@ func (s *ToolCallState) UnmarshalText(text []byte) error {
 		return err
 	}
 	*s = parsed
-	return nil
-}
-
-// ValidateToolCall reports whether the event's tool call follows the rules of its kind.
-func (e BackendEvent) ValidateToolCall() error {
-	if e.ToolCall == nil {
-		if e.Kind == BackendKindToolDone {
-			return fmt.Errorf("%w: %s without a call", ErrInvalidToolCall, BackendKindToolDone)
-		}
-		return nil
-	}
-	if err := e.ToolCall.Validate(); err != nil {
-		return err
-	}
-	switch e.Kind {
-	case BackendKindTool:
-		return e.validateToolCallStart()
-	case BackendKindToolDone:
-		return e.validateToolCallResult()
-	}
-	return fmt.Errorf("%w: only %s and %s events carry a call", ErrInvalidToolCall, BackendKindTool, BackendKindToolDone)
-}
-
-func (e BackendEvent) validateToolCallStart() error {
-	call := e.ToolCall
-	switch {
-	case call.State != ToolCallStarted:
-		return fmt.Errorf("%w: %s carries a %v call", ErrInvalidToolCall, BackendKindTool, call.State)
-	case e.Tool != call.Tool:
-		return fmt.Errorf("%w: event tool differs from call tool", ErrInvalidToolCall)
-	case e.Detail != call.Detail:
-		return fmt.Errorf("%w: event detail differs from call detail", ErrInvalidToolCall)
-	case !call.At.IsZero():
-		return fmt.Errorf("%w: %s carries a stamped At", ErrInvalidToolCall, BackendKindTool)
-	}
-	return nil
-}
-
-func (e BackendEvent) validateToolCallResult() error {
-	call := e.ToolCall
-	switch {
-	case !call.State.Finished():
-		return fmt.Errorf("%w: %s carries a %v call", ErrInvalidToolCall, BackendKindToolDone, call.State)
-	case e.Tool != "":
-		return fmt.Errorf("%w: %s carries a tool", ErrInvalidToolCall, BackendKindToolDone)
-	case e.Detail != "":
-		return fmt.Errorf("%w: %s carries a detail", ErrInvalidToolCall, BackendKindToolDone)
-	case !call.At.IsZero():
-		return fmt.Errorf("%w: %s carries a stamped At", ErrInvalidToolCall, BackendKindToolDone)
-	}
 	return nil
 }

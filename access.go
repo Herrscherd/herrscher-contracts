@@ -111,8 +111,3 @@ func (e Effect) Level() Level {
 	}
 	return 0
 }
-
-// Access is the access an operation declares: the resource it names and the level its effect implies.
-func (s *OperationSpec) Access() Access {
-	return Access{Resource: s.Resource, Level: s.Effect.Level()}
-}

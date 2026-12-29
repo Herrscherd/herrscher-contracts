@@ -6,22 +6,22 @@ import (
 	"testing"
 	"time"
 
-	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher-contracts/forge"
 )
 
 // CheckPullRequestFeed opens the event feed of ref, cancels it, and fails the test unless the channel closes within ten seconds of the cancellation.
-func CheckPullRequestFeed(tb testing.TB, feed contracts.PullRequestFeed, ref contracts.PullRequestRef) {
+func CheckPullRequestFeed(tb testing.TB, feed forge.PullRequestFeed, ref forge.PullRequestRef) {
 	tb.Helper()
 	checkPullRequestFeed(tb, feed, ref, callTimeout)
 }
 
-func checkPullRequestFeed(report reporter, feed contracts.PullRequestFeed, ref contracts.PullRequestRef, timeout time.Duration) {
+func checkPullRequestFeed(report reporter, feed forge.PullRequestFeed, ref forge.PullRequestRef, timeout time.Duration) {
 	report.Helper()
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
 	signals, err := feed.PullRequestEvents(ctx, ref)
 	if err != nil {
-		if !errors.Is(err, contracts.ErrFeedRefused) {
+		if !errors.Is(err, forge.ErrFeedRefused) {
 			report.Errorf("PullRequestEvents: error = %v, want a channel or ErrFeedRefused", err)
 		}
 		return
@@ -34,7 +34,7 @@ func checkPullRequestFeed(report reporter, feed contracts.PullRequestFeed, ref c
 	drainCancelledFeed(report, signals, timeout)
 }
 
-func drainCancelledFeed(report reporter, signals <-chan contracts.PullRequestSignal, timeout time.Duration) {
+func drainCancelledFeed(report reporter, signals <-chan forge.PullRequestSignal, timeout time.Duration) {
 	report.Helper()
 	deadline := time.NewTimer(timeout)
 	defer deadline.Stop()
@@ -57,14 +57,14 @@ func drainCancelledFeed(report reporter, signals <-chan contracts.PullRequestSig
 	}
 }
 
-func checkFeedSignal(report reporter, signal contracts.PullRequestSignal) bool {
+func checkFeedSignal(report reporter, signal forge.PullRequestSignal) bool {
 	if signal.Err != nil {
 		if signal.Kind != 0 {
 			report.Errorf("PullRequestEvents signal with Err %v has Kind %v, want a zero Kind", signal.Err, signal.Kind)
 		}
 		return true
 	}
-	if _, err := contracts.ParsePullRequestEventKind(signal.Kind.String()); err != nil {
+	if _, err := forge.ParsePullRequestEventKind(signal.Kind.String()); err != nil {
 		report.Errorf("PullRequestEvents signal Kind %v names no pull request event kind", signal.Kind)
 	}
 	return false

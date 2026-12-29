@@ -35,7 +35,7 @@ func (o CompactOutcome) String() string {
 	case CompactShort:
 		return "short"
 	case CompactFailed:
-		return "failed"
+		return failedName
 	case CompactDryRun:
 		return "dry_run"
 	case CompactSkipped:

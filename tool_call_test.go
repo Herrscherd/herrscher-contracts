@@ -345,27 +345,6 @@ func TestToolCallValidateRefusesOutputBytesOnAStartedCall(t *testing.T) {
 	}
 }
 
-func TestToolCallRefusalsDoNotEchoDetail(t *testing.T) {
-	const secret = "token=sk-live-7f3a9c"
-	started := ToolCall{ID: "c1", Tool: "Bash", Detail: secret, State: ToolCallStarted}
-	cases := map[string]error{
-		"event detail differs from call": BackendEvent{Kind: BackendKindTool, Tool: "Bash", Detail: "ls", ToolCall: &started}.ValidateToolCall(),
-		"detail on a finished call":      ToolCall{ID: "c1", Tool: "Bash", Detail: secret, State: ToolCallSucceeded}.Validate(),
-		"tool_done carrying a detail":    BackendEvent{Kind: BackendKindToolDone, Detail: secret, ToolCall: &ToolCall{ID: "c1", Tool: "Bash", State: ToolCallSucceeded}}.ValidateToolCall(),
-		"unmarshal of a finished detail": unmarshalErr(`{"id":"c1","tool":"Bash","state":"succeeded","detail":"` + secret + `"}`),
-	}
-	for name, err := range cases {
-		t.Run(name, func(t *testing.T) {
-			echotest.RequireRefusalWithoutEcho(t, err, ErrInvalidToolCall, secret)
-		})
-	}
-}
-
-func unmarshalErr(raw string) error {
-	var call ToolCall
-	return json.Unmarshal([]byte(raw), &call)
-}
-
 func TestToolCallUnmarshalRefusesUnknownStateWithBothSentinels(t *testing.T) {
 	const raw = `{"id":"c1","tool":"Bash","state":"running"}`
 	var call ToolCall
@@ -431,50 +410,6 @@ func TestEventUnmarshalRefusesInvalidToolCall(t *testing.T) {
 	}
 }
 
-func TestBackendEventValidateToolCallRefusesBrokenShapes(t *testing.T) {
-	started := ToolCall{ID: "c1", Tool: "Bash", State: ToolCallStarted}
-	finished := ToolCall{ID: "c1", Tool: "Bash", State: ToolCallSucceeded}
-	cases := map[string]BackendEvent{
-		"call that fails its own validation":   {Kind: BackendKindTool, Tool: "Bash", ToolCall: &ToolCall{Tool: "Bash", State: ToolCallStarted}},
-		"start carrying a finished call":       {Kind: BackendKindTool, Tool: "Bash", ToolCall: &finished},
-		"start whose tool differs from call":   {Kind: BackendKindTool, Tool: "Read", ToolCall: &started},
-		"start whose detail differs from call": {Kind: BackendKindTool, Tool: "Bash", Detail: "rm -rf x", ToolCall: &ToolCall{ID: "c1", Tool: "Bash", Detail: "ls", State: ToolCallStarted}},
-		"start with a stamped at":              {Kind: BackendKindTool, Tool: "Bash", ToolCall: &ToolCall{ID: "c1", Tool: "Bash", State: ToolCallStarted, At: time.Date(2026, 11, 22, 10, 0, 0, 0, time.UTC)}},
-		"result without a call":                {Kind: BackendKindToolDone},
-		"result still started":                 {Kind: BackendKindToolDone, ToolCall: &started},
-		"result with tool on the event":        {Kind: BackendKindToolDone, Tool: "Bash", ToolCall: &finished},
-		"result with detail on the event":      {Kind: BackendKindToolDone, Detail: "ls", ToolCall: &finished},
-		"result with detail on the call":       {Kind: BackendKindToolDone, ToolCall: &ToolCall{ID: "c1", Tool: "Bash", Detail: "ls", State: ToolCallSucceeded}},
-		"result with a stamped at":             {Kind: BackendKindToolDone, ToolCall: &ToolCall{ID: "c1", Tool: "Bash", State: ToolCallSucceeded, At: time.Date(2026, 11, 22, 10, 0, 0, 0, time.UTC)}},
-		"text carrying a call":                 {Kind: "text", ToolCall: &started},
-	}
-	for name, event := range cases {
-		t.Run(name, func(t *testing.T) {
-			if err := event.ValidateToolCall(); !errors.Is(err, ErrInvalidToolCall) {
-				t.Fatalf("ValidateToolCall() = %v, want ErrInvalidToolCall", err)
-			}
-		})
-	}
-}
-
-func TestBackendEventValidateToolCallAcceptsWellFormedShapes(t *testing.T) {
-	cases := map[string]BackendEvent{
-		"start without a call":                      {Kind: BackendKindTool, Tool: "Bash", Detail: "ls"},
-		"start with its shim and a call":            {Kind: BackendKindTool, Tool: "Bash", Detail: "ls", ToolCall: &ToolCall{ID: "c1", Tool: "Bash", Detail: "ls", State: ToolCallStarted}},
-		"start with matching shim and empty detail": {Kind: BackendKindTool, Tool: "Bash", ToolCall: &ToolCall{ID: "c1", Tool: "Bash", State: ToolCallStarted}},
-		"result succeeded":                          {Kind: BackendKindToolDone, ToolCall: &ToolCall{ID: "c1", Tool: "Bash", State: ToolCallSucceeded}},
-		"result failed with error":                  {Kind: BackendKindToolDone, ToolCall: &ToolCall{ID: "c1", Tool: "Bash", State: ToolCallFailed, Error: "exit 1"}},
-		"text without a call":                       {Kind: "text", Detail: "hello"},
-	}
-	for name, event := range cases {
-		t.Run(name, func(t *testing.T) {
-			if err := event.ValidateToolCall(); err != nil {
-				t.Fatalf("ValidateToolCall() = %v, want nil", err)
-			}
-		})
-	}
-}
-
 func TestEventRefusesMalformedToolCallWire(t *testing.T) {
 	var got Event
 	const wrongType = `{"t":"status","tool_call":{"id":5,"tool":"Bash","state":"started"}}`
@@ -501,51 +436,6 @@ func TestToolCallUnmarshalMethodReturnsSyntaxErrorUnwrapped(t *testing.T) {
 	if errors.Is(err, ErrInvalidToolCall) {
 		t.Fatalf("UnmarshalJSON(%s) error = %v, a syntax error must not match ErrInvalidToolCall", truncated, err)
 	}
-}
-
-func TestToolCallRefusalsDoNotEchoWireText(t *testing.T) {
-	const secret = "token=sk-live-7f3a9c"
-	cases := map[string]struct {
-		raw  string
-		want []error
-	}{
-		"secret in state": {
-			raw:  `{"id":"c1","tool":"Bash","state":"` + secret + `"}`,
-			want: []error{ErrInvalidToolCall, ErrUnknownToolCallState},
-		},
-		"secret in at": {
-			raw:  `{"id":"c1","tool":"Bash","state":"started","at":"` + secret + `"}`,
-			want: []error{ErrInvalidToolCall},
-		},
-	}
-	for name, tc := range cases {
-		t.Run(name, func(t *testing.T) {
-			var call ToolCall
-			err := json.Unmarshal([]byte(tc.raw), &call)
-			for _, want := range tc.want {
-				if !errors.Is(err, want) {
-					t.Fatalf("Unmarshal(%s) error = %v, want %v", tc.raw, err, want)
-				}
-			}
-			echotest.RequireNoSecretFragment(t, err.Error(), secret)
-		})
-	}
-	refusals := map[string]error{
-		"tool on a start":         BackendEvent{Kind: BackendKindTool, Tool: secret, ToolCall: &ToolCall{ID: "c1", Tool: "Bash", State: ToolCallStarted}}.ValidateToolCall(),
-		"tool on tool_done":       BackendEvent{Kind: BackendKindToolDone, Tool: secret, ToolCall: &ToolCall{ID: "c1", Tool: "Bash", State: ToolCallSucceeded}}.ValidateToolCall(),
-		"error on a started call": ToolCall{ID: "c1", Tool: "Bash", State: ToolCallStarted, Error: secret}.Validate(),
-		"kind of the event":       BackendEvent{Kind: secret, ToolCall: &ToolCall{ID: "c1", Tool: "Bash", State: ToolCallStarted}}.ValidateToolCall(),
-	}
-	for name, err := range refusals {
-		t.Run(name, func(t *testing.T) {
-			echotest.RequireRefusalWithoutEcho(t, err, ErrInvalidToolCall, secret)
-		})
-	}
-	_, err := ParseToolCallState(secret)
-	if !errors.Is(err, ErrUnknownToolCallState) {
-		t.Fatalf("ParseToolCallState(secret) error = %v, want ErrUnknownToolCallState", err)
-	}
-	echotest.RequireNoSecretFragment(t, err.Error(), secret)
 }
 
 func TestToolCallMeasuresMarshalOnlyWhenTheBackendKnowsThem(t *testing.T) {

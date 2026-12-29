@@ -16,7 +16,7 @@ func TestOmittableFieldsAreNotRequired(t *testing.T) {
 	if err != nil {
 		t.Fatalf("build schema: %v", err)
 	}
-	source := readSourceTypes(t, repoPackages(t, "../..", "../../protocol")...)
+	source := readSourceTypes(t, repoPackages(t, "../..", "../../protocol", "../../ui")...)
 	var declarations []string
 	for _, msg := range append(messages(), auxiliary()...) {
 		declaration := fmt.Sprintf("%T", msg.value)
@@ -56,7 +56,8 @@ func omissionErrors(defs jsonschema.Definitions, source sourceTypes, declaration
 }
 
 func defName(declaration string) string {
-	return schemaName(bareName(declaration))
+	clause, _, _ := strings.Cut(declaration, ".")
+	return schemaName(definitionName(clause, bareName(declaration)))
 }
 
 func (checker *omissionChecker) checkDeclarationAndType(declaration string, expr ast.Expr) error {

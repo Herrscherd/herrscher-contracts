@@ -1,4 +1,4 @@
-// Package connectortest holds the checks a connector plugin's tests run against its [contracts.Connector].
+// Package connectortest holds the checks a connector plugin's tests run against its [connector.Connector].
 package connectortest
 
 import (
@@ -15,7 +15,7 @@ import (
 	"testing"
 	"time"
 
-	contracts "github.com/Herrscherd/herrscher-contracts"
+	connectorport "github.com/Herrscherd/herrscher-contracts/connector"
 )
 
 const callTimeout = 10 * time.Second
@@ -30,16 +30,16 @@ type reporter interface {
 // Invocation is one call a check runs: the name of the operation and the call the host would hand it.
 type Invocation struct {
 	Operation string
-	Call      contracts.OperationCall
+	Call      connectorport.OperationCall
 }
 
-// CheckConnectorDeclarations fails the test unless connector passes [contracts.Connector.Validate]: unique names, known effects and roles, exactly one required target per operation, a required scoped path for every write, a size cap exactly where a stream or a local source needs one, and a sign in that matches the settings of each kind.
-func CheckConnectorDeclarations(tb testing.TB, connector *contracts.Connector) {
+// CheckConnectorDeclarations fails the test unless connector passes [connector.Connector.Validate]: unique names, known effects and roles, exactly one required target per operation, a required scoped path for every write, a size cap exactly where a stream or a local source needs one, and a sign in that matches the settings of each kind.
+func CheckConnectorDeclarations(tb testing.TB, connector *connectorport.Connector) {
 	tb.Helper()
 	checkConnectorDeclarations(tb, connector)
 }
 
-func checkConnectorDeclarations(report reporter, connector *contracts.Connector) {
+func checkConnectorDeclarations(report reporter, connector *connectorport.Connector) {
 	report.Helper()
 	if err := connector.Validate(); err != nil {
 		report.Errorf("Validate: %v", err)
@@ -47,12 +47,12 @@ func checkConnectorDeclarations(report reporter, connector *contracts.Connector)
 }
 
 // CheckConnectorKeepsSecrets builds an instance of connector from config with a distinct canary for every secret its kind declares, runs invocations in order on it, and fails the test when a canary, or a secret the plugin wrote back through Replace, appears as is, in base64 or in hex in the data, the stream or the error of any call.
-func CheckConnectorKeepsSecrets(tb testing.TB, connector *contracts.Connector, config contracts.ConnectorConfig, invocations ...Invocation) {
+func CheckConnectorKeepsSecrets(tb testing.TB, connector *connectorport.Connector, config connectorport.Config, invocations ...Invocation) {
 	tb.Helper()
 	checkConnectorKeepsSecrets(tb, connector, config, invocations, callTimeout)
 }
 
-func checkConnectorKeepsSecrets(report reporter, connector *contracts.Connector, config contracts.ConnectorConfig, invocations []Invocation, timeout time.Duration) {
+func checkConnectorKeepsSecrets(report reporter, connector *connectorport.Connector, config connectorport.Config, invocations []Invocation, timeout time.Duration) {
 	report.Helper()
 	if len(invocations) == 0 {
 		report.Errorf("no invocation to run: the check would prove nothing")
@@ -62,7 +62,7 @@ func checkConnectorKeepsSecrets(report reporter, connector *contracts.Connector,
 		report.Errorf("kind %q declares no secret: run the check on a kind that has one", config.Kind)
 		return
 	}
-	store := &canaryStore{replaced: make(map[string]contracts.ConnectorSecret)}
+	store := &canaryStore{replaced: make(map[string]connectorport.Secret)}
 	instance, err := connector.Build(context.Background(), config, store)
 	if err != nil {
 		report.Errorf("Build with canary secrets: %v", err)
@@ -88,13 +88,13 @@ func checkConnectorKeepsSecrets(report reporter, connector *contracts.Connector,
 	}
 }
 
-func declaresSecret(connector *contracts.Connector, kindName string) bool {
+func declaresSecret(connector *connectorport.Connector, kindName string) bool {
 	kinds := connector.Kinds()
 	for index := range kinds {
 		if kinds[index].Name != kindName {
 			continue
 		}
-		if kinds[index].SignIn == contracts.SignInOAuth {
+		if kinds[index].SignIn == connectorport.SignInOAuth {
 			return true
 		}
 		for _, setting := range kinds[index].Settings {
@@ -106,7 +106,7 @@ func declaresSecret(connector *contracts.Connector, kindName string) bool {
 	return false
 }
 
-func everythingReturned(output contracts.OperationOutput, runErr error) string {
+func everythingReturned(output connectorport.OperationOutput, runErr error) string {
 	seen := []string{fmt.Sprint(runErr)}
 	if output.Data != nil {
 		seen = append(seen, fmt.Sprintf("%v %+v %#v", output.Data, output.Data, output.Data))
@@ -125,10 +125,10 @@ type canaryStore struct {
 	mu       sync.Mutex
 	reads    int
 	lent     []string
-	replaced map[string]contracts.ConnectorSecret
+	replaced map[string]connectorport.Secret
 }
 
-func (c *canaryStore) Secret(_ context.Context, key string) (contracts.ConnectorSecret, error) {
+func (c *canaryStore) Secret(_ context.Context, key string) (connectorport.Secret, error) {
 	c.mu.Lock()
 	defer c.mu.Unlock()
 	c.reads++
@@ -136,10 +136,10 @@ func (c *canaryStore) Secret(_ context.Context, key string) (contracts.Connector
 		return secret, nil
 	}
 	c.lent = append(c.lent, canaryPrefix+key)
-	return contracts.NewConnectorSecret(canaryPrefix + key)
+	return connectorport.NewSecret(canaryPrefix + key)
 }
 
-func (c *canaryStore) Replace(_ context.Context, key string, secret contracts.ConnectorSecret) error {
+func (c *canaryStore) Replace(_ context.Context, key string, secret connectorport.Secret) error {
 	c.mu.Lock()
 	defer c.mu.Unlock()
 	c.replaced[key] = secret
@@ -198,16 +198,16 @@ func base64Within(encoding *base64.Encoding, offset int, value string) string {
 }
 
 // CheckConnectorStreamUnblocks calls run, the function a plugin binds to a streaming operation, directly on instance with call, so the stream it returns is the plugin's own and not the host's bound.
-func CheckConnectorStreamUnblocks[Instance any](tb testing.TB, run func(ctx context.Context, instance Instance, call contracts.OperationCall) (contracts.OperationOutput, error), instance Instance, call contracts.OperationCall) {
+func CheckConnectorStreamUnblocks[Instance any](tb testing.TB, run func(ctx context.Context, instance Instance, call connectorport.OperationCall) (connectorport.OperationOutput, error), instance Instance, call connectorport.OperationCall) {
 	tb.Helper()
 	checkConnectorStreamUnblocks(tb, run, instance, call, callTimeout)
 }
 
-func checkConnectorStreamUnblocks[Instance any](report reporter, run func(ctx context.Context, instance Instance, call contracts.OperationCall) (contracts.OperationOutput, error), instance Instance, call contracts.OperationCall, timeout time.Duration) {
+func checkConnectorStreamUnblocks[Instance any](report reporter, run func(ctx context.Context, instance Instance, call connectorport.OperationCall) (connectorport.OperationOutput, error), instance Instance, call connectorport.OperationCall, timeout time.Duration) {
 	report.Helper()
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
-	output, err := withDeadline(timeout, func(context.Context) (contracts.OperationOutput, error) {
+	output, err := withDeadline(timeout, func(context.Context) (connectorport.OperationOutput, error) {
 		return run(ctx, instance, call)
 	})
 	if err != nil || output.Stream == nil {
@@ -285,12 +285,12 @@ const readChunk = 32 << 10
 const readSettle = 50 * time.Millisecond
 
 // CheckConnectorHonoursCancel runs invocation on instance with a context already cancelled and fails the test unless Run returns, and the stream it may return ends, within ten seconds.
-func CheckConnectorHonoursCancel(tb testing.TB, instance *contracts.ConnectorInstance, invocation Invocation) {
+func CheckConnectorHonoursCancel(tb testing.TB, instance *connectorport.Instance, invocation Invocation) {
 	tb.Helper()
 	checkConnectorHonoursCancel(tb, instance, invocation, callTimeout)
 }
 
-func checkConnectorHonoursCancel(report reporter, instance *contracts.ConnectorInstance, invocation Invocation, timeout time.Duration) {
+func checkConnectorHonoursCancel(report reporter, instance *connectorport.Instance, invocation Invocation, timeout time.Duration) {
 	report.Helper()
 	_, err := withDeadline(timeout, func(ctx context.Context) (struct{}, error) {
 		callCtx, cancel := context.WithCancel(ctx)
@@ -315,12 +315,12 @@ func ignoreCancel(err error) error {
 }
 
 // CheckConnectorError runs invocation on instance and fails the test unless it returns, within ten seconds, an error matching want.
-func CheckConnectorError(tb testing.TB, instance *contracts.ConnectorInstance, invocation Invocation, want error) {
+func CheckConnectorError(tb testing.TB, instance *connectorport.Instance, invocation Invocation, want error) {
 	tb.Helper()
 	checkConnectorError(tb, instance, invocation, want, callTimeout)
 }
 
-func checkConnectorError(report reporter, instance *contracts.ConnectorInstance, invocation Invocation, want error, timeout time.Duration) {
+func checkConnectorError(report reporter, instance *connectorport.Instance, invocation Invocation, want error, timeout time.Duration) {
 	report.Helper()
 	if !slices.Contains(typedFailures(), want) {
 		report.Errorf("%v is not a connector failure a host tells apart", want)
@@ -347,12 +347,12 @@ type runOutcome struct {
 
 func typedFailures() []error {
 	return []error{
-		contracts.ErrConnectorNotFound, contracts.ErrConnectorUnauthorized, contracts.ErrConnectorForbidden,
-		contracts.ErrConnectorUnsent, contracts.ErrConnectorTooLarge,
+		connectorport.ErrNotFound, connectorport.ErrUnauthorized, connectorport.ErrForbidden,
+		connectorport.ErrUnsent, connectorport.ErrTooLarge,
 	}
 }
 
-func closeInstance(report reporter, instance *contracts.ConnectorInstance) {
+func closeInstance(report reporter, instance *connectorport.Instance) {
 	report.Helper()
 	if err := instance.Close(); err != nil {
 		report.Errorf("Close: %v", err)

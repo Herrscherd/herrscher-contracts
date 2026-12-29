@@ -4,26 +4,26 @@ import (
 	"context"
 	"testing"
 
-	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher-contracts/forge"
 )
 
 type commitLister struct {
 	fakeForge
 }
 
-func (f commitLister) PullRequestCommits(context.Context, contracts.PullRequestRef, contracts.PageRequest) (contracts.Page[contracts.PullRequestCommit], error) {
-	return contracts.Page[contracts.PullRequestCommit]{}, f.refusal()
+func (f commitLister) PullRequestCommits(context.Context, forge.PullRequestRef, forge.PageRequest) (forge.Page[forge.PullRequestCommit], error) {
+	return forge.Page[forge.PullRequestCommit]{}, f.refusal()
 }
 
 type commitAndReviewerLister struct {
 	fakeForge
 }
 
-func (f commitAndReviewerLister) PullRequestCommits(context.Context, contracts.PullRequestRef, contracts.PageRequest) (contracts.Page[contracts.PullRequestCommit], error) {
-	return contracts.Page[contracts.PullRequestCommit]{}, f.refusal()
+func (f commitAndReviewerLister) PullRequestCommits(context.Context, forge.PullRequestRef, forge.PageRequest) (forge.Page[forge.PullRequestCommit], error) {
+	return forge.Page[forge.PullRequestCommit]{}, f.refusal()
 }
 
-func (f commitAndReviewerLister) PullRequestReviewers(context.Context, contracts.PullRequestRef) ([]contracts.PullRequestReviewer, error) {
+func (f commitAndReviewerLister) PullRequestReviewers(context.Context, forge.PullRequestRef) ([]forge.PullRequestReviewer, error) {
 	return nil, f.refusal()
 }
 
@@ -33,13 +33,13 @@ type reviewerLister struct {
 	accounts []string
 }
 
-func (f reviewerLister) PullRequestReviewers(context.Context, contracts.PullRequestRef) ([]contracts.PullRequestReviewer, error) {
+func (f reviewerLister) PullRequestReviewers(context.Context, forge.PullRequestRef) ([]forge.PullRequestReviewer, error) {
 	if err := f.refusal(); err != nil {
 		return nil, err
 	}
-	reviewers := make([]contracts.PullRequestReviewer, 0, len(f.accounts))
+	reviewers := make([]forge.PullRequestReviewer, 0, len(f.accounts))
 	for _, account := range f.accounts {
-		reviewer, err := contracts.NewPullRequestReviewer(account, contracts.ReviewerStanding{State: contracts.ReviewerPending})
+		reviewer, err := forge.NewPullRequestReviewer(account, forge.ReviewerStanding{State: forge.ReviewerPending})
 		if err != nil {
 			return nil, err
 		}
@@ -65,17 +65,17 @@ func TestCheckRefusesForeignHostAcceptsCommitAndReviewerRefusals(t *testing.T) {
 
 type unvalidatedCommitLister struct{}
 
-func (unvalidatedCommitLister) PullRequestCommits(context.Context, contracts.PullRequestRef, contracts.PageRequest) (contracts.Page[contracts.PullRequestCommit], error) {
-	return contracts.Page[contracts.PullRequestCommit]{}, nil
+func (unvalidatedCommitLister) PullRequestCommits(context.Context, forge.PullRequestRef, forge.PageRequest) (forge.Page[forge.PullRequestCommit], error) {
+	return forge.Page[forge.PullRequestCommit]{}, nil
 }
 
 type validatingCommitLister struct{}
 
-func (validatingCommitLister) PullRequestCommits(_ context.Context, _ contracts.PullRequestRef, page contracts.PageRequest) (contracts.Page[contracts.PullRequestCommit], error) {
+func (validatingCommitLister) PullRequestCommits(_ context.Context, _ forge.PullRequestRef, page forge.PageRequest) (forge.Page[forge.PullRequestCommit], error) {
 	if err := page.Validate(); err != nil {
-		return contracts.Page[contracts.PullRequestCommit]{}, err
+		return forge.Page[forge.PullRequestCommit]{}, err
 	}
-	return contracts.Page[contracts.PullRequestCommit]{}, nil
+	return forge.Page[forge.PullRequestCommit]{}, nil
 }
 
 func TestCheckPullRequestCommitListerRefusesInvalidInputFailsAForgeThatAcceptsIt(t *testing.T) {
@@ -114,13 +114,13 @@ func TestCheckPullRequestReviewersSortedOnceReportsARefusedListing(t *testing.T)
 	}
 }
 
-func reviewedPullRef(t *testing.T) contracts.PullRequestRef {
+func reviewedPullRef(t *testing.T) forge.PullRequestRef {
 	t.Helper()
-	repo, err := contracts.ParseRepoRef("github.com/octo/hello")
+	repo, err := forge.ParseRepoRef("github.com/octo/hello")
 	if err != nil {
 		t.Fatalf("ParseRepoRef() error = %v", err)
 	}
-	ref, err := contracts.NewPullRequestRef(repo, 1)
+	ref, err := forge.NewPullRequestRef(repo, 1)
 	if err != nil {
 		t.Fatalf("NewPullRequestRef() error = %v", err)
 	}

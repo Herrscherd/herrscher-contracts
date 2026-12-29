@@ -5,12 +5,6 @@ import (
 	"testing"
 )
 
-type resumableStub struct{ tok string }
-
-func (r resumableStub) ResumeToken() string { return r.tok }
-
-var _ ResumeAware = resumableStub{tok: "abc"}
-
 func TestEventResumeJSON(t *testing.T) {
 	b, err := json.Marshal(Event{Body: ReplyEvent{Resume: "sid-1"}})
 	if err != nil {

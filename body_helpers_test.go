@@ -1,6 +1,8 @@
 package contracts
 
-import "testing"
+import (
+	"testing"
+)
 
 func bodyAs[T EventBody](t *testing.T, body EventBody) T {
 	t.Helper()

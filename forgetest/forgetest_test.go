@@ -10,6 +10,7 @@ import (
 	"time"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher-contracts/forge"
 )
 
 const listedHost = "github.example.com"
@@ -19,7 +20,7 @@ const forgeReads = 9
 type repositoryListing struct {
 	fakeForge
 
-	repos    []contracts.ForgeRepo
+	repos    []forge.Repo
 	lax      bool
 	endless  bool
 	blocks   bool
@@ -29,10 +30,10 @@ type repositoryListing struct {
 	pageErr  error
 }
 
-func (l repositoryListing) Repositories(ctx context.Context, page contracts.PageRequest) (contracts.Page[contracts.ForgeRepo], error) {
+func (l repositoryListing) Repositories(ctx context.Context, page forge.PageRequest) (forge.Page[forge.Repo], error) {
 	if !l.lax {
 		if err := page.Validate(); err != nil {
-			return contracts.Page[contracts.ForgeRepo]{}, l.refusedLimit(err)
+			return forge.Page[forge.Repo]{}, l.refusedLimit(err)
 		}
 	}
 	if l.stall != nil {
@@ -40,20 +41,20 @@ func (l repositoryListing) Repositories(ctx context.Context, page contracts.Page
 	}
 	if l.blocks {
 		<-ctx.Done()
-		return contracts.Page[contracts.ForgeRepo]{}, ctx.Err()
+		return forge.Page[forge.Repo]{}, ctx.Err()
 	}
 	if l.pageErr != nil {
-		return contracts.Page[contracts.ForgeRepo]{}, l.pageErr
+		return forge.Page[forge.Repo]{}, l.pageErr
 	}
 	time.Sleep(l.pace)
 	if l.endless {
-		return contracts.Page[contracts.ForgeRepo]{Next: "more"}, nil
+		return forge.Page[forge.Repo]{Next: "more"}, nil
 	}
 	start := 0
 	if page.Cursor != "" {
 		parsed, err := strconv.Atoi(string(page.Cursor))
 		if err != nil {
-			return contracts.Page[contracts.ForgeRepo]{}, err
+			return forge.Page[forge.Repo]{}, err
 		}
 		start = parsed
 	}
@@ -62,11 +63,11 @@ func (l repositoryListing) Repositories(ctx context.Context, page contracts.Page
 		size = 2
 	}
 	end := min(start+size, len(l.repos))
-	var next contracts.PageCursor
+	var next forge.PageCursor
 	if end < len(l.repos) {
-		next = contracts.PageCursor(strconv.Itoa(end))
+		next = forge.PageCursor(strconv.Itoa(end))
 	}
-	return contracts.Page[contracts.ForgeRepo]{Items: l.repos[start:end], Next: next}, nil
+	return forge.Page[forge.Repo]{Items: l.repos[start:end], Next: next}, nil
 }
 
 func (l repositoryListing) refusedLimit(validation error) error {
@@ -85,31 +86,31 @@ func listedHostRef(t *testing.T) contracts.ForgeHost {
 	return host
 }
 
-func listedRepo(t *testing.T, repoText string) contracts.ForgeRepo {
+func listedRepo(t *testing.T, repoText string) forge.Repo {
 	t.Helper()
 	return listedRepoOn(t, listedHost, repoText)
 }
 
-func listedRepoOn(t *testing.T, hostText, repoText string) contracts.ForgeRepo {
+func listedRepoOn(t *testing.T, hostText, repoText string) forge.Repo {
 	t.Helper()
 	host, err := contracts.ParseForgeHost(hostText)
 	if err != nil {
 		t.Fatalf("ParseForgeHost(%q) error = %v", hostText, err)
 	}
-	repo, err := contracts.ParseRepoRef(repoText)
+	repo, err := forge.ParseRepoRef(repoText)
 	if err != nil {
 		t.Fatalf("ParseRepoRef(%q) error = %v", repoText, err)
 	}
-	listed, err := contracts.NewForgeRepo(host, contracts.ForgeRepoFields{Repo: repo, CloneURL: "https://" + repoText})
+	listed, err := forge.NewRepo(host, forge.RepoFields{Repo: repo, CloneURL: "https://" + repoText})
 	if err != nil {
-		t.Fatalf("NewForgeRepo(%q) error = %v", repoText, err)
+		t.Fatalf("NewRepo(%q) error = %v", repoText, err)
 	}
 	return listed
 }
 
 func TestCheckListsRepositoriesPassesAPagedListing(t *testing.T) {
 	rec := &recorder{}
-	listing := repositoryListing{repos: []contracts.ForgeRepo{
+	listing := repositoryListing{repos: []forge.Repo{
 		listedRepo(t, listedHost+"/octo/one"),
 		listedRepo(t, listedHost+"/octo/two"),
 		listedRepo(t, listedHost+"/octo/three"),
@@ -138,7 +139,7 @@ func TestCheckListsRepositoriesCatchesAListingThatIgnoresTheLimit(t *testing.T) 
 
 func TestCheckListsRepositoriesRequiresInvalidPageLimitForARefusedLimit(t *testing.T) {
 	rec := &recorder{}
-	checkListsRepositories(rec, repositoryListing{limitErr: contracts.ErrForgeNotFound}, listedHostRef(t), callTimeout, listingTimeout)
+	checkListsRepositories(rec, repositoryListing{limitErr: forge.ErrNotFound}, listedHostRef(t), callTimeout, listingTimeout)
 	if len(rec.failures) != 2 {
 		t.Fatalf("listing that refuses a limit with another error reported %d failures, want one per refused limit (2): %q", len(rec.failures), rec.failures)
 	}
@@ -146,18 +147,18 @@ func TestCheckListsRepositoriesRequiresInvalidPageLimitForARefusedLimit(t *testi
 
 func TestCheckListsRepositoriesReportsAPageErrorAsAFailure(t *testing.T) {
 	rec := &recorder{}
-	checkListsRepositories(rec, repositoryListing{pageErr: contracts.ErrForgeUnauthorized}, listedHostRef(t), callTimeout, listingTimeout)
+	checkListsRepositories(rec, repositoryListing{pageErr: forge.ErrUnauthorized}, listedHostRef(t), callTimeout, listingTimeout)
 	if len(rec.failures) != 1 {
 		t.Fatalf("listing that fails a valid page reported %d failures, want 1: %q", len(rec.failures), rec.failures)
 	}
-	if !strings.Contains(rec.failures[0], contracts.ErrForgeUnauthorized.Error()) {
-		t.Fatalf("failure %q does not carry the page error %q", rec.failures[0], contracts.ErrForgeUnauthorized)
+	if !strings.Contains(rec.failures[0], forge.ErrUnauthorized.Error()) {
+		t.Fatalf("failure %q does not carry the page error %q", rec.failures[0], forge.ErrUnauthorized)
 	}
 }
 
 func TestCheckListsRepositoriesCatchesAZeroRepository(t *testing.T) {
 	rec := &recorder{}
-	listing := repositoryListing{repos: []contracts.ForgeRepo{listedRepo(t, listedHost+"/octo/one"), {}}}
+	listing := repositoryListing{repos: []forge.Repo{listedRepo(t, listedHost+"/octo/one"), {}}}
 	checkListsRepositories(rec, listing, listedHostRef(t), callTimeout, listingTimeout)
 	if len(rec.failures) != 1 {
 		t.Fatalf("listing with a zero repository reported %d failures, want 1: %q", len(rec.failures), rec.failures)
@@ -166,7 +167,7 @@ func TestCheckListsRepositoriesCatchesAZeroRepository(t *testing.T) {
 
 func TestCheckListsRepositoriesCatchesARepositoryOnAnotherHost(t *testing.T) {
 	rec := &recorder{}
-	listing := repositoryListing{repos: []contracts.ForgeRepo{
+	listing := repositoryListing{repos: []forge.Repo{
 		listedRepo(t, listedHost+"/octo/one"),
 		listedRepoOn(t, "gitlab.example.com", "gitlab.example.com/octo/two"),
 	}}
@@ -283,55 +284,55 @@ func (f fakeForge) refusal() error {
 		<-f.stall
 	}
 	if f.refuses {
-		return contracts.ErrForgeWrongHost
+		return forge.ErrWrongHost
 	}
 	return nil
 }
 
 func (fakeForge) Manifest() contracts.Manifest { return contracts.Manifest{} }
 
-func (fakeForge) Connection(context.Context) (contracts.ForgeConnection, error) {
-	return contracts.ForgeConnection{}, nil
+func (fakeForge) Connection(context.Context) (forge.Connection, error) {
+	return forge.Connection{}, nil
 }
 
-func (f fakeForge) RepoAccess(context.Context, contracts.ForgeRepoRef) (contracts.RepoPermission, error) {
-	return contracts.PermissionNone, f.refusal()
+func (f fakeForge) RepoAccess(context.Context, forge.RepoRef) (forge.RepoPermission, error) {
+	return forge.PermissionNone, f.refusal()
 }
 
-func (fakeForge) Repositories(context.Context, contracts.PageRequest) (contracts.Page[contracts.ForgeRepo], error) {
-	return contracts.Page[contracts.ForgeRepo]{}, nil
+func (fakeForge) Repositories(context.Context, forge.PageRequest) (forge.Page[forge.Repo], error) {
+	return forge.Page[forge.Repo]{}, nil
 }
 
-func (f fakeForge) OpenPullRequest(context.Context, contracts.PullRequestDraft) (contracts.PullRequest, error) {
-	return contracts.PullRequest{}, f.refusal()
+func (f fakeForge) OpenPullRequest(context.Context, forge.PullRequestDraft) (forge.PullRequest, error) {
+	return forge.PullRequest{}, f.refusal()
 }
 
-func (f fakeForge) PullRequest(context.Context, contracts.PullRequestRef, contracts.Revision) (contracts.PullRequest, error) {
-	return contracts.PullRequest{}, f.refusal()
+func (f fakeForge) PullRequest(context.Context, forge.PullRequestRef, forge.Revision) (forge.PullRequest, error) {
+	return forge.PullRequest{}, f.refusal()
 }
 
-func (f fakeForge) Checks(context.Context, contracts.ForgeRepoRef, contracts.CommitSHA, contracts.PageRequest) (contracts.Page[contracts.Check], error) {
-	return contracts.Page[contracts.Check]{}, f.refusal()
+func (f fakeForge) Checks(context.Context, forge.RepoRef, forge.CommitSHA, forge.PageRequest) (forge.Page[forge.Check], error) {
+	return forge.Page[forge.Check]{}, f.refusal()
 }
 
-func (f fakeForge) JobLog(context.Context, contracts.JobRef, int) ([]byte, error) {
+func (f fakeForge) JobLog(context.Context, forge.JobRef, int) ([]byte, error) {
 	return nil, f.refusal()
 }
 
-func (f fakeForge) ReviewThreads(context.Context, contracts.PullRequestRef, contracts.PageRequest) (contracts.Page[contracts.ReviewThread], error) {
-	return contracts.Page[contracts.ReviewThread]{}, f.refusal()
+func (f fakeForge) ReviewThreads(context.Context, forge.PullRequestRef, forge.PageRequest) (forge.Page[forge.ReviewThread], error) {
+	return forge.Page[forge.ReviewThread]{}, f.refusal()
 }
 
-func (f fakeForge) ReplyToThread(context.Context, contracts.ThreadRef, string) error {
+func (f fakeForge) ReplyToThread(context.Context, forge.ThreadRef, string) error {
 	return f.refusal()
 }
 
-func (f fakeForge) Issue(context.Context, contracts.IssueRef) (contracts.Issue, error) {
-	return contracts.Issue{}, f.refusal()
+func (f fakeForge) Issue(context.Context, forge.IssueRef) (forge.Issue, error) {
+	return forge.Issue{}, f.refusal()
 }
 
-func (f fakeForge) Issues(context.Context, contracts.ForgeRepoRef, contracts.IssueQuery, contracts.PageRequest) (contracts.Page[contracts.Issue], error) {
-	return contracts.Page[contracts.Issue]{}, f.refusal()
+func (f fakeForge) Issues(context.Context, forge.RepoRef, forge.IssueQuery, forge.PageRequest) (forge.Page[forge.Issue], error) {
+	return forge.Page[forge.Issue]{}, f.refusal()
 }
 
 type writingForge struct {
@@ -340,16 +341,16 @@ type writingForge struct {
 	checksText bool
 }
 
-func (f writingForge) OpenIssue(_ context.Context, draft contracts.IssueDraft) (contracts.Issue, error) {
+func (f writingForge) OpenIssue(_ context.Context, draft forge.IssueDraft) (forge.Issue, error) {
 	if f.checksText && strings.TrimSpace(draft.Title) == "" {
-		return contracts.Issue{}, contracts.ErrEmptyIssueTitle
+		return forge.Issue{}, forge.ErrEmptyIssueTitle
 	}
-	return contracts.Issue{}, f.refusal()
+	return forge.Issue{}, f.refusal()
 }
 
-func (f writingForge) CommentOnIssue(_ context.Context, _ contracts.IssueRef, body string) error {
+func (f writingForge) CommentOnIssue(_ context.Context, _ forge.IssueRef, body string) error {
 	if f.checksText && strings.TrimSpace(body) == "" {
-		return contracts.ErrEmptyComment
+		return forge.ErrEmptyComment
 	}
 	return f.refusal()
 }
@@ -387,9 +388,9 @@ func (r *recorder) Errorf(format string, args ...any) {
 	r.failures = append(r.failures, fmt.Sprintf(format, args...))
 }
 
-func foreignRepo(t *testing.T) contracts.ForgeRepoRef {
+func foreignRepo(t *testing.T) forge.RepoRef {
 	t.Helper()
-	repo, err := contracts.ParseRepoRef("gitlab.example.com/octo/hello")
+	repo, err := forge.ParseRepoRef("gitlab.example.com/octo/hello")
 	if err != nil {
 		t.Fatalf("ParseRepoRef() error = %v", err)
 	}
@@ -418,7 +419,7 @@ func TestCheckRefusesForeignHostIsSilentForAGuardedForge(t *testing.T) {
 
 func TestCheckRefusesForeignHostRefusesAZeroForeignRepository(t *testing.T) {
 	rec := &recorder{}
-	checkRefusesForeignHost(rec, fakeForge{refuses: true}, contracts.ForgeRepoRef{}, callTimeout)
+	checkRefusesForeignHost(rec, fakeForge{refuses: true}, forge.RepoRef{}, callTimeout)
 	if len(rec.failures) != 1 {
 		t.Fatalf("zero foreign repository reported %d failures, want 1: %q", len(rec.failures), rec.failures)
 	}
@@ -461,7 +462,7 @@ type requiredForge struct {
 	fakeForge
 }
 
-func (f requiredForge) RequiredChecks(context.Context, contracts.ForgeRepoRef, contracts.BranchName) ([]contracts.RequiredCheck, error) {
+func (f requiredForge) RequiredChecks(context.Context, forge.RepoRef, forge.BranchName) ([]forge.RequiredCheck, error) {
 	return nil, f.refusal()
 }
 

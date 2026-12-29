@@ -1,4 +1,4 @@
-// Package forgetest holds the checks a forge plugin's tests run against its implementation of [contracts.Forge].
+// Package forgetest holds the checks a forge plugin's tests run against its implementation of [forge.Forge].
 package forgetest
 
 import (
@@ -9,6 +9,7 @@ import (
 	"time"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
+	forgeport "github.com/Herrscherd/herrscher-contracts/forge"
 )
 
 type reporter interface {
@@ -17,12 +18,12 @@ type reporter interface {
 }
 
 type foreignRefs struct {
-	commit contracts.CommitSHA
-	pull   contracts.PullRequestRef
-	issue  contracts.IssueRef
-	job    contracts.JobRef
-	thread contracts.ThreadRef
-	branch contracts.BranchName
+	commit forgeport.CommitSHA
+	pull   forgeport.PullRequestRef
+	issue  forgeport.IssueRef
+	job    forgeport.JobRef
+	thread forgeport.ThreadRef
+	branch forgeport.BranchName
 }
 
 type namedCall struct {
@@ -30,13 +31,13 @@ type namedCall struct {
 	run  func(ctx context.Context) error
 }
 
-// CheckRefusesForeignHost calls every method of forge that takes a repository, a pull request, a job, a thread or an issue, and the listing of a ConditionalIssues when forge implements it, each with a reference on the foreign host, and fails the test for each call that does not return an error matching [contracts.ErrForgeWrongHost].
-func CheckRefusesForeignHost(tb testing.TB, forge contracts.Forge, foreign contracts.ForgeRepoRef) {
+// CheckRefusesForeignHost calls every method of forge that takes a repository, a pull request, a job, a thread or an issue, and the listing of a ConditionalIssues when forge implements it, each with a reference on the foreign host, and fails the test for each call that does not return an error matching [forge.ErrWrongHost].
+func CheckRefusesForeignHost(tb testing.TB, forge forgeport.Forge, foreign forgeport.RepoRef) {
 	tb.Helper()
 	checkRefusesForeignHost(tb, forge, foreign, callTimeout)
 }
 
-func checkRefusesForeignHost(report reporter, forge contracts.Forge, foreign contracts.ForgeRepoRef, timeout time.Duration) {
+func checkRefusesForeignHost(report reporter, forge forgeport.Forge, foreign forgeport.RepoRef, timeout time.Duration) {
 	report.Helper()
 	refs, err := newForeignRefs(foreign)
 	if err != nil {
@@ -45,7 +46,7 @@ func checkRefusesForeignHost(report reporter, forge contracts.Forge, foreign con
 	}
 	for _, call := range foreignCalls(forge, foreign, refs) {
 		callErr := runWithDeadline(call, timeout)
-		if !errors.Is(callErr, contracts.ErrForgeWrongHost) {
+		if !errors.Is(callErr, forgeport.ErrWrongHost) {
 			report.Errorf("%s with a repository on another host: error = %v, want ErrForgeWrongHost", call.name, callErr)
 		}
 	}
@@ -80,8 +81,8 @@ func withDeadline[Value any](parent context.Context, timeout time.Duration, run 
 	}
 }
 
-// CheckListsRepositories lists the repositories of forge one at a time, and fails the test unless the listing refuses a limit below 0 or above [contracts.MaxPageLimit] with [contracts.ErrInvalidPageLimit], returns the error of a valid page as a failure, ends with an empty Next, and holds only repositories on host, the forge host the plugin serves.
-func CheckListsRepositories(tb testing.TB, forge contracts.Forge, host contracts.ForgeHost) {
+// CheckListsRepositories lists the repositories of forge one at a time, and fails the test unless the listing refuses a limit below 0 or above [forge.MaxPageLimit] with [forge.ErrInvalidPageLimit], returns the error of a valid page as a failure, ends with an empty Next, and holds only repositories on host, the forge host the plugin serves.
+func CheckListsRepositories(tb testing.TB, forge forgeport.Forge, host contracts.ForgeHost) {
 	tb.Helper()
 	checkListsRepositories(tb, forge, host, callTimeout, listingTimeout)
 }
@@ -96,13 +97,13 @@ var (
 	errWalkEndless = errors.New("did not end within the page budget")
 )
 
-type pageLister[Item any] func(ctx context.Context, cursor contracts.PageCursor) (contracts.Page[Item], error)
+type pageLister[Item any] func(ctx context.Context, cursor forgeport.PageCursor) (forgeport.Page[Item], error)
 
 func walkPages[Item any](ctx context.Context, pageTimeout time.Duration, list pageLister[Item], visit func([]Item)) error {
-	var cursor contracts.PageCursor
+	var cursor forgeport.PageCursor
 	for range maxPages {
 		position := cursor
-		page, err := withDeadline(ctx, pageTimeout, func(callCtx context.Context) (contracts.Page[Item], error) {
+		page, err := withDeadline(ctx, pageTimeout, func(callCtx context.Context) (forgeport.Page[Item], error) {
 			return list(callCtx, position)
 		})
 		if ctx.Err() != nil {
@@ -122,13 +123,13 @@ func walkPages[Item any](ctx context.Context, pageTimeout time.Duration, list pa
 
 type listingCheck struct {
 	report      reporter
-	forge       contracts.Forge
+	forge       forgeport.Forge
 	host        contracts.ForgeHost
 	pageTimeout time.Duration
 	budget      time.Duration
 }
 
-func checkListsRepositories(report reporter, forge contracts.Forge, host contracts.ForgeHost, pageTimeout, budget time.Duration) {
+func checkListsRepositories(report reporter, forge forgeport.Forge, host contracts.ForgeHost, pageTimeout, budget time.Duration) {
 	report.Helper()
 	ctx, cancel := context.WithTimeout(context.Background(), budget)
 	defer cancel()
@@ -139,13 +140,13 @@ func checkListsRepositories(report reporter, forge contracts.Forge, host contrac
 }
 
 func (c listingCheck) refusesLimits(ctx context.Context) bool {
-	for _, limit := range []int{-1, contracts.MaxPageLimit + 1} {
-		_, err := listRepositoryPage(ctx, c.forge, contracts.PageRequest{Limit: limit}, c.pageTimeout)
+	for _, limit := range []int{-1, forgeport.MaxPageLimit + 1} {
+		_, err := listRepositoryPage(ctx, c.forge, forgeport.PageRequest{Limit: limit}, c.pageTimeout)
 		if ctx.Err() != nil {
 			c.reportOverBudget()
 			return false
 		}
-		if !errors.Is(err, contracts.ErrInvalidPageLimit) {
+		if !errors.Is(err, forgeport.ErrInvalidPageLimit) {
 			c.report.Errorf("Repositories with limit %d: error = %v, want ErrInvalidPageLimit", limit, err)
 		}
 	}
@@ -164,11 +165,11 @@ func (c listingCheck) walk(ctx context.Context) {
 	}
 }
 
-func (c listingCheck) listPage(ctx context.Context, cursor contracts.PageCursor) (contracts.Page[contracts.ForgeRepo], error) {
-	return c.forge.Repositories(ctx, contracts.PageRequest{Cursor: cursor, Limit: 1})
+func (c listingCheck) listPage(ctx context.Context, cursor forgeport.PageCursor) (forgeport.Page[forgeport.Repo], error) {
+	return c.forge.Repositories(ctx, forgeport.PageRequest{Cursor: cursor, Limit: 1})
 }
 
-func (c listingCheck) checkHosts(repos []contracts.ForgeRepo) {
+func (c listingCheck) checkHosts(repos []forgeport.Repo) {
 	for _, repo := range repos {
 		if repo.Repo().Host() != c.host {
 			c.report.Errorf("Repositories listed %q, want only repositories on %v", repo.Repo(), c.host)
@@ -180,34 +181,34 @@ func (c listingCheck) reportOverBudget() {
 	c.report.Errorf("Repositories did not finish within %v", c.budget)
 }
 
-func listRepositoryPage(ctx context.Context, forge contracts.Forge, page contracts.PageRequest, timeout time.Duration) (contracts.Page[contracts.ForgeRepo], error) {
-	return withDeadline(ctx, timeout, func(callCtx context.Context) (contracts.Page[contracts.ForgeRepo], error) {
+func listRepositoryPage(ctx context.Context, forge forgeport.Forge, page forgeport.PageRequest, timeout time.Duration) (forgeport.Page[forgeport.Repo], error) {
+	return withDeadline(ctx, timeout, func(callCtx context.Context) (forgeport.Page[forgeport.Repo], error) {
 		return forge.Repositories(callCtx, page)
 	})
 }
 
-func newForeignRefs(foreign contracts.ForgeRepoRef) (foreignRefs, error) {
-	commit, err := contracts.ParseCommitSHA(foreignCommit)
+func newForeignRefs(foreign forgeport.RepoRef) (foreignRefs, error) {
+	commit, err := forgeport.ParseCommitSHA(foreignCommit)
 	if err != nil {
 		return foreignRefs{}, err
 	}
-	pull, err := contracts.NewPullRequestRef(foreign, 1)
+	pull, err := forgeport.NewPullRequestRef(foreign, 1)
 	if err != nil {
 		return foreignRefs{}, err
 	}
-	issue, err := contracts.NewIssueRef(foreign, 1)
+	issue, err := forgeport.NewIssueRef(foreign, 1)
 	if err != nil {
 		return foreignRefs{}, err
 	}
-	job, err := contracts.NewJobRef(foreign, 1)
+	job, err := forgeport.NewJobRef(foreign, 1)
 	if err != nil {
 		return foreignRefs{}, err
 	}
-	thread, err := contracts.NewThreadRef(pull, "foreign-thread")
+	thread, err := forgeport.NewThreadRef(pull, "foreign-thread")
 	if err != nil {
 		return foreignRefs{}, err
 	}
-	branch, err := contracts.ParseBranchName("main")
+	branch, err := forgeport.ParseBranchName("main")
 	if err != nil {
 		return foreignRefs{}, err
 	}
@@ -218,14 +219,14 @@ const callTimeout = 10 * time.Second
 
 const foreignCommit = "0000000000000000000000000000000000000000"
 
-func foreignCalls(forge contracts.Forge, foreign contracts.ForgeRepoRef, refs foreignRefs) []namedCall {
+func foreignCalls(forge forgeport.Forge, foreign forgeport.RepoRef, refs foreignRefs) []namedCall {
 	calls := []namedCall{
 		{"RepoAccess", func(ctx context.Context) error {
 			_, err := forge.RepoAccess(ctx, foreign)
 			return err
 		}},
 		{"OpenPullRequest", func(ctx context.Context) error {
-			_, err := forge.OpenPullRequest(ctx, contracts.PullRequestDraft{Repo: foreign, Head: "topic", Base: "main", Title: "t"})
+			_, err := forge.OpenPullRequest(ctx, forgeport.PullRequestDraft{Repo: foreign, Head: "topic", Base: "main", Title: "t"})
 			return err
 		}},
 		{"PullRequest", func(ctx context.Context) error {
@@ -233,7 +234,7 @@ func foreignCalls(forge contracts.Forge, foreign contracts.ForgeRepoRef, refs fo
 			return err
 		}},
 		{"Checks", func(ctx context.Context) error {
-			_, err := forge.Checks(ctx, foreign, refs.commit, contracts.PageRequest{})
+			_, err := forge.Checks(ctx, foreign, refs.commit, forgeport.PageRequest{})
 			return err
 		}},
 		{"JobLog", func(ctx context.Context) error {
@@ -241,7 +242,7 @@ func foreignCalls(forge contracts.Forge, foreign contracts.ForgeRepoRef, refs fo
 			return err
 		}},
 		{"ReviewThreads", func(ctx context.Context) error {
-			_, err := forge.ReviewThreads(ctx, refs.pull, contracts.PageRequest{})
+			_, err := forge.ReviewThreads(ctx, refs.pull, forgeport.PageRequest{})
 			return err
 		}},
 		{"ReplyToThread", func(ctx context.Context) error {
@@ -252,38 +253,39 @@ func foreignCalls(forge contracts.Forge, foreign contracts.ForgeRepoRef, refs fo
 			return err
 		}},
 		{"Issues", func(ctx context.Context) error {
-			_, err := forge.Issues(ctx, foreign, contracts.IssueQuery{}, contracts.PageRequest{})
+			_, err := forge.Issues(ctx, foreign, forgeport.IssueQuery{}, forgeport.PageRequest{})
 			return err
 		}},
 	}
-	if lister, lists := forge.(contracts.ConditionalIssues); lists {
+	if lister, lists := forge.(forgeport.ConditionalIssues); lists {
 		calls = append(calls, namedCall{"IssuesSince", func(ctx context.Context) error {
-			_, err := lister.IssuesSince(ctx, foreign, contracts.IssueQuery{}, contracts.PageRequest{}, "")
+			_, err := lister.IssuesSince(ctx, foreign, forgeport.IssueQuery{}, forgeport.PageRequest{}, "")
 			return err
 		}})
 	}
-	if lister, lists := forge.(contracts.PullRequestLister); lists {
+	if lister, lists := forge.(forgeport.PullRequestLister); lists {
 		calls = append(calls, namedCall{pullRequestsCall, func(ctx context.Context) error {
-			_, err := lister.PullRequests(ctx, foreign, contracts.PullRequestQuery{}, contracts.PageRequest{})
+			_, err := lister.PullRequests(ctx, foreign, forgeport.PullRequestQuery{}, forgeport.PageRequest{})
 			return err
 		}})
 	}
-	if lister, lists := forge.(contracts.PullRequestCommitLister); lists {
+	if lister, lists := forge.(forgeport.PullRequestCommitLister); lists {
 		calls = append(calls, namedCall{"PullRequestCommits", func(ctx context.Context) error {
-			_, err := lister.PullRequestCommits(ctx, refs.pull, contracts.PageRequest{})
+			_, err := lister.PullRequestCommits(ctx, refs.pull, forgeport.PageRequest{})
 			return err
 		}})
 	}
-	if lister, lists := forge.(contracts.PullRequestReviewerLister); lists {
+	if lister, lists := forge.(forgeport.PullRequestReviewerLister); lists {
 		calls = append(calls, namedCall{"PullRequestReviewers", func(ctx context.Context) error {
 			_, err := lister.PullRequestReviewers(ctx, refs.pull)
 			return err
 		}})
 	}
-	if writer, writes := forge.(contracts.IssueWriter); writes {
-		calls = append(calls,
+	if writer, writes := forge.(forgeport.IssueWriter); writes {
+		calls = append(
+			calls,
 			namedCall{"OpenIssue", func(ctx context.Context) error {
-				_, err := writer.OpenIssue(ctx, contracts.IssueDraft{Repo: foreign, Title: "t"})
+				_, err := writer.OpenIssue(ctx, forgeport.IssueDraft{Repo: foreign, Title: "t"})
 				return err
 			}},
 			namedCall{"CommentOnIssue", func(ctx context.Context) error {
@@ -291,7 +293,7 @@ func foreignCalls(forge contracts.Forge, foreign contracts.ForgeRepoRef, refs fo
 			}},
 		)
 	}
-	if source, reads := forge.(contracts.RequiredChecksSource); reads {
+	if source, reads := forge.(forgeport.RequiredChecksSource); reads {
 		calls = append(calls, namedCall{"RequiredChecks", func(ctx context.Context) error {
 			_, err := source.RequiredChecks(ctx, foreign, refs.branch)
 			return err
@@ -300,15 +302,15 @@ func foreignCalls(forge contracts.Forge, foreign contracts.ForgeRepoRef, refs fo
 	return calls
 }
 
-// CheckIssueWriterRefusesEmptyText calls the writes of writer with an empty title and an empty comment on repo, a repository on the host it serves, and fails the test unless they return [contracts.ErrEmptyIssueTitle] and [contracts.ErrEmptyComment].
-func CheckIssueWriterRefusesEmptyText(tb testing.TB, writer contracts.IssueWriter, repo contracts.ForgeRepoRef) {
+// CheckIssueWriterRefusesEmptyText calls the writes of writer with an empty title and an empty comment on repo, a repository on the host it serves, and fails the test unless they return [forge.ErrEmptyIssueTitle] and [forge.ErrEmptyComment].
+func CheckIssueWriterRefusesEmptyText(tb testing.TB, writer forgeport.IssueWriter, repo forgeport.RepoRef) {
 	tb.Helper()
 	checkIssueWriterRefusesEmptyText(tb, writer, repo, callTimeout)
 }
 
-func checkIssueWriterRefusesEmptyText(report reporter, writer contracts.IssueWriter, repo contracts.ForgeRepoRef, timeout time.Duration) {
+func checkIssueWriterRefusesEmptyText(report reporter, writer forgeport.IssueWriter, repo forgeport.RepoRef, timeout time.Duration) {
 	report.Helper()
-	issue, err := contracts.NewIssueRef(repo, 1)
+	issue, err := forgeport.NewIssueRef(repo, 1)
 	if err != nil {
 		report.Errorf("forgetest: repository %v: %v", repo, err)
 		return
@@ -318,11 +320,11 @@ func checkIssueWriterRefusesEmptyText(report reporter, writer contracts.IssueWri
 		want error
 		run  func(ctx context.Context) error
 	}{
-		{"OpenIssue", contracts.ErrEmptyIssueTitle, func(ctx context.Context) error {
-			_, openErr := writer.OpenIssue(ctx, contracts.IssueDraft{Repo: repo, Title: " "})
+		{"OpenIssue", forgeport.ErrEmptyIssueTitle, func(ctx context.Context) error {
+			_, openErr := writer.OpenIssue(ctx, forgeport.IssueDraft{Repo: repo, Title: " "})
 			return openErr
 		}},
-		{"CommentOnIssue", contracts.ErrEmptyComment, func(ctx context.Context) error {
+		{"CommentOnIssue", forgeport.ErrEmptyComment, func(ctx context.Context) error {
 			return writer.CommentOnIssue(ctx, issue, "")
 		}},
 	}

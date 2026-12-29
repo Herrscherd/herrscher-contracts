@@ -186,16 +186,16 @@ linters:
       - path: ^(cmd|tools)/
         linters: [gosec]
         text: "^G(304|703):"
-      - path: ^registry\.go$
+      - path: ^plugin/registry\.go$
         linters: [gochecknoglobals]
         text: Default
-      - path: ^spawnenv\.go$
+      - path: ^backend/spawnenv\.go$
         linters: [gosec]
         text: "^G101:"
-      - path: ^coordinator_test\.go$
+      - path: ^gateway/coordinator_test\.go$
         linters: [gocritic]
         text: unnamedResult
-      - path: ^coordinator_test\.go$
+      - path: ^gateway/coordinator_test\.go$
         linters: [revive]
         text: confusing-results
 

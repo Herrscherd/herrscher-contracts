@@ -5,6 +5,8 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"path"
+	"strings"
 
 	"github.com/invopop/jsonschema"
 
@@ -22,6 +24,9 @@ const (
 	noticeCodesExtra   = "x-notice-codes"
 	approvalRequestDef = "ApprovalRequest"
 	approvalAnswerDef  = "ApprovalAnswer"
+	uiClause           = "ui"
+	uiPrefix           = "UI"
+	galleryPrefix      = "Gallery"
 )
 
 type message struct {
@@ -68,7 +73,7 @@ func auxiliary() []message {
 
 // Build returns the protocol schema, generated from the types of package protocol and of contracts.
 func Build() (*jsonschema.Schema, error) {
-	reflector := &jsonschema.Reflector{}
+	reflector := &jsonschema.Reflector{Namer: reflectedName}
 	defs := jsonschema.Definitions{}
 	for _, msg := range append(messages(), auxiliary()...) {
 		addDefinition(defs, reflector, msg)
@@ -101,6 +106,22 @@ func Build() (*jsonschema.Schema, error) {
 			messagesExtra: messageList(),
 		},
 	}, nil
+}
+
+type declaredType interface {
+	Name() string
+	PkgPath() string
+}
+
+func reflectedName[T declaredType](declared T) string {
+	return definitionName(path.Base(declared.PkgPath()), declared.Name())
+}
+
+func definitionName(clause, goName string) string {
+	if clause == uiClause && !strings.HasPrefix(goName, galleryPrefix) {
+		return uiPrefix + goName
+	}
+	return goName
 }
 
 func schemaName(goName string) string {

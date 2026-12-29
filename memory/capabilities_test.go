@@ -1,0 +1,24 @@
+package memory
+
+import (
+	"context"
+	"testing"
+)
+
+type capStub struct{}
+
+func (capStub) Locate(context.Context, string) (Location, error) { return Location{}, nil }
+
+func (capStub) Delete(context.Context, string) error { return nil }
+
+var (
+	_ Locator = capStub{}
+	_ Deleter = capStub{}
+)
+
+func TestLocationZeroValue(t *testing.T) {
+	var l Location
+	if l.Link != "" || l.File != "" {
+		t.Fatalf("zero Location should be empty, got %+v", l)
+	}
+}

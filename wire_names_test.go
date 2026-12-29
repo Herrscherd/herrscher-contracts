@@ -2,7 +2,6 @@ package contracts
 
 import (
 	"encoding/json"
-	"slices"
 	"testing"
 	"time"
 
@@ -62,74 +61,6 @@ func TestPromptWithoutLanguageDecodesToUnknown(t *testing.T) {
 	if got.Language != 0 {
 		t.Fatalf("Language = %v from a message without the field, want the zero value", got.Language)
 	}
-}
-
-func TestScrollbackLineJSONKeepsGoFieldNames(t *testing.T) {
-	want := ScrollbackLine{Role: "user", Text: "hello"}
-	const wantJSON = `{"Role":"user","Text":"hello"}`
-	assertJSONRoundTrip(t, want, wantJSON, func(raw []byte) (any, error) {
-		var got ScrollbackLine
-		err := json.Unmarshal(raw, &got)
-		if err == nil && got != want {
-			t.Fatalf("ScrollbackLine decoded to %+v, want %+v", got, want)
-		}
-		return got, err
-	})
-}
-
-func TestScrollbackNoticeJSONKeepsCode(t *testing.T) {
-	want := ScrollbackLine{Role: "notice", Text: "The last message got no reply, send it again if needed.", Notice: &Notice{Code: CodeTurnInterrupted}}
-	const wantJSON = `{"Role":"notice","Text":"The last message got no reply, send it again if needed.","Notice":{"code":47}}`
-	assertJSONRoundTrip(t, want, wantJSON, func(raw []byte) (any, error) {
-		var got ScrollbackLine
-		err := json.Unmarshal(raw, &got)
-		if err == nil && (got.Notice == nil || got.Notice.Code != CodeTurnInterrupted || got.Notice.Args != nil) {
-			t.Fatalf("ScrollbackLine notice decoded to %+v, want %+v", got.Notice, want.Notice)
-		}
-		return got, err
-	})
-}
-
-func TestScrollbackLineTurnIDJSONRoundTrip(t *testing.T) {
-	want := ScrollbackLine{Role: "assistant", Text: "ok", TurnID: "turn-8f31"}
-	const wantJSON = `{"Role":"assistant","Text":"ok","TurnID":"turn-8f31"}`
-	assertJSONRoundTrip(t, want, wantJSON, func(raw []byte) (any, error) {
-		var got ScrollbackLine
-		err := json.Unmarshal(raw, &got)
-		if err == nil && got != want {
-			t.Fatalf("ScrollbackLine decoded to %+v, want %+v", got, want)
-		}
-		return got, err
-	})
-}
-
-func TestScrollbackLinesOfOneTurnRoundTripWithTheirRoles(t *testing.T) {
-	want := []ScrollbackLine{
-		{Role: "user", Text: "bonjour", TurnID: "turn-8f31"},
-		{Role: "assistant", Text: "salut", TurnID: "turn-8f31"},
-	}
-	const wantJSON = `[{"Role":"user","Text":"bonjour","TurnID":"turn-8f31"},{"Role":"assistant","Text":"salut","TurnID":"turn-8f31"}]`
-	assertJSONRoundTrip(t, want, wantJSON, func(raw []byte) (any, error) {
-		var got []ScrollbackLine
-		err := json.Unmarshal(raw, &got)
-		if err == nil && !slices.Equal(got, want) {
-			t.Fatalf("lines of one turn decoded to %+v, want %+v", got, want)
-		}
-		return got, err
-	})
-}
-
-func TestLocationJSONKeepsGoFieldNames(t *testing.T) {
-	want := Location{Link: "obsidian://open?vault=herrscher", File: "/vault/n.md"}
-	const wantJSON = `{"Link":"obsidian://open?vault=herrscher","File":"/vault/n.md"}`
-	assertJSONRoundTrip(t, want, wantJSON, func(raw []byte) (any, error) {
-		var got Location
-		err := json.Unmarshal(raw, &got)
-		if err == nil && got != want {
-			t.Fatalf("Location decoded to %+v, want %+v", got, want)
-		}
-		return got, err
-	})
 }
 
 func TestOutboundFileJSONKeepsGoFieldNames(t *testing.T) {

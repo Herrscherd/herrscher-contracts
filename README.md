@@ -7,9 +7,46 @@ It is types and interfaces plus a few thin helpers. No runtime, no daemon, no
 plugin logic. The root package depends on the Go standard library and on the
 `i18n` sub-package, which brings go-i18n and x/text (see below). Go 1.27.
 
+## Packages
+
+The module is cut by family, so a plugin imports the packages it implements and
+no other.
+
 ```go
-import contracts "github.com/Herrscherd/herrscher-contracts"
+import (
+	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher-contracts/gateway"
+	"github.com/Herrscherd/herrscher-contracts/plugin"
+)
 ```
+
+| Tier | Package | What it holds |
+|---|---|---|
+| 1 | `plugin` | `plugin.Plugin`, the registry, the configuration a plugin reads, and the factories of each family |
+| 2 | `backend` | the model edge: backends, their events, accounts, compaction |
+| 2 | `gateway` | the channel edge: gateways, hubs, the control of a session |
+| 2 | `connector` | the connectors, their operations and their sign in |
+| 2 | `memory` | the memory port, its scopes and the policy of a conversation |
+| 2 | `forge` | the code forges, their references, reviews and checks |
+| 2 | `command` | the command tree |
+| 2 | `ui` | the interface a plugin declares |
+| 3 | `contracts` (the root) | the vocabulary that several families share: identities, access, prompts, tool calls, codes and notices |
+| 4 | `i18n`, `internal/*` | the languages and catalogs, and the helpers of this module |
+
+A package imports only packages of a lower tier. Two families never import each
+other: a type that two of them need goes down to the root, and a type that only
+one family uses lives in that family. Only what depends on several families,
+such as `plugin.Plugin` and its factories, lives in `plugin`. `layers_test.go` lists every package of the module with its
+layer, and fails on an import that does not go down or on a package it does not
+list.
+
+`protocol` is the wire between the host and its clients. The test support
+packages, such as `forgetest`, `connectortest` and `echotest`, are imported from
+`_test.go` files only.
+
+In this document a name with a package prefix, such as `gateway.Gateway`, is in
+that package. A name without one is in the root package or in the package its
+section or its file names.
 
 ## No capability types here
 
@@ -33,168 +70,168 @@ it is absent.
 
 | Port | File | Kind | What it does |
 |---|---|---|---|
-| `Backend` | `backend.go` | required | `Respond(ctx, Prompt, onEvent)` returns a reply, plus `Close` |
-| `ResumeAware` | `backend.go` | optional | exposes an opaque `ResumeToken()` the host persists and feeds back |
-| `ChoiceAware` | `backend.go` | optional | `PendingChoice()`: the turn is blocked on an interactive pick |
-| `ChoiceInjector` | `backend.go` | optional | `InjectChoice` answers that pick out of band |
-| `SkillNative` | `skill.go` | optional | `NativeSkills()`: the backend loads skills itself, so the host skips injection |
-| `Compactor` | `compaction.go` | optional | `Compact(ctx, CompactRequest, onEvent)` shortens a session's context. A backend's is its default, a plugin's is a custom stage |
-| `StageTrigger` | `compaction.go` | optional, on a `Compactor` | `TriggerPercent()` is the share of the window from which a custom stage wants to run, before the host's `AutoCompactPercent`. Zero means the host's threshold |
-| `HistoryEditor` | `history.go` | optional | `ReadHistory(ctx)` returns the conversation the model sees, `PruneHistory(ctx, edits)` prunes tool calls from it in place, all or nothing |
-| `FileProducer` | `backend.go` | optional | `TakeFiles()` hands over the files the last `Respond` rendered, once |
+| `backend.Backend` | `backend/backend.go` | required | `Respond(ctx, Prompt, onEvent)` returns a reply, plus `Close` |
+| `backend.ResumeAware` | `backend/backend.go` | optional | exposes an opaque `ResumeToken()` the host persists and feeds back |
+| `backend.ChoiceAware` | `backend/backend.go` | optional | `backend.PendingChoice()`: the turn is blocked on an interactive pick |
+| `backend.ChoiceInjector` | `backend/backend.go` | optional | `InjectChoice` answers that pick out of band |
+| `backend.SkillNative` | `backend/skill.go` | optional | `NativeSkills()`: the backend loads skills itself, so the host skips injection |
+| `backend.Compactor` | `backend/compact_stack.go` | optional | `Compact(ctx, backend.CompactRequest, onEvent)` shortens a session's context. A backend's is its default, a plugin's is a custom stage |
+| `backend.StageTrigger` | `backend/compaction.go` | optional, on a `backend.Compactor` | `TriggerPercent()` is the share of the window from which a custom stage wants to run, before the host's `AutoCompactPercent`. Zero means the host's threshold |
+| `backend.HistoryEditor` | `backend/history.go` | optional | `ReadHistory(ctx)` returns the conversation the model sees, `PruneHistory(ctx, edits)` prunes tool calls from it in place, all or nothing |
+| `backend.FileProducer` | `backend/backend.go` | optional | `TakeFiles()` hands over the files the last `Respond` rendered, once |
 
 ### Channel edge
 
 | Port | File | Kind | What it does |
 |---|---|---|---|
-| `Gateway` | `gateway.go` | required | `Manifest`, `Post`, `Reply`, `React`, `Menu` |
-| `GatewayCloser` | `gateway.go` | optional | `Close(ctx)` stops the plugin's goroutines and waits for them within `ctx` |
-| `ChannelReader` | `host.go` | optional | `Enabled`, `DefaultChannel`, `EnsureChannel`, `Read`, `Unreact`, `UpsertStatusMessage` |
-| `ChannelAdmin` | `host.go` | optional | `Kind`, `CreateUnder`, `ForumPost`, `Archive`, `Send`, `ChannelRef` |
-| `MenuRouter` | `host.go` | optional | `RouteMenu`: menu picks return to a named route, not to the channel |
-| `Prober` | `host.go` | optional | `Probe` round-trip latency, for liveness |
-| `EventSink` | `event.go` | optional | `Emit(Event)`: the gateway renders the live turn stream itself |
-| `RoutedEventSink` | `event.go` | optional | `EmitTo(Conversation, Event)`, the multi-session variant, preferred over `EventSink` |
-| `Foreground` | `foreground.go` | optional | `RunForeground`: the gateway owns the main thread (a TUI). At most one |
-| `NoticeSink` | `gateway.go` | optional | `Notify(ctx, conv, lang, Notice)`: the gateway renders a notice itself, in the given language, with English as the fallback. Without it, `Degrade` renders the text |
-| `OperatorPoster` | `gateway.go` | optional | `PostNoticeForOperator(ctx, conv, lang, notice)` posts a notice for the operator alone, rendered by the gateway in `lang`, kept out of every session's turn, channel context, quoted reply and history, and out of the gateway's own verbs and tools; the id names every part of a split post, and `WithdrawForOperator(ctx, conv, msg)` removes them all. `Degrade` keeps the port and never falls back to another one (`ErrNoOperatorPost`); `OperatorPosterOf(g)` tells whether g, wrapped or not, has it |
-| `FileSender` | `gateway.go` | optional | `SendFiles(ctx, conv, replyTo, text, files)` posts text with files attached. Without it, `Degrade` replies with a text that lists the names and paths |
-| `SessionControlReceiver` | `session_control.go` | optional | `BindSessionControl` receives the host's session-control handle |
-| `CatalogSource` | `catalog_source.go` | optional, deprecated | `Catalog() fs.FS` on a live instance; use the descriptor field `Plugin.Catalog` instead |
+| `gateway.Gateway` | `gateway/gateway.go` | required | `Manifest`, `Post`, `Reply`, `React`, `Menu` |
+| `gateway.Closer` | `gateway/gateway.go` | optional | `Close(ctx)` stops the plugin's goroutines and waits for them within `ctx` |
+| `gateway.ChannelReader` | `gateway/host.go` | optional | `Enabled`, `DefaultChannel`, `EnsureChannel`, `Read`, `Unreact`, `UpsertStatusMessage` |
+| `gateway.ChannelAdmin` | `gateway/host.go` | optional | `Kind`, `CreateUnder`, `ForumPost`, `Archive`, `Send`, `ChannelRef` |
+| `gateway.MenuRouter` | `gateway/host.go` | optional | `RouteMenu`: menu picks return to a named route, not to the channel |
+| `gateway.Prober` | `gateway/host.go` | optional | `Probe` round-trip latency, for liveness |
+| `gateway.EventSink` | `gateway/event.go` | optional | `Emit(Event)`: the gateway renders the live turn stream itself |
+| `gateway.RoutedEventSink` | `gateway/event.go` | optional | `EmitTo(Conversation, Event)`, the multi-session variant, preferred over `gateway.EventSink` |
+| `gateway.Foreground` | `gateway/foreground.go` | optional | `RunForeground`: the gateway owns the main thread (a TUI). At most one |
+| `gateway.NoticeSink` | `gateway/gateway.go` | optional | `Notify(ctx, conv, lang, Notice)`: the gateway renders a notice itself, in the given language, with English as the fallback. Without it, `gateway.Degrade` renders the text |
+| `gateway.OperatorPoster` | `gateway/gateway.go` | optional | `PostNoticeForOperator(ctx, conv, lang, notice)` posts a notice for the operator alone, rendered by the gateway in `lang`, kept out of every session's turn, channel context, quoted reply and history, and out of the gateway's own verbs and tools; the id names every part of a split post, and `WithdrawForOperator(ctx, conv, msg)` removes them all. `gateway.Degrade` keeps the port and never falls back to another one (`gateway.ErrNoOperatorPost`); `gateway.OperatorPosterOf(g)` tells whether g, wrapped or not, has it |
+| `gateway.FileSender` | `gateway/gateway.go` | optional | `SendFiles(ctx, conv, replyTo, text, files)` posts text with files attached. Without it, `gateway.Degrade` replies with a text that lists the names and paths |
+| `gateway.SessionControlReceiver` | `gateway/session_control.go` | optional | `BindSessionControl` receives the host's session-control handle |
+| `plugin.CatalogSource` | `plugin/catalog_source.go` | optional, deprecated | `Catalog() fs.FS` on a live instance; use the descriptor field `plugin.Plugin.Catalog` instead |
 
 ### Memory
 
 | Port | File | Kind | What it does |
 |---|---|---|---|
-| `Memory` | `memory.go` | required | `Recall`, `Record`, `Search`, `Links`, `Unlink`, `Close`. Passive verbs only |
-| `Provisioner` | `memory.go` | optional | `EnsureProject`, `EnsureAgent` create scope-root nodes |
-| `Locator` | `memory.go` | optional | `Locate` returns openable URIs (`Location{Link, File}`) for a node, where `Link` is a link a person opens in a viewer of their choice |
-| `Deleter` | `memory.go` | optional | `Delete` forgets a node by key, idempotently |
+| `memory.Memory` | `memory/memory.go` | required | `Recall`, `Record`, `Search`, `Links`, `Unlink`, `Close`. Passive verbs only |
+| `memory.Provisioner` | `memory/memory.go` | optional | `EnsureProject`, `EnsureAgent` create scope-root nodes |
+| `memory.Locator` | `memory/memory.go` | optional | `Locate` returns openable URIs (`memory.Location{Link, File}`) for a node, where `Link` is a link a person opens in a viewer of their choice |
+| `memory.Deleter` | `memory/memory.go` | optional | `Delete` forgets a node by key, idempotently |
 
 ### Conversation policy
 
 | Port | File | Kind | What it does |
 |---|---|---|---|
-| `Orchestrator` | `orchestrator.go` | required | `Context`, `Observe`, `Consolidate`, `Close`. Session-scoped |
-| `CurationHook` | `memory.go` | required | `Consolidate`, embedded in `Orchestrator` |
-| `MemoryLender`, `MemoryCommands` | `memory_commands.go` | optional, on a `Plugin` (`MemoryCommands`) | a factory that declares the families a plugin adds to the native families open to plugins (`memory`, `skill`), over the memory a `MemoryLender` borrows for the operator when the command runs; the factory receives the lender and returns `[]FamilyNode` |
-| `TurnReactor` | `turn_reactor.go` | optional | `React` handles in-band memory markers and strips them |
-| `MessageContext` | `message_context.go` | optional | `ContextFor` recalls the background for the message being answered, within a token cap |
-| `CountedContext` | `counted_context.go` | optional | `ContextWithItems` and `ContextForWithItems` return the text of `Context` or `ContextFor` with the nodes it was written from; a node counts once as soon as one of its lines is in the text, so a host can count the memories it injects. An orchestrator without this capability gives an unknown count (`Items` absent), since a host is expected to fall back to `Context` or `ContextFor` |
+| `memory.Orchestrator` | `memory/orchestrator.go` | required | `Context`, `Observe`, `Consolidate`, `Close`. Session-scoped |
+| `memory.CurationHook` | `memory/memory.go` | required | `Consolidate`, embedded in `memory.Orchestrator` |
+| `plugin.MemoryLender`, `plugin.MemoryCommands` | `plugin/memory_commands.go` | optional, on a `plugin.Plugin` (`plugin.MemoryCommands`) | a factory that declares the families a plugin adds to the native families open to plugins (`memory`, `skill`), over the memory a `plugin.MemoryLender` borrows for the operator when the command runs; the factory receives the lender and returns `[]command.FamilyNode` |
+| `memory.TurnReactor` | `memory/turn_reactor.go` | optional | `React` handles in-band memory markers and strips them |
+| `memory.MessageContext` | `memory/message_context.go` | optional | `ContextFor` recalls the background for the message being answered, within a token cap |
+| `memory.CountedContext` | `memory/counted_context.go` | optional | `ContextWithItems` and `ContextForWithItems` return the text of `Context` or `ContextFor` with the nodes it was written from; a node counts once as soon as one of its lines is in the text, so a host can count the memories it injects. An orchestrator without this capability gives an unknown count (`Items` absent), since a host is expected to fall back to `Context` or `ContextFor` |
 
 ### Code forge
 
 | Port | File | Kind | What it does |
 |---|---|---|---|
-| `RequiredChecksSource` | `forge.go` | optional, on a `Forge` | `RequiredChecks(ctx, repo, branch)` returns the `RequiredCheck`s (each built by `NewRequiredCheck`, with a name and an optional app `AppID`) that the rulesets, then the branch protection, of the branch require. A read that fails wraps `ErrRequiredChecksUnknown`, which a host reads as pending, never as an empty list. It lets a host wait for a required check that has not been created yet |
-| `Forge` | `forge.go` | required | `Manifest`, `Connection` (login, token source, permissions, rate limit), `Repositories` (the repositories the account can read, paged), the pull request verbs `OpenPullRequest`, `PullRequest`, `Checks`, `ReviewThreads`, `ReplyToThread`, the CI verb `JobLog` (the tail of a job's log, bounded by `maxBytes`) and `Issue`. One implementation per forge (GitHub, GitLab, Forgejo) |
-| `PullRequestLister` | `forge_pull_listing.go` | optional, on a `Forge` | `PullRequests(ctx, repo, query, page)` lists the pull requests of a repository that a `PullRequestQuery` selects, paged, the most recently updated first, as `PullRequestSummary` values, each carrying its `PullRequestState` (open, merged or closed). The query's `States` are the states listed, the open ones alone when empty. It returns `ErrForgeWrongHost` for a repository on another host, `ErrInvalidPullRequestQuery` for a state that is not declared and `ErrInvalidPageLimit` for a page limit below 0 or above `MaxPageLimit` |
-| `PullRequestReviewerLister` | `forge_reviewers.go` | optional, on a `Forge` | `PullRequestReviewers(ctx, ref)` returns every reviewer of a pull request, unpaged, sorted by account name with each account once and the author left out, as `PullRequestReviewer` values: an account name and a `ReviewerState` (`approved`, `changes_requested`, `commented` or `pending`). A plugin derives the state with `DeriveReviewerState` from the raw `ReviewRecord` values and the requested reviewers, which returns false for an account that is not listed. It returns `ErrForgeWrongHost` for a pull request on another host |
-| `PullRequestCommitLister` | `forge_commit_list.go` | optional, on a `Forge` | `PullRequestCommits(ctx, ref, page)` lists the commits of a pull request, paged, oldest first, as `PullRequestCommit` values: a `CommitSHA`, a title cut at its first line, the author's name and the authoring instant (zero when unknown). Following the cursor to its end lists each commit once. It returns `ErrForgeWrongHost` for a pull request on another host and `ErrInvalidPageLimit` for a page limit outside 0 to `MaxPageLimit` |
+| `forge.RequiredChecksSource` | `forge/forge.go` | optional, on a `forge.Forge` | `RequiredChecks(ctx, repo, branch)` returns the `forge.RequiredCheck`s (each built by `forge.NewRequiredCheck`, with a name and an optional app `AppID`) that the rulesets, then the branch protection, of the branch require. A read that fails wraps `forge.ErrRequiredChecksUnknown`, which a host reads as pending, never as an empty list. It lets a host wait for a required check that has not been created yet |
+| `forge.Forge` | `forge/forge.go` | required | `Manifest`, `Connection` (login, token source, permissions, rate limit), `Repositories` (the repositories the account can read, paged), the pull request verbs `OpenPullRequest`, `forge.PullRequest`, `Checks`, `ReviewThreads`, `ReplyToThread`, the CI verb `JobLog` (the tail of a job's log, bounded by `maxBytes`) and `Issue`. One implementation per forge (GitHub, GitLab, Forgejo) |
+| `forge.PullRequestLister` | `forge/pull_listing.go` | optional, on a `forge.Forge` | `PullRequests(ctx, repo, query, page)` lists the pull requests of a repository that a `forge.PullRequestQuery` selects, paged, the most recently updated first, as `forge.PullRequestSummary` values, each carrying its `PullRequestState` (open, merged or closed). The query's `States` are the states listed, the open ones alone when empty. It returns `forge.ErrWrongHost` for a repository on another host, `forge.ErrInvalidPullRequestQuery` for a state that is not declared and `forge.ErrInvalidPageLimit` for a page limit below 0 or above `forge.MaxPageLimit` |
+| `forge.PullRequestReviewerLister` | `forge/reviewers.go` | optional, on a `forge.Forge` | `PullRequestReviewers(ctx, ref)` returns every reviewer of a pull request, unpaged, sorted by account name with each account once and the author left out, as `forge.PullRequestReviewer` values: an account name and a `forge.ReviewerState` (`approved`, `changes_requested`, `commented` or `pending`). A plugin derives the state with `forge.DeriveReviewerState` from the raw `forge.ReviewRecord` values and the requested reviewers, which returns false for an account that is not listed. It returns `forge.ErrWrongHost` for a pull request on another host |
+| `forge.PullRequestCommitLister` | `forge/commit_list.go` | optional, on a `forge.Forge` | `PullRequestCommits(ctx, ref, page)` lists the commits of a pull request, paged, oldest first, as `forge.PullRequestCommit` values: a `forge.CommitSHA`, a title cut at its first line, the author's name and the authoring instant (zero when unknown). Following the cursor to its end lists each commit once. It returns `forge.ErrWrongHost` for a pull request on another host and `forge.ErrInvalidPageLimit` for a page limit outside 0 to `forge.MaxPageLimit` |
 
 ### Connectors
 
 | Port | File | Kind | What it does |
 |---|---|---|---|
-| `Connector` | `connector.go` | required | the port of `CategoryConnector`: an external capability an agent reads from or acts on. Built by `NewConnector(family, kinds, factory, operations...)` and set as `Plugin.Connector`. Each operation is an `OperationSpec` (name, help key, the `Resource` it touches, typed `OperationParam`s, `Effect`, `Stream`, `MaxBytes`) bound to one function by `NewOperation`. Its `Access()` is that resource with the level its effect implies (`Effect.Level()`), so a plugin declares the access of each verb once, with its effect. `Validate` refuses an operation with no resource (`ErrMissingResource`). The host reads the declarations without building anything and gives each operation a verb `<family> <operation>`, a self tool when it reads, the access check, the approval, the journal and the local file handling. `Validate` refuses a declaration with a `*ConnectorDeclarationError`. An operation with `Proposable` set lets an agent propose a call of it, which the operator then keeps or ignores, and needs `EffectWrite` (`ErrProposableEffect`). A parameter with `OperatorOnly` set is kept for the operator and is an optional `ParamValue` (`ErrOperatorOnlyParam`). The refusal is the host's: herrscher makes it, in a call as in a proposal, from the release that includes herrscher#775, and an older host ignores the field and hands the value to the plugin. An operation with `Occupations` set to an `OccupationWindow` names two of its `ParamValue` parameters as the bounds of the window in which the host gives its occupations (`ErrOccupationWindow` when a bound is not a declared value). `ValidateFamily(family, reserved, registered)` refuses a family that is a verb family of the host (`ErrReservedFamily`) or already declared by another connector (`ErrFamilyTaken`). `Subject` is the canonical approval subject, in which a value of 120 runes or more, or one holding `…sha256:`, reads as its first 120 runes, `…sha256:` and 16 hex digits of its digest, so no literal mimics the digest form of another value. `Validate` also refuses an operation named like a verb the host gives every family (`ErrReservedOperation`, `ReservedOperations`), a setting keyed like a flag of the host's add verb (`ErrReservedSetting`, `ReservedSettings`), a read that declares a local source (`ErrReadWithLocalSource`: sending a file is a write) and a `MaxBytes` above `MaxOperationBytes` (1 GiB) or a `MaxDataBytes` above `MaxOperationDataBytes` (16 MiB) (`ErrSizeCapTooLarge`). `Build` makes a `ConnectorInstance` whose `Run` refuses another target, an undeclared stream, a cap outside the declared one and a call without a required parameter or with a required scoped path at the root (`ErrMissingParam`), hands the plugin only the values, paths and sources the operation declares, bounds every stream and local source to the call's cap, returns an empty output whenever it returns an error, and returns the data, and the `Meta` a text renderer alone reads, encoded once as a `json.RawMessage`, refused past `MaxDataBytes` (`DefaultMaxDataBytes`, 1 MiB, when zero). When a read that declares a scoped path is called at the root of an instance that exposes scopes, the host lists the scopes itself and never calls the plugin; a read that declares no scoped path always runs. A send needs send access to the instance and runs at once under it, with no approval put to the operator per call. A failed write or send counts as having reached the service unless its error wraps `ErrConnectorUnsent` |
+| `connector.Connector` | `connector/connector.go` | required | the port of `CategoryConnector`: an external capability an agent reads from or acts on. Built by `connector.New(family, kinds, factory, operations...)` and set as `plugin.Plugin.Connector`. Each operation is an `connector.OperationSpec` (name, help key, the `Resource` it touches, typed `connector.OperationParam`s, `Effect`, `Stream`, `MaxBytes`) bound to one function by `connector.NewOperation`. Its `Access()` is that resource with the level its effect implies (`Effect.Level()`), so a plugin declares the access of each verb once, with its effect. `Validate` refuses an operation with no resource (`connector.ErrMissingResource`). The host reads the declarations without building anything and gives each operation a verb `<family> <operation>`, a self tool when it reads, the access check, the approval, the journal and the local file handling. `Validate` refuses a declaration with a `*connector.DeclarationError`. An operation with `Proposable` set lets an agent propose a call of it, which the operator then keeps or ignores, and needs `EffectWrite` (`connector.ErrProposableEffect`). A parameter with `OperatorOnly` set is kept for the operator and is an optional `connector.ParamValue` (`connector.ErrOperatorOnlyParam`). The refusal is the host's: herrscher makes it, in a call as in a proposal, from the release that includes herrscher#775, and an older host ignores the field and hands the value to the plugin. An operation with `Occupations` set to an `connector.OccupationWindow` names two of its `connector.ParamValue` parameters as the bounds of the window in which the host gives its occupations (`connector.ErrOccupationWindow` when a bound is not a declared value). `connector.ValidateFamily(family, reserved, registered)` refuses a family that is a verb family of the host (`connector.ErrReservedFamily`) or already declared by another connector (`connector.ErrFamilyTaken`). `Subject` is the canonical approval subject, in which a value of 120 runes or more, or one holding `…sha256:`, reads as its first 120 runes, `…sha256:` and 16 hex digits of its digest, so no literal mimics the digest form of another value. `Validate` also refuses an operation named like a verb the host gives every family (`connector.ErrReservedOperation`, `connector.ReservedOperations`), a setting keyed like a flag of the host's add verb (`connector.ErrReservedSetting`, `connector.ReservedSettings`), a read that declares a local source (`connector.ErrReadWithLocalSource`: sending a file is a write) and a `MaxBytes` above `connector.MaxOperationBytes` (1 GiB) or a `MaxDataBytes` above `connector.MaxOperationDataBytes` (16 MiB) (`connector.ErrSizeCapTooLarge`). `Build` makes a `connector.Instance` whose `Run` refuses another target, an undeclared stream, a cap outside the declared one and a call without a required parameter or with a required scoped path at the root (`connector.ErrMissingParam`), hands the plugin only the values, paths and sources the operation declares, bounds every stream and local source to the call's cap, returns an empty output whenever it returns an error, and returns the data, and the `Meta` a text renderer alone reads, encoded once as a `json.RawMessage`, refused past `MaxDataBytes` (`connector.DefaultMaxDataBytes`, 1 MiB, when zero). When a read that declares a scoped path is called at the root of an instance that exposes scopes, the host lists the scopes itself and never calls the plugin; a read that declares no scoped path always runs. A send needs send access to the instance and runs at once under it, with no approval put to the operator per call. A failed write or send counts as having reached the service unless its error wraps `connector.ErrUnsent` |
 
 ### Implemented by the host, consumed by plugins
 
 | Port | File | What it does |
 |---|---|---|
-| `ForgeReviewer` | `forge_review.go` | the optional verbs of a forge that moves a pull request through review: `MarkReadyForReview` (a draft becomes ready), `SubmitReview` (a `ReviewSubmission` built by `NewReviewSubmission(ref, head, verdict, body)`, which takes the head the review was read at and refuses a zero head, a verdict outside its closed set and a body with no text for `request_changes` or `comment`; a head that moved before the plugin reads it just ahead of the write gives `ErrHeadMoved`, and one that moves after that read leaves the review on the commit it names), `CommentOnLine` (a `LineComment` built by `NewLineComment(ref, head, path, line, side, body)`, anchored to the head it was read at, a relative path, a line from 1 and a `DiffSide`; a head that moved before that same read gives `ErrHeadMoved`), `ResolveThread` (a `ThreadRef`), and `MergeAtHead` (a `PullRequestMerge` built by `NewPullRequestMerge`, which offers only the merge commit and guards it by the head the merge names, a moved head giving `ErrHeadMoved`). A write the forge refuses as invalid, with no more precise sentinel naming the cause, gives `ErrForgeWriteRefused`, and a merge it refuses with a state gives `ForgeMergeRefusedError`. The plugin calls `Validate` on a `ReviewSubmission`, a `LineComment` or a `PullRequestMerge` before it acts on it, and `Validate` refuses the zero value. Found by a type assertion, as `PullRequestFeed` is, so a plugin without them still satisfies `Forge`. `MergeAtHead` is the only merge the contract offers: `Forge` no longer declares `MergePullRequest`, and a plugin that still has the method keeps compiling |
-| `Forge` | `forge.go` | the operations of one forge host: its `Manifest` and `Connection`, the repositories the account can read (`Repositories`, paged), the access a token has to a repository, pull requests (open, read), checks and their job logs, review threads, and issues. Paged reads take a `PageRequest` and return a `Page`; the event stream of pull requests is the optional `PullRequestFeed` interface, found by a type assertion, so a plugin without it still satisfies `Forge`. The revision of an issue listing is the optional `ConditionalIssues` interface, whose `IssuesSince` returns an `IssueListing` and `ErrForgeNotModified` for an unchanged listing, for the same reason. The feed works in process only: the host compiles the plugin that serves a forge into its own binary, and no wire transport carries it. A method on a repository of another host returns `ErrForgeWrongHost`, which the `forgetest` package checks for every method |
-| `ForgeCredentials` | `forge.go` | `Token(ctx, host)` returns the `ForgeToken` for a `ForgeHost`, `Invalidate(ctx, host)` drops it after a 401. The host owns the secrets; a forge plugin never stores a token |
-| `ForgeDeclaration`, `IssueWebhook`, `IssueAnnouncement`, `ErrInvalidIssueWebhook` | `forge_declaration.go` | what a forge plugin declares beside its `Forge` port, set on `Plugin.ForgeDeclaration`: the name the forge shows under (`Name`), the git config key that names its account (`IdentityKey`), and the webhook it posts issue events to. `IssueWebhook` names the route the host serves, the event, delivery and signature headers, the signature prefix (the digest is HMAC-SHA256 of the body under the host's secret), and a `Parse` that reads one delivery into an `IssueAnnouncement`, or reports that the delivery announces nothing. `Validate` refuses a webhook missing any of its parts, and a route that is not a plain path (a leading `/`, safe segments, no `..`, no ServeMux pattern) with `ErrInvalidIssueWebhook` |
-| `SetupDeclaration`, `SetupScreen`, `SetupMode`, `SetupField`, `SetupCheck`, `SetupProbe`, `SetupResult`, `SetupMessage`, `ValidateSetup` | `setup_declaration.go` | how a plugin shows in the host's setup, set on `Plugin.Setup`: the module that installs it, its description, its place in its category, whether it is recommended, the screen that configures it and the trial of its CLI. The host draws the screen, saves the fields, runs the checks and bounds them in time. A check receives only the fields it names in `Reads`, through a `SetupProbe` that also lends it an HTTP GET and a command runner. Every text is a key of the plugin's own catalog, which `ValidateSetup` verifies at startup with the rest of the declaration |
+| `forge.Reviewer` | `forge/review.go` | the optional verbs of a forge that moves a pull request through review: `MarkReadyForReview` (a draft becomes ready), `SubmitReview` (a `forge.ReviewSubmission` built by `forge.NewReviewSubmission(ref, head, verdict, body)`, which takes the head the review was read at and refuses a zero head, a verdict outside its closed set and a body with no text for `request_changes` or `comment`; a head that moved before the plugin reads it just ahead of the write gives `forge.ErrHeadMoved`, and one that moves after that read leaves the review on the commit it names), `CommentOnLine` (a `forge.LineComment` built by `forge.NewLineComment(ref, head, path, line, side, body)`, anchored to the head it was read at, a relative path, a line from 1 and a `forge.DiffSide`; a head that moved before that same read gives `forge.ErrHeadMoved`), `ResolveThread` (a `forge.ThreadRef`), and `MergeAtHead` (a `forge.PullRequestMerge` built by `forge.NewPullRequestMerge`, which offers only the merge commit and guards it by the head the merge names, a moved head giving `forge.ErrHeadMoved`). A write the forge refuses as invalid, with no more precise sentinel naming the cause, gives `forge.ErrWriteRefused`, and a merge it refuses with a state gives `forge.MergeRefusedError`. The plugin calls `Validate` on a `forge.ReviewSubmission`, a `forge.LineComment` or a `forge.PullRequestMerge` before it acts on it, and `Validate` refuses the zero value. Found by a type assertion, as `forge.PullRequestFeed` is, so a plugin without them still satisfies `forge.Forge`. `MergeAtHead` is the only merge the contract offers: `forge.Forge` no longer declares `MergePullRequest`, and a plugin that still has the method keeps compiling |
+| `forge.Forge` | `forge/forge.go` | the operations of one forge host: its `Manifest` and `Connection`, the repositories the account can read (`Repositories`, paged), the access a token has to a repository, pull requests (open, read), checks and their job logs, review threads, and issues. Paged reads take a `forge.PageRequest` and return a `forge.Page`; the event stream of pull requests is the optional `forge.PullRequestFeed` interface, found by a type assertion, so a plugin without it still satisfies `forge.Forge`. The revision of an issue listing is the optional `forge.ConditionalIssues` interface, whose `IssuesSince` returns an `forge.IssueListing` and `forge.ErrNotModified` for an unchanged listing, for the same reason. The feed works in process only: the host compiles the plugin that serves a forge into its own binary, and no wire transport carries it. A method on a repository of another host returns `forge.ErrWrongHost`, which the `forgetest` package checks for every method |
+| `forge.Credentials` | `forge/forge.go` | `Token(ctx, host)` returns the `forge.Token` for a `ForgeHost`, `Invalidate(ctx, host)` drops it after a 401. The host owns the secrets; a forge plugin never stores a token |
+| `forge.Declaration`, `forge.IssueWebhook`, `forge.IssueAnnouncement`, `forge.ErrInvalidIssueWebhook` | `forge/declaration.go` | what a forge plugin declares beside its `forge.Forge` port, set on `plugin.Plugin.ForgeDeclaration`: the name the forge shows under (`Name`), the git config key that names its account (`IdentityKey`), and the webhook it posts issue events to. `forge.IssueWebhook` names the route the host serves, the event, delivery and signature headers, the signature prefix (the digest is HMAC-SHA256 of the body under the host's secret), and a `Parse` that reads one delivery into an `forge.IssueAnnouncement`, or reports that the delivery announces nothing. `Validate` refuses a webhook missing any of its parts, and a route that is not a plain path (a leading `/`, safe segments, no `..`, no ServeMux pattern) with `forge.ErrInvalidIssueWebhook` |
+| `plugin.SetupDeclaration`, `plugin.SetupScreen`, `plugin.SetupMode`, `plugin.SetupField`, `plugin.SetupCheck`, `plugin.SetupProbe`, `plugin.SetupResult`, `plugin.SetupMessage`, `plugin.ValidateSetup` | `plugin/setup_declaration.go` | how a plugin shows in the host's setup, set on `plugin.Plugin.Setup`: the module that installs it, its description, its place in its category, whether it is recommended, the screen that configures it and the trial of its CLI. The host draws the screen, saves the fields, runs the checks and bounds them in time. A check receives only the fields it names in `Reads`, through a `plugin.SetupProbe` that also lends it an HTTP GET and a command runner. Every text is a key of the plugin's own catalog, which `plugin.ValidateSetup` verifies at startup with the rest of the declaration |
 | `UICatalog`, `UICatalogBundle`, `UIMessage` | `protocol/protocol.go` | the answer of `ui catalog --json`: the messages of the catalog of each plugin the client gets, in one language, with their plural forms. See [Interface contributed by a plugin](#interface-contributed-by-a-plugin) |
-| `UIBundle`, `UIDeclaration`, `UIBlock`, `UIBinding`, `UIAction`, `UIIcon`, `LoadUI`, `ValidateUI`, `UIBundle.CheckVerbs`, `UIVerb`, `UIReach` (`UIReachAll`, `UIReachPlugins`, `UIReachNone`, `UIReach.All`), `Reach` on a family, group or leaf | `ui_declaration.go`, `ui_validate.go`, `ui_icon.go`, `ui_reach.go` | what a plugin adds to a client's interface, read from its own `ui` folder set on `Plugin.UI`. See [Interface contributed by a plugin](#interface-contributed-by-a-plugin) |
-| `GalleryOperation`, `GalleryReads`, `GalleryWrites`, `GalleryVerdict`, `GalleryOverview`, `GalleryPage`, `GalleryDetail`, `MaxGalleryID`, `GalleryContent`, `GalleryTriageChange`, `GalleryTriageStep` | `ui_gallery.go` | the operations the client calls on the family of a `gallery` block, and the JSON they answer and take. See [Interface contributed by a plugin](#interface-contributed-by-a-plugin) |
-| `SettingKind`, `SettingChoice`, `ValidateSettings` | `plugin_settings.go` | how a client edits each setting of `Manifest.Config`: its label, group, kind, choices, and whether it needs a restart or is advanced |
+| `ui.Bundle`, `ui.Declaration`, `ui.Block`, `ui.Binding`, `ui.Action`, `ui.Icon`, `plugin.LoadUI`, `plugin.ValidateUI`, `ui.Bundle.CheckVerbs`, `UIVerb`, `UIReach` (`UIReachAll`, `UIReachPlugins`, `UIReachNone`, `UIReach.All`), `Reach` on a family, group or leaf | `ui/declaration.go`, `plugin/ui.go`, `ui_reach.go` | what a plugin adds to a client's interface, read from its own `ui` folder set on `plugin.Plugin.UI`. See [Interface contributed by a plugin](#interface-contributed-by-a-plugin) |
+| `ui.GalleryOperation`, `ui.GalleryReads`, `ui.GalleryWrites`, `ui.GalleryVerdict`, `ui.GalleryOverview`, `ui.GalleryPage`, `ui.GalleryDetail`, `ui.MaxGalleryID`, `ui.GalleryContent`, `ui.GalleryTriageChange`, `ui.GalleryTriageStep` | `ui/gallery.go` | the operations the client calls on the family of a `gallery` block, and the JSON they answer and take. See [Interface contributed by a plugin](#interface-contributed-by-a-plugin) |
+| `SettingKind`, `SettingChoice`, `plugin.ValidateSettings` | `setting.go`, `plugin/settings.go` | how a client edits each setting of `Manifest.Config`: its label, group, kind, choices, and whether it needs a restart or is advanced |
 | `Plurals`, `Messages` | `i18n/messages.go` | the messages of a catalog read from its sources in one language, each with the plural forms go-i18n reads from it, without rendering |
-| `SecretShape` | `secret_shape.go` | a token form a plugin issues, set on `Plugin.SecretShapes`: its fixed `Prefix`, then at least sixteen letters, digits, underscores or hyphens. `Registry.SecretShapes` collects the shapes of every registered plugin, so the host masks the tokens of each plugin it has built in and of no other |
-| `ConnectorHooks`, `ConnectorTool`, `TextView`, `TextRenderer`, `ConnectorScope` | `connector_hooks.go` | what a connector does outside its operations, each optional and set by `Connector.WithHooks`: `Holds` (its own files in `ConnectorConfig.Dir` already name an instance, so the host refuses an add before asking), `Forget` (removes what it keeps of an instance when the operator removes it) and `Tool` (the command it drives, for the health of the host) and `Notify` (the `OperatorNotice`s it has due, polled every `NotifyEvery`, which the host posts to the operator in each operator's language, rendered from the plugin's own catalog keys). `Operation.WithText` binds a `TextRenderer` (`Connector.Text` returns `ErrNoText` for an operation without one) that turns the JSON data of a call into the text a human reads, with the plugin's own catalog keys; `--json` still prints the data. `ConnectorScope` is one entry of the answer the host gives itself to a read that declares a scoped path, called at the root of an instance that exposes scopes |
-| `ConnectorSecrets` | `connector_secret.go` | `Secret(ctx, key)` returns a `ConnectorSecret` the host stored at sign in, only for a key the instance's kind declares secret (`ErrUndeclaredSecret` otherwise, enforced by `Connector.Build`). `Replace(ctx, key, secret)` writes back a secret the service rotated, only under a key the kind declares as a secret setting. An OAuth kind reads its access token under `ConnectorAccessToken` and never replaces it; the host keeps and refreshes the refresh token |
-| `SessionControl` | `session_control.go` | `Dispatch`, `Create` and `Close` (return a `Result`), `Sessions`, `Scrollback`, `Resume`, `Interrupt` |
-| `Coordinator` | `coordinator.go` | `Handoff`, `Delegate`, `Report`, `Merge`, `Seal`, `FanOut`, `Route` |
+| `plugin.SecretShape` | `plugin/secret_shape.go` | a token form a plugin issues, set on `plugin.Plugin.SecretShapes`: its fixed `Prefix`, then at least sixteen letters, digits, underscores or hyphens. `plugin.Registry.SecretShapes` collects the shapes of every registered plugin, so the host masks the tokens of each plugin it has built in and of no other |
+| `connector.Hooks`, `connector.Tool`, `connector.TextView`, `connector.TextRenderer`, `connector.Scope` | `connector/hooks.go` | what a connector does outside its operations, each optional and set by `connector.Connector.WithHooks`: `Holds` (its own files in `connector.Config.Dir` already name an instance, so the host refuses an add before asking), `Forget` (removes what it keeps of an instance when the operator removes it) and `Tool` (the command it drives, for the health of the host) and `Notify` (the `connector.OperatorNotice`s it has due, polled every `NotifyEvery`, which the host posts to the operator in each operator's language, rendered from the plugin's own catalog keys). `connector.Operation.WithText` binds a `connector.TextRenderer` (`connector.Connector.Text` returns `connector.ErrNoText` for an operation without one) that turns the JSON data of a call into the text a human reads, with the plugin's own catalog keys; `--json` still prints the data. `connector.Scope` is one entry of the answer the host gives itself to a read that declares a scoped path, called at the root of an instance that exposes scopes |
+| `connector.Secrets` | `connector/secret.go` | `Secret(ctx, key)` returns a `connector.Secret` the host stored at sign in, only for a key the instance's kind declares secret (`connector.ErrUndeclaredSecret` otherwise, enforced by `connector.Connector.Build`). `Replace(ctx, key, secret)` writes back a secret the service rotated, only under a key the kind declares as a secret setting. An OAuth kind reads its access token under `connector.AccessToken` and never replaces it; the host keeps and refreshes the refresh token |
+| `gateway.SessionControl` | `gateway/session_control.go` | `Dispatch`, `Create` and `Close` (return a `Result`), `Sessions`, `Scrollback`, `Resume`, `Interrupt` |
+| `gateway.Coordinator` | `gateway/coordinator.go` | `Handoff`, `Delegate`, `Report`, `Merge`, `Seal`, `FanOut`, `Route` |
 | `RosterProvider` | `roster.go` | `Agents()`, the agents a session may delegate to |
-| `AgentDirectory` | `agent_voice.go` | `AgentVoices(gateway)`, how each agent speaks on a gateway: its own bot token or the gateway's bot under its name, its `ReplyRule` and the channels where it answers everything. An optional capability of the `SessionControl` a gateway receives, found by a type assertion. The list is sorted by agent name, safe for concurrent calls, and a copy the caller owns |
-| `Liveness` | `liveness.go` | `HeartbeatAck`, the sink for a gateway's keepalive |
+| `gateway.AgentDirectory` | `gateway/agent_voice.go` | `AgentVoices(gateway)`, how each agent speaks on a gateway: its own bot token or the gateway's bot under its name, its `gateway.ReplyRule` and the channels where it answers everything. An optional capability of the `gateway.SessionControl` a gateway receives, found by a type assertion. The list is sorted by agent name, safe for concurrent calls, and a copy the caller owns |
+| `gateway.Liveness` | `gateway/liveness.go` | `HeartbeatAck`, the sink for a gateway's keepalive |
 
 ### Types and helpers, not ports
 
 | Name | File | What it is |
 |---|---|---|
 | `ModelSpec`, `Route`, `RoutePolicy` | `models.go` | a model a vendor serves, its route, and the policy that bounds it, plus `ValidateModels`, `FilterModels`, `GatewayCreds` and `NewGatewayCreds` |
-| `MergeEnv`, `ParseEnvSetting`, `EncodeEnvSetting` | `spawnenv.go` | encode and decode the per-session environment the host injects at spawn, and the `Env*` key constants both sides must use |
+| `backend.MergeEnv`, `backend.ParseEnvSetting`, `backend.EncodeEnvSetting` | `backend/spawnenv.go` | encode and decode the per-session environment the host injects at spawn, and the `Env*` key constants both sides must use |
 | `WithPrincipal`, `PrincipalFrom` | `principal.go` | who is asking, carried on the context |
 | `ApprovalRequest`, `ApprovalAnswer`, `ApprovalDecision`, `ParseApprovalDecision`, `ErrInvalidDecision`, `ApprovalRefusal`, `ParseApprovalRefusal`, `ErrInvalidRefusal`, `ApprovalAsker`, `WithApprovalAsker`, `ApprovalAskerFrom` | `approval.go`, `approval_context.go` | a tool approval asked during a turn and its verdict, and the asker a backend carries on the context |
 | `Serve`, `WithErrorHandler`, `Ask`, `ConnectionError`, `ErrUnreadableAnswer`, `ErrMissingRequestID`, `MaxConcurrentConnections`, `EnvApprovalSocket` | `approvalsock/` | the local Unix socket that carries one approval from the hook to the backend and back, its reported failures, and the environment variable that names its path |
-| `CompactTrigger`, `CompactRequest`, `CompactResult` | `compaction.go` | why a compaction runs (`manual` or `automatic`), and what a stage receives and reports. The host reads only `Note` as text, so producers set `Note` (English) and `Notice` (the code) until the host reads the code |
-| `StageTrigger`, `ValidateStageTriggerPercent`, `ErrStageTriggerPercentOutOfRange` | `compaction.go` | the threshold from which a custom stage asks to run, never later than the host's, and the check the host runs on it |
-| `CompactStage`, `RunCompactStack`, `CompactStageBackend` | `compact_stack.go` | a compaction stack run in order, and the reserved name of the session's backend stage |
+| `CompactTrigger`, `backend.CompactRequest`, `backend.CompactResult` | `compact_trigger.go`, `backend/compaction.go` | why a compaction runs (`manual` or `automatic`), and what a stage receives and reports. The host reads only `Note` as text, so producers set `Note` (English) and `Notice` (the code) until the host reads the code |
+| `backend.StageTrigger`, `backend.ValidateStageTriggerPercent`, `backend.ErrStageTriggerPercentOutOfRange` | `backend/compaction.go` | the threshold from which a custom stage asks to run, never later than the host's, and the check the host runs on it |
+| `backend.CompactStage`, `backend.RunCompactStack`, `backend.CompactStageBackend` | `backend/compact_stack.go` | a compaction stack run in order, and the reserved name of the session's backend stage |
 | `History`, `HistoryMessage`, `HistoryCall`, `HistoryRole`, `HistoryEdit`, `PruneAction`, `PruneOutcome`, `ValidateHistoryEdits` | `history.go` | a session's conversation as a stage reads it, and the edits that prune its tool calls |
 | `ToolCall`, `ToolCallState`, `ToolCallStates`, `ParseToolCallState`, `ErrUnknownToolCallState`, `ErrInvalidToolCall` | `tool_call.go` | one transition of a tool call (`started`, `succeeded` or `failed`) under the same `ID` for its start and finish, the closed set of states, and the check that refuses a malformed call on the wire |
 | `TurnContext`, `TurnPlace`, `TurnSpeaker`, `TurnMessage` | `turn_context.go` | what is known about the conversation an inbound message belongs to, which the host renders into the context of the turn |
 | `TurnMention`, `TurnCheck`, `MentionKind`, `MentionKinds`, `MentionState`, `MentionStates`, `MentionCheckState`, `MentionCheckStates` | `turn_context.go` | a pull request or an issue the message names by its number, with its state, its description and its checks, and the closed sets of their words |
-| `BackendKindTool`, `BackendKindToolDone`, `BackendEvent.ValidateToolCall` | `backend.go`, `tool_call.go` | the kinds that start and finish a tool call, and the check of the call's shape against its kind |
-| `SessionIssue`, `ErrInvalidSessionIssue` | `session_control.go` | the issue a session was opened for, with the task boxes its body holds (`Number`, `Checked`, `Total`), and the refusal of an issue whose `Number` is not above zero or whose `Checked` is negative or above `Total`, on encoding and on decoding alike |
-| `DecodeEvent`, `ErrInvalidEvent` | `event.go` | the entry point that decodes an `Event` from its JSON, and the refusal of a field of the wrong type, named by its wire name, and of an outcome that names no turn outcome |
+| `backend.KindTool`, `backend.KindToolDone`, `backend.Event.ValidateToolCall` | `backend/backend.go` | the kinds that start and finish a tool call, and the check of the call's shape against its kind |
+| `SessionIssue`, `ErrInvalidSessionIssue` | `session_info.go` | the issue a session was opened for, with the task boxes its body holds (`Number`, `Checked`, `Total`), and the refusal of an issue whose `Number` is not above zero or whose `Checked` is negative or above `Total`, on encoding and on decoding alike |
+| `DecodeEvent`, `ErrInvalidEvent` | `event_codec.go`, `event.go` | the entry point that decodes an `Event` from its JSON, and the refusal of a field of the wrong type, named by its wire name, and of an outcome that names no turn outcome |
 | `TurnOutcome`, `TurnFailed`, `TurnInterrupted`, `ParseTurnOutcome`, `ErrUnknownTurnOutcome` | `turn_outcome.go` | how a turn ended when it did not complete (`failed` or `interrupted`), carried by `Event.Outcome` on the terminal reply. The empty outcome is a completed turn. Any other text is refused, and the refusal never repeats it |
-| `HandoffMode`, `HandoffNone`, `HandoffFull`, `HandoffSummary`, `HandoffModes`, `ParseHandoffMode`, `ErrHandoffMode` | `handoff_mode.go` | how much of the earlier conversation a session switch carries into the new backend (`none`, `full`, `summary`), the list of modes in the order they are offered, and the parse of a word into a mode. A word outside the list is refused with `ErrHandoffMode`, which never repeats the word. `HandoffRequest` in `coordinator.go` is a different concept |
+| `HandoffMode`, `HandoffNone`, `HandoffFull`, `HandoffSummary`, `HandoffModes`, `ParseHandoffMode`, `ErrHandoffMode` | `handoff_mode.go` | how much of the earlier conversation a session switch carries into the new backend (`none`, `full`, `summary`), the list of modes in the order they are offered, and the parse of a word into a mode. A word outside the list is refused with `ErrHandoffMode`, which never repeats the word. `gateway.HandoffRequest` in `coordinator.go` is a different concept |
 | `ErrInvalidApproval` | `approval.go` | the refusal of an `ApprovalRequest` or `ApprovalAnswer` field of the wrong JSON type, named by its wire name, and of an `ApprovalAnswer` whose `Decision` names no decision |
 | `HealthState`, `WorstHealth`, `ProbeAccess`, `ProbeReport`, `HealthProber` | `health.go` | the outcome of a health check (`ok`, `degraded`, `down`, `off`, `unknown`), the account it checks, and the plugin level function that runs it |
-| `LimitWindow`, `Limit`, `LimitReport`, `LimitReader`, `ErrLimitsUnavailable`, `ModelUsage` | `limits.go` | the vendor usage limits of an account (`five-hour`, `weekly`, `monthly`), the plan the vendor names, the plugin level function that reads them, and the usage of one model within a turn |
+| `LimitWindow`, `Limit`, `LimitReport`, `LimitReader`, `ErrLimitsUnavailable`, `ModelUsage` | `limits.go`, `budget.go` | the vendor usage limits of an account (`five-hour`, `weekly`, `monthly`), the plan the vendor names, the plugin level function that reads them, and the usage of one model within a turn |
 | `ContextPart`, `ContextMemory`, `ContextSkills`, `ContextDelegation`, `ContextCapabilities`, `ContextIdentity`, `InjectedPart`, `ErrInvalidInjectedPart`, `ErrNegativeInjectedItems`, `ErrNegativeInjectedTokens`, `ErrInvalidInjectedKeys` | `context_part.go` | the blocks the host writes into the context of every turn, the estimated size of each and, for a block that is a list, the number of entries it carries (`Items`, the number of entries the block carries, absent when the host gives no count and `0` when the block carries none, its frame kept) and the key of each entry (`Keys`, absent when the host gives none), carried by `Event.Injected` on the terminal reply. An `Items` below zero is refused both when a part is encoded and when it is decoded, with `ErrNegativeInjectedItems`, and so is a `Tokens` below zero, with `ErrNegativeInjectedTokens`; `Keys` must be exactly one non-empty, unique key per counted entry, and any other set of keys is refused with `ErrInvalidInjectedKeys`; a wrong JSON type in a part is refused with `ErrInvalidInjectedPart` |
 | `ModelReadable` | `attachment_readable.go` | whether the host hands an inbound `Attachment` to a model (an image, a text file, a PDF, JSON, XML, TOML or YAML), read from its type or, without one, its extension. A gateway that stages files itself checks it before downloading |
-| `OutboundFile`, `ValidateOutboundFile`, `ErrInvalidOutboundFile` | `backend.go` | a file a backend rendered to disk (`Path` inside the turn's `Prompt.Outbox`, `Name`, `ContentType`), and the check the host runs before a gateway gets it |
+| `OutboundFile`, `ValidateOutboundFile`, `ErrInvalidOutboundFile` | `prompt.go` | a file a backend rendered to disk (`Path` inside the turn's `Prompt.Outbox`, `Name`, `ContentType`), and the check the host runs before a gateway gets it |
 | `CompactStats`, `CompactOutcome`, `CompactOutcomes`, `ParseCompactOutcome`, `ErrUnknownCompactOutcome`, `ErrNegativeCompactCount` | `compact_stats.go` | what a compaction stage measured for `herrscher usage`, its outcome (`done`, `short`, `failed`, `dry_run`, `skipped`), and the check `CompactStats.Validate` runs on its outcome and counts |
-| `AgentVoice`, `ReplyRule` (`ReplyOnMention`, the zero value, `ReplyInChannels`, `ReplyNever`), `ReplyRules`, `ParseReplyRule`, `ErrUnknownReplyRule`, `BotToken` (`Secret`, `Valid`), `NewBotToken`, `ErrEmptyBotToken`, `ErrInvalidBotToken` | `agent_voice.go` | how one agent speaks on one gateway, when it answers (`mention`, `channels`, `never`), and the bot token it signs in with. The secret of a `BotToken` is unexported: `fmt` prints `[redacted]`, JSON writes `"[redacted]"` or `null` for the zero token, and an empty secret, or one holding anything but visible ASCII characters, is refused. A refused rule text is never repeated |
-| `ForgeToken`, `NewForgeToken`, `ErrEmptyForgeToken`, `TokenSource` (`TokenSourceSaved`, `TokenSourceApp`, `TokenSourceEnv`, `TokenSourceCLI`), `ErrUnknownTokenSource` | `forge_token.go`, `forge_states.go` | a credential for one forge host. Its secret is unexported; `fmt` and `String` print `[redacted]`, and JSON writes only the login and the source, or `null` for the zero token. `TokenSource` says where it came from and renders as `unknown` when it names no source; an empty secret is refused |
-| `ForgeRepo`, `NewForgeRepo`, `ForgeRepoFields`, `ErrInvalidCloneURL` | `forge_repo.go` | a repository a forge lists for the account: its reference, its https clone URL, its description (invalid UTF-8 replaced, then cut to 1024 bytes on a rune boundary), whether it is private and whether it is archived, and its default branch as a `BranchName` (the zero value when the forge gives none). Built only by `NewForgeRepo` from a `ForgeRepoFields`, which refuses a repository off the forge host, and a clone URL that is not an https URL naming that same repository or that `ParseRepoRef` refuses (longer than 512 bytes). A plugin skips a repository it refuses, and a forge served under a base path is not supported |
-| `BranchName`, `ParseBranchName`, `ErrInvalidBranchName` | `forge_refs.go` | a git branch name, checked against the rules of `git check-ref-format --branch`, plus two rules of this package: not `@` alone, and at most 255 bytes. Built only by `ParseBranchName`; the zero value names no branch, and `IsZero` reports it. The error does not repeat the text |
-| `ForgeHost`, `ParseForgeHost`, `ErrInvalidForgeHost`, `ForgeRepoRef`, `ParseRepoRef`, `ErrInvalidRepoRef`, `RequireRepoHost`, `ErrForgeWrongHost` | `forge_host.go`, `forge_repo.go` | a checked forge host (an ASCII DNS name, lowercased, with an optional port that is the web and API port), and a checked repository (host, namespace, name), built only by `ParseRepoRef` from `host/namespace/name`, an https URL, an ssh:// URL or a `git@` address. An ssh:// port is dropped, and port 443 is dropped from every host, so `github.com:443` and `github.com` are the same host. `RequireRepoHost` refuses the zero host or repository, and one that belongs to another host. `==` on a `ForgeRepoRef` is case-sensitive, so match repositories with `SameRepo` |
-| `ReviewSubmission`, `NewReviewSubmission`, `ReviewVerdict` (with `ReviewVerdictApprove`, `ReviewVerdictRequestChanges` and `ReviewVerdictComment`), `LineComment`, `NewLineComment`, `DiffSide` (with `DiffSideLeft` and `DiffSideRight`), `PullRequestMerge`, `NewPullRequestMerge`, `ErrInvalidReviewVerdict`, `ErrReviewBodyRequired`, `ErrInvalidDiffPath`, `ErrInvalidDiffLine`, `ErrInvalidDiffSide`, `ErrMergeMethodRefused`, `ErrHeadMoved` | `forge_review.go`, `forge_states.go`, `forge_errors.go` | the review verbs of `ForgeReviewer`. A verdict and a diff side are closed sets whose zero value is outside them, and their `String` prints the raw number of a value they do not name. A review that asks for changes or comments needs a body with text, and a comment needs a relative path inside the repository, a line from 1 and a side. A review and a comment each carry the head commit they were read at, which a zero head refuses with `ErrInvalidCommitSHA`, and the plugin returns `ErrHeadMoved` instead of acting for one whose head moved before it reads the head just ahead of the write, a head that moves after that read leaving the review or comment on the commit it names. Each of the three has a `Validate` method that refuses the zero value and every invalid field with these sentinels, and the constructors call it. A `PullRequestMerge` is only ever `MergeMethodMerge`: squash and rebase are refused with `ErrMergeMethodRefused`, and a validated merge never carries a zero head |
-| `PullRequestRef`, `NewPullRequestRef`, `IssueRef`, `NewIssueRef`, `JobRef`, `NewJobRef`, `ThreadRef`, `NewThreadRef`, `ErrInvalidRef`, `ForgeLogin`, `ParseForgeLogin`, `ErrInvalidForgeLogin`, `ErrInvalidIssueQuery`, `ErrUnsupportedIssueFilter`, `IssueListing`, `IssueListingRevision`, `IssueListingETag`, `ConditionalIssues`, `PullRequestDraft`, `PullRequest` (with `Checks` and `LatestReview`), `ReviewID`, `PullRequestFeed`, `PullRequestSignal`, `RequiredChecksSource`, `RequiredCheck`, `NewRequiredCheck`, `Check` (with `AppID`, `Attempt`, `StartedAt` and `CompletedAt`), `ReviewThread`, `ReviewComment`, `Issue`, `IssueQuery`, `ForgeActor`, `ForgeConnection`, `ForgeRateLimit`, `Revision`, `CommitSHA`, `ParseCommitSHA`, `ErrInvalidCommitSHA`, `PullRequestCommit`, `NewPullRequestCommit`, `PullRequestReviewer`, `NewPullRequestReviewer`, `ReviewerState`, `ParseReviewerState`, `ReviewerStates`, `ErrUnknownReviewerState`, `ErrEmptyReviewerAccount`, `ReviewRecord`, `DeriveReviewerState` | `forge.go`, `forge_refs.go`, `forge_commit.go`, `forge_commit_list.go`, `forge_reviewers.go` | the values a `Forge` takes and returns. A reference is built only by its `New…` constructor, which refuses a zero repository or a non-positive number. A `Check`'s conclusion is read through `Check.Concluded`, and its duration through `Check.Duration`, which is known only when both `StartedAt` and `CompletedAt` are set and the completion does not precede the start. A zero instant is unknown, not the year one, so a check whose forge reports no start or no completion has no duration; an `IssueQuery` reads its state through `IssueQuery.Listed`, where the zero state lists open issues, and `IssueQuery.Validate` refuses a state, sort or direction outside its closed set. The zero query filters nothing; a `ForgeLogin` is built only by `ParseForgeLogin`, and its zero value names no account. A `CommitSHA` is 40 or 64 lowercase hex digits. A `LatestReview` is a `ReviewID`, compared for equality only; an empty one proves nothing, since the forge reports it both when there is no review and when it reports no reviews, and a host cannot tell the two apart |
-| `PullRequestState`, `PullRequestEventKind`, `ChecksState` (with `ChecksUnknown`, the zero value), `SummarizeChecks`, `SummarizeRequiredChecks` and `RequiredChecksSummary` (with `ErrRequiredChecksUnknown` in `forge_errors.go`), `MergeMethod`, `MergeState`, `CheckStatus`, `CheckConclusion` (with `ConclusionOther`), `AuthorAssociation`, `IssueState` (with `IssueStateUnknown`, the zero value), `IssueSort` and `SortDirection` (both with a `default` zero value), `RepoPermission` | `forge_states.go`, `forge_checks.go`, `forge_issue_query.go` | the closed sets of a forge: a pull request's state, a merge method and the merge state the forge reports, a check's status and conclusion, an author's association, an issue's state (unknown, open or closed), and an account's permission on a repository. Each `String` prints the raw number of a value it does not name, except `TokenSource` and the zero `IssueState`, which print `unknown`. `SummarizeChecks` reads a list of `Check`s as one `ChecksState`: an empty list is `none`, a failed check outranks an action-required one, an action-required one outranks a pending one, and a pending one outranks a pass. `SummarizeRequiredChecks` reads the checks against the requirements a branch has: only the checks a requirement matches count, a required name no check matches is `pending`, a requirement with an `AppID` accepts only that app's check, and when the requirements cannot be read, the `RequiredChecksSummary` returns `pending` (or failed or action required when a check says so) with a `Cause` wrapping `ErrRequiredChecksUnknown`, so a host shows the cause and bounds its wait. A requirement with an empty name is an error matching `ErrEmptyRequiredCheckName`. `SummarizeChecks` counts every check it is given, re-runs included, as published. `SummarizeRequiredChecks` reads only the latest attempt of each name and app, with or without requirements, so the two differ on a re-run; of two runs with the same attempt, the more severe one is read. `NewRequiredCheck` refuses an empty name with `ErrEmptyRequiredCheckName`. Its godoc maps each check conclusion to its state. A check whose conclusion is `action_required` reads as `action_required`, which a host shows as a check waiting for a human action, never as a failure; `other` reads as `failed` |
-| `ToolAccess`, `ToolAccesses`, `ParseToolAccess`, `ErrUnknownToolAccess` | `session_tool_access.go` | the closed set of levels a session's tools run at, from `read_only` to `unrestricted`. Its text form is the wire word, and a word or value that names no level is refused with `ErrUnknownToolAccess` |
+| `gateway.AgentVoice`, `gateway.ReplyRule` (`gateway.ReplyOnMention`, the zero value, `gateway.ReplyInChannels`, `gateway.ReplyNever`), `gateway.ReplyRules`, `gateway.ParseReplyRule`, `gateway.ErrUnknownReplyRule`, `gateway.BotToken` (`Secret`, `Valid`), `gateway.NewBotToken`, `gateway.ErrEmptyBotToken`, `gateway.ErrInvalidBotToken` | `gateway/agent_voice.go` | how one agent speaks on one gateway, when it answers (`mention`, `channels`, `never`), and the bot token it signs in with. The secret of a `gateway.BotToken` is unexported: `fmt` prints `[redacted]`, JSON writes `"[redacted]"` or `null` for the zero token, and an empty secret, or one holding anything but visible ASCII characters, is refused. A refused rule text is never repeated |
+| `forge.Token`, `forge.NewToken`, `forge.ErrEmptyToken`, `forge.TokenSource` (`forge.TokenSourceSaved`, `forge.TokenSourceApp`, `forge.TokenSourceEnv`, `forge.TokenSourceCLI`), `forge.ErrUnknownTokenSource` | `forge/token.go`, `forge/states.go` | a credential for one forge host. Its secret is unexported; `fmt` and `String` print `[redacted]`, and JSON writes only the login and the source, or `null` for the zero token. `forge.TokenSource` says where it came from and renders as `unknown` when it names no source; an empty secret is refused |
+| `forge.Repo`, `forge.NewRepo`, `forge.RepoFields`, `forge.ErrInvalidCloneURL` | `forge/declaration.go`, `forge/repo.go` | a repository a forge lists for the account: its reference, its https clone URL, its description (invalid UTF-8 replaced, then cut to 1024 bytes on a rune boundary), whether it is private and whether it is archived, and its default branch as a `forge.BranchName` (the zero value when the forge gives none). Built only by `forge.NewRepo` from a `forge.RepoFields`, which refuses a repository off the forge host, and a clone URL that is not an https URL naming that same repository or that `forge.ParseRepoRef` refuses (longer than 512 bytes). A plugin skips a repository it refuses, and a forge served under a base path is not supported |
+| `forge.BranchName`, `forge.ParseBranchName`, `forge.ErrInvalidBranchName` | `forge/refs.go` | a git branch name, checked against the rules of `git check-ref-format --branch`, plus two rules of this package: not `@` alone, and at most 255 bytes. Built only by `forge.ParseBranchName`; the zero value names no branch, and `IsZero` reports it. The error does not repeat the text |
+| `ForgeHost`, `ParseForgeHost`, `ErrInvalidForgeHost`, `forge.RepoRef`, `forge.ParseRepoRef`, `forge.ErrInvalidRepoRef`, `forge.RequireRepoHost`, `forge.ErrWrongHost` | `forge_host.go`, `forge/repo.go` | a checked forge host (an ASCII DNS name, lowercased, with an optional port that is the web and API port), and a checked repository (host, namespace, name), built only by `forge.ParseRepoRef` from `host/namespace/name`, an https URL, an ssh:// URL or a `git@` address. An ssh:// port is dropped, and port 443 is dropped from every host, so `github.com:443` and `github.com` are the same host. `forge.RequireRepoHost` refuses the zero host or repository, and one that belongs to another host. `==` on a `forge.RepoRef` is case-sensitive, so match repositories with `SameRepo` |
+| `forge.ReviewSubmission`, `forge.NewReviewSubmission`, `forge.ReviewVerdict` (with `forge.ReviewVerdictApprove`, `forge.ReviewVerdictRequestChanges` and `forge.ReviewVerdictComment`), `forge.LineComment`, `forge.NewLineComment`, `forge.DiffSide` (with `forge.DiffSideLeft` and `forge.DiffSideRight`), `forge.PullRequestMerge`, `forge.NewPullRequestMerge`, `forge.ErrInvalidReviewVerdict`, `forge.ErrReviewBodyRequired`, `forge.ErrInvalidDiffPath`, `forge.ErrInvalidDiffLine`, `forge.ErrInvalidDiffSide`, `forge.ErrMergeMethodRefused`, `forge.ErrHeadMoved` | `forge/review.go`, `forge/states.go` | the review verbs of `forge.Reviewer`. A verdict and a diff side are closed sets whose zero value is outside them, and their `String` prints the raw number of a value they do not name. A review that asks for changes or comments needs a body with text, and a comment needs a relative path inside the repository, a line from 1 and a side. A review and a comment each carry the head commit they were read at, which a zero head refuses with `forge.ErrInvalidCommitSHA`, and the plugin returns `forge.ErrHeadMoved` instead of acting for one whose head moved before it reads the head just ahead of the write, a head that moves after that read leaving the review or comment on the commit it names. Each of the three has a `Validate` method that refuses the zero value and every invalid field with these sentinels, and the constructors call it. A `forge.PullRequestMerge` is only ever `forge.MergeMethodMerge`: squash and rebase are refused with `forge.ErrMergeMethodRefused`, and a validated merge never carries a zero head |
+| `forge.PullRequestRef`, `forge.NewPullRequestRef`, `forge.IssueRef`, `forge.NewIssueRef`, `forge.JobRef`, `forge.NewJobRef`, `forge.ThreadRef`, `forge.NewThreadRef`, `forge.ErrInvalidRef`, `forge.Login`, `forge.ParseLogin`, `forge.ErrInvalidLogin`, `forge.ErrInvalidIssueQuery`, `forge.ErrUnsupportedIssueFilter`, `forge.IssueListing`, `forge.IssueListingRevision`, `forge.IssueListingETag`, `forge.ConditionalIssues`, `forge.PullRequestDraft`, `forge.PullRequest` (with `Checks` and `LatestReview`), `forge.ReviewID`, `forge.PullRequestFeed`, `forge.PullRequestSignal`, `forge.RequiredChecksSource`, `forge.RequiredCheck`, `forge.NewRequiredCheck`, `forge.Check` (with `AppID`, `Attempt`, `StartedAt` and `CompletedAt`), `forge.ReviewThread`, `forge.ReviewComment`, `Issue`, `forge.IssueQuery`, `forge.Actor`, `forge.Connection`, `forge.RateLimit`, `forge.Revision`, `forge.CommitSHA`, `forge.ParseCommitSHA`, `forge.ErrInvalidCommitSHA`, `forge.PullRequestCommit`, `forge.NewPullRequestCommit`, `forge.PullRequestReviewer`, `forge.NewPullRequestReviewer`, `forge.ReviewerState`, `forge.ParseReviewerState`, `forge.ReviewerStates`, `forge.ErrUnknownReviewerState`, `forge.ErrEmptyReviewerAccount`, `forge.ReviewRecord`, `forge.DeriveReviewerState` | `forge/refs.go`, `forge/forge.go`, `forge/login.go`, `forge/issue_query.go`, `forge/commit.go`, `forge/commit_list.go`, `forge/reviewers.go` | the values a `forge.Forge` takes and returns. A reference is built only by its `New…` constructor, which refuses a zero repository or a non-positive number. A `forge.Check`'s conclusion is read through `forge.Check.Concluded`, and its duration through `forge.Check.Duration`, which is known only when both `StartedAt` and `CompletedAt` are set and the completion does not precede the start. A zero instant is unknown, not the year one, so a check whose forge reports no start or no completion has no duration; an `forge.IssueQuery` reads its state through `forge.IssueQuery.Listed`, where the zero state lists open issues, and `forge.IssueQuery.Validate` refuses a state, sort or direction outside its closed set. The zero query filters nothing; a `forge.Login` is built only by `forge.ParseLogin`, and its zero value names no account. A `forge.CommitSHA` is 40 or 64 lowercase hex digits. A `LatestReview` is a `forge.ReviewID`, compared for equality only; an empty one proves nothing, since the forge reports it both when there is no review and when it reports no reviews, and a host cannot tell the two apart |
+| `PullRequestState`, `forge.PullRequestEventKind`, `ChecksState` (with `ChecksUnknown`, the zero value), `forge.SummarizeChecks`, `forge.SummarizeRequiredChecks` and `forge.RequiredChecksSummary` (with `forge.ErrRequiredChecksUnknown` in `forge/errors.go`), `forge.MergeMethod`, `forge.MergeState`, `forge.CheckStatus`, `forge.CheckConclusion` (with `forge.ConclusionOther`), `forge.AuthorAssociation`, `forge.IssueState` (with `forge.IssueStateUnknown`, the zero value), `forge.IssueSort` and `forge.SortDirection` (both with a `default` zero value), `forge.RepoPermission` | `pull_request_state.go`, `forge/states.go`, `checks_state.go`, `forge/checks.go`, `forge/issue_query.go` | the closed sets of a forge: a pull request's state, a merge method and the merge state the forge reports, a check's status and conclusion, an author's association, an issue's state (unknown, open or closed), and an account's permission on a repository. Each `String` prints the raw number of a value it does not name, except `forge.TokenSource` and the zero `forge.IssueState`, which print `unknown`. `forge.SummarizeChecks` reads a list of `forge.Check`s as one `ChecksState`: an empty list is `none`, a failed check outranks an action-required one, an action-required one outranks a pending one, and a pending one outranks a pass. `forge.SummarizeRequiredChecks` reads the checks against the requirements a branch has: only the checks a requirement matches count, a required name no check matches is `pending`, a requirement with an `AppID` accepts only that app's check, and when the requirements cannot be read, the `forge.RequiredChecksSummary` returns `pending` (or failed or action required when a check says so) with a `Cause` wrapping `forge.ErrRequiredChecksUnknown`, so a host shows the cause and bounds its wait. A requirement with an empty name is an error matching `forge.ErrEmptyRequiredCheckName`. `forge.SummarizeChecks` counts every check it is given, re-runs included, as published. `forge.SummarizeRequiredChecks` reads only the latest attempt of each name and app, with or without requirements, so the two differ on a re-run; of two runs with the same attempt, the more severe one is read. `forge.NewRequiredCheck` refuses an empty name with `forge.ErrEmptyRequiredCheckName`. Its godoc maps each check conclusion to its state. A check whose conclusion is `action_required` reads as `action_required`, which a host shows as a check waiting for a human action, never as a failure; `other` reads as `failed` |
+| `ToolAccess`, `ToolAccesses`, `ParseToolAccess`, `ErrUnknownToolAccess` | `tool_access.go` | the closed set of levels a session's tools run at, from `read_only` to `unrestricted`. Its text form is the wire word, and a word or value that names no level is refused with `ErrUnknownToolAccess` |
 | `Foot` | `foot.go` | what the foot of the session sidebar shows: `SpendToday`, the cost since the start of the local calendar day, and `LinkedPerson`, the name of the person linked to the connection, omitted when no person is linked |
-| `ErrForgeNotConnected`, `ErrForgeUnauthorized`, `ErrForgeForbidden`, `ErrForgeNotFound`, `ErrForgeNotModified`, `ErrForgeWriteRefused`, `ErrFeedRefused`, `ErrRequiredChecksUnknown`, `ErrEmptyRequiredCheckName`, `ForgeRateLimitedError`, `ForgeMergeRefusedError` | `forge_errors.go` | the failures a caller tells apart on a forge: no credential, refused credential, missing permission, nothing under the reference, an unchanged resource, a write the forge refused as invalid, a refused event feed, the requirements of a branch that cannot be read, a required check with no name, a rate limit that carries its reset time (or says it is unknown), and a merge the forge refused with the state it reports |
-| `ConnectorName`, `ParseConnectorName`, `ScopedPath`, `ParseScopedPath`, `ErrInvalidConnectorWord`, `ErrInvalidScopedPath` | `connector_path.go` | an instance name (1 to 32 lowercase letters, digits, `-` or `_`) and a checked path inside an instance: relative, UTF-8 kept byte for byte (so canonically equivalent spellings, such as NFC and NFD, and look-alikes such as a Latin and a Cyrillic a, stay distinct paths, as a byte-exact service like S3 needs), at most 1024 bytes, no empty, `.` or `..` segment, no backslash, control, invisible or format character. `Within` stops at a segment boundary. Neither refusal repeats the text |
-| `Effect` (`EffectRead`, `EffectWrite`, `EffectSend`, `EffectAdmin`), `ParamRole` (`ParamTarget`, `ParamScopedPath`, `ParamLocalSource`, `ParamLocalSink`, `ParamValue`), `OperationCall`, `OperationOutput`, `BoundStream`, `ConnectorConfig`, `ConnectorFactory` | `connector.go`, `connector_stream.go` | what an operation does and what each of its parameters names, the checked call a plugin receives (target, paths, values, sources as readers, cap), what it returns (JSON data and an optional stream), and the bound a stream gets |
-| `SignIn` (`SignInNone`, `SignInKeys`, `SignInOAuth`, `SignInInteractive`), `ConnectorKind`, `ConnectorSetting`, `OAuthEndpoint`, `InteractiveSignIn`, `SignInRun`, `SignInTerminal`, `ConnectorSecret`, `NewConnectorSecret` | `connector_signin.go`, `connector_secret.go` | how the operator connects an instance of each kind, the settings it takes and which are secret, and a secret that never prints through fmt or JSON. An interactive kind may keep its credential in `ConnectorConfig.Dir` and declare no secret; a `SignInOnly` secret is asked by the host and handed to the sign in through `SignInRun.Secrets`, never stored; a `Linked` kind's sign in also runs in the daemon, handing each link to `SignInRun.Link`, which the host posts to the operator alone; `SignInRun.Claim` refuses a name taken while the sign in waited. The OAuth client registration belongs to the plugin: `OAuthEndpoint` carries its `ClientID`, or names in `ClientIDSetting` the required, non-secret setting where the operator gives the client ID of the instance, and, when the provider needs one, a `PublicClientSecret`, public by design for an installed application. An interactive kind that renews its tokens sets `Renewal` (a token URL over https and a client, no authorisation URL) and returns a `ConnectorGrant` with `Tokens`: the host keeps the refresh token and expiry, lends the plugin only the access token, and renews it at `RenewalEndpoint`, where `HostSetting` names the non-secret setting whose forge host replaces the host of the token URL; a kind that does not renew returns no `Tokens` |
-| `ErrConnectorNotFound`, `ErrConnectorUnauthorized`, `ErrConnectorForbidden`, `ErrConnectorUnsent`, `ErrConnectorTooLarge`, `ErrUnknownOperation`, `ErrUnknownConnectorKind`, `ErrWrongInstance`, `ErrUndeclaredStream`, `ErrMissingParam`, `ErrReservedFamily`, `ErrFamilyTaken`, `ConnectorDeclarationError` and its reasons, `ErrProposableEffect`, `ErrOperatorOnlyParam`, `ErrOccupationWindow`, `OccupationWindow`, `Occupation`, `OccupationOriginSchedule`, `OperationCall.Occupations`, `OperationCall.OccupationsCapped` | `connector_errors.go`, `connector.go` | the failures a host tells apart on a connector call, a write that never left the machine among them, the refusals of a declaration, each located by kind, operation and parameter, and the occupations the host hands an operation that declares a window: a scheduled run with its title and origin, and whether the host stopped listing before the end of the window |
-| `PageRequest`, `PageCursor`, `Page`, `MaxPageLimit`, `ErrInvalidPageLimit` | `forge_page.go` | a paged read: a cursor, a limit from 0 to `MaxPageLimit`, and the page that returns the items and the next cursor |
-| `MaxJobLogBytes`, `ValidateLogLimit`, `ErrInvalidLogLimit` | `forge_refs.go` | the largest log tail `Forge.JobLog` returns, and the check of a requested size against it |
-| `Family`, `Group`, `Leaf`, `FamilyNode`, `GroupNode`, `LeafNode`, `Tree`, `Native`, `PluginRoot`, `Role` (`RoleViewer`, `RoleMember`, `RoleOperator`, `RoleOwner`), `Access`, `Level`, `Spec` and the `Err*` sentinels of mounting | `tree.go`, `tree_node.go`, `tree_root.go`, `tree_types.go`, `tree_errors.go` | the command tree a plugin declares: families, groups and leaves inheriting role, session access, reach and resource. `Tree.Insert` checks every node at mount and refuses with the path of the command that breaks a rule. `Spec` is the catalog of the mounted commands |
-| `CheckRefusesForeignHost`, `CheckListsRepositories`, `CheckPullRequestFeed`, `CheckConditionalIssuesRefusesInvalidInput`, `CheckConditionalIssuesBindsRevisions`, `CheckReviewerRefusesInvalidInput`, `CheckReviewerAnchorsOnHead`, `CheckPullRequestCommitListerRefusesInvalidInput`, `CheckPullRequestReviewersSortedOnce` | `forgetest/` | test support, imported from `_test.go` files only: `CheckRefusesForeignHost` calls every method of a `Forge` that takes a repository, pull request, job, thread or issue with a reference on a foreign host, and fails the test unless each returns `ErrForgeWrongHost`. When the forge also implements `IssueWriter`, `RequiredChecksSource` or `ConditionalIssues`, their methods are called the same way, with the branch `main` and an empty since for `IssuesSince`. `CheckListsRepositories` pages through `Repositories` one item at a time and fails unless a limit outside `MaxPageLimit` is refused with `ErrInvalidPageLimit`, a valid page returns no error, the listing ends with an empty `Next` within 100 pages, and every repository is on the host given. Each page gets ten seconds, a call that ignores its context fails at that deadline, and the whole walk gets two minutes, after which it fails naming the budget. `CheckPullRequestFeed` opens the `PullRequestFeed` of a pull request, cancels it, and fails unless the channel closes within ten seconds of the cancellation and every signal is well formed, with an error signal, if any, the last before the close. A refusal at open passes. A valid signal sent after the cancellation is accepted, and the check does not prove that no new signal follows once the cancellation has been observed nor that no send blocks, so a plugin proves those in its own tests, along with the path of a stream that fails mid-stream, which the check cannot make fail. Its tests run the exported check under `testing/synctest`, so the timeouts are checked against simulated time. `CheckConditionalIssuesRefusesInvalidInput` fails unless an `IssueQuery` outside its closed sets returns `ErrInvalidIssueQuery` and a limit outside its range returns `ErrInvalidPageLimit`. `CheckConditionalIssuesBindsRevisions` fails when the revision of one query, or of one page, is accepted by another, and when a revision of another read gives `ErrForgeNotModified` instead of the listing. `CheckReviewerRefusesInvalidInput` calls `SubmitReview`, `CommentOnLine` and `MergeAtHead` of a `ForgeReviewer` with their zero values and fails unless each returns `ErrInvalidRef`. `CheckReviewerAnchorsOnHead` takes a `ReviewTarget`, an open pull request whose diff holds a line of a file on the right side, and reads its head through the `Forge`. It fails unless a review, a line comment and a merge anchored on that head succeed and the pull request ends merged, and unless the same three anchored on another head each return `ErrHeadMoved` and leave the head, state, latest review and thread count of the pull request as they were. Each page of the thread listing gets ten seconds, the listing ends within 100 pages, and the whole listing of one read gets two minutes, after which the check fails naming the budget. The merge runs last, so the target must be a pull request the plugin's tests own. A merge with a method other than merge never reaches a forge, since `NewPullRequestMerge` refuses it, and a zero commit is refused by the constructors before a forge sees it, so these checks cannot test those refusals; the contracts package tests cover the constructors. A plugin runs these checks against its forge in its own tests, and skips the reviewer checks when its forge does not implement `ForgeReviewer` |
+| `forge.ErrNotConnected`, `forge.ErrUnauthorized`, `forge.ErrForbidden`, `forge.ErrNotFound`, `forge.ErrNotModified`, `forge.ErrWriteRefused`, `forge.ErrFeedRefused`, `forge.ErrRequiredChecksUnknown`, `forge.ErrEmptyRequiredCheckName`, `forge.RateLimitedError`, `forge.MergeRefusedError` | `forge/errors.go` | the failures a caller tells apart on a forge: no credential, refused credential, missing permission, nothing under the reference, an unchanged resource, a write the forge refused as invalid, a refused event feed, the requirements of a branch that cannot be read, a required check with no name, a rate limit that carries its reset time (or says it is unknown), and a merge the forge refused with the state it reports |
+| `ConnectorName`, `ParseConnectorName`, `connector.ScopedPath`, `connector.ParseScopedPath`, `ErrInvalidConnectorWord`, `connector.ErrInvalidScopedPath` | `connector_name.go`, `connector/path.go` | an instance name (1 to 32 lowercase letters, digits, `-` or `_`) and a checked path inside an instance: relative, UTF-8 kept byte for byte (so canonically equivalent spellings, such as NFC and NFD, and look-alikes such as a Latin and a Cyrillic a, stay distinct paths, as a byte-exact service like S3 needs), at most 1024 bytes, no empty, `.` or `..` segment, no backslash, control, invisible or format character. `Within` stops at a segment boundary. Neither refusal repeats the text |
+| `Effect` (`EffectRead`, `EffectWrite`, `EffectSend`, `EffectAdmin`), `connector.ParamRole` (`connector.ParamTarget`, `connector.ParamScopedPath`, `connector.ParamLocalSource`, `connector.ParamLocalSink`, `connector.ParamValue`), `connector.OperationCall`, `connector.OperationOutput`, `connector.BoundStream`, `connector.Config`, `connector.Factory` | `effect.go`, `connector/connector.go`, `connector/stream.go` | what an operation does and what each of its parameters names, the checked call a plugin receives (target, paths, values, sources as readers, cap), what it returns (JSON data and an optional stream), and the bound a stream gets |
+| `connector.SignIn` (`connector.SignInNone`, `connector.SignInKeys`, `connector.SignInOAuth`, `connector.SignInInteractive`), `connector.Kind`, `connector.Setting`, `connector.OAuthEndpoint`, `connector.InteractiveSignIn`, `connector.SignInRun`, `connector.SignInTerminal`, `connector.Secret`, `connector.NewSecret` | `connector/signin.go`, `connector/connector.go`, `connector/secret.go` | how the operator connects an instance of each kind, the settings it takes and which are secret, and a secret that never prints through fmt or JSON. An interactive kind may keep its credential in `connector.Config.Dir` and declare no secret; a `SignInOnly` secret is asked by the host and handed to the sign in through `connector.SignInRun.Secrets`, never stored; a `Linked` kind's sign in also runs in the daemon, handing each link to `connector.SignInRun.Link`, which the host posts to the operator alone; `connector.SignInRun.Claim` refuses a name taken while the sign in waited. The OAuth client registration belongs to the plugin: `connector.OAuthEndpoint` carries its `ClientID`, or names in `ClientIDSetting` the required, non-secret setting where the operator gives the client ID of the instance, and, when the provider needs one, a `PublicClientSecret`, public by design for an installed application. An interactive kind that renews its tokens sets `Renewal` (a token URL over https and a client, no authorisation URL) and returns a `connector.Grant` with `Tokens`: the host keeps the refresh token and expiry, lends the plugin only the access token, and renews it at `RenewalEndpoint`, where `HostSetting` names the non-secret setting whose forge host replaces the host of the token URL; a kind that does not renew returns no `Tokens` |
+| `connector.ErrNotFound`, `connector.ErrUnauthorized`, `connector.ErrForbidden`, `connector.ErrUnsent`, `connector.ErrTooLarge`, `connector.ErrUnknownOperation`, `connector.ErrUnknownKind`, `connector.ErrWrongInstance`, `connector.ErrUndeclaredStream`, `connector.ErrMissingParam`, `connector.ErrReservedFamily`, `connector.ErrFamilyTaken`, `connector.DeclarationError` and its reasons, `connector.ErrProposableEffect`, `connector.ErrOperatorOnlyParam`, `connector.ErrOccupationWindow`, `connector.OccupationWindow`, `connector.Occupation`, `connector.OccupationOriginSchedule`, `connector.OperationCall.Occupations`, `connector.OperationCall.OccupationsCapped` | `connector/errors.go`, `connector/connector.go` | the failures a host tells apart on a connector call, a write that never left the machine among them, the refusals of a declaration, each located by kind, operation and parameter, and the occupations the host hands an operation that declares a window: a scheduled run with its title and origin, and whether the host stopped listing before the end of the window |
+| `forge.PageRequest`, `forge.PageCursor`, `forge.Page`, `forge.MaxPageLimit`, `forge.ErrInvalidPageLimit` | `forge/page.go`, `forge/forge.go` | a paged read: a cursor, a limit from 0 to `forge.MaxPageLimit`, and the page that returns the items and the next cursor |
+| `forge.MaxJobLogBytes`, `forge.ValidateLogLimit`, `forge.ErrInvalidLogLimit` | `forge/refs.go` | the largest log tail `forge.Forge.JobLog` returns, and the check of a requested size against it |
+| `command.Family`, `command.Group`, `command.Leaf`, `command.FamilyNode`, `command.GroupNode`, `command.LeafNode`, `command.Tree`, `command.Native`, `command.PluginRoot`, `Role` (`RoleViewer`, `RoleMember`, `RoleOperator`, `RoleOwner`), `Access`, `Level`, `command.Spec` and the `Err*` sentinels of mounting | `command/tree_node.go`, `command/tree.go`, `command/tree_root.go`, `role.go`, `access.go`, `command/tree_types.go` | the command tree a plugin declares: families, groups and leaves inheriting role, session access, reach and resource. `command.Tree.Insert` checks every node at mount and refuses with the path of the command that breaks a rule. `command.Spec` is the catalog of the mounted commands |
+| `CheckRefusesForeignHost`, `CheckListsRepositories`, `CheckPullRequestFeed`, `CheckConditionalIssuesRefusesInvalidInput`, `CheckConditionalIssuesBindsRevisions`, `CheckReviewerRefusesInvalidInput`, `CheckReviewerAnchorsOnHead`, `CheckPullRequestCommitListerRefusesInvalidInput`, `CheckPullRequestReviewersSortedOnce` | `forgetest/` | test support, imported from `_test.go` files only: `CheckRefusesForeignHost` calls every method of a `forge.Forge` that takes a repository, pull request, job, thread or issue with a reference on a foreign host, and fails the test unless each returns `forge.ErrWrongHost`. When the forge also implements `forge.IssueWriter`, `forge.RequiredChecksSource` or `forge.ConditionalIssues`, their methods are called the same way, with the branch `main` and an empty since for `IssuesSince`. `CheckListsRepositories` pages through `Repositories` one item at a time and fails unless a limit outside `forge.MaxPageLimit` is refused with `forge.ErrInvalidPageLimit`, a valid page returns no error, the listing ends with an empty `Next` within 100 pages, and every repository is on the host given. Each page gets ten seconds, a call that ignores its context fails at that deadline, and the whole walk gets two minutes, after which it fails naming the budget. `CheckPullRequestFeed` opens the `forge.PullRequestFeed` of a pull request, cancels it, and fails unless the channel closes within ten seconds of the cancellation and every signal is well formed, with an error signal, if any, the last before the close. A refusal at open passes. A valid signal sent after the cancellation is accepted, and the check does not prove that no new signal follows once the cancellation has been observed nor that no send blocks, so a plugin proves those in its own tests, along with the path of a stream that fails mid-stream, which the check cannot make fail. Its tests run the exported check under `testing/synctest`, so the timeouts are checked against simulated time. `CheckConditionalIssuesRefusesInvalidInput` fails unless an `forge.IssueQuery` outside its closed sets returns `forge.ErrInvalidIssueQuery` and a limit outside its range returns `forge.ErrInvalidPageLimit`. `CheckConditionalIssuesBindsRevisions` fails when the revision of one query, or of one page, is accepted by another, and when a revision of another read gives `forge.ErrNotModified` instead of the listing. `CheckReviewerRefusesInvalidInput` calls `SubmitReview`, `CommentOnLine` and `MergeAtHead` of a `forge.Reviewer` with their zero values and fails unless each returns `forge.ErrInvalidRef`. `CheckReviewerAnchorsOnHead` takes a `ReviewTarget`, an open pull request whose diff holds a line of a file on the right side, and reads its head through the `forge.Forge`. It fails unless a review, a line comment and a merge anchored on that head succeed and the pull request ends merged, and unless the same three anchored on another head each return `forge.ErrHeadMoved` and leave the head, state, latest review and thread count of the pull request as they were. Each page of the thread listing gets ten seconds, the listing ends within 100 pages, and the whole listing of one read gets two minutes, after which the check fails naming the budget. The merge runs last, so the target must be a pull request the plugin's tests own. A merge with a method other than merge never reaches a forge, since `forge.NewPullRequestMerge` refuses it, and a zero commit is refused by the constructors before a forge sees it, so these checks cannot test those refusals; the contracts package tests cover the constructors. A plugin runs these checks against its forge in its own tests, and skips the reviewer checks when its forge does not implement `forge.Reviewer` |
 | `CheckConnectorDeclarations`, `CheckConnectorKeepsSecrets`, `CheckConnectorStreamUnblocks`, `CheckConnectorHonoursCancel`, `CheckConnectorError`, `CheckGallery`, `CheckGalleryAnswer`, `Invocation` | `connectortest/` | test support, imported from `_test.go` files only: a connector's declarations pass `Validate`; no canary secret lent to an instance, nor a secret the plugin writes back with `Replace`, comes back as is, in hex or in any base64 alphabet at any byte alignment (so inside an HTTP Basic header too) in the data, the stream or the error of a call, and the check fails when given no invocation, a kind with no secret, or calls that read no secret; a written back secret shorter than 16 bytes is not searched for, since it matches ordinary text; the plugin's own stream, called directly and not through the host's bound, lets a Read under way return, and its Close return, within ten seconds once the context is cancelled and the stream closed; a call with a context already cancelled returns within ten seconds; a failing call returns the typed failure the test names; a family answers every call of a `gallery` block with the effect and the params the client gives, and what it answers is what the client can draw. The example connector `notes`, in `example_connector_test.go`, runs every check but the secret one, since its kind has no secret, and the two of a gallery, since it keeps no image |
 | `RequireRefusalWithoutEcho`, `RequireBareSentinel`, `RequireNoSecretFragment`, `Probe` | `echotest/` | test support, imported from `_test.go` files only: the checks that a refusal does not echo the input it refuses, by a run of four bytes, and that a bare sentinel carries no text added to it |
 
 ## Registration and config
 
-A plugin declares a `Plugin{Manifest, <one factory>}` in `init()` and calls
-`Register`.
+A plugin declares a `plugin.Plugin{Manifest, <one factory>}` in `init()` and calls
+`plugin.Register`.
 
-Exactly one of `GatewayFactory`, `BackendFactory`, `MemoryFactory`,
-`OrchestratorFactory`, `CompactorFactory`, `ForgeFactory` or `Connector` is set, matching
-`Manifest.Category`. A `Connector` is a declaration and not a bare factory,
-because the host reads its operations before building any instance. A `ForgeFactory` receives the config, the `ForgeHost` it
-serves and the host's `ForgeCredentials`, in that order after the context. The
+Exactly one of `plugin.GatewayFactory`, `plugin.BackendFactory`, `plugin.MemoryFactory`,
+`plugin.OrchestratorFactory`, `plugin.CompactorFactory`, `plugin.ForgeFactory` or `connector.Connector` is set, matching
+`Manifest.Category`. A `connector.Connector` is a declaration and not a bare factory,
+because the host reads its operations before building any instance. A `plugin.ForgeFactory` receives the config, the `ForgeHost` it
+serves and the host's `forge.Credentials`, in that order after the context. The
 host builds one forge per `ForgeHost`. The exception is `CategorySkills`, which has no port to
 build and so declares no port factory. A gateway factory returns a
-`GatewaySet{Gateway, Reader, Admin, Prober}`: one channel, with the optional
+`plugin.GatewaySet{gateway.Gateway, Reader, Admin, gateway.Prober}`: one channel, with the optional
 ports left nil.
 
-`Manifest.Config []Setting` declares each env-bound setting. `Resolve` builds a
+`Manifest.Config []Setting` declares each env-bound setting. `plugin.Resolve` builds a
 validated `PluginConfig` and fails startup naming every missing required key.
 
-A setting may also describe how a client edits it: `Label` and `Group` are keys
+A setting may also describe how a client edits it: `Label` and `command.Group` are keys
 of the plugin's catalog, `Kind` is one of `SettingKinds()` (text, url, path,
 number, duration, bool, choice, multi, secret), `Choices` lists the values of a
 choice or multi setting with the key that names each, `Restart` says the plugin
 reads it only when it starts and `Advanced` hides it until asked. A secret has no
-default and is kept by the host's vault, never shown back. `ValidateSettings`
+default and is kept by the host's vault, never shown back. `plugin.ValidateSettings`
 checks all of it at startup. A setting that describes nothing is a text field.
 
 `Manifest.Status` is the plugin's own maturity claim: `StatusLive` (the zero
@@ -211,7 +248,7 @@ asks it first and tells the author when a file is refused.
 
 ### Skills are orthogonal to the category
 
-`Plugin.Skills` is a `SkillsFactory`. Any plugin may carry the playbooks that
+`plugin.Plugin.Skills` is a `plugin.SkillsFactory`. Any plugin may carry the playbooks that
 teach an agent to use what it contributes, and a plugin of `CategorySkills`
 carries nothing else.
 
@@ -223,7 +260,7 @@ the tool its playbook describes.
 ## Interface contributed by a plugin
 
 A plugin adds to a client's interface only what it declares in its own `ui`
-folder, embedded in the plugin and set on `Plugin.UI`. A plugin without one adds
+folder, embedded in the plugin and set on `plugin.Plugin.UI`. A plugin without one adds
 nothing. The host and the clients never name a plugin: they draw what the folder
 declares, the same way for every plugin, and the client's own screens go through
 the same registry.
@@ -238,10 +275,10 @@ ui/
 `settings` pages, `panels` on a session, instance, account or approval, `menus`
 items on those objects, `palette` actions, `status` items, `notices` categories,
 home `widgets`, and `editors`, the editors a person may open a session's
-worktree in. A screen is a tree of `UIBlock` of a closed set of types
+worktree in. A screen is a tree of `ui.Block` of a closed set of types
 (stack, columns, tabs, split, list, table, fields, card, stat, timeline,
 markdown, diff, form, empty, notice, button, link, code, gallery). A client runs
-no code of a plugin: a block reads its data through a `UIBinding`, the argv of a
+no code of a plugin: a block reads its data through a `ui.Binding`, the argv of a
 read only verb whose JSON output it selects with a JSON pointer, and an action
 either runs a verb of the plugin or opens one of its views. Every write is therefore a
 verb, with its access, roles and approvals.
@@ -263,16 +300,16 @@ in the answer, empty when there is nothing to list.
 
 | Operation | Params, the ones always given in bold | Answers or writes |
 |---|---|---|
-| `overview` | | `GalleryOverview`: version, totals, projects with their collections, generators |
-| `search` | **`order`**, **`limit`**, `project`, `collection`, `status`, `rating`, `generator`, `source`, `tag`, `find`, `after` | `GalleryPage`: a page of entries, the total on the first page, and the cursor `after` takes for the next one |
-| `show` | **`entry`** | `GalleryDetail`: an entry, its journal and the entries of the same prompt |
-| `content` | **`hash`** | `GalleryContent`: the format and the base64 bytes of an image |
-| `annotate` | **`lot`**, **`entry`**, `status`, `rating`, `tag`, `untag` | writes a verdict, a rating or a tag, then answers the `GalleryDetail` of the entry as it now stands |
+| `overview` | | `ui.GalleryOverview`: version, totals, projects with their collections, generators |
+| `search` | **`order`**, **`limit`**, `project`, `collection`, `status`, `rating`, `generator`, `source`, `tag`, `find`, `after` | `ui.GalleryPage`: a page of entries, the total on the first page, and the cursor `after` takes for the next one |
+| `show` | **`entry`** | `ui.GalleryDetail`: an entry, its journal and the entries of the same prompt |
+| `content` | **`hash`** | `ui.GalleryContent`: the format and the base64 bytes of an image |
+| `annotate` | **`lot`**, **`entry`**, `status`, `rating`, `tag`, `untag` | writes a verdict, a rating or a tag, then answers the `ui.GalleryDetail` of the entry as it now stands |
 | `store` | **`lot`**, **`file`**, `name` | writes an image into the bank |
-| `triage` | **`lot`**, **`changes`**, `summary`, `steps`, `author` | writes the verdicts of a lot. It is `Proposable`: a session proposes it, without the `author`, which is `OperatorOnly`. `changes` is a JSON list of `GalleryTriageChange` and `steps` one of `GalleryTriageStep` |
+| `triage` | **`lot`**, **`changes`**, `summary`, `steps`, `author` | writes the verdicts of a lot. It is `Proposable`: a session proposes it, without the `author`, which is `OperatorOnly`. `changes` is a JSON list of `ui.GalleryTriageChange` and `steps` one of `ui.GalleryTriageStep` |
 
 A `lot` is `project/collection`, so neither name holds a slash. An `entry` is an
-id from 1 to `MaxGalleryID`, the last whole number the client reads exactly.
+id from 1 to `ui.MaxGalleryID`, the last whole number the client reads exactly.
 `order` is `newest` or `oldest`, `rating` is the lowest one `search` keeps and
 the one `annotate` gives, and `source` takes `hand-made`, the images of no
 generator. The client does not read what `store` and `triage` answer.
@@ -282,7 +319,7 @@ declares. The tests of the plugin prove the rest: `connectortest.CheckGallery`
 checks the params of each operation, and `connectortest.CheckGalleryAnswer` what
 a read or `annotate` answers.
 
-The rules `LoadUI` enforces when the host loads a plugin:
+The rules `plugin.LoadUI` enforces when the host loads a plugin:
 
 - every identifier is the plugin's kind, a dot, then lowercase letters, digits,
   dots and hyphens, and is declared once;
@@ -305,7 +342,7 @@ The rules `LoadUI` enforces when the host loads a plugin:
   absolute https URL and refuses any other value;
 - a binding refreshes on the named events it lists and, when it sets
   `everySeconds`, every N seconds, N being from 5 to 86400 (one day);
-- an editor's `editor` is one name of the closed set `UIEditorName` (`code`,
+- an editor's `editor` is one name of the closed set `ui.EditorName` (`code`,
   `codium`, `cursor`, `zed`, `subl`, `idea`, `goland`, `webstorm`, `pycharm`),
   declared once; the host shows that editor's own name and logo, resolves its
   command and launches it on the worktree folder without a shell, and a plugin
@@ -327,12 +364,12 @@ interface, and a native read a client should show declares `UIReachAll()`.
 that is no plugin, such as an app a person wrote.
 
 Once the plugin's instance has contributed its verbs, the host calls
-`UIBundle.CheckVerbs(verbs)` with one `UIVerb` per verb it knows: its argv, the
+`ui.Bundle.CheckVerbs(verbs)` with one `UIVerb` per verb it knows: its argv, the
 kind of the plugin that contributes it (empty for a native verb), its reach and
 whether it only reads. An action runs only a verb whose reach allows the plugin,
 and a binding reads only a read only verb whose reach allows it. A verb that the
-reach refuses matches `ErrUIReach`, an undeclared one `ErrUIVerb`, a write read
-by a binding `ErrUIWrite`. `protocol.UIContributions` is the list of bundles a
+reach refuses matches `ui.ErrReach`, an undeclared one `ui.ErrVerb`, a write read
+by a binding `ui.ErrWrite`. `protocol.UIContributions` is the list of bundles a
 client receives.
 
 The texts of those bundles are keys, so a client also reads the catalogs of the
@@ -354,7 +391,7 @@ and never reads it, so its format belongs to the client.
 
 ## Files a backend renders
 
-A backend that implements `FileProducer` hands over the files it wrote to disk
+A backend that implements `backend.FileProducer` hands over the files it wrote to disk
 while it answered, such as a generated image. The host gives each turn an
 `Outbox`, an absolute directory in `Prompt.Outbox`, and the backend writes its
 files there. Each `OutboundFile` carries the absolute `Path` of the file, the
@@ -369,21 +406,21 @@ type that does not parse. The check reads no file, so the host also resolves
 symbolic links, sends only a regular file and bounds its size: a backend can then
 never make a gateway send a file of the daemon it did not render.
 
-A gateway that implements `FileSender` posts the text with the files attached, in
-reply to the message. Through `Degrade`, a gateway without it receives a reply,
+A gateway that implements `gateway.FileSender` posts the text with the files attached, in
+reply to the message. Through `gateway.Degrade`, a gateway without it receives a reply,
 or a post when the platform has no replies, whose text lists the name and path of each file, so no file is dropped silently.
 
 ## Compaction
 
-A backend that implements `Compactor` compacts its own sessions: through its own
+A backend that implements `backend.Compactor` compacts its own sessions: through its own
 `/compact`. A plugin of `CategoryCompactor` offers a custom stage: its
-`CompactorFactory` builds the `Compactor`, it answers no prompt and is never a
-session vendor, and `Registry.Compactors` lists it. The manifest declares a
+`plugin.CompactorFactory` builds the `backend.Compactor`, it answers no prompt and is never a
+session vendor, and `plugin.Registry.Compactors` lists it. The manifest declares a
 compactor with `Capabilities.Compactor`, so a stack can be checked before any
 plugin is instantiated.
 
-A session's compaction is a stack of `CompactStage`s that the host runs in its
-configured order with `RunCompactStack`:
+A session's compaction is a stack of `backend.CompactStage`s that the host runs in its
+configured order with `backend.RunCompactStack`:
 
 - each stage receives the usage the previous one left, its `TokensAfter` when
   `TokensMeasured` is true, and the usage it was given otherwise. The first
@@ -393,17 +430,17 @@ configured order with `RunCompactStack`:
 - the context is checked before each stage, so a cancelled context stops the
   stack before the next stage runs;
 - a stage whose result is `Done` stops the stack, and its result is returned;
-- a failing stage, or one whose `Compactor` is nil (`ErrNilCompactor`), stops the
+- a failing stage, or one whose `backend.Compactor` is nil (`backend.ErrNilCompactor`), stops the
   stack, and its error is returned wrapped with the stage's name, so `errors.Is`
   still matches the cause. The stages before it keep their effect, and the result
   they leave in `StageStats`;
-- the stage named `CompactStageBackend` is the session's own backend compaction;
+- the stage named `backend.CompactStageBackend` is the session's own backend compaction;
 - a nil `onEvent` is replaced by one that drops the events;
 - the stats of each stage are kept: the returned result carries in `StageStats`
   the `Stats` of every stage that ran and reported some, in order, with `Stage`
   set to the stage's name when the stage left it empty.
 
-A stage reports what it did in `CompactResult.Stats` (`CompactStats`): its
+A stage reports what it did in `backend.CompactResult.Stats` (`CompactStats`): its
 `Outcome` (`CompactOutcome`, which marshals as `done`, `short`, `failed`,
 `dry_run` or `skipped`), the calls it kept, truncated, pruned or pinned, the
 characters and the estimated tokens it removed, and the model requests it made.
@@ -425,9 +462,9 @@ before and after) to the gateways, not the stage. Progress goes through the
 
 ### History edited in place
 
-A backend that implements `HistoryEditor`, and declares it with
+A backend that implements `backend.HistoryEditor`, and declares it with
 `Capabilities.HistoryEditor`, lets a stage shorten the conversation without a
-summary. The host passes it to the stages it runs as `CompactRequest.History`,
+summary. The host passes it to the stages it runs as `backend.CompactRequest.History`,
 nil when the backend has none, so a stage that needs it skips or fails on its own
 terms. `ReadHistory` returns the messages the model sees on its next turn, oldest
 first, each assistant message with its tool calls and their results.
@@ -446,19 +483,19 @@ refuses to marshal a value that names no trigger.
 `SessionInfo.AutoCompactPercent` is the share of the context window, in percent,
 at which the session compacts itself without being asked. Zero means it never
 does, and 1 to 100 is the threshold. The host checks it with
-`ValidateAutoCompactPercent` where it produces the value; JSON decoding does not.
+`backend.ValidateAutoCompactPercent` where it produces the value; JSON decoding does not.
 
-A custom stage may run before that threshold. A `Compactor` that also implements
-`StageTrigger` returns from `TriggerPercent()` the share of the window, in
+A custom stage may run before that threshold. A `backend.Compactor` that also implements
+`backend.StageTrigger` returns from `TriggerPercent()` the share of the window, in
 percent, from which it wants to run: for instance a pruning stage that loses no
 text can run from 50 while the backend's summary waits for 80. Zero means the
-host's `AutoCompactPercent`, and so does a `Compactor` that does not implement
-`StageTrigger`. A value above the host's threshold does not delay the stage,
+host's `AutoCompactPercent`, and so does a `backend.Compactor` that does not implement
+`backend.StageTrigger`. A value above the host's threshold does not delay the stage,
 which then runs at the host's threshold. When `AutoCompactPercent` is zero, the
 operator turned automatic compaction off and no stage turns it back on: the
 stage then runs only on a manual compaction. The host checks the value with
-`ValidateStageTriggerPercent` and refuses any value outside 0 to 100
-(`ErrStageTriggerPercentOutOfRange`), without running the stage at that value.
+`backend.ValidateStageTriggerPercent` and refuses any value outside 0 to 100
+(`backend.ErrStageTriggerPercentOutOfRange`), without running the stage at that value.
 
 `SessionInfo.ContextWindow` is the context window size, in tokens, that the host
 resolved for the session's vendor. The key is always written and the schema
@@ -600,20 +637,20 @@ but is empty on both sides, so it is never a half-pair.
 ### Discovery
 
 A backend that can list its models on the current machine sets
-`Plugin.Discover`, a `ModelDiscoverer`. It receives a `DiscoveryAccess` (the
+`plugin.Plugin.Discover`, a `plugin.ModelDiscoverer`. It receives a `plugin.DiscoveryAccess` (the
 gateway pair the host holds, the route `Policy` the host enforces, and a
 `Getenv` for the vendor's own key or settings) and returns what the vendor
 serves now. A backend must honour `Policy`: under `PolicyGatewayOnly` it
 neither runs a native listing (CLI or vendor API) nor returns native models,
 and under `PolicyAll` it lists its native models next to the gateway ones. A
 vendor that publishes no listing returns no models and no error. A vendor that
-lists nothing until its account is signed in returns `ErrSignedOut`, so the host
+lists nothing until its account is signed in returns `plugin.ErrSignedOut`, so the host
 can name the login command; one that lists its models without a login returns
 them. Any other error is a failed attempt: the host logs it and keeps its last
 list. A vendor CLI absent from the machine is such a failure and its error
 matches `exec.ErrNotFound`, so the host can log it without a warning.
 
-`PrepareDiscovered(kind, discovered)` turns that answer into the catalog of the
+`plugin.PrepareDiscovered(kind, discovered)` turns that answer into the catalog of the
 backend. A model without a label takes its `ID`, a negative window is read as
 unknown (0), and the second of two models with the same route and `Arg` is
 dropped. The list is validated as a whole, so one malformed entry refuses it.
@@ -622,61 +659,61 @@ stays absent.
 
 ### The spawn environment
 
-`MergeEnv`, `ParseEnvSetting` and `EncodeEnvSetting` carry the environment the
+`backend.MergeEnv`, `backend.ParseEnvSetting` and `backend.EncodeEnvSetting` carry the environment the
 host injects into a spawned child. They live here, and not in each backend,
 because the host encodes and the backends decode. Split across repos, the two
 halves could drift with no test able to see it. The names of the variables a
-backend reads are declared by that backend: its `GatewayEnv` names the base URL
+backend reads are declared by that backend: its `backend.GatewayEnv` names the base URL
 and token variables of a gateway route, and contracts names none of them.
 
-`MergeEnv` **replaces** an inherited key rather than appending a second entry for
+`backend.MergeEnv` **replaces** an inherited key rather than appending a second entry for
 it.
 
 ### Account profiles
 
 A profile is a second login the user owns for one backend (a personal and a work
 account, say), each kept in its own directory. The backend declares, in its
-`Plugin.Declaration` (a `BackendDeclaration`), the one variable that points its
+`plugin.Plugin.Declaration` (a `backend.Declaration`), the one variable that points its
 CLI at that directory (`Home.Env`) and the config directory it uses by default
-(`Home.Dir`). `BackendDeclaration.ProfileEnv` builds the entries for a profile
+(`Home.Dir`). `backend.Declaration.ProfileEnv` builds the entries for a profile
 directory. A backend that declares no `Home.Env` has no profiles, and
-`ProfileEnv` refuses it with `ErrNoProfileHome`.
+`ProfileEnv` refuses it with `backend.ErrNoProfileHome`.
 
 ### Backend declaration
 
 A backend declares the facts of the CLI it runs, and the host builds the account
 registry, the vault, the choice per agent, quota failover, usage, health and the
-launch environment from them. `BackendDeclaration` holds: `Login` (the command,
-its `LoginForm` of `browser`, `device` or `key`, and the setting keys stored as
+launch environment from them. `backend.Declaration` holds: `Login` (the command,
+its `backend.LoginForm` of `browser`, `device` or `key`, and the setting keys stored as
 secrets), `Install` (the argv that installs the CLI, which the host shows and
 never runs on its own), `Status` (the argv whose exit 0 means signed in), `Home`, `Quota`
-(phrases the CLI prints when its quota is spent), `Gateway` (the variables of a
+(phrases the CLI prints when its quota is spent), `gateway.Gateway` (the variables of a
 gateway route and the key pool they come from), `Upstream` (the service that key
-pool reaches: base URL, `GatewayAuth` and telemetry name), `Usage` (how usage
+pool reaches: base URL, `backend.GatewayAuth` and telemetry name), `Usage` (how usage
 shows in the panels), `SkillsDir` (where the CLI loads skills from), `Keybindings` (the key
 bindings file an interface of the host can import, and the action and context
 names it accepts), `Approval` (tool aliases,
-from the CLI's tool name to the name the host's approval rules use), `Owned` (the `OwnedPaths` the backend writes, relative
+from the CLI's tool name to the name the host's approval rules use), `Owned` (the `backend.OwnedPaths` the backend writes, relative
 to the working directory and to the profile directory, which the host leaves
-alone for its checks and git excludes), `Workspace` (a `WorkspacePreparer`
+alone for its checks and git excludes), `backend.Workspace` (a `backend.WorkspacePreparer`
 that writes the files the CLI reads from the agent's working directory, from the
-generic `Workspace` input the host gives it: directory, `MCPServer`s (whose `EnvForward` names the variables a command server takes from the CLI's own environment, whose `OAuth` marks a server the session's own configuration also carries, so the CLI must not load it twice, and whose `ToolTimeout` is how long the CLI may wait for one tool call, zero leaving its default), `Hook`s
+generic `backend.Workspace` input the host gives it: directory, `backend.MCPServer`s (whose `EnvForward` names the variables a command server takes from the CLI's own environment, whose `OAuth` marks a server the session's own configuration also carries, so the CLI must not load it twice, and whose `ToolTimeout` is how long the CLI may wait for one tool call, zero leaving its default), `backend.Hook`s
 whose `FailClosed` makes a failing command deny the call, the agent's
-`Instructions` (persona and optional user notes) and the host's `Settings`
+`backend.Instructions` (persona and optional user notes) and the host's `Settings`
 model), `SessionMCPEnv` (the variable through which the backend takes the path
 of the session's own MCP configuration, the OAuth servers the host relays; empty
-when the CLI reads none, and the host then writes no such file) and `Transcripts` (a `TranscriptFormat` that locates the CLI's
-transcripts and gives a `TranscriptReader` per file, which emits `TokenEvent`s and copies any part of a line it keeps, since the host reuses the line once `Line` returns). Three more ports hold what is specific to
-one CLI's files: `Conversations` (a `ConversationFormat`, with which the host
-moves and forks a conversation), `MCPConfig` (an `MCPConfigFormat`, for a CLI
-whose MCP servers are not in JSON) and `ShellSettings` (the hooks and rules a
+when the CLI reads none, and the host then writes no such file) and `Transcripts` (a `backend.TranscriptFormat` that locates the CLI's
+transcripts and gives a `backend.TranscriptReader` per file, which emits `backend.TokenEvent`s and copies any part of a line it keeps, since the host reuses the line once `Line` returns). Three more ports hold what is specific to
+one CLI's files: `Conversations` (a `backend.ConversationFormat`, with which the host
+moves and forks a conversation), `MCPConfig` (an `backend.MCPConfigFormat`, for a CLI
+whose MCP servers are not in JSON) and `backend.ShellSettings` (the hooks and rules a
 CLI already applies to shell commands).
-The host confines paths and aggregates the events. `Route` (a `GatewayPreparer`)
-is the backend's own gateway route: it receives a `GatewayRoute` (base URL,
-token and the session directory) and returns a `GatewayPreparation` of variables
+The host confines paths and aggregates the events. `Route` (a `backend.GatewayPreparer`)
+is the backend's own gateway route: it receives a `backend.GatewayRoute` (base URL,
+token and the session directory) and returns a `backend.GatewayPreparation` of variables
 that override the profile's and files written under the session directory, which
-`ApplyGatewayPreparation` checks and writes, refusing any path that leaves it
-(`ErrGatewayPreparationPath`). `Validate` refuses a malformed fact with a
+`backend.ApplyGatewayPreparation` checks and writes, refusing any path that leaves it
+(`backend.ErrGatewayPreparationPath`). `Validate` refuses a malformed fact with a
 sentinel error.
 
 `ParseProfileName` is the only way to a `ProfileName`. It refuses the reserved
@@ -708,7 +745,7 @@ closes `kind` and both `state` fields.
 
 ### Health and limits
 
-`Plugin.Probe` is a `HealthProber` and `Plugin.Limits` a `LimitReader`. Like
+`plugin.Plugin.Probe` is a `HealthProber` and `plugin.Plugin.Limits` a `LimitReader`. Like
 `Discover`, they are plugin level functions: the host calls them on its own,
 without a live instance, so a backend that is not logged in can still say so.
 Each is nil when the plugin offers none. Any category may set `Probe`; only a
@@ -747,7 +784,7 @@ plan nor a limit. A reader may also wrap a failed read in it; any other error is
 a failed read. `ErrLimitsUnauthorized` means the vendor refused the credential
 it was sent.
 
-`Event.Models` and `BackendEvent.Models` split the usage of a turn by model,
+`Event.Models` and `backend.Event.Models` split the usage of a turn by model,
 each a `ModelUsage`, so a ledger can tell the main model from the one that ran
 the subagents. They are empty when the backend gives no breakdown, and the
 totals stand alone.
@@ -827,20 +864,20 @@ read its own envelope fields apart. It never receives a promoted
 keeps the error of `encoding/json`, which names the Go type, so use
 `DecodeEvent` wherever the wire name matters.
 
-`BackendEvent.ToolCall` and `Event.ToolCall` carry the lifecycle of one tool
+`backend.Event.ToolCall` and `Event.ToolCall` carry the lifecycle of one tool
 call, so a host can build a per-turn timeline with each call's start, duration
 and outcome. Every transition has an `ID`, which the backend takes from its own
 protocol's call id and which is unique within one execution of the backend (a
 `reset` starts a new one, see below), and `Tool` on every transition, so a
 finished call can be labelled without its start.
 
-- The start is a `tool` event (`BackendKindTool`) with `ToolCall.State`
-  `started`. It also keeps `Tool` and `Detail` on the `BackendEvent`: that
+- The start is a `tool` event (`backend.KindTool`) with `ToolCall.State`
+  `started`. It also keeps `Tool` and `Detail` on the `backend.Event`: that
   duplication is the compatibility shim for hosts that predate `ToolCall`, so
   they still show the call.
-- The result is a `tool_done` event (`BackendKindToolDone`) with
+- The result is a `tool_done` event (`backend.KindToolDone`) with
   `ToolCall.State` `succeeded` or `failed`, under the same `ID`. Its `Tool` and
-  `Detail` on the `BackendEvent` stay empty, so a host that only knows `tool`
+  `Detail` on the `backend.Event` stay empty, so a host that only knows `tool`
   never prints the call twice.
 - A backend that cannot follow a call to its end emits the start only.
 - A call whose start comes before a `reset` and that no `tool_done` of the
@@ -852,7 +889,7 @@ finished call can be labelled without its start.
   execution is ignored for the timeline and closes nothing, even when that ID
   comes from before the reset.
 
-Backends follow the rule that they run `BackendEvent.ValidateToolCall` in their
+Backends follow the rule that they run `backend.Event.ValidateToolCall` in their
 tests on every event they emit. It checks the shape each kind requires: a `tool`
 event carries a `started` call whose `Tool` and `Detail` equal the event's, a
 `tool_done` event carries a finished call with `Tool` and `Detail` empty on the
@@ -860,7 +897,7 @@ event and no `Detail` on the call, no other kind carries a call, and neither
 kind carries a stamped `At`. A `tool` event without a call stays valid, and a
 `tool_done` event without a call is refused.
 
-The host must run `BackendEvent.ValidateToolCall` on every `BackendEvent` it
+The host must run `backend.Event.ValidateToolCall` on every `backend.Event` it
 receives, before it copies the `ToolCall` to an `Event`. On a refusal the host
 must drop the `ToolCall` from that event and log the refusal. The rest of the
 event, its text and its tokens, must still flow.
@@ -1060,7 +1097,7 @@ socket on the same machine. The backend passes the socket path to the hook in
 - `ID` correlates a request with its answer within one stream. It is not a
   secret. An answer whose ID is not the request's is refused.
 - `WithApprovalAsker` puts an `ApprovalAsker` on the turn's context, and
-  `ApprovalAskerFrom` reads it back. `Backend.Respond` does not change.
+  `ApprovalAskerFrom` reads it back. `backend.Backend.Respond` does not change.
 - `approvalsock.Serve` runs on the backend side with the asker it got from the
   daemon. `approvalsock.Ask` runs in the hook with the path it read from the
   environment. `Reason` is free text the daemon supplies, and the contracts
@@ -1161,17 +1198,17 @@ The model is deliberately closed:
 
 ## Helpers
 
-`Degrade(Gateway)` wraps a gateway so callers always invoke the rich method:
+`gateway.Degrade(gateway.Gateway)` wraps a gateway so callers always invoke the rich method:
 `Reply` falls back to `Post`, `Menu` to a numbered-list `Post`, `React` to a
 no-op, `Notify` to a `Post` of the notice rendered as text, `SendFiles` to a `Reply`
 whose text lists each file's name and path, and `BindSessionControl` still
 forwards.
 
-`MemoryScope{Project, Agent}` plus `RecordShared`, `RecordPrivate`,
-`RecallScoped` and `RecallRelevant` implement shared-versus-private memory as a
-policy over the plain `Memory` verbs.
+`memory.Scope{Project, Agent}` plus `memory.RecordShared`, `memory.RecordPrivate`,
+`memory.RecallScoped` and `memory.RecallRelevant` implement shared-versus-private memory as a
+policy over the plain `memory.Memory` verbs.
 
-`EnforceBudget`, `NextState` and `Score` back per-node size limits, node
+`EnforceBudget`, `memory.NextState` and `memory.Score` back per-node size limits, node
 lifecycle states, and relevance ranking.
 
 ## Translated messages (`i18n`)
@@ -1189,7 +1226,7 @@ contracts.
   not a language: it means unknown. A language crosses the wire as its number
   (`English` is 1, `French` is 2), so a value is frozen like a `Code`.
 - The session language reaches the plugins in two places. `SessionInfo.Language`
-  is what a gateway reads from `SessionControl.Sessions()`, to render the notices
+  is what a gateway reads from `gateway.SessionControl.Sessions()`, to render the notices
   of the session's conversation in it. `Prompt.Language` is what the host sets on
   each turn, so a backend answers in it, and sees a change made by `/set lang`
   from the next turn on. A zero `Language` means the host does not know it, and
@@ -1198,7 +1235,7 @@ contracts.
 - `FromEnv` reads `LC_ALL`, `LC_MESSAGES` and `LANG` through an injected
   `getenv`, as POSIX does: the first one that is set and not empty decides. If
   its value is not a supported language, `FromEnv` reports false without looking
-  at the variables after it. `Resolve` returns the first supported candidate, or
+  at the variables after it. `plugin.Resolve` returns the first supported candidate, or
   English when none is.
 - French messages use the straight apostrophe (') and the « » guillemets, as the
   French texts of the herrscher repositories do.
@@ -1234,11 +1271,11 @@ contracts.
   each supported language with its plural forms, each language must use the same
   fields as English, and a key defined in a non-English language but absent from
   English is refused.
-- `Plugin.Catalog` is the `fs.FS` of a plugin's translated texts, in the format
+- `plugin.Plugin.Catalog` is the `fs.FS` of a plugin's translated texts, in the format
   above, set in its descriptor so the host reads it before any instance exists.
   The host builds its catalog from its own sources and those of the plugins, so
   a key defined in both is refused with `i18n.ErrDuplicateKey`. A plugin without
-  texts leaves it nil. `CatalogSource` is its deprecated instance-side form.
+  texts leaves it nil. `plugin.CatalogSource` is its deprecated instance-side form.
 - `i18ntest.CheckDeclared(t, declared, sources...)` ties a catalog to the codes
   that use it. `declared` maps each key to the names of its fields. Each declared
   key must exist in every language with exactly those fields, and a key the
@@ -1299,7 +1336,7 @@ Messages a human reads are named by a code, not by a sentence. The host emits
   `Count`. `Settings` is a text the caller composes, for instance the names of the missing settings
   joined with `, `: it is not a list, and the text is shown as it is.
   `Detail` holds the technical text of a failure with no code of its own. It is
-  never translated: a gateway renders it in a code block, and `Degrade` renders it
+  never translated: a gateway renders it in a code block, and `gateway.Degrade` renders it
   as plain text. `Reason` is an ordinary `Text` argument, the technical reason of a
   compaction that cannot run. It sits inside a sentence, so a gateway must
   neutralise it like every other `Text` argument. The Discord gateway does so from
@@ -1352,8 +1389,8 @@ Messages a human reads are named by a code, not by a sentence. The host emits
   frame in herrscher and is unchanged by this version. The shape model in
   `notice_json_test.go` mirrors that frame; it is a model of the shape, not the compactwire
   codec.
-- `ScrollbackLine`, one entry of a session's scrollback as
-  `SessionControl.Scrollback` returns it, carries a `Notice` when the entry is a
+- `gateway.ScrollbackLine`, one entry of a session's scrollback as
+  `gateway.SessionControl.Scrollback` returns it, carries a `Notice` when the entry is a
   notice rather than a reply, such as `CodeTurnInterrupted` for a turn that ended
   without a reply. The gateway renders `Notice` with `Renderer` in the session
   language. `Role` does not tell a notice from a reply. `Text` is the fallback for
@@ -1365,12 +1402,12 @@ Messages a human reads are named by a code, not by a sentence. The host emits
   `Renderer` refuses it with `ErrUnknownCode` (an unknown code), `ErrNoticeArgs`
   (malformed arguments) or `ErrMissingMessage` (no English message), or with any
   other error of `Render`, for instance a catalogue that does not load, the gateway
-  shows `Text`. No helper in contracts makes this choice for a `ScrollbackLine`:
+  shows `Text`. No helper in contracts makes this choice for a `gateway.ScrollbackLine`:
   each gateway applies the rule.
-- `ScrollbackLine.TurnID` carries the id of the turn that produced the entry, the
+- `gateway.ScrollbackLine.TurnID` carries the id of the turn that produced the entry, the
   same value as `Event.TurnID`. One turn produces several lines (a `user` line, one or
   more `assistant` replies, or the `notice` of `CodeTurnInterrupted`), and neither
-  `Event` nor `ScrollbackLine` records a position within the turn. So a `TurnID` does
+  `Event` nor `gateway.ScrollbackLine` records a position within the turn. So a `TurnID` does
   not identify a line, and a `(TurnID, Role)` pair does not either. A gateway that
   replays a scrollback and then receives live events for the same session matches them
   with this rule, comparing whole lines on (`TurnID`, `Role`, `Text`):
@@ -1404,7 +1441,7 @@ Messages a human reads are named by a code, not by a sentence. The host emits
     omitted when empty, so the contract guarantees nothing here. This case does not end
     with the scrollback: it lasts until the emitter sets a `TurnID` on every `reply`.
 - The key is `TurnID` in JSON, not `turn_id` as on `Event`, on purpose.
-  `ScrollbackLine` keys every field by its Go name (`Role`, `Text`, `Notice`), a
+  `gateway.ScrollbackLine` keys every field by its Go name (`Role`, `Text`, `Notice`), a
   convention pinned by `TestScrollbackLineJSONKeepsGoFieldNames`, while `Event` keys its
   fields in snake_case. A client maps the event's `turn_id` onto the line's `TurnID`.
 - `TurnID` is omitted from the JSON when empty. An entry that no turn produced, and a
@@ -1415,13 +1452,13 @@ Messages a human reads are named by a code, not by a sentence. The host emits
 - `CodeResumeLost` reports that the earlier conversation of a session could not be
   resumed, so the turn runs on a new session without its context. It takes no
   argument. This version defines the contract only: the code, its texts in the shared
-  catalog, and `BackendKindNotice`, the `Kind` of a `BackendEvent` whose `Notice` field
+  catalog, and `backend.KindNotice`, the `Kind` of a `backend.Event` whose `Notice` field
   carries the notice.
-- One route per notice: a notice reaches a gateway only through `NoticeSink.Notify`.
+- One route per notice: a notice reaches a gateway only through `gateway.NoticeSink.Notify`.
   `Event` has no notice field and no notice type.
-- `ErrNoticeFallbackPosted` is returned by a `NoticeSink` that posted a plain-text
+- `gateway.ErrNoticeFallbackPosted` is returned by a `gateway.NoticeSink` that posted a plain-text
   fallback instead of the notice. The caller neither retries nor posts the notice
-  again through `Degrade`.
+  again through `gateway.Degrade`.
 - A code of success, such as `CodeSessionCreated`, is a notice like any other: it
   is never `CodeUnexpected`.
 - `Arg` is built by `Text(name, value)`, `Count(n)` (named `Count`, it selects
@@ -1448,22 +1485,22 @@ Messages a human reads are named by a code, not by a sentence. The host emits
 - `AccessRefused(reason)` returns the error of an access the host refused. Its
   notice is `CodeAccessRefused` with `Reason` set to the reason, already localised
   by the host, which also names the remedy, in 1 to 1000 characters. `errors.Is` matches `ErrAccessRefused`.
-  `SessionControl.Create` and `Send` return it when the host refuses an access, so a
+  `gateway.SessionControl.Create` and `Send` return it when the host refuses an access, so a
   gateway renders it as a normal refusal, never as an unexpected failure.
-- `Result` is what a `Leaf` handler and `SessionControl.Dispatch` return. It carries a
+- `Result` is what a `command.Leaf` handler and `gateway.SessionControl.Dispatch` return. It carries a
   notice (`NoticeResult`) for the human, or typed data (`DataResult`) for a caller
   that renders it itself, such as `--json`. `DataResult(nil)` equals `Result{}`:
   it carries neither. When `Dispatch` returns an error, its `Result` is ignored.
-  `LeafNode.Help` and `Param.Help` are catalog keys: the module that declares
+  `command.LeafNode.Help` and `command.Param.Help` are catalog keys: the module that declares
   the command renders them, in its own catalog.
-- `NoticeSink` is the optional port of a gateway that renders a notice itself,
+- `gateway.NoticeSink` is the optional port of a gateway that renders a notice itself,
   in the language it receives, with its own markup. A message missing from that
-  language renders in English. Without it, `Degrade` renders the notice as plain
+  language renders in English. Without it, `gateway.Degrade` renders the notice as plain
   text in the language and posts it through `Post` as it is, with the same
   English fallback, so no emoji or markup is added on that path. The `Text`
   arguments are not escaped there: the gateway's `Post` must neutralise them. A
   gateway that renders `CodeUnexpected` puts its `Detail` in a code block,
-  untranslated; `Degrade` keeps the plain text.
+  untranslated; `gateway.Degrade` keeps the plain text.
 
 Each code has one catalog key and a fixed set of arguments. A gateway that renders a
 notice reads its key and its arguments from `Notice.Code` and `Notice.Args`
@@ -1619,7 +1656,7 @@ are not translated. They stay in English.
 
 ### Rendering a notice in a gateway
 
-A gateway that implements `NoticeSink` receives each notice as a `Notice` and a
+A gateway that implements `gateway.NoticeSink` receives each notice as a `Notice` and a
 language, and renders it in its own catalogue. In order:
 
 - Validate first: `NewRenderer().Render(lang, notice)` returns an error for a code it
@@ -1635,30 +1672,30 @@ language, and renders it in its own catalogue. In order:
   caller without a language passes `i18n.English` explicitly.
 - A `Text` or `Ref` argument sits inside a sentence: neutralise it for the syntax the
   gateway renders (Discord escapes markdown). `Detail` is never translated.
-- `Degrade(gateway)` gives a gateway that is not a `NoticeSink` the same notices, as the
+- `gateway.Degrade(gateway)` gives a gateway that is not a `gateway.NoticeSink` the same notices, as the
   shared rendering posted with `Post`.
 
 ## Migration
 
 The next release is one breaking release: every change below lands together.
 
-- A command handler, the `run` of a `Leaf`, returns `(Result, error)` instead of
+- A command handler, the `run` of a `command.Leaf`, returns `(Result, error)` instead of
   `(string, error)`. Return `NoticeResult(notice)` for a message to a human, or
   `DataResult(v)` for data that a caller renders itself.
-- `contracts.New`, `Cmd` and `Builder` are removed. A command is a `Leaf` under a
-  `Family`, mounted by `Tree.Insert`. The `Leaf` declares its effect, which gives
+- `contracts.New`, `Cmd` and `Builder` are removed. A command is a `command.Leaf` under a
+  `command.Family`, mounted by `command.Tree.Insert`. The `command.Leaf` declares its effect, which gives
   the level of its access, so `Access` names only the resource and takes no level.
-- `SessionControl.Dispatch`, `Create` and `Close` return `(Result, error)` instead
+- `gateway.SessionControl.Dispatch`, `Create` and `Close` return `(Result, error)` instead
   of `(string, error)`. Read the notice with `Result.Notice()`, or the data with
   `Result.Data()`. When the error is not nil, the `Result` is ignored.
-- `LeafNode.Help`, `LeafNode.Param` and `LeafNode.ValueParam` take a catalog key,
+- `command.LeafNode.Help`, `command.LeafNode.Param` and `command.LeafNode.ValueParam` take a catalog key,
   not a sentence. The module that declares the command renders the
   key in its own catalog. The Go compiler does not tell a key from a sentence:
   both are strings, so a sentence left in place compiles. The CLI guard catches
   it.
-- `NoticeSink` is additive and optional. A gateway that implements
+- `gateway.NoticeSink` is additive and optional. A gateway that implements
   `Notify(ctx, conv, lang, notice)` receives the notice and its language. Without
-  it, `Degrade` renders the notice as text.
+  it, `gateway.Degrade` renders the notice as text.
 - Three codes take a `List` argument that replaces a set of values their text
   copied: `CodeChannelKindUnder` and `CodeChannelKindHome` take `Kinds`, and
   `CodeUnknownApprovalMode` takes `Modes`. Their texts no longer name the values.

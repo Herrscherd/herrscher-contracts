@@ -1,0 +1,42 @@
+package memory
+
+import (
+	"context"
+	"testing"
+)
+
+func TestScopeKeyHelpers(t *testing.T) {
+	if got := ProjectKey("game"); got != "projects/game" {
+		t.Fatalf("ProjectKey: got %q, want projects/game", got)
+	}
+	if got := AgentKey("scripter"); got != "agents/scripter" {
+		t.Fatalf("AgentKey: got %q, want agents/scripter", got)
+	}
+}
+
+func TestScopeKeyFoldsCaseSoOneScopeIsOneVaultFile(t *testing.T) {
+	cases := []struct{ in, want string }{
+		{"acme", "projects/acme"},
+		{"Acme", "projects/acme"},
+		{"ACME", "projects/acme"},
+		{"  Neu Blox  ", "projects/neu-blox"},
+		{"my/evil..name", "projects/my-evil-name"},
+		{"Café", "projects/café"},
+	}
+	for _, c := range cases {
+		if got := ProjectKey(c.in); got != c.want {
+			t.Fatalf("ProjectKey(%q) = %q, want %q", c.in, got, c.want)
+		}
+	}
+	if got := AgentKey("Scripter Bot"); got != "agents/scripter-bot" {
+		t.Fatalf("AgentKey normalize: got %q, want agents/scripter-bot", got)
+	}
+}
+
+type stubProvisioner struct{}
+
+func (stubProvisioner) EnsureProject(_ context.Context, _, _ string) error { return nil }
+
+func (stubProvisioner) EnsureAgent(_ context.Context, _, _ string) error { return nil }
+
+var _ Provisioner = stubProvisioner{}

@@ -5,15 +5,15 @@ import (
 	"strings"
 	"testing"
 
-	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher-contracts/forge"
 )
 
 type listingForge struct {
 	fakeForge
 }
 
-func (f listingForge) IssuesSince(context.Context, contracts.ForgeRepoRef, contracts.IssueQuery, contracts.PageRequest, contracts.Revision) (contracts.IssueListing, error) {
-	return contracts.IssueListing{}, f.refusal()
+func (f listingForge) IssuesSince(context.Context, forge.RepoRef, forge.IssueQuery, forge.PageRequest, forge.Revision) (forge.IssueListing, error) {
+	return forge.IssueListing{}, f.refusal()
 }
 
 func TestCheckRefusesForeignHostAlsoChecksTheConditionalListingOfAForgeThatHasIt(t *testing.T) {
@@ -32,28 +32,28 @@ type bindingLister struct {
 	ignoresBinding bool
 }
 
-func (f bindingLister) IssuesSince(_ context.Context, repo contracts.ForgeRepoRef, query contracts.IssueQuery, page contracts.PageRequest, since contracts.Revision) (contracts.IssueListing, error) {
+func (f bindingLister) IssuesSince(_ context.Context, repo forge.RepoRef, query forge.IssueQuery, page forge.PageRequest, since forge.Revision) (forge.IssueListing, error) {
 	if err := query.Validate(); err != nil {
-		return contracts.IssueListing{}, err
+		return forge.IssueListing{}, err
 	}
 	if err := page.Validate(); err != nil {
-		return contracts.IssueListing{}, err
+		return forge.IssueListing{}, err
 	}
 	if since != "" && (f.ignoresBinding || validSince(since, repo, query, page)) {
-		return contracts.IssueListing{}, contracts.ErrForgeNotModified
+		return forge.IssueListing{}, forge.ErrNotModified
 	}
-	return contracts.IssueListing{Revision: contracts.IssueListingRevision(repo, query, page, "etag")}, nil
+	return forge.IssueListing{Revision: forge.IssueListingRevision(repo, query, page, "etag")}, nil
 }
 
-func validSince(since contracts.Revision, repo contracts.ForgeRepoRef, query contracts.IssueQuery, page contracts.PageRequest) bool {
-	_, ok := contracts.IssueListingETag(since, repo, query, page)
+func validSince(since forge.Revision, repo forge.RepoRef, query forge.IssueQuery, page forge.PageRequest) bool {
+	_, ok := forge.IssueListingETag(since, repo, query, page)
 	return ok
 }
 
 type unvalidatedLister struct{}
 
-func (unvalidatedLister) IssuesSince(context.Context, contracts.ForgeRepoRef, contracts.IssueQuery, contracts.PageRequest, contracts.Revision) (contracts.IssueListing, error) {
-	return contracts.IssueListing{}, nil
+func (unvalidatedLister) IssuesSince(context.Context, forge.RepoRef, forge.IssueQuery, forge.PageRequest, forge.Revision) (forge.IssueListing, error) {
+	return forge.IssueListing{}, nil
 }
 
 func TestCheckConditionalIssuesBindsRevisionsPassesAForgeThatBindsThem(t *testing.T) {

@@ -3,6 +3,8 @@ package contracts
 import (
 	"errors"
 	"fmt"
+
+	"github.com/Herrscherd/herrscher-contracts/internal/controlchar"
 )
 
 // Category names the role a plugin plays, and the registry queries plugins by it.
@@ -21,11 +23,11 @@ const (
 	CategoryExtractor Category = "extractor"
 	// CategorySkills is a plugin that contributes only playbooks.
 	CategorySkills Category = "skills"
-	// CategoryCompactor is a plugin that offers a compaction stage, built by a [CompactorFactory] and run by the host in the order its configuration lists it.
+	// CategoryCompactor is a plugin that offers a compaction stage, built by a [plugin.CompactorFactory] and run by the host in the order its configuration lists it.
 	CategoryCompactor Category = "compactor"
-	// CategoryForge is a plugin that connects a code forge, built by a [ForgeFactory] with the host's credentials and driven through [Forge].
+	// CategoryForge is a plugin that connects a code forge, built by a [plugin.ForgeFactory] with the host's credentials and driven through [forge.Forge].
 	CategoryForge Category = "forge"
-	// CategoryConnector is a plugin that connects an external capability an agent reads from or acts on, declared by a [Connector] whose operations the host turns into verbs, self tools, access checks, approvals and journal entries.
+	// CategoryConnector is a plugin that connects an external capability an agent reads from or acts on, declared by a [connector.Connector] whose operations the host turns into verbs, self tools, access checks, approvals and journal entries.
 	CategoryConnector Category = "connector"
 )
 
@@ -116,7 +118,7 @@ func ValidateManifestFacts(manifest Manifest) error {
 	default:
 		return fmt.Errorf("manifest %q, field Access: %w", manifest.Kind, ErrManifestAccess)
 	}
-	if hasControlChar(manifest.Maker) {
+	if controlchar.In(manifest.Maker) {
 		return fmt.Errorf("manifest %q, field Maker: %w", manifest.Kind, ErrManifestMaker)
 	}
 	return nil

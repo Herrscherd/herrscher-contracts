@@ -1,6 +1,8 @@
 package contracts
 
-import "testing"
+import (
+	"testing"
+)
 
 func TestStatusZeroValueIsLive(t *testing.T) {
 	var m Manifest
@@ -25,14 +27,5 @@ func TestStatusString(t *testing.T) {
 		if got := tc.status.String(); got != tc.want {
 			t.Errorf("Status(%q).String() = %q, want %q", string(tc.status), got, tc.want)
 		}
-	}
-}
-
-func TestStatusDoesNotAffectDiscovery(t *testing.T) {
-	r := &Registry{}
-	r.Register(Plugin{Manifest: Manifest{Kind: "a", Category: CategoryBackend}})
-	r.Register(Plugin{Manifest: Manifest{Kind: "b", Category: CategoryBackend, Status: StatusWIP}})
-	if got := len(r.Backends()); got != 2 {
-		t.Fatalf("Backends() = %d, want 2", got)
 	}
 }
