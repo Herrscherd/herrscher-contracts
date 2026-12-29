@@ -1,0 +1,25 @@
+name: Importers
+
+on:
+  schedule:
+    - cron: "17 5 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  behind:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-go@v7
+        with:
+          go-version-file: go.mod
+          cache: true
+      - name: No importer is behind on a package it imports
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: scripts/importers_behind.sh

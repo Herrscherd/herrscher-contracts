@@ -66,6 +66,7 @@ func packageLayers() map[string]int {
 		"internal/schemagen":        layerSupport,
 		"cmd/schemagen":             layerProgram,
 		"tools/commentcheck":        layerProgram,
+		"tools/importerlag":         layerProgram,
 	}
 }
 
