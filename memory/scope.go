@@ -1,4 +1,4 @@
-package contracts
+package memory
 
 import (
 	"context"
@@ -8,8 +8,8 @@ import (
 	"unicode"
 )
 
-// MemoryScope expresses the P1 sharing policy *over the existing graph*.
-type MemoryScope struct {
+// Scope expresses the P1 sharing policy *over the existing graph*.
+type Scope struct {
 	Project string
 	Agent   string
 }
@@ -20,7 +20,7 @@ const (
 	RelAppliesTo = "applies-to"
 )
 
-// ProjectKey / AgentKey are the single source of truth for scope-root Keys, so the orchestrator (which derives a MemoryScope) and the provisioners (which create the root nodes) can never drift apart.
+// ProjectKey / AgentKey are the single source of truth for scope-root Keys, so the orchestrator (which derives a Scope) and the provisioners (which create the root nodes) can never drift apart.
 func ProjectKey(name string) string { return "projects/" + normalizeScopeName(name) }
 
 // AgentKey returns the scope root key of the agent called name, under the agents/ prefix, normalized the same way as ProjectKey.
@@ -51,7 +51,7 @@ func normalizeScopeName(name string) string {
 }
 
 // RecordShared upserts n and links it under the project root, making it visible to every agent of the game.
-func RecordShared(ctx context.Context, memory Memory, scope MemoryScope, node Node) error {
+func RecordShared(ctx context.Context, memory Memory, scope Scope, node Node) error {
 	if err := memory.Record(ctx, node); err != nil {
 		return err
 	}
@@ -59,7 +59,7 @@ func RecordShared(ctx context.Context, memory Memory, scope MemoryScope, node No
 }
 
 // RecordPrivate upserts n and links it under the agent root, keeping it private to this agent.
-func RecordPrivate(ctx context.Context, memory Memory, scope MemoryScope, node Node) error {
+func RecordPrivate(ctx context.Context, memory Memory, scope Scope, node Node) error {
 	if err := memory.Record(ctx, node); err != nil {
 		return err
 	}
@@ -71,7 +71,7 @@ func RecordPrivate(ctx context.Context, memory Memory, scope MemoryScope, node N
 }
 
 // RecallScoped returns what an agent should see at the start of a turn: the shared project subgraph merged with the agent's private subgraph, de-duplicated by Key.
-func RecallScoped(ctx context.Context, memory Memory, scope MemoryScope, depth int) (Subgraph, error) {
+func RecallScoped(ctx context.Context, memory Memory, scope Scope, depth int) (Subgraph, error) {
 	shared, err := memory.Recall(ctx, scope.Project, depth)
 	if err != nil {
 		return Subgraph{}, err
@@ -89,7 +89,7 @@ func RecallScoped(ctx context.Context, memory Memory, scope MemoryScope, depth i
 const relevantDepth = 3
 
 // RecallRelevant returns up to limit nodes of the scoped subgraph, ranked by relevance to text, instead of the whole merged subgraph, so that only a bounded number of nodes is primed into a prompt.
-func RecallRelevant(ctx context.Context, memory Memory, scope MemoryScope, text string, limit int, now time.Time) ([]Node, error) {
+func RecallRelevant(ctx context.Context, memory Memory, scope Scope, text string, limit int, now time.Time) ([]Node, error) {
 	subgraph, err := RecallScoped(ctx, memory, scope, relevantDepth)
 	if err != nil {
 		return nil, err
@@ -133,7 +133,7 @@ func RecallRelevant(ctx context.Context, memory Memory, scope MemoryScope, text 
 	return out, nil
 }
 
-func scopeDepths(sg *Subgraph, scope MemoryScope) map[string]int {
+func scopeDepths(sg *Subgraph, scope Scope) map[string]int {
 	byKey := indexNodes(sg)
 	depth := make(map[string]int, len(byKey))
 	frontier := seedScopeDepths(byKey, scope, depth)
@@ -152,7 +152,7 @@ func indexNodes(subgraph *Subgraph) map[string]Node {
 	return byKey
 }
 
-func seedScopeDepths(byKey map[string]Node, scope MemoryScope, depth map[string]int) []string {
+func seedScopeDepths(byKey map[string]Node, scope Scope, depth map[string]int) []string {
 	var frontier []string
 	for _, root := range []string{scope.Project, scope.Agent} {
 		if root == "" {

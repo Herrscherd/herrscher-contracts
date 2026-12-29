@@ -1,6 +1,8 @@
-package contracts
+package memory
 
-import "testing"
+import (
+	"testing"
+)
 
 func TestNormalizeScopeAgreesWithProjectKey(t *testing.T) {
 	for _, name := range []string{"Acme", "herrscher docs", "  A/B  ", "é"} {

@@ -1,6 +1,8 @@
-package contracts
+package memory
 
-import "testing"
+import (
+	"testing"
+)
 
 func TestCountedContextIsAbsentFromAnOrchestratorThatOnlyDigests(t *testing.T) {
 	var orch Orchestrator = fixedDigest{}

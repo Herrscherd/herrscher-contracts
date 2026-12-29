@@ -6,6 +6,7 @@ import (
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher-contracts/command"
+	"github.com/Herrscherd/herrscher-contracts/memory"
 )
 
 func TestTheRegistryCollectsTheEnvPrefixesItsPluginsDeclare(t *testing.T) {
@@ -40,7 +41,7 @@ func TestTheRegistryHandsTheLenderToTheFactoryUnchanged(t *testing.T) {
 	reg.Register(Plugin{Manifest: contracts.Manifest{Kind: "orch", Category: contracts.CategoryOrchestrator}, MemoryCommands: memoryFactory(t, "memory")})
 	factory := reg.MemoryCommands()[0]
 	calls := 0
-	lend := func(_ context.Context, use func(contracts.Memory) (contracts.Result, error)) (contracts.Result, error) {
+	lend := func(_ context.Context, use func(memory.Memory) (contracts.Result, error)) (contracts.Result, error) {
 		calls++
 		return use(nil)
 	}
@@ -56,7 +57,7 @@ func memoryFactory(t *testing.T, family string) MemoryCommands {
 	t.Helper()
 	name := nodeName(t, family)
 	return func(lend MemoryLender) ([]command.FamilyNode, error) {
-		if _, err := lend(context.Background(), func(contracts.Memory) (contracts.Result, error) { return contracts.Result{}, nil }); err != nil {
+		if _, err := lend(context.Background(), func(memory.Memory) (contracts.Result, error) { return contracts.Result{}, nil }); err != nil {
 			return nil, err
 		}
 		return []command.FamilyNode{command.Family(name, contracts.RoleOperator, command.Leaf(nodeName(t, "put"), contracts.EffectWrite, nop))}, nil
@@ -65,7 +66,7 @@ func memoryFactory(t *testing.T, family string) MemoryCommands {
 
 func familyNamesOf(t *testing.T, factory MemoryCommands) []string {
 	t.Helper()
-	families, err := factory(func(_ context.Context, use func(contracts.Memory) (contracts.Result, error)) (contracts.Result, error) {
+	families, err := factory(func(_ context.Context, use func(memory.Memory) (contracts.Result, error)) (contracts.Result, error) {
 		return use(nil)
 	})
 	if err != nil {

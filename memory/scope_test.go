@@ -1,4 +1,4 @@
-package contracts
+package memory
 
 import (
 	"context"
@@ -23,7 +23,9 @@ func (m *scopeMem) Record(_ context.Context, n Node) error {
 	m.recorded = append(m.recorded, n)
 	return nil
 }
+
 func (m *scopeMem) Search(_ context.Context, _ Query) ([]Node, error) { return nil, nil }
+
 func (m *scopeMem) Links(_ context.Context, from, to, rel string) error {
 	m.links = append(m.links, [3]string{from, to, rel})
 	return nil
@@ -40,6 +42,7 @@ func (m *scopeMem) Unlink(_ context.Context, from, to string) error {
 	m.links = kept
 	return nil
 }
+
 func (m *scopeMem) Close() error { return nil }
 
 func hasLink(m *scopeMem, from, to string) bool {
@@ -53,7 +56,7 @@ func hasLink(m *scopeMem, from, to string) bool {
 
 func TestRecordSharedLinksUnderProject(t *testing.T) {
 	m := &scopeMem{}
-	s := MemoryScope{Project: "proj", Agent: "ag"}
+	s := Scope{Project: "proj", Agent: "ag"}
 	if err := RecordShared(context.Background(), m, s, Node{Key: "fact", Kind: KindDecision}); err != nil {
 		t.Fatalf("RecordShared: %v", err)
 	}
@@ -67,7 +70,7 @@ func TestRecordSharedLinksUnderProject(t *testing.T) {
 
 func TestRecordPrivateLinksUnderAgent(t *testing.T) {
 	m := &scopeMem{}
-	s := MemoryScope{Project: "proj", Agent: "ag"}
+	s := Scope{Project: "proj", Agent: "ag"}
 	if err := RecordPrivate(context.Background(), m, s, Node{Key: "skill", Kind: KindDecision}); err != nil {
 		t.Fatalf("RecordPrivate: %v", err)
 	}
@@ -81,7 +84,7 @@ func TestRecordPrivateLinksUnderAgent(t *testing.T) {
 
 func TestRecordPrivateFallsBackToProjectWithoutAgent(t *testing.T) {
 	m := &scopeMem{}
-	s := MemoryScope{Project: "proj"}
+	s := Scope{Project: "proj"}
 	if err := RecordPrivate(context.Background(), m, s, Node{Key: "skill"}); err != nil {
 		t.Fatalf("RecordPrivate: %v", err)
 	}
@@ -95,7 +98,7 @@ func TestRecallScopedMergesAndDedups(t *testing.T) {
 		"proj": {Root: Node{Key: "proj", Kind: KindProject}, Nodes: []Node{{Key: "fact"}, {Key: "dup"}}},
 		"ag":   {Root: Node{Key: "ag", Kind: KindAgent}, Nodes: []Node{{Key: "skill"}, {Key: "dup"}}},
 	}}
-	sg, err := RecallScoped(context.Background(), m, MemoryScope{Project: "proj", Agent: "ag"}, 1)
+	sg, err := RecallScoped(context.Background(), m, Scope{Project: "proj", Agent: "ag"}, 1)
 	if err != nil {
 		t.Fatalf("RecallScoped: %v", err)
 	}
@@ -125,7 +128,7 @@ func TestRecallScopedDedupsEdges(t *testing.T) {
 		"proj": {Root: Node{Key: "proj"}, Edges: []Link{edge}},
 		"ag":   {Root: Node{Key: "ag"}, Edges: []Link{edge}},
 	}}
-	sg, err := RecallScoped(context.Background(), m, MemoryScope{Project: "proj", Agent: "ag"}, 1)
+	sg, err := RecallScoped(context.Background(), m, Scope{Project: "proj", Agent: "ag"}, 1)
 	if err != nil {
 		t.Fatalf("RecallScoped: %v", err)
 	}
@@ -144,7 +147,7 @@ func TestRecallScopedSharedOnlyWithoutAgent(t *testing.T) {
 	m := &scopeMem{graphs: map[string]Subgraph{
 		"proj": {Root: Node{Key: "proj"}, Nodes: []Node{{Key: "fact"}}},
 	}}
-	sg, err := RecallScoped(context.Background(), m, MemoryScope{Project: "proj"}, 1)
+	sg, err := RecallScoped(context.Background(), m, Scope{Project: "proj"}, 1)
 	if err != nil {
 		t.Fatalf("RecallScoped: %v", err)
 	}
@@ -172,7 +175,7 @@ func TestRecallRelevant_TopKByScoreAcrossScopes(t *testing.T) {
 			Nodes: []Node{{Key: "c", Kind: KindSession, Title: "redis cache"}},
 		},
 	}}
-	s := MemoryScope{Project: "proj", Agent: "agent"}
+	s := Scope{Project: "proj", Agent: "agent"}
 
 	got, err := RecallRelevant(context.Background(), m, s, "nats transport", 2, time.Time{})
 	if err != nil {
@@ -202,7 +205,7 @@ func TestRecallRelevant_ProximityBreaksTies(t *testing.T) {
 			},
 		},
 	}}
-	s := MemoryScope{Project: "proj"}
+	s := Scope{Project: "proj"}
 
 	got, err := RecallRelevant(context.Background(), m, s, "nats", 2, time.Time{})
 	if err != nil {
@@ -224,7 +227,7 @@ func TestRecallRelevant_ExcludesNonMatchesAndRespectsK(t *testing.T) {
 			},
 		},
 	}}
-	s := MemoryScope{Project: "proj"}
+	s := Scope{Project: "proj"}
 
 	got, err := RecallRelevant(context.Background(), m, s, "nats", 1, time.Time{})
 	if err != nil {
@@ -252,7 +255,7 @@ func TestMergeSubgraphsNeverListsSharedRootInNodes(t *testing.T) {
 				"proj": {Root: Node{Key: "proj", Kind: KindProject}, Nodes: []Node{{Key: "fact"}}},
 				"ag":   tc.private,
 			}}
-			sg, err := RecallScoped(context.Background(), m, MemoryScope{Project: "proj", Agent: "ag"}, 1)
+			sg, err := RecallScoped(context.Background(), m, Scope{Project: "proj", Agent: "ag"}, 1)
 			if err != nil {
 				t.Fatalf("RecallScoped: %v", err)
 			}
@@ -276,7 +279,7 @@ func TestRecallRelevant_RecencyUsesGivenClock(t *testing.T) {
 			},
 		},
 	}}
-	s := MemoryScope{Project: "proj"}
+	s := Scope{Project: "proj"}
 
 	got, err := RecallRelevant(context.Background(), m, s, "nats", 1, now)
 	if err != nil {

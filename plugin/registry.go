@@ -9,6 +9,7 @@ import (
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher-contracts/command"
 	"github.com/Herrscherd/herrscher-contracts/gateway"
+	"github.com/Herrscherd/herrscher-contracts/memory"
 )
 
 // GatewaySet is the coherent channel a gateway plugin provides to the host: the outbound messaging port plus every port the daemon and bridge loops need, all built from one PluginConfig.
@@ -25,9 +26,9 @@ type (
 	// BackendFactory builds a live backend from runtime config, registered the same way as a GatewayFactory.
 	BackendFactory func(ctx context.Context, cfg contracts.PluginConfig) (contracts.Backend, error)
 	// MemoryFactory builds a live memory from runtime config, registered the same way as a GatewayFactory.
-	MemoryFactory func(ctx context.Context, cfg contracts.PluginConfig) (contracts.Memory, error)
+	MemoryFactory func(ctx context.Context, cfg contracts.PluginConfig) (memory.Memory, error)
 	// OrchestratorFactory builds a session-scoped Orchestrator.
-	OrchestratorFactory func(ctx context.Context, cfg contracts.PluginConfig, mem contracts.Memory) (contracts.Orchestrator, error)
+	OrchestratorFactory func(ctx context.Context, cfg contracts.PluginConfig, mem memory.Memory) (memory.Orchestrator, error)
 	// SkillsFactory produces the plugin's playbook tree, one directory per skill.
 	SkillsFactory func(ctx context.Context, cfg contracts.PluginConfig) (fs.FS, error)
 	// CompactorFactory builds a compaction stage from runtime config, registered the same way as a GatewayFactory.

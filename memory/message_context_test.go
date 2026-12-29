@@ -1,16 +1,21 @@
-package contracts
+package memory
 
 import (
 	"context"
 	"testing"
+
+	contracts "github.com/Herrscherd/herrscher-contracts"
 )
 
 type fixedDigest struct{}
 
-func (fixedDigest) Context(context.Context) string                { return "digest" }
-func (fixedDigest) Observe(context.Context, Prompt, string) error { return nil }
-func (fixedDigest) Consolidate(context.Context) error             { return nil }
-func (fixedDigest) Close() error                                  { return nil }
+func (fixedDigest) Context(context.Context) string { return "digest" }
+
+func (fixedDigest) Observe(context.Context, contracts.Prompt, string) error { return nil }
+
+func (fixedDigest) Consolidate(context.Context) error { return nil }
+
+func (fixedDigest) Close() error { return nil }
 
 type targetedRecall struct {
 	fixedDigest
@@ -27,7 +32,7 @@ func (r *targetedRecall) ContextFor(_ context.Context, message string, maxTokens
 
 func TestMessageContextIsAbsentFromAnOrchestratorThatOnlyDigests(t *testing.T) {
 	var orch Orchestrator = fixedDigest{}
-	if _, ok := orch.(MessageContext); ok {
+	if _, ok := orch.(contracts.MessageContext); ok {
 		t.Fatal("an orchestrator without ContextFor satisfies MessageContext")
 	}
 }
@@ -35,7 +40,7 @@ func TestMessageContextIsAbsentFromAnOrchestratorThatOnlyDigests(t *testing.T) {
 func TestMessageContextPassesTheMessageAndTheCap(t *testing.T) {
 	recall := &targetedRecall{}
 	var orch Orchestrator = recall
-	targeted, ok := orch.(MessageContext)
+	targeted, ok := orch.(contracts.MessageContext)
 	if !ok {
 		t.Fatal("an orchestrator with ContextFor does not satisfy MessageContext")
 	}

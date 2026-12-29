@@ -1,6 +1,8 @@
-package contracts
+package memory
 
-import "testing"
+import (
+	"testing"
+)
 
 func TestKindSkillIsDistinct(t *testing.T) {
 	if KindSkill != "skill" {

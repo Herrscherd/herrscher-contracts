@@ -1,6 +1,8 @@
-package contracts
+package memory
 
-import "context"
+import (
+	"context"
+)
 
 // NodeKind classifies a memory node.
 type NodeKind string
@@ -76,7 +78,7 @@ type CurationHook interface {
 	Consolidate(ctx context.Context) error
 }
 
-// Provisioner is an optional Memory capability: ensuring the scope-root nodes a MemoryScope points at exist before any Record/Recall runs against them.
+// Provisioner is an optional Memory capability: ensuring the scope-root nodes a Scope points at exist before any Record/Recall runs against them.
 type Provisioner interface {
 	EnsureProject(ctx context.Context, key, title string) error
 	EnsureAgent(ctx context.Context, key, title string) error

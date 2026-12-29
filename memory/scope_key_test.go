@@ -1,4 +1,4 @@
-package contracts
+package memory
 
 import (
 	"context"
@@ -36,6 +36,7 @@ func TestScopeKeyFoldsCaseSoOneScopeIsOneVaultFile(t *testing.T) {
 type stubProvisioner struct{}
 
 func (stubProvisioner) EnsureProject(_ context.Context, _, _ string) error { return nil }
-func (stubProvisioner) EnsureAgent(_ context.Context, _, _ string) error   { return nil }
+
+func (stubProvisioner) EnsureAgent(_ context.Context, _, _ string) error { return nil }
 
 var _ Provisioner = stubProvisioner{}

@@ -9,6 +9,7 @@ import (
 	"testing/fstest"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher-contracts/memory"
 )
 
 var errStubFactory = errors.New("stub factory is never invoked by this test")
@@ -49,7 +50,7 @@ func TestRegistryIsolatesMemory(t *testing.T) {
 	var r Registry
 	r.Register(Plugin{
 		Manifest: contracts.Manifest{Kind: "obsidian", Category: contracts.CategoryMemory},
-		Memory:   func(context.Context, contracts.PluginConfig) (contracts.Memory, error) { return nil, errStubFactory },
+		Memory:   func(context.Context, contracts.PluginConfig) (memory.Memory, error) { return nil, errStubFactory },
 	})
 	r.Register(Plugin{
 		Manifest: contracts.Manifest{Kind: "alpha", Category: contracts.CategoryBackend},

@@ -63,19 +63,6 @@ func TestPromptWithoutLanguageDecodesToUnknown(t *testing.T) {
 	}
 }
 
-func TestLocationJSONKeepsGoFieldNames(t *testing.T) {
-	want := Location{Link: "obsidian://open?vault=herrscher", File: "/vault/n.md"}
-	const wantJSON = `{"Link":"obsidian://open?vault=herrscher","File":"/vault/n.md"}`
-	assertJSONRoundTrip(t, want, wantJSON, func(raw []byte) (any, error) {
-		var got Location
-		err := json.Unmarshal(raw, &got)
-		if err == nil && got != want {
-			t.Fatalf("Location decoded to %+v, want %+v", got, want)
-		}
-		return got, err
-	})
-}
-
 func TestOutboundFileJSONKeepsGoFieldNames(t *testing.T) {
 	want := OutboundFile{Path: "/w/out/pixel.png", Name: "pixel.png", ContentType: "image/png"}
 	const wantJSON = `{"Path":"/w/out/pixel.png","Name":"pixel.png","ContentType":"image/png"}`
