@@ -276,7 +276,7 @@ func TestEventOriginIsOmittedWhenUnsetAndRoundTripsWhenSet(t *testing.T) {
 	if err != nil {
 		t.Fatalf("decode %s: %v", encoded, err)
 	}
-	if origin := back.Body.(InputEvent).Origin; origin != "discord" {
+	if origin := bodyAs[InputEvent](t, back.Body).Origin; origin != "discord" {
 		t.Fatalf("decoded origin = %q, want discord", origin)
 	}
 }

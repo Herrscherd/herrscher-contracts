@@ -33,7 +33,8 @@ func TestEventJSONPreservesCoordinationOutcome(t *testing.T) {
 		t.Fatal(err)
 	}
 	gotBody, ok := got.Body.(StatusCoordinationEvent)
-	if !ok || *gotBody.Coordination != *want.Body.(StatusCoordinationEvent).Coordination {
+	wantBody, wantOK := want.Body.(StatusCoordinationEvent)
+	if !ok || !wantOK || *gotBody.Coordination != *wantBody.Coordination {
 		t.Fatalf("coordination mismatch: got %+v want %+v", got.Body, want.Body)
 	}
 }
@@ -59,7 +60,7 @@ func TestEventJSONPreservesTurnIdentity(t *testing.T) {
 	if err := json.Unmarshal(encoded, &got); err != nil {
 		t.Fatalf("unmarshal enriched event: %v", err)
 	}
-	if got.Body.(ReplyEvent).Text != "done" || got.SessionIncarnation != want.SessionIncarnation || got.TurnID != want.TurnID || got.Agent != want.Agent {
+	if bodyAs[ReplyEvent](t, got.Body).Text != "done" || got.SessionIncarnation != want.SessionIncarnation || got.TurnID != want.TurnID || got.Agent != want.Agent {
 		t.Fatalf("turn identity was not preserved:\n got %+v\nwant %+v", got, want)
 	}
 }
@@ -84,7 +85,7 @@ func TestEventDelegatedIsOmittedWhenFalseAndRoundTripsWhenTrue(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if !got.Body.(HumanEvent).Delegated {
+	if !bodyAs[HumanEvent](t, got.Body).Delegated {
 		t.Fatalf("delegated did not survive the round trip: %+v", got)
 	}
 }
@@ -92,7 +93,7 @@ func TestEventDelegatedIsOmittedWhenFalseAndRoundTripsWhenTrue(t *testing.T) {
 func TestEventSinkIsOptionalCapability(t *testing.T) {
 	var _ EventSink = sinkStub{}
 	e := Event{Body: ChunkEvent{Text: "hi"}}
-	if e.Body.Type() != EventChunk || e.Body.(ChunkEvent).Text != "hi" {
+	if e.Body.Type() != EventChunk || bodyAs[ChunkEvent](t, e.Body).Text != "hi" {
 		t.Fatalf("Event fields not wired: %+v", e)
 	}
 }
@@ -111,7 +112,7 @@ func TestEventCarriesTokenBreakdown(t *testing.T) {
 	if err := json.Unmarshal(b, &got); err != nil {
 		t.Fatal(err)
 	}
-	spend := got.Body.(ReplyEvent).Spend
+	spend := bodyAs[ReplyEvent](t, got.Body).Spend
 	if spend.TokensIn != 30 || spend.CacheRead != 12 || spend.CacheCreate != 3 {
 		t.Fatalf("token breakdown lost: %+v", got)
 	}

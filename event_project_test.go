@@ -18,8 +18,9 @@ func TestEventCarriesTheSettledProject(t *testing.T) {
 	if err := json.Unmarshal(b, &back); err != nil {
 		t.Fatal(err)
 	}
-	if back.Body.(ReplyEvent).Project != "acme" {
-		t.Fatalf("Project = %q, want %q", back.Body.(ReplyEvent).Project, "acme")
+	reply, ok := back.Body.(ReplyEvent)
+	if !ok || reply.Project != "acme" {
+		t.Fatalf("Project = %q, want %q", reply.Project, "acme")
 	}
 }
 

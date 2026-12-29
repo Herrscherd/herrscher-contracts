@@ -168,7 +168,7 @@ func TestEventWithToolCallKeepsWireForm(t *testing.T) {
 		var got Event
 		err := json.Unmarshal(raw, &got)
 		status, _ := got.Body.(StatusToolEvent)
-		if err == nil && (status.ToolCall == nil || !sameWire(*status.ToolCall, *want.Body.(StatusToolEvent).ToolCall)) {
+		if err == nil && (status.ToolCall == nil || !sameWire(*status.ToolCall, *bodyAs[StatusToolEvent](t, want.Body).ToolCall)) {
 			t.Fatalf("Event decoded ToolCall %+v, want %+v", status.ToolCall, want.Body)
 		}
 		return got, err
@@ -182,7 +182,7 @@ func TestEventWithFailedToolCallKeepsWireForm(t *testing.T) {
 		var got Event
 		err := json.Unmarshal(raw, &got)
 		status, _ := got.Body.(StatusToolEvent)
-		if err == nil && (status.ToolCall == nil || !sameWire(*status.ToolCall, *want.Body.(StatusToolEvent).ToolCall)) {
+		if err == nil && (status.ToolCall == nil || !sameWire(*status.ToolCall, *bodyAs[StatusToolEvent](t, want.Body).ToolCall)) {
 			t.Fatalf("Event decoded ToolCall %+v, want %+v", status.ToolCall, want.Body)
 		}
 		return got, err

@@ -93,8 +93,8 @@ func TestEventCarriesModelUsageOnTheWire(t *testing.T) {
 	if err := json.Unmarshal(raw, &got); err != nil {
 		t.Fatalf("json.Unmarshal() error = %v", err)
 	}
-	wantModels := want.Body.(ReplyEvent).Models
-	gotModels := got.Body.(ReplyEvent).Models
+	wantModels := bodyAs[ReplyEvent](t, want.Body).Models
+	gotModels := bodyAs[ReplyEvent](t, got.Body).Models
 	if len(gotModels) != 2 || gotModels[0] != wantModels[0] || gotModels[1] != wantModels[1] {
 		t.Fatalf("decoded models = %+v, want %+v", gotModels, wantModels)
 	}

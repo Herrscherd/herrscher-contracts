@@ -10,7 +10,7 @@ func TestDecodeEventReadsTurnSummary(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	summary := event.Body.(ReplyEvent).Summary
+	summary := bodyAs[ReplyEvent](t, event.Body).Summary
 	if summary == nil || *summary.Files != 3 || summary.Tests != TestsPassed || *summary.DurationMs != 1200 || !summary.ReadyToPush {
 		t.Fatalf("summary = %+v", summary)
 	}
@@ -21,7 +21,7 @@ func TestDecodeEventWithoutSummaryLeavesItUnset(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if summary := event.Body.(ReplyEvent).Summary; summary != nil {
+	if summary := bodyAs[ReplyEvent](t, event.Body).Summary; summary != nil {
 		t.Fatalf("summary = %+v, want none", summary)
 	}
 }

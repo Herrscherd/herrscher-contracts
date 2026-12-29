@@ -13,7 +13,7 @@ func TestDecodeEventReadsANullOutcomeAsACompletedTurn(t *testing.T) {
 	if err != nil {
 		t.Fatalf("DecodeEvent() error = %v, want nil", err)
 	}
-	if outcome := event.Body.(ReplyEvent).Outcome; outcome != "" {
+	if outcome := bodyAs[ReplyEvent](t, event.Body).Outcome; outcome != "" {
 		t.Fatalf("Outcome = %q, want the completed turn", outcome)
 	}
 }
