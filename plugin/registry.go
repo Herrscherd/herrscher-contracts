@@ -8,6 +8,7 @@ import (
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher-contracts/command"
+	"github.com/Herrscherd/herrscher-contracts/forge"
 	"github.com/Herrscherd/herrscher-contracts/gateway"
 	"github.com/Herrscherd/herrscher-contracts/memory"
 )
@@ -34,7 +35,7 @@ type (
 	// CompactorFactory builds a compaction stage from runtime config, registered the same way as a GatewayFactory.
 	CompactorFactory func(ctx context.Context, cfg contracts.PluginConfig) (contracts.Compactor, error)
 	// ForgeFactory builds the live forge of one forge host, registered the same way as a GatewayFactory.
-	ForgeFactory func(ctx context.Context, cfg contracts.PluginConfig, host contracts.ForgeHost, creds contracts.ForgeCredentials) (contracts.Forge, error)
+	ForgeFactory func(ctx context.Context, cfg contracts.PluginConfig, host contracts.ForgeHost, creds forge.Credentials) (forge.Forge, error)
 )
 
 // Plugin is what a plugin declares about itself. UI is the plugin's own ui folder, nil when the plugin adds nothing to a client's interface: it holds [ui.DeclarationFile] and the [ui.IconDir] folder, and [LoadUI] reads it.
@@ -46,7 +47,7 @@ type Plugin struct {
 	Orchestrator     OrchestratorFactory
 	Compactor        CompactorFactory
 	Forge            ForgeFactory
-	ForgeDeclaration *contracts.ForgeDeclaration
+	ForgeDeclaration *forge.Declaration
 	SecretShapes     []contracts.SecretShape
 	Connector        *contracts.Connector
 	Declaration      *contracts.BackendDeclaration

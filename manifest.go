@@ -25,7 +25,7 @@ const (
 	CategorySkills Category = "skills"
 	// CategoryCompactor is a plugin that offers a compaction stage, built by a [plugin.CompactorFactory] and run by the host in the order its configuration lists it.
 	CategoryCompactor Category = "compactor"
-	// CategoryForge is a plugin that connects a code forge, built by a [plugin.ForgeFactory] with the host's credentials and driven through [Forge].
+	// CategoryForge is a plugin that connects a code forge, built by a [plugin.ForgeFactory] with the host's credentials and driven through [forge.Forge].
 	CategoryForge Category = "forge"
 	// CategoryConnector is a plugin that connects an external capability an agent reads from or acts on, declared by a [Connector] whose operations the host turns into verbs, self tools, access checks, approvals and journal entries.
 	CategoryConnector Category = "connector"

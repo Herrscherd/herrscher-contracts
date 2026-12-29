@@ -9,12 +9,13 @@ import (
 	"time"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher-contracts/forge"
 )
 
 type reviewBook struct {
-	head    contracts.CommitSHA
+	head    forge.CommitSHA
 	state   contracts.PullRequestState
-	latest  contracts.ReviewID
+	latest  forge.ReviewID
 	reviews int
 	threads int
 }
@@ -44,7 +45,7 @@ const reviewThreadPageSize = 2
 
 func newReviewBook(t *testing.T, headText string) *reviewBook {
 	t.Helper()
-	head, err := contracts.ParseCommitSHA(headText)
+	head, err := forge.ParseCommitSHA(headText)
 	if err != nil {
 		t.Fatalf("ParseCommitSHA(%q) error = %v", headText, err)
 	}
@@ -53,27 +54,27 @@ func newReviewBook(t *testing.T, headText string) *reviewBook {
 
 func reviewTarget(t *testing.T) ReviewTarget {
 	t.Helper()
-	repo, err := contracts.ParseRepoRef("github.example.com/octo/hello")
+	repo, err := forge.ParseRepoRef("github.example.com/octo/hello")
 	if err != nil {
 		t.Fatalf("ParseRepoRef() error = %v", err)
 	}
-	pull, err := contracts.NewPullRequestRef(repo, 7)
+	pull, err := forge.NewPullRequestRef(repo, 7)
 	if err != nil {
 		t.Fatalf("NewPullRequestRef() error = %v", err)
 	}
 	return ReviewTarget{Pull: pull, Path: "main.go", Line: 3}
 }
 
-func (f reviewingForge) PullRequest(context.Context, contracts.PullRequestRef, contracts.Revision) (contracts.PullRequest, error) {
-	return contracts.PullRequest{HeadSHA: f.book.head, State: f.book.state, LatestReview: f.book.latest}, nil
+func (f reviewingForge) PullRequest(context.Context, forge.PullRequestRef, forge.Revision) (forge.PullRequest, error) {
+	return forge.PullRequest{HeadSHA: f.book.head, State: f.book.state, LatestReview: f.book.latest}, nil
 }
 
-func (f reviewingForge) ReviewThreads(_ context.Context, _ contracts.PullRequestRef, page contracts.PageRequest) (contracts.Page[contracts.ReviewThread], error) {
+func (f reviewingForge) ReviewThreads(_ context.Context, _ forge.PullRequestRef, page forge.PageRequest) (forge.Page[forge.ReviewThread], error) {
 	start := 0
 	if page.Cursor != "" {
 		parsed, err := strconv.Atoi(string(page.Cursor))
 		if err != nil {
-			return contracts.Page[contracts.ReviewThread]{}, err
+			return forge.Page[forge.ReviewThread]{}, err
 		}
 		start = parsed
 	}
@@ -82,18 +83,18 @@ func (f reviewingForge) ReviewThreads(_ context.Context, _ contracts.PullRequest
 		size = reviewThreadPageSize
 	}
 	end := min(start+size, f.book.threads)
-	var next contracts.PageCursor
+	var next forge.PageCursor
 	if end < f.book.threads {
-		next = contracts.PageCursor(strconv.Itoa(end))
+		next = forge.PageCursor(strconv.Itoa(end))
 	}
-	return contracts.Page[contracts.ReviewThread]{Items: make([]contracts.ReviewThread, end-start), Next: next}, nil
+	return forge.Page[forge.ReviewThread]{Items: make([]forge.ReviewThread, end-start), Next: next}, nil
 }
 
-func (f reviewingForge) MarkReadyForReview(context.Context, contracts.PullRequestRef) error {
+func (f reviewingForge) MarkReadyForReview(context.Context, forge.PullRequestRef) error {
 	return f.refusal()
 }
 
-func (f reviewingForge) SubmitReview(_ context.Context, review contracts.ReviewSubmission) error {
+func (f reviewingForge) SubmitReview(_ context.Context, review forge.ReviewSubmission) error {
 	if !f.faults.skipsValidate {
 		if err := review.Validate(); err != nil {
 			return err
@@ -101,11 +102,11 @@ func (f reviewingForge) SubmitReview(_ context.Context, review contracts.ReviewS
 	}
 	return f.admit(f.faults.review, review.Head(), func() {
 		f.book.reviews++
-		f.book.latest = contracts.ReviewID(strconv.Itoa(f.book.reviews))
+		f.book.latest = forge.ReviewID(strconv.Itoa(f.book.reviews))
 	})
 }
 
-func (f reviewingForge) CommentOnLine(_ context.Context, comment contracts.LineComment) error {
+func (f reviewingForge) CommentOnLine(_ context.Context, comment forge.LineComment) error {
 	if !f.faults.skipsValidate {
 		if err := comment.Validate(); err != nil {
 			return err
@@ -114,11 +115,11 @@ func (f reviewingForge) CommentOnLine(_ context.Context, comment contracts.LineC
 	return f.admit(f.faults.comment, comment.Head(), func() { f.book.threads++ })
 }
 
-func (f reviewingForge) ResolveThread(context.Context, contracts.ThreadRef) error {
+func (f reviewingForge) ResolveThread(context.Context, forge.ThreadRef) error {
 	return f.refusal()
 }
 
-func (f reviewingForge) MergeAtHead(_ context.Context, merge contracts.PullRequestMerge) error {
+func (f reviewingForge) MergeAtHead(_ context.Context, merge forge.PullRequestMerge) error {
 	if !f.faults.skipsValidate {
 		if err := merge.Validate(); err != nil {
 			return err
@@ -131,7 +132,7 @@ func (f reviewingForge) MergeAtHead(_ context.Context, merge contracts.PullReque
 	})
 }
 
-func (f reviewingForge) admit(fault verbFault, head contracts.CommitSHA, write func()) error {
+func (f reviewingForge) admit(fault verbFault, head forge.CommitSHA, write func()) error {
 	if head == f.book.head || fault.acceptsStale {
 		write()
 		return nil
@@ -140,9 +141,9 @@ func (f reviewingForge) admit(fault verbFault, head contracts.CommitSHA, write f
 		write()
 	}
 	if fault.otherError {
-		return contracts.ErrForgeWrongHost
+		return forge.ErrWrongHost
 	}
-	return contracts.ErrHeadMoved
+	return forge.ErrHeadMoved
 }
 
 func anchorFailures(t *testing.T, book *reviewBook, faults reviewFaults) []string {
@@ -214,8 +215,8 @@ type endlessThreadsForge struct {
 	reviewingForge
 }
 
-func (endlessThreadsForge) ReviewThreads(context.Context, contracts.PullRequestRef, contracts.PageRequest) (contracts.Page[contracts.ReviewThread], error) {
-	return contracts.Page[contracts.ReviewThread]{Next: "more"}, nil
+func (endlessThreadsForge) ReviewThreads(context.Context, forge.PullRequestRef, forge.PageRequest) (forge.Page[forge.ReviewThread], error) {
+	return forge.Page[forge.ReviewThread]{Next: "more"}, nil
 }
 
 func TestCheckReviewerAnchorsOnHeadReportsAThreadListingThatNeverEnds(t *testing.T) {
@@ -234,27 +235,27 @@ type slowThreadsForge struct {
 	pages int
 }
 
-func (f slowThreadsForge) ReviewThreads(ctx context.Context, _ contracts.PullRequestRef, page contracts.PageRequest) (contracts.Page[contracts.ReviewThread], error) {
+func (f slowThreadsForge) ReviewThreads(ctx context.Context, _ forge.PullRequestRef, page forge.PageRequest) (forge.Page[forge.ReviewThread], error) {
 	timer := time.NewTimer(f.pace)
 	defer timer.Stop()
 	select {
 	case <-ctx.Done():
-		return contracts.Page[contracts.ReviewThread]{}, ctx.Err()
+		return forge.Page[forge.ReviewThread]{}, ctx.Err()
 	case <-timer.C:
 	}
 	index := 0
 	if page.Cursor != "" {
 		parsed, err := strconv.Atoi(string(page.Cursor))
 		if err != nil {
-			return contracts.Page[contracts.ReviewThread]{}, err
+			return forge.Page[forge.ReviewThread]{}, err
 		}
 		index = parsed
 	}
-	var next contracts.PageCursor
+	var next forge.PageCursor
 	if index+1 < f.pages {
-		next = contracts.PageCursor(strconv.Itoa(index + 1))
+		next = forge.PageCursor(strconv.Itoa(index + 1))
 	}
-	return contracts.Page[contracts.ReviewThread]{Next: next}, nil
+	return forge.Page[forge.ReviewThread]{Next: next}, nil
 }
 
 func TestCheckReviewerAnchorsOnHeadReportsAThreadListingPastTheSharedBudget(t *testing.T) {

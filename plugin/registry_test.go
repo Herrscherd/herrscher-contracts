@@ -9,6 +9,7 @@ import (
 	"testing/fstest"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher-contracts/forge"
 	"github.com/Herrscherd/herrscher-contracts/memory"
 )
 
@@ -129,8 +130,8 @@ func TestRegistryIsolatesCompactors(t *testing.T) {
 
 type stubForgeCredentials struct{ name string }
 
-func (*stubForgeCredentials) Token(context.Context, contracts.ForgeHost) (contracts.ForgeToken, error) {
-	return contracts.ForgeToken{}, contracts.ErrForgeNotConnected
+func (*stubForgeCredentials) Token(context.Context, contracts.ForgeHost) (forge.Token, error) {
+	return forge.Token{}, forge.ErrNotConnected
 }
 
 func (*stubForgeCredentials) Invalidate(context.Context, contracts.ForgeHost) {}
@@ -139,7 +140,7 @@ func TestRegistryIsolatesForges(t *testing.T) {
 	var r Registry
 	r.Register(Plugin{
 		Manifest: contracts.Manifest{Kind: "github", Category: contracts.CategoryForge},
-		Forge: func(context.Context, contracts.PluginConfig, contracts.ForgeHost, contracts.ForgeCredentials) (contracts.Forge, error) {
+		Forge: func(context.Context, contracts.PluginConfig, contracts.ForgeHost, forge.Credentials) (forge.Forge, error) {
 			return nil, errStubFactory
 		},
 	})
@@ -154,12 +155,12 @@ func TestRegistryIsolatesForges(t *testing.T) {
 }
 
 func TestForgeFactoryReceivesTheHostCredentials(t *testing.T) {
-	var received contracts.ForgeCredentials
+	var received forge.Credentials
 	var receivedHost contracts.ForgeHost
 	var r Registry
 	r.Register(Plugin{
 		Manifest: contracts.Manifest{Kind: "github", Category: contracts.CategoryForge},
-		Forge: func(_ context.Context, _ contracts.PluginConfig, host contracts.ForgeHost, creds contracts.ForgeCredentials) (contracts.Forge, error) {
+		Forge: func(_ context.Context, _ contracts.PluginConfig, host contracts.ForgeHost, creds forge.Credentials) (forge.Forge, error) {
 			receivedHost = host
 			received = creds
 			return nil, errStubFactory

@@ -5,15 +5,15 @@ import (
 	"strings"
 	"testing"
 
-	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher-contracts/forge"
 )
 
 type pullLister struct {
 	fakeForge
 }
 
-func (f pullLister) PullRequests(context.Context, contracts.ForgeRepoRef, contracts.PullRequestQuery, contracts.PageRequest) (contracts.Page[contracts.PullRequestSummary], error) {
-	return contracts.Page[contracts.PullRequestSummary]{}, f.refusal()
+func (f pullLister) PullRequests(context.Context, forge.RepoRef, forge.PullRequestQuery, forge.PageRequest) (forge.Page[forge.PullRequestSummary], error) {
+	return forge.Page[forge.PullRequestSummary]{}, f.refusal()
 }
 
 func TestCheckRefusesForeignHostChecksPullRequests(t *testing.T) {
@@ -30,20 +30,20 @@ func TestCheckRefusesForeignHostChecksPullRequests(t *testing.T) {
 
 type unvalidatedPullLister struct{}
 
-func (unvalidatedPullLister) PullRequests(context.Context, contracts.ForgeRepoRef, contracts.PullRequestQuery, contracts.PageRequest) (contracts.Page[contracts.PullRequestSummary], error) {
-	return contracts.Page[contracts.PullRequestSummary]{}, nil
+func (unvalidatedPullLister) PullRequests(context.Context, forge.RepoRef, forge.PullRequestQuery, forge.PageRequest) (forge.Page[forge.PullRequestSummary], error) {
+	return forge.Page[forge.PullRequestSummary]{}, nil
 }
 
 type validatingPullLister struct{}
 
-func (validatingPullLister) PullRequests(_ context.Context, _ contracts.ForgeRepoRef, query contracts.PullRequestQuery, page contracts.PageRequest) (contracts.Page[contracts.PullRequestSummary], error) {
+func (validatingPullLister) PullRequests(_ context.Context, _ forge.RepoRef, query forge.PullRequestQuery, page forge.PageRequest) (forge.Page[forge.PullRequestSummary], error) {
 	if err := query.Validate(); err != nil {
-		return contracts.Page[contracts.PullRequestSummary]{}, err
+		return forge.Page[forge.PullRequestSummary]{}, err
 	}
 	if err := page.Validate(); err != nil {
-		return contracts.Page[contracts.PullRequestSummary]{}, err
+		return forge.Page[forge.PullRequestSummary]{}, err
 	}
-	return contracts.Page[contracts.PullRequestSummary]{}, nil
+	return forge.Page[forge.PullRequestSummary]{}, nil
 }
 
 func TestCheckPullRequestListerRefusesInvalidInputFailsAForgeThatAcceptsIt(t *testing.T) {
