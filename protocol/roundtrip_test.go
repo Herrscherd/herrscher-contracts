@@ -91,15 +91,15 @@ func TestEveryMessageExampleValidatesAgainstSchema(t *testing.T) {
 }
 
 func TestEveryEventTypeHasAnExample(t *testing.T) {
-	seen := make(map[string]bool)
+	seen := make(map[contracts.EventType]bool)
 	for _, example := range messageExamples()["EventFrame"] {
-		frame, ok := example.(protocol.EventFrame)
+		frame, ok := example.(contracts.EventFrame)
 		if !ok {
 			t.Fatalf("EventFrame example is %T", example)
 		}
-		seen[frame.T] = true
+		seen[frame.Body.Type()] = true
 	}
-	for _, eventType := range protocol.EventTypes() {
+	for _, eventType := range contracts.EventTypes() {
 		if !seen[eventType] {
 			t.Errorf("event type %q has no example", eventType)
 		}
@@ -109,16 +109,24 @@ func TestEveryEventTypeHasAnExample(t *testing.T) {
 func TestEmbeddedValuesValidateAgainstTheirSchema(t *testing.T) {
 	compiler := compiledSchema(t)
 	for _, example := range messageExamples()["EventFrame"] {
-		frame, ok := example.(protocol.EventFrame)
+		wire, ok := wireValue(t, example).(map[string]any)
 		if !ok {
-			t.Fatalf("EventFrame example is %T", example)
+			t.Fatalf("EventFrame example %T is not an object", example)
 		}
-		definition, embedded := embeddedDefinitions()[frame.T]
+		eventType, ok := wire["t"].(string)
+		if !ok {
+			t.Fatalf("EventFrame example has no string t: %v", wire)
+		}
+		definition, embedded := embeddedDefinitions()[eventType]
 		if !embedded {
 			continue
 		}
-		if err := validateEmbedded(t, compiler, definition, frame.Value); err != nil {
-			t.Errorf("value of %s: %v", frame.T, err)
+		value, ok := wire["value"].(string)
+		if !ok {
+			t.Fatalf("embedded %s example has no string value: %v", eventType, wire)
+		}
+		if err := validateEmbedded(t, compiler, definition, value); err != nil {
+			t.Errorf("value of %s: %v", eventType, err)
 		}
 	}
 }
@@ -242,10 +250,10 @@ func repeatedArgs(count int) []any {
 
 func embeddedDefinitions() map[string]string {
 	return map[string]string{
-		protocol.EventCompactionDone:   "CompactionDone",
-		protocol.EventCompactionFailed: "CompactionFailure",
-		protocol.EventMenu:             "MenuPayload",
-		protocol.EventOutboundFiles:    "OutboundFrame",
+		string(contracts.EventCompactionDone):   "CompactionDone",
+		string(contracts.EventCompactionFailed): "CompactionFailure",
+		string(contracts.EventMenu):             "MenuPayload",
+		string(contracts.EventOutboundFiles):    "OutboundFrame",
 	}
 }
 
@@ -287,12 +295,12 @@ func messageExamples() map[string][]any {
 		"HubApprovalAnswer": {
 			contracts.ApprovalAnswer{ID: "ap1", Decision: contracts.DecisionDeny, Reason: "the daemon refused the approval as malformed or of another protocol version", Refusal: contracts.RefusalInvalid, Protocol: protocol.Version},
 		},
-		"CompactionDone":    {protocol.CompactionDone{Trigger: contracts.TriggerManual}},
-		"CompactionFailure": {protocol.CompactionFailure{Trigger: contracts.TriggerAutomatic, Reason: protocol.CompactReasonHistoryTimeout}},
+		"CompactionDone":    {contracts.CompactionDone{Trigger: contracts.TriggerManual}},
+		"CompactionFailure": {contracts.CompactionFailure{Trigger: contracts.TriggerAutomatic, Reason: contracts.CompactReasonHistoryTimeout}},
 		"OutboundFrame": {
-			protocol.OutboundFrame{Files: []protocol.OutboundFile{{Name: "report.md", ContentType: "text/markdown"}}, Refused: []string{"huge.bin"}},
+			contracts.OutboundFrame{Files: []contracts.EventOutboundFile{{Name: "report.md", ContentType: "text/markdown"}}, Refused: []string{"huge.bin"}},
 		},
-		"MenuPayload": {protocol.MenuPayload{Prompt: "choose a model", Options: []protocol.MenuOption{{Label: "fast", Value: "1"}}}},
+		"MenuPayload": {contracts.MenuPayload{Prompt: "choose a model", Options: []contracts.MenuOption{{Label: "fast", Value: "1"}}}},
 	}
 }
 
@@ -405,57 +413,48 @@ func sessionRowExample() protocol.SessionRow {
 }
 
 func eventExamples() []any {
-	stamp := func(event contracts.Event) any {
-		return protocol.EventFrame{Event: event, Protocol: protocol.Version, Session: "alice", Seq: 1}
+	stamp := func(body contracts.EventBody) any {
+		return contracts.EventFrame{Event: contracts.Event{Body: body}, Protocol: protocol.Version, Session: "alice", Seq: 1}
 	}
 	return []any{
-		stamp(contracts.Event{T: protocol.EventChunk, Text: "reading envfile.go"}),
-		stamp(contracts.Event{T: protocol.EventThinking, Text: "planning"}),
-		stamp(contracts.Event{T: protocol.EventStatus, Text: "reading envfile.go", Tokens: 120}),
-		stamp(contracts.Event{T: protocol.EventToolDone, ToolCall: &contracts.ToolCall{ID: "call-1", Tool: "Read", State: contracts.ToolCallSucceeded, OutputBytes: intPointer(512)}}),
-		stamp(contracts.Event{T: protocol.EventTodos, Todos: []contracts.TodoItem{{Text: "write the schema", State: "doing"}}}),
-		stamp(contracts.Event{T: protocol.EventSubagent, Subagent: &contracts.Subagent{ID: "sub-1", Name: "reviewer", State: "running"}}),
-		stamp(contracts.Event{T: protocol.EventReset}),
-		stamp(contracts.Event{T: protocol.EventReply, Text: "done", Done: true, Cost: 0.0042, Tokens: 900, TokensIn: 4200, Models: []contracts.ModelUsage{{Model: "alpha", In: 4200, Out: 900}}}),
-		stamp(contracts.Event{T: protocol.EventReply, Text: "the backend failed", Done: true, Outcome: contracts.TurnFailed}),
-		stamp(contracts.Event{T: protocol.EventAbandoned}),
-		stamp(contracts.Event{T: protocol.EventClosed, Value: protocol.ClosedRenamed, Text: "bob"}),
-		stamp(contracts.Event{T: protocol.EventNotice, Text: "session created"}),
-		stamp(contracts.Event{T: protocol.EventNotice, Notice: &contracts.Notice{Code: contracts.CodeTurnInterrupted}}),
-		stamp(contracts.Event{T: protocol.EventProject, Project: "acme", Notice: &contracts.Notice{Code: contracts.CodeSessionProjectSet, Args: []contracts.Arg{contracts.Text("Name", "api"), contracts.Text("Project", "acme")}}}),
-		stamp(contracts.Event{T: protocol.EventBackendNotice, Value: "42"}),
-		stamp(contracts.Event{T: protocol.EventInput, Who: "terminal", Text: "apply them"}),
-		stamp(contracts.Event{T: protocol.EventHuman, Who: "alice", Text: "refactor the env loader"}),
-		stamp(contracts.Event{T: protocol.EventHuman, Who: "lead", Text: "inventory the clients", Delegated: true}),
-		stamp(contracts.Event{T: protocol.EventPaused}),
-		stamp(contracts.Event{T: protocol.EventInterrupt}),
-		stamp(contracts.Event{T: protocol.EventPick, Value: "2"}),
-		stamp(contracts.Event{T: protocol.EventLanguage, Value: "fr"}),
-		stamp(contracts.Event{T: protocol.EventMenu, Text: "choose a model\n  • 1: fast", Value: encoded(protocol.MenuPayload{Prompt: "choose a model", Options: []protocol.MenuOption{{Label: "fast", Value: "1"}}})}),
-		stamp(contracts.Event{T: protocol.EventApproval, Value: "ap1", Text: "2026-12-04T10:00:00Z"}),
-		stamp(contracts.Event{T: protocol.EventApprovalRisk, Value: "ap1", Text: "high"}),
-		stamp(contracts.Event{T: protocol.EventApprovalSubject, Value: "ap1", Text: "rm -rf build"}),
-		stamp(contracts.Event{T: protocol.EventApprovalAnswered, Value: "ap1", Text: "allow"}),
-		stamp(contracts.Event{T: protocol.EventCompactionStarted, Value: contracts.TriggerManual.String(), Tokens: 180000}),
-		stamp(contracts.Event{T: protocol.EventCompactionDone, Value: encoded(protocol.CompactionDone{Trigger: contracts.TriggerManual}), Text: "compacted", Tokens: 40000}),
-		stamp(contracts.Event{T: protocol.EventCompactionFailed, Value: encoded(protocol.CompactionFailure{Trigger: contracts.TriggerAutomatic, Reason: protocol.CompactReasonHistoryTimeout})}),
-		stamp(contracts.Event{T: protocol.EventOutboundFiles, Value: encoded(protocol.OutboundFrame{Files: []protocol.OutboundFile{{Name: "report.md", ContentType: "text/markdown"}}})}),
-		stamp(contracts.Event{T: protocol.EventGap, Value: protocol.GapExpired}),
-		stamp(contracts.Event{T: protocol.EventCaughtUp, Value: protocol.CaughtUpIdle}),
-		stamp(contracts.Event{T: protocol.EventQueue, Value: "q1", Queue: &contracts.QueueChange{Op: contracts.QueueAdded}}),
-		stamp(contracts.Event{T: protocol.EventQueue, Value: "q1", Queue: &contracts.QueueChange{Op: contracts.QueueTaken}}),
-		stamp(contracts.Event{T: protocol.EventQueue, Value: "q1", Queue: &contracts.QueueChange{Op: contracts.QueueDropped}}),
-		stamp(contracts.Event{T: protocol.EventQueue, Value: "q1", Queue: &contracts.QueueChange{Op: contracts.QueueEdited}}),
-		stamp(contracts.Event{T: protocol.EventError, Value: string(protocol.ErrorMalformedCursor)}),
+		stamp(contracts.ChunkEvent{Text: "reading envfile.go"}),
+		stamp(contracts.ThinkingEvent{Text: "planning"}),
+		stamp(contracts.StatusToolEvent{Text: "reading envfile.go", ToolCall: contracts.ToolCall{ID: "call-2", Tool: "Read", State: contracts.ToolCallStarted}, Spend: contracts.Spend{Tokens: 120}}),
+		stamp(contracts.ToolDoneEvent{ToolCall: contracts.ToolCall{ID: "call-1", Tool: "Read", State: contracts.ToolCallSucceeded, OutputBytes: intPointer(512)}}),
+		stamp(contracts.TodosEvent{Todos: []contracts.TodoItem{{Text: "write the schema", State: "doing"}}}),
+		stamp(contracts.SubagentEvent{Subagent: contracts.Subagent{ID: "sub-1", Name: "reviewer", State: "running"}}),
+		stamp(contracts.ResetEvent{}),
+		stamp(contracts.ReplyEvent{Text: "done", Spend: contracts.Spend{Cost: 0.0042, Tokens: 900, TokensIn: 4200, Models: []contracts.ModelUsage{{Model: "alpha", In: 4200, Out: 900}}}}),
+		stamp(contracts.ReplyEvent{Text: "the backend failed", Outcome: contracts.TurnFailed}),
+		stamp(contracts.AbandonedEvent{}),
+		stamp(contracts.ClosedEvent{Reason: contracts.ClosedRenamed, Text: "bob"}),
+		stamp(contracts.NoticeEvent{Notice: contracts.Notice{Code: contracts.CodeTurnInterrupted}}),
+		stamp(contracts.ProjectEvent{Project: "acme", Notice: &contracts.Notice{Code: contracts.CodeSessionProjectSet, Args: []contracts.Arg{contracts.Text("Name", "api"), contracts.Text("Project", "acme")}}}),
+		stamp(contracts.BackendNoticeEvent{Code: 42}),
+		stamp(contracts.InputEvent{Who: "terminal", Text: "apply them"}),
+		stamp(contracts.HumanEvent{Who: "alice", Text: "refactor the env loader"}),
+		stamp(contracts.HumanEvent{Who: "lead", Text: "inventory the clients", Delegated: true}),
+		stamp(contracts.PausedEvent{}),
+		stamp(contracts.InterruptEvent{}),
+		stamp(contracts.PickEvent{Choice: "2"}),
+		stamp(contracts.LanguageEvent{Language: "fr"}),
+		stamp(contracts.MenuEvent{Menu: contracts.MenuPayload{Prompt: "choose a model", Options: []contracts.MenuOption{{Label: "fast", Value: "1"}}}}),
+		stamp(contracts.ApprovalEvent{ID: "ap1", Deadline: "2026-12-04T10:00:00Z"}),
+		stamp(contracts.ApprovalRiskEvent{ID: "ap1", Risk: contracts.ApprovalRiskHigh}),
+		stamp(contracts.ApprovalSubjectEvent{ID: "ap1", Subject: "rm -rf build"}),
+		stamp(contracts.ApprovalAnsweredEvent{ID: "ap1", Outcome: contracts.ApprovalOutcomeAllow}),
+		stamp(contracts.CompactionStartedEvent{Trigger: contracts.TriggerManual, Tokens: 180000}),
+		stamp(contracts.CompactionDoneEvent{Trigger: contracts.TriggerManual, TokensAfter: 40000}),
+		stamp(contracts.CompactionFailedEvent{Trigger: contracts.TriggerAutomatic, Reason: contracts.CompactReasonHistoryTimeout}),
+		stamp(contracts.OutboundFilesEvent{Files: []contracts.EventOutboundFile{{Name: "report.md", ContentType: "text/markdown"}}}),
+		stamp(contracts.GapEvent{Reason: contracts.GapExpired}),
+		stamp(contracts.CaughtUpEvent{State: contracts.CaughtUpIdle}),
+		stamp(contracts.QueueEvent{MessageID: "q1", Op: contracts.QueueAdded}),
+		stamp(contracts.QueueEvent{MessageID: "q1", Op: contracts.QueueTaken}),
+		stamp(contracts.QueueEvent{MessageID: "q1", Op: contracts.QueueDropped}),
+		stamp(contracts.QueueEvent{MessageID: "q1", Op: contracts.QueueEdited}),
+		stamp(contracts.ErrorEvent{Code: contracts.ErrorMalformedCursor}),
 	}
-}
-
-func encoded(payload any) string {
-	data, err := json.Marshal(payload)
-	if err != nil {
-		panic(err)
-	}
-	return string(data)
 }
 
 func intPointer(v int) *int {

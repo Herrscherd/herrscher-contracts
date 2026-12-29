@@ -13,8 +13,8 @@ func TestDecodeEventReadsANullOutcomeAsACompletedTurn(t *testing.T) {
 	if err != nil {
 		t.Fatalf("DecodeEvent() error = %v, want nil", err)
 	}
-	if event.Outcome != "" {
-		t.Fatalf("Outcome = %q, want the completed turn", event.Outcome)
+	if outcome := bodyAs[ReplyEvent](t, event.Body).Outcome; outcome != "" {
+		t.Fatalf("Outcome = %q, want the completed turn", outcome)
 	}
 }
 
@@ -27,7 +27,7 @@ func TestPlainUnmarshalReturnsTheBareUnknownOutcome(t *testing.T) {
 }
 
 func TestMarshalOfAnUnknownOutcomeNamesTheGoTypeAsADocumentedException(t *testing.T) {
-	_, err := json.Marshal(Event{T: "reply", Outcome: "exploded"})
+	_, err := json.Marshal(Event{Body: ReplyEvent{Outcome: "exploded"}})
 	if !errors.Is(err, ErrUnknownTurnOutcome) {
 		t.Fatalf("error = %v, want it to match ErrUnknownTurnOutcome", err)
 	}

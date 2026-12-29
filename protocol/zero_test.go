@@ -25,11 +25,11 @@ func TestZeroValuesOfEveryOutputMessageHaveTheFieldsTheSchemaRequires(t *testing
 		{"SessionList (nil)", "SessionList", protocol.SessionList(nil)},
 		{"SessionList (one zero session)", "SessionList", protocol.SessionList{protocol.SessionRow{}}},
 		{"CommandResponse", "CommandResponse", protocol.CommandResponse{}},
-		{"MenuPayload", "MenuPayload", protocol.MenuPayload{}},
+		{"MenuPayload", "MenuPayload", contracts.MenuPayload{}},
 		{"Notice (no argument)", "Notice", contracts.Notice{Code: contracts.CodeTurnInterrupted}},
-		{"CompactionDone (no notice)", "CompactionDone", protocol.CompactionDone{Trigger: contracts.TriggerManual}},
-		{"CompactionFailure (no notice, no reason)", "CompactionFailure", protocol.CompactionFailure{Trigger: contracts.TriggerManual}},
-		{"OutboundFrame", "OutboundFrame", protocol.OutboundFrame{}},
+		{"CompactionDone (no notice)", "CompactionDone", contracts.CompactionDone{Trigger: contracts.TriggerManual}},
+		{"CompactionFailure (no notice, no reason)", "CompactionFailure", contracts.CompactionFailure{Trigger: contracts.TriggerManual}},
+		{"OutboundFrame", "OutboundFrame", contracts.OutboundFrame{}},
 		{"ApprovalAnswer (denied, versioned)", "ApprovalAnswer", contracts.ApprovalAnswer{Decision: contracts.DecisionDeny, Protocol: protocol.Version}},
 	}
 	for _, sample := range samples {

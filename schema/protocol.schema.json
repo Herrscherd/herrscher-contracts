@@ -701,6 +701,9 @@
         "author_id": {
           "type": "string"
         },
+        "message_id": {
+          "type": "string"
+        },
         "text": {
           "type": "string"
         },

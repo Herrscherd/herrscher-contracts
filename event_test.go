@@ -7,32 +7,23 @@ import (
 )
 
 func TestEventJSONLegacyPayloadIsUnchanged(t *testing.T) {
-	e := Event{
-		T:    "reply",
-		Who:  "alice",
-		Text: "done",
-		Done: true,
-		Cost: 0.0042,
-	}
+	e := Event{Body: ReplyEvent{Text: "done", Spend: Spend{Cost: 0.0042}}}
 
 	got, err := json.Marshal(e)
 	if err != nil {
 		t.Fatalf("marshal legacy event: %v", err)
 	}
-	const want = `{"t":"reply","who":"alice","text":"done","done":true,"cost":0.0042}`
+	const want = `{"t":"reply","text":"done","done":true,"cost":0.0042}`
 	if string(got) != want {
 		t.Fatalf("legacy JSON changed:\n got %s\nwant %s", got, want)
 	}
 }
 
 func TestEventJSONPreservesCoordinationOutcome(t *testing.T) {
-	want := Event{
-		T: "reply", Text: "delegating", Done: true,
-		Coordination: &CoordinationEvent{
-			Kind: "delegated", SourceSession: "lead",
-			TargetSession: "lead-roblox-scripter", Agent: "roblox-scripter",
-		},
-	}
+	want := Event{Body: StatusCoordinationEvent{Coordination: CoordinationEvent{
+		Kind: "delegated", SourceSession: "lead",
+		TargetSession: "lead-roblox-scripter", Agent: "roblox-scripter",
+	}}}
 	encoded, err := json.Marshal(want)
 	if err != nil {
 		t.Fatal(err)
@@ -41,19 +32,16 @@ func TestEventJSONPreservesCoordinationOutcome(t *testing.T) {
 	if err := json.Unmarshal(encoded, &got); err != nil {
 		t.Fatal(err)
 	}
-	if got.T != want.T || got.Text != want.Text || got.Done != want.Done {
-		t.Fatalf("coordination mismatch: got %+v want %+v", got, want)
-	}
-	if got.Coordination == nil || *got.Coordination != *want.Coordination {
-		t.Fatalf("coordination mismatch: got %+v want %+v", got.Coordination, want.Coordination)
+	gotBody, ok := got.Body.(StatusCoordinationEvent)
+	wantBody, wantOK := want.Body.(StatusCoordinationEvent)
+	if !ok || !wantOK || gotBody.Coordination != wantBody.Coordination {
+		t.Fatalf("coordination mismatch: got %+v want %+v", got.Body, want.Body)
 	}
 }
 
 func TestEventJSONPreservesTurnIdentity(t *testing.T) {
 	want := Event{
-		T:                  "reply",
-		Text:               "done",
-		Done:               true,
+		Body:               ReplyEvent{Text: "done"},
 		SessionIncarnation: "session-42-v3",
 		TurnID:             "turn-8f31",
 		Agent:              "reviewer",
@@ -72,14 +60,13 @@ func TestEventJSONPreservesTurnIdentity(t *testing.T) {
 	if err := json.Unmarshal(encoded, &got); err != nil {
 		t.Fatalf("unmarshal enriched event: %v", err)
 	}
-	if got.T != want.T || got.Text != want.Text || got.Done != want.Done ||
-		got.SessionIncarnation != want.SessionIncarnation || got.TurnID != want.TurnID || got.Agent != want.Agent {
+	if bodyAs[ReplyEvent](t, got.Body).Text != "done" || got.SessionIncarnation != want.SessionIncarnation || got.TurnID != want.TurnID || got.Agent != want.Agent {
 		t.Fatalf("turn identity was not preserved:\n got %+v\nwant %+v", got, want)
 	}
 }
 
 func TestEventDelegatedIsOmittedWhenFalseAndRoundTripsWhenTrue(t *testing.T) {
-	legacy, err := json.Marshal(Event{T: "human", Who: "alice", Text: "hi"})
+	legacy, err := json.Marshal(Event{Body: HumanEvent{Who: "alice", Text: "hi"}})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -87,7 +74,7 @@ func TestEventDelegatedIsOmittedWhenFalseAndRoundTripsWhenTrue(t *testing.T) {
 		t.Fatalf("a false delegated must be omitted: %s", legacy)
 	}
 
-	encoded, err := json.Marshal(Event{T: "human", Who: "lead", Text: "inventory the clients", Delegated: true})
+	encoded, err := json.Marshal(Event{Body: HumanEvent{Who: "lead", Text: "inventory the clients", Delegated: true}})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -98,15 +85,15 @@ func TestEventDelegatedIsOmittedWhenFalseAndRoundTripsWhenTrue(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if !got.Delegated {
+	if !bodyAs[HumanEvent](t, got.Body).Delegated {
 		t.Fatalf("delegated did not survive the round trip: %+v", got)
 	}
 }
 
 func TestEventSinkIsOptionalCapability(t *testing.T) {
 	var _ EventSink = sinkStub{}
-	e := Event{T: "chunk", Text: "hi"}
-	if e.T != "chunk" || e.Text != "hi" {
+	e := Event{Body: ChunkEvent{Text: "hi"}}
+	if e.Body.Type() != EventChunk || bodyAs[ChunkEvent](t, e.Body).Text != "hi" {
 		t.Fatalf("Event fields not wired: %+v", e)
 	}
 }
@@ -116,7 +103,7 @@ type sinkStub struct{}
 func (sinkStub) Emit(Event) {}
 
 func TestEventCarriesTokenBreakdown(t *testing.T) {
-	e := Event{T: "reply", Done: true, Cost: 0.004, Tokens: 55, TokensIn: 30, CacheRead: 12, CacheCreate: 3}
+	e := Event{Body: ReplyEvent{Spend: Spend{Cost: 0.004, Tokens: 55, TokensIn: 30, CacheRead: 12, CacheCreate: 3}}}
 	b, err := json.Marshal(e)
 	if err != nil {
 		t.Fatal(err)
@@ -125,13 +112,14 @@ func TestEventCarriesTokenBreakdown(t *testing.T) {
 	if err := json.Unmarshal(b, &got); err != nil {
 		t.Fatal(err)
 	}
-	if got.TokensIn != 30 || got.CacheRead != 12 || got.CacheCreate != 3 {
+	spend := bodyAs[ReplyEvent](t, got.Body).Spend
+	if spend.TokensIn != 30 || spend.CacheRead != 12 || spend.CacheCreate != 3 {
 		t.Fatalf("token breakdown lost: %+v", got)
 	}
 }
 
 func TestEventJSONCarriesTheHandoffSenderAndTheAuthorIdentifier(t *testing.T) {
-	raw, err := json.Marshal(Event{T: "input", Who: "Ana", AuthorID: "42", From: "alpha"})
+	raw, err := json.Marshal(Event{Body: InputEvent{Who: "Ana", AuthorID: "42", From: "alpha"}})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -141,7 +129,7 @@ func TestEventJSONCarriesTheHandoffSenderAndTheAuthorIdentifier(t *testing.T) {
 			t.Fatalf("wire %s lacks %s", got, want)
 		}
 	}
-	raw, err = json.Marshal(Event{T: "input", Who: "Ana"})
+	raw, err = json.Marshal(Event{Body: InputEvent{Who: "Ana"}})
 	if err != nil {
 		t.Fatal(err)
 	}

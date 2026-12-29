@@ -23,7 +23,7 @@ func fullTurnContext() TurnContext {
 }
 
 func TestTurnContextKeepsItsWire(t *testing.T) {
-	want := Event{T: "input", Who: "jane", Text: "salut", Turn: func() *TurnContext { turn := fullTurnContext(); return &turn }()}
+	want := Event{Body: InputEvent{Who: "jane", Text: "salut", Turn: func() *TurnContext { turn := fullTurnContext(); return &turn }()}}
 	raw, err := json.Marshal(want)
 	if err != nil {
 		t.Fatalf("json.Marshal() error = %v", err)
@@ -46,7 +46,7 @@ func TestTurnContextKeepsItsWire(t *testing.T) {
 }
 
 func TestTurnContextOmitsWhatItDoesNotKnow(t *testing.T) {
-	raw, err := json.Marshal(Event{T: "input", Turn: &TurnContext{Speaker: TurnSpeaker{Name: "jane"}}})
+	raw, err := json.Marshal(Event{Body: InputEvent{Turn: &TurnContext{Speaker: TurnSpeaker{Name: "jane"}}}})
 	if err != nil {
 		t.Fatalf("json.Marshal() error = %v", err)
 	}
@@ -68,7 +68,7 @@ func TestTurnMentionOmitsItsEmptyBodyAndChecks(t *testing.T) {
 }
 
 func TestEventWithoutTurnHasNoTurnKey(t *testing.T) {
-	raw, err := json.Marshal(Event{T: "input", Text: "salut"})
+	raw, err := json.Marshal(Event{Body: InputEvent{Text: "salut"}})
 	if err != nil {
 		t.Fatalf("json.Marshal() error = %v", err)
 	}

@@ -1,0 +1,1 @@
+{"t":"compaction_failed","value":"{\"trigger\":\"automatic\",\"notice\":{\"code\":55,\"args\":[{\"name\":\"Name\",\"kind\":1,\"value\":\"notion\"},{\"name\":\"Command\",\"kind\":1,\"value\":\"mcp connect notion\"}]}}"}

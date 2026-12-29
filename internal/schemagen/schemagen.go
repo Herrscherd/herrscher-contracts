@@ -3,6 +3,7 @@ package schemagen
 
 import (
 	"encoding/json"
+	"errors"
 	"fmt"
 
 	"github.com/invopop/jsonschema"
@@ -37,7 +38,7 @@ func messages() []message {
 		{name: "UIContributions", direction: "daemon to client, the ok field of a command given ui contributions --json", value: protocol.UIContributions{}},
 		{name: "UICatalog", direction: "daemon to client, the ok field of a command given ui catalog --json", value: protocol.UICatalog{}},
 		{name: "EventCursor", direction: "client to daemon, events socket, optional first line", value: protocol.EventCursor{}},
-		{name: "EventFrame", direction: "daemon to client, events socket, one line per event", value: protocol.EventFrame{}},
+		{name: "EventFrame", direction: "daemon to client, events socket, one line per event", value: contracts.EventFrameWire{}},
 		{name: approvalRequestDef, direction: "client to daemon, approval socket", value: contracts.ApprovalRequest{}},
 		{name: approvalAnswerDef, direction: "daemon to client, approval socket", value: contracts.ApprovalAnswer{}},
 	}
@@ -58,10 +59,10 @@ func hubMessages() []hubMessage {
 
 func auxiliary() []message {
 	return []message{
-		{name: "CompactionDone", value: protocol.CompactionDone{}},
-		{name: "CompactionFailure", value: protocol.CompactionFailure{}},
-		{name: "OutboundFrame", value: protocol.OutboundFrame{}},
-		{name: "MenuPayload", value: protocol.MenuPayload{}},
+		{name: "CompactionDone", value: contracts.CompactionDone{}},
+		{name: "CompactionFailure", value: contracts.CompactionFailure{}},
+		{name: "OutboundFrame", value: contracts.OutboundFrame{}},
+		{name: "MenuPayload", value: contracts.MenuPayload{}},
 	}
 }
 
@@ -74,6 +75,9 @@ func Build() (*jsonschema.Schema, error) {
 	}
 	for _, hub := range hubMessages() {
 		defs[hub.name] = &jsonschema.Schema{Ref: "#/$defs/" + hub.ref}
+	}
+	if err := linkOutboundFile(defs); err != nil {
+		return nil, err
 	}
 	if err := refineFrame(defs); err != nil {
 		return nil, err
@@ -99,14 +103,40 @@ func Build() (*jsonschema.Schema, error) {
 	}, nil
 }
 
+func schemaName(goName string) string {
+	switch goName {
+	case "EventFrameWire":
+		return "EventFrame"
+	case "EventOutboundFile":
+		return "OutboundFile"
+	}
+	return goName
+}
+
+func linkOutboundFile(defs jsonschema.Definitions) error {
+	frame, ok := defs["OutboundFrame"]
+	if !ok {
+		return errNoOutboundFrame
+	}
+	files, ok := frame.Properties.Get("files")
+	if !ok || files.Items == nil {
+		return errNoOutboundFrame
+	}
+	files.Items.Ref = "#/$defs/OutboundFile"
+	return nil
+}
+
+var errNoOutboundFrame = errors.New("protocol schema has no OutboundFrame files list")
+
 func addDefinition(defs jsonschema.Definitions, reflector *jsonschema.Reflector, msg message) {
 	root := reflector.Reflect(msg.value)
 	for name, def := range root.Definitions {
-		defs[name] = def
+		defs[schemaName(name)] = def
 	}
 	if root.Ref == "" {
 		root.Definitions = nil
 		defs[msg.name] = root
+		return
 	}
 }
 
@@ -152,7 +182,7 @@ func refineCursor(defs jsonschema.Definitions) {
 
 func refineCompactionFailure(defs jsonschema.Definitions) {
 	failure := defs["CompactionFailure"]
-	failure.Properties.Set("reason", stringsSchema(protocol.CompactReasons()))
+	failure.Properties.Set("reason", enumSchema(contracts.CompactReasons()))
 }
 
 func refineApproval(defs jsonschema.Definitions) {

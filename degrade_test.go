@@ -117,7 +117,7 @@ func TestDegradeForwardsSinks(t *testing.T) {
 	if !ok {
 		t.Fatal("degraded gateway must satisfy EventSink")
 	}
-	es.Emit(Event{T: "chunk", Text: "x"})
+	es.Emit(Event{Body: ChunkEvent{Text: "x"}})
 	if len(rec.plain) != 1 {
 		t.Fatalf("Emit not forwarded to inner: %+v", rec.plain)
 	}
@@ -126,7 +126,7 @@ func TestDegradeForwardsSinks(t *testing.T) {
 	if !ok {
 		t.Fatal("degraded gateway must satisfy RoutedEventSink")
 	}
-	rs.EmitTo(Conversation{Gateway: "rec", ID: "c1"}, Event{T: "reply"})
+	rs.EmitTo(Conversation{Gateway: "rec", ID: "c1"}, Event{Body: ReplyEvent{}})
 	if len(rec.routed) != 1 || rec.routed[0].ID != "c1" {
 		t.Fatalf("EmitTo not forwarded to inner: %+v", rec.routed)
 	}
@@ -140,11 +140,12 @@ func TestDegradeEmitToFallsBackToEmit(t *testing.T) {
 	if !ok {
 		t.Fatal("degraded gateway must satisfy RoutedEventSink")
 	}
-	rs.EmitTo(Conversation{Gateway: "plain", ID: "c1"}, Event{T: "test", Text: "fallback"})
+	rs.EmitTo(Conversation{Gateway: "plain", ID: "c1"}, Event{Body: ChunkEvent{Text: "fallback"}})
 	if len(plain.calls) != 1 {
 		t.Fatalf("EmitTo should fall back to Emit on plain sink: %+v", plain.calls)
 	}
-	if plain.calls[0].T != "test" || plain.calls[0].Text != "fallback" {
+	chunk, ok := plain.calls[0].Body.(ChunkEvent)
+	if !ok || chunk.Text != "fallback" {
 		t.Fatalf("fallback event malformed: %+v", plain.calls[0])
 	}
 }

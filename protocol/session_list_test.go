@@ -151,8 +151,8 @@ func TestApprovalEventsCarryTheOutcomesAndRisksOfTheDaemon(t *testing.T) {
 			t.Fatalf("approval outcome %s refused: %v", outcome, err)
 		}
 	}
-	for _, risk := range protocol.ApprovalRisks() {
-		event := eventFrame(map[string]any{"t": "approval_risk", "session": "s", "value": "ap1", "text": risk})
+	for _, risk := range contracts.ApprovalRisks() {
+		event := eventFrame(map[string]any{"t": "approval_risk", "session": "s", "value": "ap1", "text": string(risk)})
 		if err := frame.Validate(event); err != nil {
 			t.Fatalf("approval risk %s refused: %v", risk, err)
 		}

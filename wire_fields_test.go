@@ -18,7 +18,7 @@ func TestWireNameListsAreTheJSONTagsOfTheirStructs(t *testing.T) {
 		typeName string
 		listed   []string
 	}{
-		{name: "Event", file: "event.go", typeName: "Event", listed: eventWireFields()},
+		{name: "eventWire", file: "event_codec.go", typeName: "eventWire", listed: eventWireFields()},
 		{name: "ApprovalRequest", file: "approval.go", typeName: "ApprovalRequest", listed: approvalRequestWireFields()},
 		{name: "ApprovalAnswer", file: "approval.go", typeName: "ApprovalAnswer", listed: approvalAnswerWireFields()},
 		{name: "noticeWire", file: "notice_json.go", typeName: "noticeWire", listed: noticeWireFields()},
@@ -53,7 +53,7 @@ func TestWireNameListsAreAllMarshaled(t *testing.T) {
 		typeName string
 		filled   any
 	}{
-		{name: "Event", file: "event.go", typeName: "Event", filled: richEvent()},
+		{name: "eventWire", file: "event_codec.go", typeName: "eventWire", filled: everyWire(t)},
 		{name: "ApprovalRequest", file: "approval.go", typeName: "ApprovalRequest", filled: ApprovalRequest{ID: "1", Tool: "bash", Subject: "ls", Protocol: 1}},
 		{name: "ApprovalAnswer", file: "approval.go", typeName: "ApprovalAnswer", filled: ApprovalAnswer{ID: "1", Decision: DecisionDeny, Reason: "no", Refusal: RefusalTooMany, Protocol: 1}},
 		{name: "noticeWire", file: "notice_json.go", typeName: "noticeWire", filled: noticeWire{Code: 1, Args: []Arg{Text("name", "lead")}}},
@@ -70,6 +70,15 @@ func TestWireNameListsAreAllMarshaled(t *testing.T) {
 			}
 		})
 	}
+}
+
+func everyWire(t *testing.T) eventWire {
+	t.Helper()
+	var wire eventWire
+	if err := json.Unmarshal([]byte(everyWireField), &wire); err != nil {
+		t.Fatalf("everyWireField: %v", err)
+	}
+	return wire
 }
 
 func sameNames(got, want []string) bool {

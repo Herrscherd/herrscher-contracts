@@ -9,11 +9,11 @@ import (
 )
 
 func TestEventInjectedPartsKeepTheirWire(t *testing.T) {
-	want := Event{T: "reply", Done: true, Injected: []InjectedPart{
+	want := ReplyEvent{Injected: []InjectedPart{
 		{Part: ContextMemory, Tokens: 1200},
 		{Part: ContextSkills, Tokens: 340},
 	}}
-	raw, err := json.Marshal(want)
+	raw, err := json.Marshal(Event{Body: want})
 	if err != nil {
 		t.Fatalf("json.Marshal() error = %v", err)
 	}
@@ -25,8 +25,13 @@ func TestEventInjectedPartsKeepTheirWire(t *testing.T) {
 	if err != nil {
 		t.Fatalf("DecodeEvent() error = %v", err)
 	}
-	if len(got.Injected) != 2 || !sameInjectedPart(got.Injected[0], want.Injected[0]) || !sameInjectedPart(got.Injected[1], want.Injected[1]) {
-		t.Fatalf("decoded injected = %+v, want %+v", got.Injected, want.Injected)
+	reply, ok := got.Body.(ReplyEvent)
+	if !ok {
+		t.Fatalf("decoded body = %T, want ReplyEvent", got.Body)
+	}
+	gotInjected := reply.Injected
+	if len(gotInjected) != 2 || !sameInjectedPart(gotInjected[0], want.Injected[0]) || !sameInjectedPart(gotInjected[1], want.Injected[1]) {
+		t.Fatalf("decoded injected = %+v, want %+v", gotInjected, want.Injected)
 	}
 }
 
@@ -35,8 +40,12 @@ func TestDecodeEventKeepsAnInjectedPartItDoesNotKnow(t *testing.T) {
 	if err != nil {
 		t.Fatalf("DecodeEvent() error = %v", err)
 	}
-	if len(got.Injected) != 1 || !sameInjectedPart(got.Injected[0], InjectedPart{Part: "routines", Tokens: 80}) {
-		t.Fatalf("decoded injected = %+v, want the unknown part kept", got.Injected)
+	reply, ok := got.Body.(ReplyEvent)
+	if !ok {
+		t.Fatalf("decoded body = %T, want ReplyEvent", got.Body)
+	}
+	if injected := reply.Injected; len(injected) != 1 || !sameInjectedPart(injected[0], InjectedPart{Part: "routines", Tokens: 80}) {
+		t.Fatalf("decoded injected = %+v, want the unknown part kept", injected)
 	}
 }
 
@@ -154,7 +163,7 @@ func TestInjectedPartRefusesANegativeCounts(t *testing.T) {
 			if _, err := json.Marshal(tc.value); !matchesOnly(err) {
 				t.Fatalf("json.Marshal() = %v, want %v and not %v", err, tc.sentinel, tc.notWant)
 			}
-			if _, err := json.Marshal(Event{T: "reply", Done: true, Injected: []InjectedPart{tc.value}}); !matchesOnly(err) {
+			if _, err := json.Marshal(Event{Body: ReplyEvent{Injected: []InjectedPart{tc.value}}}); !matchesOnly(err) {
 				t.Fatalf("json.Marshal(event) = %v, want %v and not %v", err, tc.sentinel, tc.notWant)
 			}
 			var part InjectedPart
@@ -186,7 +195,7 @@ func TestInjectedPartRefusesKeysThatDoNotNameOneEntryEach(t *testing.T) {
 			if _, err := json.Marshal(tc.value); !errors.Is(err, ErrInvalidInjectedKeys) {
 				t.Fatalf("json.Marshal() = %v, want ErrInvalidInjectedKeys", err)
 			}
-			if _, err := json.Marshal(Event{T: "reply", Done: true, Injected: []InjectedPart{tc.value}}); !errors.Is(err, ErrInvalidInjectedKeys) {
+			if _, err := json.Marshal(Event{Body: ReplyEvent{Injected: []InjectedPart{tc.value}}}); !errors.Is(err, ErrInvalidInjectedKeys) {
 				t.Fatalf("json.Marshal(event) = %v, want ErrInvalidInjectedKeys", err)
 			}
 			var part InjectedPart

@@ -3,6 +3,7 @@ package schemagen
 import (
 	"errors"
 	"fmt"
+	"slices"
 
 	"github.com/invopop/jsonschema"
 	orderedmap "github.com/wk8/go-ordered-map/v2"
@@ -57,58 +58,66 @@ func enumSchema[T ~string](values []T) *jsonschema.Schema {
 	return &jsonschema.Schema{Type: typeString, Enum: enum}
 }
 
-func stringsSchema(values []string) *jsonschema.Schema {
-	enum := make([]any, 0, len(values))
-	for _, value := range values {
-		enum = append(enum, value)
-	}
-	return &jsonschema.Schema{Type: typeString, Enum: enum}
-}
-
-func valueRules() map[string]*jsonschema.Schema {
+func valueRules() map[contracts.EventType]*jsonschema.Schema {
 	approvalID := nonEmptyText()
-	return map[string]*jsonschema.Schema{
-		protocol.EventChunk:             nil,
-		protocol.EventThinking:          nil,
-		protocol.EventStatus:            nil,
-		protocol.EventToolDone:          nil,
-		protocol.EventTodos:             nil,
-		protocol.EventSubagent:          nil,
-		protocol.EventReset:             nil,
-		protocol.EventReply:             nil,
-		protocol.EventAbandoned:         nil,
-		protocol.EventClosed:            stringsSchema([]string{protocol.ClosedRenamed}),
-		protocol.EventNotice:            nil,
-		protocol.EventProject:           nil,
-		protocol.EventBackendNotice:     decimalValue(),
-		protocol.EventInput:             nil,
-		protocol.EventHuman:             nil,
-		protocol.EventPaused:            nil,
-		protocol.EventInterrupt:         nil,
-		protocol.EventPick:              nil,
-		protocol.EventLanguage:          nil,
-		protocol.EventMenu:              jsonValue("MenuPayload"),
-		protocol.EventApproval:          approvalID,
-		protocol.EventApprovalRisk:      approvalID,
-		protocol.EventApprovalSubject:   approvalID,
-		protocol.EventApprovalAnswered:  approvalID,
-		protocol.EventCompactionStarted: enumSchema(triggerNames()),
-		protocol.EventCompactionDone:    jsonValue("CompactionDone"),
-		protocol.EventCompactionFailed:  jsonValue("CompactionFailure"),
-		protocol.EventOutboundFiles:     jsonValue("OutboundFrame"),
-		protocol.EventGap:               stringsSchema([]string{protocol.GapExpired, protocol.GapDropped}),
-		protocol.EventCaughtUp:          stringsSchema([]string{protocol.CaughtUpIdle, protocol.CaughtUpRunning, protocol.CaughtUpEmpty}),
-		protocol.EventError:             enumSchema(protocol.EventErrorCodes()),
-		protocol.EventQueue:             nonEmptyText(),
+	return map[contracts.EventType]*jsonschema.Schema{
+		contracts.EventChunk:             nil,
+		contracts.EventThinking:          nil,
+		contracts.EventStatus:            nil,
+		contracts.EventToolDone:          nil,
+		contracts.EventTodos:             nil,
+		contracts.EventSubagent:          nil,
+		contracts.EventReset:             nil,
+		contracts.EventReply:             nil,
+		contracts.EventAbandoned:         nil,
+		contracts.EventClosed:            enumSchema([]contracts.ClosedReason{contracts.ClosedRenamed}),
+		contracts.EventNotice:            nil,
+		contracts.EventProject:           nil,
+		contracts.EventBackendNotice:     decimalValue(),
+		contracts.EventInput:             nil,
+		contracts.EventHuman:             nil,
+		contracts.EventPaused:            nil,
+		contracts.EventInterrupt:         nil,
+		contracts.EventPick:              nil,
+		contracts.EventLanguage:          nil,
+		contracts.EventMenu:              jsonValue("MenuPayload"),
+		contracts.EventApproval:          approvalID,
+		contracts.EventApprovalRisk:      approvalID,
+		contracts.EventApprovalSubject:   approvalID,
+		contracts.EventApprovalAnswered:  approvalID,
+		contracts.EventCompactionStarted: enumSchema(triggerNames()),
+		contracts.EventCompactionDone:    jsonValue("CompactionDone"),
+		contracts.EventCompactionFailed:  jsonValue("CompactionFailure"),
+		contracts.EventOutboundFiles:     jsonValue("OutboundFrame"),
+		contracts.EventGap:               enumSchema([]contracts.GapReason{contracts.GapExpired, contracts.GapDropped}),
+		contracts.EventCaughtUp:          enumSchema([]contracts.CaughtUpState{contracts.CaughtUpIdle, contracts.CaughtUpRunning, contracts.CaughtUpEmpty}),
+		contracts.EventError:             enumSchema(contracts.EventErrorCodes()),
+		contracts.EventQueue:             nonEmptyText(),
+		contracts.EventCompactNow:        nil,
+		contracts.EventCompact:           nil,
+		contracts.EventCompactProgress:   nil,
+		contracts.EventCompactResult:     nil,
+		contracts.EventTurnFiles:         nil,
+		contracts.EventCompactError:      nil,
+		contracts.EventHistoryRead:       nil,
+		contracts.EventHistory:           nil,
+		contracts.EventHistoryPrune:      nil,
+		contracts.EventHistoryPruned:     nil,
+		contracts.EventHistoryError:      nil,
+		contracts.EventApprovalAsk:       nil,
+		contracts.EventApprovalAnswer:    nil,
+		contracts.EventContextProbe:      nil,
+		contracts.EventContextSizes:      nil,
 	}
 }
 
-func payloadRules() map[string]*jsonschema.Schema {
+func payloadRule(eventType contracts.EventType) *jsonschema.Schema {
+	if eventType != contracts.EventQueue {
+		return nil
+	}
 	props := jsonschema.NewProperties()
 	props.Set(opField, enumSchema(contracts.QueueOps()))
-	return map[string]*jsonschema.Schema{
-		protocol.EventQueue: {Type: "object", Properties: props},
-	}
+	return &jsonschema.Schema{Type: "object", Properties: props}
 }
 
 func triggerNames() []string {
@@ -126,11 +135,14 @@ func singleProperty(name string, schema *jsonschema.Schema) *orderedmap.OrderedM
 	return props
 }
 
-func textRules() map[string]*jsonschema.Schema {
-	return map[string]*jsonschema.Schema{
-		protocol.EventApprovalAnswered: stringsSchema(protocol.ApprovalOutcomes()),
-		protocol.EventApprovalRisk:     stringsSchema(protocol.ApprovalRisks()),
+func textRule(eventType contracts.EventType) *jsonschema.Schema {
+	if eventType == contracts.EventApprovalAnswered {
+		return enumSchema(contracts.ApprovalOutcomes())
 	}
+	if eventType == contracts.EventApprovalRisk {
+		return enumSchema(contracts.ApprovalRisks())
+	}
+	return nil
 }
 
 func refineFrame(defs jsonschema.Definitions) error {
@@ -142,22 +154,20 @@ func refineFrame(defs jsonschema.Definitions) error {
 	if err := checkRules(rules); err != nil {
 		return err
 	}
-	payloads := payloadRules()
-	frame.Properties.Set(typeField, stringsSchema(protocol.EventTypes()))
+	frame.Properties.Set(typeField, enumSchema(contracts.EventTypes()))
 	frame.Properties.Set(protocolField, &jsonschema.Schema{Type: typeInteger, Const: protocol.Version})
-	texts := textRules()
 	var branches []*jsonschema.Schema
-	for _, eventType := range protocol.EventTypes() {
+	for _, eventType := range contracts.EventTypes() {
 		props := jsonschema.NewProperties()
 		then := &jsonschema.Schema{Properties: props}
 		if rule := rules[eventType]; rule != nil {
 			props.Set(valueField, rule)
 		}
-		if rule := texts[eventType]; rule != nil {
+		if rule := textRule(eventType); rule != nil {
 			props.Set(textField, rule)
 			then.Required = []string{textField}
 		}
-		if rule := payloads[eventType]; rule != nil {
+		if rule := payloadRule(eventType); rule != nil {
 			props.Set(payloadField, rule)
 			then.Required = append(then.Required, valueField, payloadField)
 		}
@@ -165,7 +175,7 @@ func refineFrame(defs jsonschema.Definitions) error {
 			continue
 		}
 		branches = append(branches, &jsonschema.Schema{
-			If:   &jsonschema.Schema{Properties: singleProperty(typeField, stringsSchema([]string{eventType})), Required: []string{typeField}},
+			If:   &jsonschema.Schema{Properties: singleProperty(typeField, enumSchema([]contracts.EventType{eventType})), Required: []string{typeField}},
 			Then: then,
 		})
 	}
@@ -173,26 +183,17 @@ func refineFrame(defs jsonschema.Definitions) error {
 	return nil
 }
 
-func checkRules(rules map[string]*jsonschema.Schema) error {
-	known := protocol.EventTypes()
+func checkRules(rules map[contracts.EventType]*jsonschema.Schema) error {
+	known := slices.Concat(contracts.EventTypes(), contracts.BridgeEventTypes())
 	for _, eventType := range known {
 		if _, ok := rules[eventType]; !ok {
 			return fmt.Errorf("%w: %s", errNoValueRule, eventType)
 		}
 	}
 	for eventType := range rules {
-		if !containsString(known, eventType) {
+		if !slices.Contains(known, eventType) {
 			return fmt.Errorf("%w: %s", errUnknownRuleFor, eventType)
 		}
 	}
 	return nil
-}
-
-func containsString(values []string, want string) bool {
-	for _, value := range values {
-		if value == want {
-			return true
-		}
-	}
-	return false
 }

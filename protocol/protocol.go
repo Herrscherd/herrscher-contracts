@@ -89,15 +89,6 @@ type EventCursor struct {
 	Since   *uint64 `json:"since,omitempty"`
 }
 
-// EventFrame is one line the daemon writes on the events socket: an event of a session, stamped with the protocol version, that session and a seq that grows across the daemon.
-type EventFrame struct {
-	contracts.Event
-
-	Protocol int    `json:"protocol"`
-	Session  string `json:"session"`
-	Seq      uint64 `json:"seq,omitempty"`
-}
-
 // UIContributions is what the plugins of the daemon add to a client's interface, one bundle per plugin that has a ui folder, the ok field of a command given ui contributions --json.
 type UIContributions []contracts.UIBundle
 

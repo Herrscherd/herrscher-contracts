@@ -1,0 +1,1 @@
+{"t":"status","text":"bash : go test","tokens":12,"tokens_in":4100,"tool_call":{"id":"call-1","tool":"bash","detail":"go test","state":"started","at":"2026-12-29T09:30:15.25+01:00"}}

@@ -1,7 +1,6 @@
 package contracts
 
 import (
-	"encoding/json"
 	"errors"
 	"fmt"
 )
@@ -21,83 +20,39 @@ type CoordinationEvent struct {
 	Summary       string `json:"summary,omitempty"`
 }
 
-// Event is one message on the session bus.
-type Event struct {
-	T                  string             `json:"t"`
-	Who                string             `json:"who,omitempty"`
-	Origin             string             `json:"origin,omitempty"`
-	From               string             `json:"from,omitempty"`
-	AuthorID           string             `json:"author_id,omitempty"`
-	Text               string             `json:"text,omitempty"`
-	Notice             *Notice            `json:"notice,omitempty"`
-	Value              string             `json:"value,omitempty"`
-	Done               bool               `json:"done,omitempty"`
-	Outcome            TurnOutcome        `json:"outcome,omitempty"`
-	Cost               float64            `json:"cost,omitempty"`
-	Tokens             int                `json:"tokens,omitempty"`
-	TokensIn           int                `json:"tokens_in,omitempty"`
-	CacheRead          int                `json:"cache_read,omitempty"`
-	CacheCreate        int                `json:"cache_create,omitempty"`
-	Models             []ModelUsage       `json:"models,omitempty"`
-	Injected           []InjectedPart     `json:"injected,omitempty"`
-	Resume             string             `json:"resume,omitempty"`
-	Project            string             `json:"project,omitempty"`
-	Attachments        []string           `json:"attachments,omitempty"`
-	Turn               *TurnContext       `json:"turn,omitempty"`
-	Summary            *TurnSummary       `json:"summary,omitempty"`
-	SessionIncarnation string             `json:"session_incarnation,omitempty"`
-	TurnID             string             `json:"turn_id,omitempty"`
-	Agent              string             `json:"agent,omitempty"`
-	Delegated          bool               `json:"delegated,omitempty"`
-	Coordination       *CoordinationEvent `json:"coordination,omitempty"`
-	Queue              *QueueChange       `json:"queue,omitempty"`
-	Todos              []TodoItem         `json:"todos,omitempty"`
-	Subagent           *Subagent          `json:"subagent,omitempty"`
-	ToolCall           *ToolCall          `json:"tool_call,omitempty"`
-	AtMillis           int64              `json:"at_ms,omitempty"`
+// Spend is what a model call cost: its money, its tokens and its per-model breakdown.
+type Spend struct {
+	Cost        float64
+	Tokens      int
+	TokensIn    int
+	CacheRead   int
+	CacheCreate int
+	Models      []ModelUsage
 }
 
-// ErrInvalidEvent is returned when a field of an event's JSON has the wrong JSON type or a number out of range.
+// EventBody is the typed payload of an event: one implementation per event type, carrying only the fields that type has.
+type EventBody interface {
+	Type() EventType
+	eventBody()
+}
+
+// Event is one message on the session bus: the envelope every event carries, and the body that says what happened.
+type Event struct {
+	SessionIncarnation string
+	TurnID             string
+	Agent              string
+	AtMillis           int64
+	Body               EventBody
+}
+
+// ErrInvalidEvent is returned when an event's JSON does not read as a typed event: a wrong JSON type, a number out of range, a missing body or a payload that does not decode.
 var ErrInvalidEvent = errors.New("invalid event")
 
-type eventWire Event
+// ErrMissingEventBody is returned for an event whose type needs a payload the JSON does not carry.
+var ErrMissingEventBody = errors.New("missing event body")
 
-// DecodeEvent decodes one event from its JSON form.
-func DecodeEvent(data []byte) (Event, error) {
-	var decoded eventWire
-	if err := json.Unmarshal(data, &decoded); err != nil {
-		if errors.Is(err, ErrInvalidQueueOp) {
-			return Event{}, fmt.Errorf("%w: queue: %w", ErrInvalidEvent, ErrInvalidQueueOp)
-		}
-		if errors.Is(err, ErrUnknownTurnOutcome) {
-			return Event{}, unknownWireOutcome(ErrInvalidEvent, "outcome")
-		}
-		if errors.Is(err, ErrNoticeArgs) || errors.Is(err, ErrNegativeInjectedItems) || errors.Is(err, ErrNegativeInjectedTokens) || errors.Is(err, ErrInvalidInjectedKeys) {
-			return Event{}, fmt.Errorf("%w: %w", ErrInvalidEvent, err)
-		}
-		if wrongPart, ok := errors.AsType[injectedPartTypeError](err); ok {
-			return Event{}, fmt.Errorf("%w: %w", ErrInvalidEvent, wireTypeError(ErrInvalidInjectedPart, "injected", wrongPart.typeErr))
-		}
-		return Event{}, nameWrongJSONType(err, ErrInvalidEvent, "event", eventWireFields())
-	}
-	if decoded.Queue != nil {
-		if _, err := ParseQueueOp(string(decoded.Queue.Op)); err != nil {
-			return Event{}, fmt.Errorf("%w: queue: %w", ErrInvalidEvent, err)
-		}
-	}
-	if decoded.Summary != nil && !decoded.Summary.valid() {
-		return Event{}, fmt.Errorf("%w: summary", ErrInvalidEvent)
-	}
-	return Event(decoded), nil
-}
-
-func eventWireFields() []string {
-	return []string{
-		"t", "who", "origin", "from", "author_id", "text", "notice", "value", "done", "outcome", "cost", "tokens", "tokens_in",
-		"cache_read", "cache_create", "models", "injected", "resume", "project",
-		"attachments", "turn", "summary", "session_incarnation", "turn_id", "agent", "delegated",
-		"coordination", "queue", "todos", "subagent", "tool_call", "at_ms",
-	}
+func missingBody(kind EventType, field string) error {
+	return fmt.Errorf("%w: %w: %s needs %s", ErrInvalidEvent, ErrMissingEventBody, kind, field)
 }
 
 // EventSink is an optional gateway capability: a gateway that renders the live turn event stream itself (the terminal TUI does) implements it.

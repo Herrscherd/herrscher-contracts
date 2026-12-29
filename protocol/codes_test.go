@@ -5,6 +5,7 @@ import (
 	"errors"
 	"testing"
 
+	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher-contracts/protocol"
 )
 
@@ -24,13 +25,13 @@ func TestCommandResponseReadsAnUnknownCodeAsUnknownAndKeepsItsText(t *testing.T)
 }
 
 func TestParseApprovalOutcomeReadsOnlyTheClosedSet(t *testing.T) {
-	for _, outcome := range protocol.ApprovalOutcomes() {
-		if got, err := protocol.ParseApprovalOutcome(outcome); err != nil || got != outcome {
+	for _, outcome := range contracts.ApprovalOutcomes() {
+		if got, err := contracts.ParseApprovalOutcome(string(outcome)); err != nil || got != outcome {
 			t.Errorf("outcome %q: got %q, err %v", outcome, got, err)
 		}
 	}
 	for _, text := range []string{"", "maybe", "Allow", "denied"} {
-		if _, err := protocol.ParseApprovalOutcome(text); !errors.Is(err, protocol.ErrInvalidApprovalOutcome) {
+		if _, err := contracts.ParseApprovalOutcome(text); !errors.Is(err, contracts.ErrInvalidEventVocabulary) {
 			t.Errorf("outcome %q: err = %v, want ErrInvalidApprovalOutcome", text, err)
 		}
 	}
@@ -49,7 +50,7 @@ func TestCommandResponseReadsItsOwnCodes(t *testing.T) {
 }
 
 func TestParseEventErrorCodeRefusesCommandSocketCode(t *testing.T) {
-	if _, err := protocol.ParseEventErrorCode(string(protocol.ErrorCommandFailed)); !errors.Is(err, protocol.ErrInvalidErrorCode) {
+	if _, err := contracts.ParseEventErrorCode(string(protocol.ErrorCommandFailed)); !errors.Is(err, contracts.ErrInvalidEventVocabulary) {
 		t.Fatalf("err = %v, want ErrInvalidErrorCode", err)
 	}
 }
@@ -67,27 +68,27 @@ func TestCommandErrorCodeMarshalRefusesUnknownCode(t *testing.T) {
 }
 
 func TestCompactionFailureReadsAReasonOutsideTheSetAsUnknown(t *testing.T) {
-	var failure protocol.CompactionFailure
+	var failure contracts.CompactionFailure
 	if err := json.Unmarshal([]byte(`{"trigger":"manual","reason":"out of tokens"}`), &failure); err != nil {
 		t.Fatalf("decode: %v", err)
 	}
-	if failure.Reason != protocol.CompactReasonUnknown {
-		t.Fatalf("reason = %q, want %q", failure.Reason, protocol.CompactReasonUnknown)
+	if failure.Reason != contracts.CompactReasonUnknown {
+		t.Fatalf("reason = %q, want %q", failure.Reason, contracts.CompactReasonUnknown)
 	}
 }
 
 func TestCompactionFailureReadsAnEmptyReasonAsUnknown(t *testing.T) {
-	var failure protocol.CompactionFailure
+	var failure contracts.CompactionFailure
 	if err := json.Unmarshal([]byte(`{"trigger":"manual","reason":""}`), &failure); err != nil {
 		t.Fatalf("decode: %v", err)
 	}
-	if failure.Reason != protocol.CompactReasonUnknown {
-		t.Fatalf("reason = %q, want %q", failure.Reason, protocol.CompactReasonUnknown)
+	if failure.Reason != contracts.CompactReasonUnknown {
+		t.Fatalf("reason = %q, want %q", failure.Reason, contracts.CompactReasonUnknown)
 	}
 }
 
 func TestCompactionFailureWithoutReasonIsReadAsANotice(t *testing.T) {
-	var failure protocol.CompactionFailure
+	var failure contracts.CompactionFailure
 	if err := json.Unmarshal([]byte(`{"trigger":"manual"}`), &failure); err != nil {
 		t.Fatalf("decode: %v", err)
 	}
@@ -97,11 +98,11 @@ func TestCompactionFailureWithoutReasonIsReadAsANotice(t *testing.T) {
 }
 
 func TestCompactionFailureReadsAKnownReason(t *testing.T) {
-	var failure protocol.CompactionFailure
-	if err := json.Unmarshal([]byte(`{"trigger":"manual","reason":"`+protocol.CompactReasonHistoryTimeout+`"}`), &failure); err != nil {
+	var failure contracts.CompactionFailure
+	if err := json.Unmarshal([]byte(`{"trigger":"manual","reason":"`+contracts.CompactReasonHistoryTimeout+`"}`), &failure); err != nil {
 		t.Fatalf("decode: %v", err)
 	}
-	if failure.Reason != protocol.CompactReasonHistoryTimeout {
+	if failure.Reason != contracts.CompactReasonHistoryTimeout {
 		t.Fatalf("reason = %q", failure.Reason)
 	}
 }
