@@ -21,7 +21,7 @@ func TestCodesAreExactlyTheNamedOnes(t *testing.T) {
 	for raw := 1; raw <= math.MaxUint16; raw++ {
 		code := Code(raw)
 		named := !strings.HasPrefix(code.Key(), "code.")
-		_, declared := code.params()
+		_, declared := code.row()
 		if inList := slices.Contains(listed, code); named != inList || named != declared {
 			t.Fatalf("code %d: named %v, declared %v, listed %v; Key, params and Codes must name the same constants", raw, named, declared, inList)
 		}
@@ -125,7 +125,7 @@ func argOfKind(name string, kind ArgKind) Arg {
 func TestRenderRefusesRefForEveryDeclaredTextParam(t *testing.T) {
 	renderer := NewRenderer()
 	for _, code := range Codes() {
-		declared, known := code.params()
+		declared, known := declaredKinds(code)
 		if !known {
 			t.Fatalf("code %q has no declared params", code.Key())
 		}
@@ -144,7 +144,7 @@ func TestRenderRefusesRefForEveryDeclaredTextParam(t *testing.T) {
 func TestRenderAcceptsTextForEveryDeclaredParam(t *testing.T) {
 	renderer := NewRenderer()
 	for _, code := range Codes() {
-		declared, known := code.params()
+		declared, known := declaredKinds(code)
 		if !known {
 			t.Fatalf("code %q has no declared params", code.Key())
 		}
@@ -188,7 +188,7 @@ func TestEveryCodeConstantIsListed(t *testing.T) {
 	}
 	for _, name := range declared {
 		if !slices.Contains(listed, name) {
-			t.Errorf("constant %s has type Code but is missing from Codes()", name)
+			t.Errorf("constant %s has type Code but is missing from codeTable", name)
 		}
 	}
 }
@@ -239,7 +239,9 @@ func codeNamesInBlock(gen *ast.GenDecl) []string {
 		}
 		if typeName == "Code" {
 			for _, name := range value.Names {
-				names = append(names, name.Name)
+				if token.IsExported(name.Name) {
+					names = append(names, name.Name)
+				}
 			}
 		}
 	}
@@ -256,22 +258,29 @@ func typeNameOf(expr ast.Expr) string {
 func codesListNames(file *ast.File) []string {
 	var names []string
 	for _, decl := range file.Decls {
-		fn, ok := decl.(*ast.FuncDecl)
-		if !ok || fn.Name.Name != "Codes" || fn.Body == nil {
+		gen, ok := decl.(*ast.GenDecl)
+		if !ok || gen.Tok != token.VAR {
 			continue
 		}
-		ast.Inspect(fn.Body, func(node ast.Node) bool {
-			lit, ok := node.(*ast.CompositeLit)
+		for _, spec := range gen.Specs {
+			value, ok := spec.(*ast.ValueSpec)
+			if !ok || len(value.Names) != 1 || value.Names[0].Name != "codeTable" || len(value.Values) != 1 {
+				continue
+			}
+			lit, ok := value.Values[0].(*ast.CompositeLit)
 			if !ok {
-				return true
+				continue
 			}
 			for _, elt := range lit.Elts {
-				if ident, ok := elt.(*ast.Ident); ok {
+				kv, ok := elt.(*ast.KeyValueExpr)
+				if !ok {
+					continue
+				}
+				if ident, ok := kv.Key.(*ast.Ident); ok {
 					names = append(names, ident.Name)
 				}
 			}
-			return true
-		})
+		}
 	}
 	return names
 }
