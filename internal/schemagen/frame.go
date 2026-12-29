@@ -97,6 +97,7 @@ func valueRules() map[contracts.EventType]*jsonschema.Schema {
 		contracts.EventCompact:           nil,
 		contracts.EventCompactProgress:   nil,
 		contracts.EventCompactResult:     nil,
+		contracts.EventTurnFiles:         nil,
 		contracts.EventCompactError:      nil,
 		contracts.EventHistoryRead:       nil,
 		contracts.EventHistory:           nil,

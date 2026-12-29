@@ -20,7 +20,7 @@ func TestEventJSONLegacyPayloadIsUnchanged(t *testing.T) {
 }
 
 func TestEventJSONPreservesCoordinationOutcome(t *testing.T) {
-	want := Event{Body: StatusCoordinationEvent{Coordination: &CoordinationEvent{
+	want := Event{Body: StatusCoordinationEvent{Coordination: CoordinationEvent{
 		Kind: "delegated", SourceSession: "lead",
 		TargetSession: "lead-roblox-scripter", Agent: "roblox-scripter",
 	}}}
@@ -34,7 +34,7 @@ func TestEventJSONPreservesCoordinationOutcome(t *testing.T) {
 	}
 	gotBody, ok := got.Body.(StatusCoordinationEvent)
 	wantBody, wantOK := want.Body.(StatusCoordinationEvent)
-	if !ok || !wantOK || *gotBody.Coordination != *wantBody.Coordination {
+	if !ok || !wantOK || gotBody.Coordination != wantBody.Coordination {
 		t.Fatalf("coordination mismatch: got %+v want %+v", got.Body, want.Body)
 	}
 }

@@ -67,7 +67,7 @@ func (f EventFrame) MarshalJSON() ([]byte, error) {
 	if err != nil {
 		return nil, err
 	}
-	return json.Marshal(EventFrameWire{eventWire: body, Protocol: f.Protocol, Session: f.Session, Seq: f.Seq})
+	return marshalWire(EventFrameWire{eventWire: body, Protocol: f.Protocol, Session: f.Session, Seq: f.Seq})
 }
 
 // UnmarshalJSON reads the frame from its flat JSON object.
@@ -90,7 +90,15 @@ func (e Event) MarshalJSON() ([]byte, error) {
 	if err != nil {
 		return nil, err
 	}
-	return json.Marshal(body)
+	return marshalWire(body)
+}
+
+func marshalWire(wire any) ([]byte, error) {
+	data, err := json.Marshal(wire)
+	if err != nil {
+		return nil, fmt.Errorf("%w: %w", ErrInvalidEvent, err)
+	}
+	return data, nil
 }
 
 // UnmarshalJSON reads the event from its flat JSON object.
@@ -152,8 +160,56 @@ func (e Event) toWire() (eventWire, error) {
 		return wire, fmt.Errorf("%w: %w", ErrInvalidEvent, ErrMissingEventBody)
 	}
 	wire.T = string(e.Body.Type())
+	if err := checkVocabulary(e.Body); err != nil {
+		return wire, err
+	}
 	err := writeBody(&wire, e.Body)
 	return wire, err
+}
+
+func checkVocabulary(eventBody EventBody) error {
+	switch body := eventBody.(type) {
+	case ClosedEvent:
+		return memberError(body.Reason, parseClosedReason)
+	case ApprovalRiskEvent:
+		return memberError(body.Risk, ParseApprovalRisk)
+	case ApprovalAnsweredEvent:
+		return memberError(body.Outcome, ParseApprovalOutcome)
+	case CompactionStartedEvent:
+		return triggerError(body.Trigger)
+	case CompactionDoneEvent:
+		return triggerError(body.Trigger)
+	case CompactionFailedEvent:
+		if err := triggerError(body.Trigger); err != nil {
+			return err
+		}
+		return memberError(body.Reason, parseOptionalCompactReason)
+	case GapEvent:
+		return memberError(body.Reason, ParseGapReason)
+	case CaughtUpEvent:
+		return memberError(body.State, ParseCaughtUpState)
+	case ErrorEvent:
+		return memberError(body.Code, ParseEventErrorCode)
+	case CompactEvent:
+		return triggerError(body.Trigger)
+	case HistoryErrorEvent:
+		return memberError(body.Failure, ParseHistoryFailure)
+	}
+	return nil
+}
+
+func memberError[Member ~string](member Member, parse func(string) (Member, error)) error {
+	if _, err := parse(string(member)); err != nil {
+		return fmt.Errorf("%w: %w", ErrInvalidEvent, err)
+	}
+	return nil
+}
+
+func triggerError(trigger CompactTrigger) error {
+	if _, err := trigger.MarshalText(); err != nil {
+		return fmt.Errorf("%w: %w", ErrInvalidEvent, err)
+	}
+	return nil
 }
 
 func writeBody(wire *eventWire, eventBody EventBody) error {
@@ -166,21 +222,22 @@ func writeBody(wire *eventWire, eventBody EventBody) error {
 		setSpend(wire, body.Spend)
 	case StatusTextEvent:
 		wire.Text = body.Text
+		setSpend(wire, body.Spend)
 	case StatusNoticeEvent:
-		wire.Notice = body.Notice
+		wire.Notice = &body.Notice
 	case StatusToolEvent:
 		wire.Text = body.Text
-		wire.ToolCall = body.ToolCall
+		wire.ToolCall = &body.ToolCall
 		setSpend(wire, body.Spend)
 	case StatusCoordinationEvent:
-		wire.Coordination = body.Coordination
+		wire.Coordination = &body.Coordination
 	case ToolDoneEvent:
-		wire.ToolCall = body.ToolCall
+		wire.ToolCall = &body.ToolCall
 		setSpend(wire, body.Spend)
 	case TodosEvent:
 		wire.Todos = body.Todos
 	case SubagentEvent:
-		wire.Subagent = body.Subagent
+		wire.Subagent = &body.Subagent
 	case ResetEvent, InterruptEvent, CompactNowEvent:
 	case ReplyEvent:
 		wire.Text = body.Text
@@ -199,7 +256,7 @@ func writeBody(wire *eventWire, eventBody EventBody) error {
 		wire.Value = string(body.Reason)
 		wire.Text = body.Text
 	case NoticeEvent:
-		wire.Notice = body.Notice
+		wire.Notice = &body.Notice
 	case ProjectEvent:
 		wire.Project = body.Project
 		wire.Notice = body.Notice
@@ -252,6 +309,8 @@ func writeBody(wire *eventWire, eventBody EventBody) error {
 		return setJSONValue(wire, CompactionFailure(body))
 	case OutboundFilesEvent:
 		return setJSONValue(wire, OutboundFrame(body))
+	case TurnFilesEvent:
+		return setJSONValue(wire, turnFilesValue(body))
 	case GapEvent:
 		wire.Value = string(body.Reason)
 	case CaughtUpEvent:
@@ -272,9 +331,9 @@ func writeBody(wire *eventWire, eventBody EventBody) error {
 		wire.Text = body.Line
 	case CompactResultEvent:
 		wire.Text = body.Note
-		wire.Value = body.Encoded
 		wire.Done = body.TokensMeasured
 		wire.Tokens = body.TokensAfter
+		return setCompactResult(wire, body.Notice, body.Stats)
 	case CompactErrorEvent:
 		wire.Text = body.Text
 		if body.NoCompactor {
@@ -306,6 +365,33 @@ func writeBody(wire *eventWire, eventBody EventBody) error {
 		return fmt.Errorf("%w: %w: %T", ErrInvalidEvent, ErrUnknownEventType, eventBody)
 	}
 	return nil
+}
+
+func setCompactResult(wire *eventWire, notice *Notice, stats *CompactStats) error {
+	var noticeJSON, statsJSON []byte
+	var err error
+	if notice != nil && notice.Code != 0 {
+		if noticeJSON, err = json.Marshal(*notice); err != nil {
+			return fmt.Errorf("%w: compact result notice: %w", ErrInvalidEvent, err)
+		}
+	}
+	if stats != nil {
+		if statsJSON, err = json.Marshal(compactResultStats{Stats: stats}); err != nil {
+			return fmt.Errorf("%w: compact result stats: %w", ErrInvalidEvent, err)
+		}
+	}
+	wire.Value = joinJSONObjects(noticeJSON, statsJSON)
+	return nil
+}
+
+func joinJSONObjects(first, second []byte) string {
+	switch {
+	case first == nil:
+		return string(second)
+	case second == nil:
+		return string(first)
+	}
+	return string(first[:len(first)-1]) + "," + string(second[1:])
 }
 
 func setSpend(wire *eventWire, spend Spend) {
@@ -384,7 +470,7 @@ func (w eventWire) readBody(kind EventType) (EventBody, error) {
 	case EventAbandoned:
 		return AbandonedEvent{Who: w.Who, Text: w.Text, MessageID: w.MessageID}, nil
 	case EventClosed:
-		return ClosedEvent{Reason: ClosedReason(w.Value), Text: w.Text}, nil
+		return w.readClosed()
 	case EventNotice:
 		return w.readNotice()
 	case EventProject:
@@ -421,6 +507,8 @@ func (w eventWire) readBody(kind EventType) (EventBody, error) {
 		return w.readCompactionFailed()
 	case EventOutboundFiles:
 		return w.readOutboundFiles()
+	case EventTurnFiles:
+		return w.readTurnFiles()
 	case EventGap:
 		return w.readGap()
 	case EventCaughtUp:
@@ -458,40 +546,48 @@ func (w eventWire) readBody(kind EventType) (EventBody, error) {
 	case EventContextSizes:
 		return ContextSizesEvent{CallID: w.Who, Injected: w.Injected}, nil
 	}
-	return nil, fmt.Errorf("%w: %w: %s", ErrInvalidEvent, ErrUnknownEventType, kind)
+	return nil, fmt.Errorf("%w: no body decoder for type %s", ErrInvalidEvent, kind)
 }
 
 func (w eventWire) readStatus() EventBody {
 	switch {
 	case w.Coordination != nil:
-		return StatusCoordinationEvent{Coordination: w.Coordination}
+		return StatusCoordinationEvent{Coordination: *w.Coordination}
 	case w.ToolCall != nil:
-		return StatusToolEvent{Text: w.Text, ToolCall: w.ToolCall, Spend: w.spend()}
+		return StatusToolEvent{Text: w.Text, ToolCall: *w.ToolCall, Spend: w.spend()}
 	case w.Notice != nil:
-		return StatusNoticeEvent{Notice: w.Notice}
+		return StatusNoticeEvent{Notice: *w.Notice}
 	}
-	return StatusTextEvent{Text: w.Text}
+	return StatusTextEvent{Text: w.Text, Spend: w.spend()}
+}
+
+func (w eventWire) readClosed() (EventBody, error) {
+	reason, err := wireParse(w.Value, parseClosedReason)
+	if err != nil {
+		return nil, err
+	}
+	return ClosedEvent{Reason: reason, Text: w.Text}, nil
 }
 
 func (w eventWire) readToolDone() (EventBody, error) {
 	if w.ToolCall == nil {
 		return nil, missingBody(EventToolDone, "tool_call")
 	}
-	return ToolDoneEvent{ToolCall: w.ToolCall, Spend: w.spend()}, nil
+	return ToolDoneEvent{ToolCall: *w.ToolCall, Spend: w.spend()}, nil
 }
 
 func (w eventWire) readSubagent() (EventBody, error) {
 	if w.Subagent == nil {
 		return nil, missingBody(EventSubagent, "subagent")
 	}
-	return SubagentEvent{Subagent: w.Subagent}, nil
+	return SubagentEvent{Subagent: *w.Subagent}, nil
 }
 
 func (w eventWire) readNotice() (EventBody, error) {
 	if w.Notice == nil {
 		return nil, missingBody(EventNotice, "notice")
 	}
-	return NoticeEvent{Notice: w.Notice}, nil
+	return NoticeEvent{Notice: *w.Notice}, nil
 }
 
 func (w eventWire) readBackendNotice() (EventBody, error) {
@@ -598,10 +694,31 @@ func (w eventWire) readCompact() (EventBody, error) {
 }
 
 func (w eventWire) readCompactResult() (EventBody, error) {
+	body := CompactResultEvent{Note: w.Text, TokensAfter: w.Tokens, TokensMeasured: w.Done}
 	if w.Value == "" {
-		return nil, missingBody(EventCompactResult, "value")
+		return body, nil
 	}
-	return CompactResultEvent{Note: w.Text, Encoded: w.Value, TokensAfter: w.Tokens, TokensMeasured: w.Done}, nil
+	var notice Notice
+	if err := json.Unmarshal([]byte(w.Value), &notice); err != nil {
+		return nil, fmt.Errorf("%w: compact result notice: %w", ErrInvalidEvent, err)
+	}
+	var stats compactResultStats
+	if err := json.Unmarshal([]byte(w.Value), &stats); err != nil {
+		return nil, fmt.Errorf("%w: compact result stats: %w", ErrInvalidEvent, err)
+	}
+	if notice.Code != 0 {
+		body.Notice = &notice
+	}
+	body.Stats = stats.Stats
+	return body, nil
+}
+
+func (w eventWire) readTurnFiles() (EventBody, error) {
+	var value turnFilesValue
+	if err := w.readJSONValue(EventTurnFiles, &value); err != nil {
+		return nil, err
+	}
+	return TurnFilesEvent(value), nil
 }
 
 func (w eventWire) readCompactError() (EventBody, error) {
@@ -627,7 +744,7 @@ func (w eventWire) readApprovalAsk() (EventBody, error) {
 	if err := w.readJSONValue(EventApprovalAsk, &request); err != nil {
 		return nil, err
 	}
-	return ApprovalAskEvent{Request: &request}, nil
+	return ApprovalAskEvent{Request: request}, nil
 }
 
 func (w eventWire) readApprovalAnswer() (EventBody, error) {
@@ -635,7 +752,7 @@ func (w eventWire) readApprovalAnswer() (EventBody, error) {
 	if err := w.readJSONValue(EventApprovalAnswer, &answer); err != nil {
 		return nil, err
 	}
-	return ApprovalAnswerEvent{Answer: &answer}, nil
+	return ApprovalAnswerEvent{Answer: answer}, nil
 }
 
 func wireParse[T any](value string, parse func(string) (T, error)) (T, error) {

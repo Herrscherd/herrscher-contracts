@@ -149,6 +149,20 @@ func ParseApprovalRisk(text string) (ApprovalRisk, error) {
 	return parseMember(text, "approval risk", ApprovalRisks())
 }
 
+func parseClosedReason(text string) (ClosedReason, error) {
+	if text == "" {
+		return "", nil
+	}
+	return parseMember(text, "closed reason", []ClosedReason{ClosedRenamed})
+}
+
+func parseOptionalCompactReason(text string) (CompactReason, error) {
+	if text == "" {
+		return "", nil
+	}
+	return parseMember(text, "compact reason", CompactReasons())
+}
+
 // ParseGapReason reads the reason of a gap event from its text form.
 func ParseGapReason(text string) (GapReason, error) {
 	return parseMember(text, "gap reason", []GapReason{GapExpired, GapDropped})

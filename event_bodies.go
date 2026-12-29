@@ -24,8 +24,10 @@ func (ThinkingEvent) Type() EventType { return EventThinking }
 
 func (ThinkingEvent) eventBody() {}
 
-// StatusTextEvent is a status line a gateway shows as text.
+// StatusTextEvent is a status line a gateway shows as text, with what the model call has cost so far.
 type StatusTextEvent struct {
+	Spend
+
 	Text string
 }
 
@@ -36,7 +38,7 @@ func (StatusTextEvent) eventBody() {}
 
 // StatusNoticeEvent is a status line that carries a localized notice.
 type StatusNoticeEvent struct {
-	Notice *Notice
+	Notice Notice
 }
 
 // Type returns the event type of StatusNoticeEvent.
@@ -49,7 +51,7 @@ type StatusToolEvent struct {
 	Spend
 
 	Text     string
-	ToolCall *ToolCall
+	ToolCall ToolCall
 }
 
 // Type returns the event type of StatusToolEvent.
@@ -59,7 +61,7 @@ func (StatusToolEvent) eventBody() {}
 
 // StatusCoordinationEvent is a status line about a handoff between sessions.
 type StatusCoordinationEvent struct {
-	Coordination *CoordinationEvent
+	Coordination CoordinationEvent
 }
 
 // Type returns the event type of StatusCoordinationEvent.
@@ -71,7 +73,7 @@ func (StatusCoordinationEvent) eventBody() {}
 type ToolDoneEvent struct {
 	Spend
 
-	ToolCall *ToolCall
+	ToolCall ToolCall
 }
 
 // Type returns the event type of ToolDoneEvent.
@@ -91,7 +93,7 @@ func (TodosEvent) eventBody() {}
 
 // SubagentEvent is a subagent a turn started or changed.
 type SubagentEvent struct {
-	Subagent *Subagent
+	Subagent Subagent
 }
 
 // Type returns the event type of SubagentEvent.
@@ -149,7 +151,7 @@ func (ClosedEvent) eventBody() {}
 
 // NoticeEvent is a localized notice for the operator.
 type NoticeEvent struct {
-	Notice *Notice
+	Notice Notice
 }
 
 // Type returns the event type of NoticeEvent.
@@ -349,6 +351,18 @@ func (OutboundFilesEvent) Type() EventType { return EventOutboundFiles }
 
 func (OutboundFilesEvent) eventBody() {}
 
+// TurnFilesEvent is the vetted files of a turn as the bridge hands them to the daemon: the directory they live in, their paths and content types, and the names of the refused ones.
+type TurnFilesEvent struct {
+	Dir     string
+	Files   []OutboundFile
+	Refused []string
+}
+
+// Type returns the event type of TurnFilesEvent.
+func (TurnFilesEvent) Type() EventType { return EventTurnFiles }
+
+func (TurnFilesEvent) eventBody() {}
+
 // GapEvent is the events missing between two cursors of a stream.
 type GapEvent struct {
 	Reason GapReason
@@ -423,10 +437,11 @@ func (CompactProgressEvent) Type() EventType { return EventCompactProgress }
 
 func (CompactProgressEvent) eventBody() {}
 
-// CompactResultEvent is the result of a compaction the bridge ran, its JSON encoded in Encoded.
+// CompactResultEvent is the result of a compaction the bridge ran: its note, the notice and the stats of the stage when there are any, and the tokens the history holds after it.
 type CompactResultEvent struct {
 	Note           string
-	Encoded        string
+	Notice         *Notice
+	Stats          *CompactStats
 	TokensAfter    int
 	TokensMeasured bool
 }
@@ -502,7 +517,7 @@ func (HistoryErrorEvent) eventBody() {}
 
 // ApprovalAskEvent is an approval request the bridge relays to the approval socket.
 type ApprovalAskEvent struct {
-	Request *ApprovalRequest
+	Request ApprovalRequest
 }
 
 // Type returns the event type of ApprovalAskEvent.
@@ -512,7 +527,7 @@ func (ApprovalAskEvent) eventBody() {}
 
 // ApprovalAnswerEvent is the answer to an approval request, relayed from the approval socket.
 type ApprovalAnswerEvent struct {
-	Answer *ApprovalAnswer
+	Answer ApprovalAnswer
 }
 
 // Type returns the event type of ApprovalAnswerEvent.

@@ -47,6 +47,16 @@ type OutboundFrame struct {
 	Refused []string            `json:"refused,omitempty"`
 }
 
+type turnFilesValue struct {
+	Dir     string         `json:"dir"`
+	Files   []OutboundFile `json:"files,omitempty"`
+	Refused []string       `json:"refused,omitempty"`
+}
+
+type compactResultStats struct {
+	Stats *CompactStats `json:"stats,omitempty"`
+}
+
 // MenuOption is one choice of a menu.
 type MenuOption struct {
 	Label string `json:"label"`

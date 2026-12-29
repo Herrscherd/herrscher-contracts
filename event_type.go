@@ -61,6 +61,7 @@ const (
 	EventApprovalAnswer  EventType = "approval_answer"
 	EventContextProbe    EventType = "context_probe"
 	EventContextSizes    EventType = "context_sizes"
+	EventTurnFiles       EventType = "turn_files"
 )
 
 // ErrUnknownEventType is returned for an event type that this version does not define.
@@ -83,7 +84,7 @@ func BridgeEventTypes() []EventType {
 	return []EventType{
 		EventCompactNow, EventCompact, EventCompactProgress, EventCompactResult, EventCompactError,
 		EventHistoryRead, EventHistory, EventHistoryPrune, EventHistoryPruned, EventHistoryError,
-		EventApprovalAsk, EventApprovalAnswer, EventContextProbe, EventContextSizes,
+		EventApprovalAsk, EventApprovalAnswer, EventContextProbe, EventContextSizes, EventTurnFiles,
 	}
 }
 
