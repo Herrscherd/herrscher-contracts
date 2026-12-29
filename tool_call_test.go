@@ -167,8 +167,8 @@ func TestEventWithToolCallKeepsWireForm(t *testing.T) {
 	assertJSONRoundTrip(t, want, wantJSON, func(raw []byte) (any, error) {
 		var got Event
 		err := json.Unmarshal(raw, &got)
-		status, _ := got.Body.(StatusToolEvent)
-		if err == nil && (status.ToolCall == nil || !sameWire(*status.ToolCall, *bodyAs[StatusToolEvent](t, want.Body).ToolCall)) {
+		status, isStatus := got.Body.(StatusToolEvent)
+		if err == nil && (!isStatus || status.ToolCall == nil || !sameWire(*status.ToolCall, *bodyAs[StatusToolEvent](t, want.Body).ToolCall)) {
 			t.Fatalf("Event decoded ToolCall %+v, want %+v", status.ToolCall, want.Body)
 		}
 		return got, err
@@ -181,8 +181,8 @@ func TestEventWithFailedToolCallKeepsWireForm(t *testing.T) {
 	assertJSONRoundTrip(t, want, wantJSON, func(raw []byte) (any, error) {
 		var got Event
 		err := json.Unmarshal(raw, &got)
-		status, _ := got.Body.(StatusToolEvent)
-		if err == nil && (status.ToolCall == nil || !sameWire(*status.ToolCall, *bodyAs[StatusToolEvent](t, want.Body).ToolCall)) {
+		status, isStatus := got.Body.(StatusToolEvent)
+		if err == nil && (!isStatus || status.ToolCall == nil || !sameWire(*status.ToolCall, *bodyAs[StatusToolEvent](t, want.Body).ToolCall)) {
 			t.Fatalf("Event decoded ToolCall %+v, want %+v", status.ToolCall, want.Body)
 		}
 		return got, err
@@ -206,8 +206,8 @@ func TestEventToolCallKeepsObservedTime(t *testing.T) {
 	assertJSONRoundTrip(t, want, wantJSON, func(raw []byte) (any, error) {
 		var got Event
 		err := json.Unmarshal(raw, &got)
-		status, _ := got.Body.(StatusToolEvent)
-		if err == nil && (status.ToolCall == nil || !status.ToolCall.At.Equal(at) || status.ToolCall.State != ToolCallFailed) {
+		status, isStatus := got.Body.(StatusToolEvent)
+		if err == nil && (!isStatus || status.ToolCall == nil || !status.ToolCall.At.Equal(at) || status.ToolCall.State != ToolCallFailed) {
 			t.Fatalf("Event decoded ToolCall %+v, want %+v", status.ToolCall, want.Body)
 		}
 		return got, err
