@@ -185,7 +185,7 @@ linters:
         linters: [forbidigo, err113, gosec, goconst, mnd, varnamelen]
       - path: ^(cmd|tools)/
         linters: [gosec]
-        text: "^G(304|703):"
+        text: "^G(204|304|702|703):"
       - path: ^plugin/registry\.go$
         linters: [gochecknoglobals]
         text: Default

@@ -60,6 +60,31 @@ generic mechanism is missing: add that mechanism instead. The same rule on the
 host side is in
 [herrscher's architecture](https://github.com/Herrscherd/herrscher/blob/master/docs/architecture.md).
 
+## What belongs here, and when it ships
+
+This rule is mandatory for every change, like the one above.
+
+A type or a function belongs here when the host and at least one plugin, or two
+plugins of different modules, exchange it. A helper that one module uses stays
+in that module. A type of what a plugin does goes in a public package of that
+plugin (see above). The package that receives it is given by [Packages](#packages).
+
+Each release makes every importer of a changed package move, so additions ship
+together:
+
+- Additions that serve the same piece of work are one pull request and one
+  release. A release that adds a single field for a change still in progress
+  waits for the rest of it.
+- A change that breaks an importer is made once, in its final shape. The
+  importers move in the same series, and no old name, alias or old format stays.
+- A change goes in the narrowest package that can hold it: an addition to
+  `forge` asks nothing of a gateway, an addition to the root asks everyone.
+
+Dependabot opens the version pull request of each importer every day. The
+`Importers` workflow also runs every day and fails when an importer requires an
+older version although a package it imports has changed since. It names the
+importer and the packages.
+
 ## Ports
 
 A **required** port must be satisfied for a plugin of that category to work. An
