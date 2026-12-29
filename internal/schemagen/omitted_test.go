@@ -56,10 +56,7 @@ func omissionErrors(defs jsonschema.Definitions, source sourceTypes, declaration
 }
 
 func defName(declaration string) string {
-	if name, renamed := schemaNames[declaration]; renamed {
-		return name
-	}
-	return bareName(declaration)
+	return schemaName(bareName(declaration))
 }
 
 func (checker *omissionChecker) checkDeclarationAndType(declaration string, expr ast.Expr) error {

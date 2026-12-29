@@ -132,9 +132,9 @@ func EventErrorCodes() []EventErrorCode {
 // ErrInvalidEventVocabulary is returned for text that names no member of a closed event vocabulary.
 var ErrInvalidEventVocabulary = errors.New("invalid event vocabulary")
 
-func parseMember[T ~string](text, what string, members []T) (T, error) {
-	if slices.Contains(members, T(text)) {
-		return T(text), nil
+func parseMember[Member ~string](text, what string, members []Member) (Member, error) {
+	if slices.Contains(members, Member(text)) {
+		return Member(text), nil
 	}
 	return "", fmt.Errorf("%w: %s %q", ErrInvalidEventVocabulary, what, text)
 }

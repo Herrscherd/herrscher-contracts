@@ -2,8 +2,9 @@ package contracts
 
 // ChunkEvent is a piece of the answer a turn is writing, with what the model call cost so far.
 type ChunkEvent struct {
-	Text string
 	Spend
+
+	Text string
 }
 
 // Type returns the event type of ChunkEvent.
@@ -13,8 +14,9 @@ func (ChunkEvent) eventBody() {}
 
 // ThinkingEvent is a piece of the reasoning a model call streams.
 type ThinkingEvent struct {
-	Text string
 	Spend
+
+	Text string
 }
 
 // Type returns the event type of ThinkingEvent.
@@ -44,9 +46,10 @@ func (StatusNoticeEvent) eventBody() {}
 
 // StatusToolEvent is a status line about a tool call, with what the call has cost so far.
 type StatusToolEvent struct {
+	Spend
+
 	Text     string
 	ToolCall *ToolCall
-	Spend
 }
 
 // Type returns the event type of StatusToolEvent.
@@ -66,8 +69,9 @@ func (StatusCoordinationEvent) eventBody() {}
 
 // ToolDoneEvent is a tool call that finished, with what the model call that issued it has cost so far.
 type ToolDoneEvent struct {
-	ToolCall *ToolCall
 	Spend
+
+	ToolCall *ToolCall
 }
 
 // Type returns the event type of ToolDoneEvent.
@@ -105,9 +109,10 @@ func (ResetEvent) eventBody() {}
 
 // ReplyEvent is the end of a turn, with its outcome, what it cost and where it resumes.
 type ReplyEvent struct {
-	Text    string
-	Outcome TurnOutcome
 	Spend
+
+	Text     string
+	Outcome  TurnOutcome
 	Injected []InjectedPart
 	Resume   string
 	Project  string

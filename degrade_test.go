@@ -144,7 +144,8 @@ func TestDegradeEmitToFallsBackToEmit(t *testing.T) {
 	if len(plain.calls) != 1 {
 		t.Fatalf("EmitTo should fall back to Emit on plain sink: %+v", plain.calls)
 	}
-	if plain.calls[0].Body.(ChunkEvent).Text != "fallback" {
+	chunk, ok := plain.calls[0].Body.(ChunkEvent)
+	if !ok || chunk.Text != "fallback" {
 		t.Fatalf("fallback event malformed: %+v", plain.calls[0])
 	}
 }

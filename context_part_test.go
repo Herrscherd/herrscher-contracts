@@ -25,7 +25,11 @@ func TestEventInjectedPartsKeepTheirWire(t *testing.T) {
 	if err != nil {
 		t.Fatalf("DecodeEvent() error = %v", err)
 	}
-	gotInjected := got.Body.(ReplyEvent).Injected
+	reply, ok := got.Body.(ReplyEvent)
+	if !ok {
+		t.Fatalf("decoded body = %T, want ReplyEvent", got.Body)
+	}
+	gotInjected := reply.Injected
 	if len(gotInjected) != 2 || !sameInjectedPart(gotInjected[0], want.Injected[0]) || !sameInjectedPart(gotInjected[1], want.Injected[1]) {
 		t.Fatalf("decoded injected = %+v, want %+v", gotInjected, want.Injected)
 	}
@@ -36,7 +40,11 @@ func TestDecodeEventKeepsAnInjectedPartItDoesNotKnow(t *testing.T) {
 	if err != nil {
 		t.Fatalf("DecodeEvent() error = %v", err)
 	}
-	if injected := got.Body.(ReplyEvent).Injected; len(injected) != 1 || !sameInjectedPart(injected[0], InjectedPart{Part: "routines", Tokens: 80}) {
+	reply, ok := got.Body.(ReplyEvent)
+	if !ok {
+		t.Fatalf("decoded body = %T, want ReplyEvent", got.Body)
+	}
+	if injected := reply.Injected; len(injected) != 1 || !sameInjectedPart(injected[0], InjectedPart{Part: "routines", Tokens: 80}) {
 		t.Fatalf("decoded injected = %+v, want the unknown part kept", injected)
 	}
 }

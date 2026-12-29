@@ -93,15 +93,30 @@ func valueRules() map[contracts.EventType]*jsonschema.Schema {
 		contracts.EventCaughtUp:          enumSchema([]contracts.CaughtUpState{contracts.CaughtUpIdle, contracts.CaughtUpRunning, contracts.CaughtUpEmpty}),
 		contracts.EventError:             enumSchema(contracts.EventErrorCodes()),
 		contracts.EventQueue:             nonEmptyText(),
+		contracts.EventCompactNow:        nil,
+		contracts.EventCompact:           nil,
+		contracts.EventCompactProgress:   nil,
+		contracts.EventCompactResult:     nil,
+		contracts.EventCompactError:      nil,
+		contracts.EventHistoryRead:       nil,
+		contracts.EventHistory:           nil,
+		contracts.EventHistoryPrune:      nil,
+		contracts.EventHistoryPruned:     nil,
+		contracts.EventHistoryError:      nil,
+		contracts.EventApprovalAsk:       nil,
+		contracts.EventApprovalAnswer:    nil,
+		contracts.EventContextProbe:      nil,
+		contracts.EventContextSizes:      nil,
 	}
 }
 
-func payloadRules() map[contracts.EventType]*jsonschema.Schema {
+func payloadRule(eventType contracts.EventType) *jsonschema.Schema {
+	if eventType != contracts.EventQueue {
+		return nil
+	}
 	props := jsonschema.NewProperties()
 	props.Set(opField, enumSchema(contracts.QueueOps()))
-	return map[contracts.EventType]*jsonschema.Schema{
-		contracts.EventQueue: {Type: "object", Properties: props},
-	}
+	return &jsonschema.Schema{Type: "object", Properties: props}
 }
 
 func triggerNames() []string {
@@ -119,11 +134,14 @@ func singleProperty(name string, schema *jsonschema.Schema) *orderedmap.OrderedM
 	return props
 }
 
-func textRules() map[contracts.EventType]*jsonschema.Schema {
-	return map[contracts.EventType]*jsonschema.Schema{
-		contracts.EventApprovalAnswered: enumSchema(contracts.ApprovalOutcomes()),
-		contracts.EventApprovalRisk:     enumSchema(contracts.ApprovalRisks()),
+func textRule(eventType contracts.EventType) *jsonschema.Schema {
+	if eventType == contracts.EventApprovalAnswered {
+		return enumSchema(contracts.ApprovalOutcomes())
 	}
+	if eventType == contracts.EventApprovalRisk {
+		return enumSchema(contracts.ApprovalRisks())
+	}
+	return nil
 }
 
 func refineFrame(defs jsonschema.Definitions) error {
@@ -135,10 +153,8 @@ func refineFrame(defs jsonschema.Definitions) error {
 	if err := checkRules(rules); err != nil {
 		return err
 	}
-	payloads := payloadRules()
 	frame.Properties.Set(typeField, enumSchema(contracts.EventTypes()))
 	frame.Properties.Set(protocolField, &jsonschema.Schema{Type: typeInteger, Const: protocol.Version})
-	texts := textRules()
 	var branches []*jsonschema.Schema
 	for _, eventType := range contracts.EventTypes() {
 		props := jsonschema.NewProperties()
@@ -146,11 +162,11 @@ func refineFrame(defs jsonschema.Definitions) error {
 		if rule := rules[eventType]; rule != nil {
 			props.Set(valueField, rule)
 		}
-		if rule := texts[eventType]; rule != nil {
+		if rule := textRule(eventType); rule != nil {
 			props.Set(textField, rule)
 			then.Required = []string{textField}
 		}
-		if rule := payloads[eventType]; rule != nil {
+		if rule := payloadRule(eventType); rule != nil {
 			props.Set(payloadField, rule)
 			then.Required = append(then.Required, valueField, payloadField)
 		}
@@ -167,7 +183,7 @@ func refineFrame(defs jsonschema.Definitions) error {
 }
 
 func checkRules(rules map[contracts.EventType]*jsonschema.Schema) error {
-	known := contracts.EventTypes()
+	known := slices.Concat(contracts.EventTypes(), contracts.BridgeEventTypes())
 	for _, eventType := range known {
 		if _, ok := rules[eventType]; !ok {
 			return fmt.Errorf("%w: %s", errNoValueRule, eventType)

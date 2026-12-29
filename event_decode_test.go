@@ -218,8 +218,12 @@ func TestDecodeEventAcceptsNegativeZeroOnASignedField(t *testing.T) {
 	if err != nil {
 		t.Fatalf("DecodeEvent = %v, want -0 accepted on a signed field", err)
 	}
-	if got := event.Body.(ChunkEvent).Tokens; got != 0 {
-		t.Fatalf("Tokens = %d, want 0", got)
+	chunk, ok := event.Body.(ChunkEvent)
+	if !ok {
+		t.Fatalf("decoded body = %T, want ChunkEvent", event.Body)
+	}
+	if chunk.Tokens != 0 {
+		t.Fatalf("Tokens = %d, want 0", chunk.Tokens)
 	}
 }
 
@@ -232,8 +236,9 @@ func TestEventRoundTripKeepsTurnFailedOutcome(t *testing.T) {
 	if err != nil {
 		t.Fatalf("DecodeEvent(%s) error = %v", encoded, err)
 	}
-	if got.Body.(ReplyEvent).Outcome != TurnFailed {
-		t.Fatalf("decoded outcome = %q, want %q", got.Body.(ReplyEvent).Outcome, TurnFailed)
+	reply, ok := got.Body.(ReplyEvent)
+	if !ok || reply.Outcome != TurnFailed {
+		t.Fatalf("decoded body = %#v, want a ReplyEvent with outcome %q", got.Body, TurnFailed)
 	}
 	again, err := json.Marshal(got)
 	if err != nil {

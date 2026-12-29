@@ -3,8 +3,8 @@ package schemagen
 
 import (
 	"encoding/json"
+	"errors"
 	"fmt"
-	"reflect"
 
 	"github.com/invopop/jsonschema"
 
@@ -38,7 +38,7 @@ func messages() []message {
 		{name: "UIContributions", direction: "daemon to client, the ok field of a command given ui contributions --json", value: protocol.UIContributions{}},
 		{name: "UICatalog", direction: "daemon to client, the ok field of a command given ui catalog --json", value: protocol.UICatalog{}},
 		{name: "EventCursor", direction: "client to daemon, events socket, optional first line", value: protocol.EventCursor{}},
-		{name: "EventFrame", direction: "daemon to client, events socket, one line per event", value: contracts.EventFrameShape()},
+		{name: "EventFrame", direction: "daemon to client, events socket, one line per event", value: contracts.EventFrameWire{}},
 		{name: approvalRequestDef, direction: "client to daemon, approval socket", value: contracts.ApprovalRequest{}},
 		{name: approvalAnswerDef, direction: "daemon to client, approval socket", value: contracts.ApprovalAnswer{}},
 	}
@@ -68,13 +68,16 @@ func auxiliary() []message {
 
 // Build returns the protocol schema, generated from the types of package protocol and of contracts.
 func Build() (*jsonschema.Schema, error) {
-	reflector := &jsonschema.Reflector{Namer: schemaName}
+	reflector := &jsonschema.Reflector{}
 	defs := jsonschema.Definitions{}
 	for _, msg := range append(messages(), auxiliary()...) {
 		addDefinition(defs, reflector, msg)
 	}
 	for _, hub := range hubMessages() {
 		defs[hub.name] = &jsonschema.Schema{Ref: "#/$defs/" + hub.ref}
+	}
+	if err := linkOutboundFile(defs); err != nil {
+		return nil, err
 	}
 	if err := refineFrame(defs); err != nil {
 		return nil, err
@@ -100,19 +103,35 @@ func Build() (*jsonschema.Schema, error) {
 	}, nil
 }
 
-var schemaNames = map[string]string{
-	reflect.TypeOf(contracts.EventFrameShape()).String():    "EventFrame",
-	reflect.TypeFor[contracts.EventOutboundFile]().String(): "OutboundFile",
+func schemaName(goName string) string {
+	switch goName {
+	case "EventFrameWire":
+		return "EventFrame"
+	case "EventOutboundFile":
+		return "OutboundFile"
+	}
+	return goName
 }
 
-func schemaName(t reflect.Type) string {
-	return schemaNames[t.String()]
+func linkOutboundFile(defs jsonschema.Definitions) error {
+	frame, ok := defs["OutboundFrame"]
+	if !ok {
+		return errNoOutboundFrame
+	}
+	files, ok := frame.Properties.Get("files")
+	if !ok || files.Items == nil {
+		return errNoOutboundFrame
+	}
+	files.Items.Ref = "#/$defs/OutboundFile"
+	return nil
 }
+
+var errNoOutboundFrame = errors.New("protocol schema has no OutboundFrame files list")
 
 func addDefinition(defs jsonschema.Definitions, reflector *jsonschema.Reflector, msg message) {
 	root := reflector.Reflect(msg.value)
 	for name, def := range root.Definitions {
-		defs[name] = def
+		defs[schemaName(name)] = def
 	}
 	if root.Ref == "" {
 		root.Definitions = nil

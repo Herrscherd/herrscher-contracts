@@ -451,14 +451,6 @@ func eventExamples() []any {
 	}
 }
 
-func encoded(payload any) string {
-	data, err := json.Marshal(payload)
-	if err != nil {
-		panic(err)
-	}
-	return string(data)
-}
-
 func intPointer(v int) *int {
 	return &v
 }
