@@ -159,10 +159,10 @@ func (c *Connector) DeclaredPeers(settings contracts.PluginConfig) ([]contracts.
 	return c.hooks.DeclarePeers(settings)
 }
 
-// Peer builds the value the connector offers its peers from config and secrets, through its Peer hook. It fails with [contracts.ErrPeerNotOffered] when the connector gives none.
+// Peer builds the value the connector offers its peers from config and secrets, through its Peer hook. It fails with [ErrPeerNotOffered] when the connector gives none.
 func (c *Connector) Peer(ctx context.Context, config Config, secrets Secrets) (any, error) {
 	if c.hooks.Peer == nil {
-		return nil, contracts.ErrPeerNotOffered
+		return nil, ErrPeerNotOffered
 	}
 	return c.hooks.Peer(ctx, config, secrets)
 }

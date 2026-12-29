@@ -1,3 +1,4 @@
+// Package command declares the command tree of the host: the verbs, their parameters, and the rules a contributed verb obeys.
 package command
 
 import (

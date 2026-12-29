@@ -12,7 +12,7 @@ import (
 )
 
 func TestHandWrittenSchemasHaveAWireForm(t *testing.T) {
-	source := readSourceTypes(t, repoPackages(t, "../..", "../../protocol")...)
+	source := readSourceTypes(t, repoPackages(t, "../..", "../../protocol", "../../ui")...)
 	for declaration := range source.custom {
 		needed, err := needsWireForm(source, declaration)
 		if err != nil {
@@ -234,7 +234,8 @@ func qualifiedSource(t *testing.T, body string) sourceTypes {
 	writeSourceFile(t, root, "package contracts\n\ntype Level string\n")
 	writeSourceFile(t, proto, "package protocol\n\ntype Kind string\n")
 	writeSourceFile(t, one, "package one\n\n"+body)
-	return readSourceTypes(t,
+	return readSourceTypes(
+		t,
 		scannedDir{dir: root, path: "example.com/root"},
 		scannedDir{dir: proto, path: "example.com/scanned/proto"},
 		scannedDir{dir: one, path: "example.com/one"},

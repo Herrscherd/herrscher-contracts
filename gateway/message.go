@@ -1,4 +1,8 @@
-package contracts
+package gateway
+
+import (
+	contracts "github.com/Herrscherd/herrscher-contracts"
+)
 
 // Message is an inbound chat message a gateway surfaces to the bridge.
 type Message struct {
@@ -8,5 +12,5 @@ type Message struct {
 	AuthorID    string
 	AuthorName  string
 	AuthorBot   bool
-	Attachments []Attachment
+	Attachments []contracts.Attachment
 }

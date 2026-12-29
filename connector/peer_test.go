@@ -43,7 +43,7 @@ func TestConnectorWithoutHooksDeclaresNothingAndOffersNothing(t *testing.T) {
 	if peers, err := connector.DeclaredPeers(contracts.PluginConfig{}); err != nil || peers != nil {
 		t.Fatalf("a connector without DeclarePeers declares nothing, got %v, %v", peers, err)
 	}
-	if _, err := connector.Peer(context.Background(), Config{}, nil); !errors.Is(err, contracts.ErrPeerNotOffered) {
+	if _, err := connector.Peer(context.Background(), Config{}, nil); !errors.Is(err, ErrPeerNotOffered) {
 		t.Fatalf("a connector without Peer must refuse with ErrPeerNotOffered, got %v", err)
 	}
 }
@@ -75,5 +75,20 @@ func TestPeerValueIsAssertedByTheConsumer(t *testing.T) {
 	answering, ok := value.(answerer)
 	if !ok || answering.Answer() != "ok" {
 		t.Fatalf("the peer value %T must be asserted by the consumer and answer ok", value)
+	}
+}
+
+func TestPeerErrorsMatchTheirSentinelsAndNameTheInstance(t *testing.T) {
+	gone := mustName(t, "voisin")
+	var refused error = &PeerNotPermittedError{Peer: gone}
+	if !errors.Is(refused, ErrPeerNotPermitted) || errors.Is(refused, ErrPeerAbsent) {
+		t.Fatal("PeerNotPermittedError must match ErrPeerNotPermitted only")
+	}
+	var absent error = &PeerAbsentError{Peer: gone}
+	if !errors.Is(absent, ErrPeerAbsent) || errors.Is(absent, ErrPeerNotPermitted) {
+		t.Fatal("PeerAbsentError must match ErrPeerAbsent only")
+	}
+	if joined := errors.Join(absent); !errors.Is(joined, ErrPeerAbsent) {
+		t.Fatal("a joined PeerAbsentError must still match ErrPeerAbsent")
 	}
 }

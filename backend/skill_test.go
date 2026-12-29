@@ -1,4 +1,4 @@
-package contracts
+package backend
 
 type skillNativeStub struct{}
 

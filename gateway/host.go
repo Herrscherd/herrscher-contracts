@@ -22,7 +22,7 @@ type ChannelReader interface {
 	Enabled() bool
 	DefaultChannel() string
 	EnsureChannel(ctx context.Context, parentID, name string) (Channel, error)
-	Read(ctx context.Context, channelID string, limit int, after string) ([]contracts.Message, error)
+	Read(ctx context.Context, channelID string, limit int, after string) ([]Message, error)
 	Unreact(ctx context.Context, channelID, messageID, emoji string) error
 	UpsertStatusMessage(ctx context.Context, channelID, messageID, content string) (string, error)
 }

@@ -1,3 +1,4 @@
+// Package plugin declares what a plugin is, the registry it joins, and the checks of what it declares.
 package plugin
 
 import (
@@ -50,7 +51,7 @@ type Plugin struct {
 	Compactor        CompactorFactory
 	Forge            ForgeFactory
 	ForgeDeclaration *forge.Declaration
-	SecretShapes     []contracts.SecretShape
+	SecretShapes     []SecretShape
 	Connector        *connector.Connector
 	Declaration      *backend.Declaration
 	Skills           SkillsFactory
@@ -78,14 +79,14 @@ type Registry struct {
 type Refusal struct {
 	Kind   string
 	Prefix string
-	Rule   contracts.EnvPrefixRule
+	Rule   EnvPrefixRule
 }
 
 // Register adds p to the registry, after the plugins registered before it.
 func (r *Registry) Register(plugin Plugin) {
 	for _, prefix := range plugin.Manifest.EnvPrefixes {
-		var refused *contracts.EnvPrefixError
-		if errors.As(contracts.ValidEnvPrefix(prefix), &refused) {
+		var refused *EnvPrefixError
+		if errors.As(ValidEnvPrefix(prefix), &refused) {
 			r.refusals = append(r.refusals, Refusal{Kind: plugin.Manifest.Kind, Prefix: refused.Prefix, Rule: refused.Rule})
 			return
 		}
@@ -150,8 +151,8 @@ func (r *Registry) Compactors() []Plugin { return r.byCategory(contracts.Categor
 func (r *Registry) Forges() []Plugin { return r.byCategory(contracts.CategoryForge) }
 
 // SecretShapes returns the token forms every registered plugin declares, in registration order.
-func (r *Registry) SecretShapes() []contracts.SecretShape {
-	var out []contracts.SecretShape
+func (r *Registry) SecretShapes() []SecretShape {
+	var out []SecretShape
 	for index := range r.plugins {
 		out = append(out, r.plugins[index].SecretShapes...)
 	}

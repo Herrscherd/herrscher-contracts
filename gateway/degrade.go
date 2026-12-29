@@ -19,10 +19,10 @@ func Degrade(gateway Gateway) Gateway {
 }
 
 func isEventSink(gateway Gateway) bool {
-	if _, ok := gateway.(contracts.RoutedEventSink); ok {
+	if _, ok := gateway.(RoutedEventSink); ok {
 		return true
 	}
-	_, ok := gateway.(contracts.EventSink)
+	_, ok := gateway.(EventSink)
 	return ok
 }
 
@@ -120,17 +120,17 @@ func (d degrading) BindSessionControl(control SessionControl) {
 type degradingSink struct{ degrading }
 
 func (d degradingSink) Emit(event contracts.Event) {
-	if s, ok := d.g.(contracts.EventSink); ok {
+	if s, ok := d.g.(EventSink); ok {
 		s.Emit(event)
 	}
 }
 
 func (d degradingSink) EmitTo(conv contracts.Conversation, event contracts.Event) {
-	if s, ok := d.g.(contracts.RoutedEventSink); ok {
+	if s, ok := d.g.(RoutedEventSink); ok {
 		s.EmitTo(conv, event)
 		return
 	}
-	if s, ok := d.g.(contracts.EventSink); ok {
+	if s, ok := d.g.(EventSink); ok {
 		s.Emit(event)
 	}
 }

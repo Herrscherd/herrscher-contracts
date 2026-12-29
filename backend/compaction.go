@@ -26,7 +26,7 @@ type CompactRequest struct {
 	TokensUsed    int
 	TokenLimit    int
 	Instruction   string
-	History       contracts.HistoryEditor
+	History       HistoryEditor
 }
 
 // CompactResult is what a stage reports once it has run.

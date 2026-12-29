@@ -1,3 +1,4 @@
+// Package gateway declares the port of a chat platform: posting, reading, menus, bots, and the session control a gateway drives the host with.
 package gateway
 
 import (

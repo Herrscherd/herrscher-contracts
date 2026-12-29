@@ -1,6 +1,8 @@
-package contracts
+package gateway
 
-import "time"
+import (
+	"time"
+)
 
 // Liveness sinks transport-level keepalives (e.g.
 type Liveness interface {

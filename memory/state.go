@@ -1,6 +1,8 @@
-package contracts
+package memory
 
-import "time"
+import (
+	"time"
+)
 
 // Node lifecycle states, stored in Node.Meta[MetaState].
 const (

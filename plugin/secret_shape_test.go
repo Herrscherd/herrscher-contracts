@@ -9,11 +9,11 @@ import (
 
 func TestRegistrySecretShapesCollectsEveryPluginInOrder(t *testing.T) {
 	var registry Registry
-	registry.Register(Plugin{Manifest: contracts.Manifest{Kind: "first"}, SecretShapes: []contracts.SecretShape{{Prefix: "aaa_"}}})
+	registry.Register(Plugin{Manifest: contracts.Manifest{Kind: "first"}, SecretShapes: []SecretShape{{Prefix: "aaa_"}}})
 	registry.Register(Plugin{Manifest: contracts.Manifest{Kind: "bare"}})
-	registry.Register(Plugin{Manifest: contracts.Manifest{Kind: "second"}, SecretShapes: []contracts.SecretShape{{Prefix: "bbb_"}, {Prefix: "ccc-"}}})
+	registry.Register(Plugin{Manifest: contracts.Manifest{Kind: "second"}, SecretShapes: []SecretShape{{Prefix: "bbb_"}, {Prefix: "ccc-"}}})
 
-	want := []contracts.SecretShape{{Prefix: "aaa_"}, {Prefix: "bbb_"}, {Prefix: "ccc-"}}
+	want := []SecretShape{{Prefix: "aaa_"}, {Prefix: "bbb_"}, {Prefix: "ccc-"}}
 	if got := registry.SecretShapes(); !slices.Equal(got, want) {
 		t.Fatalf("SecretShapes() = %v, want %v", got, want)
 	}

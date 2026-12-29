@@ -1,3 +1,4 @@
+// Package memory declares the ports of a memory store and of the orchestrator that recalls from it and records into it.
 package memory
 
 import (

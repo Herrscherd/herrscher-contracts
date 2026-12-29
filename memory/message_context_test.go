@@ -32,7 +32,7 @@ func (r *targetedRecall) ContextFor(_ context.Context, message string, maxTokens
 
 func TestMessageContextIsAbsentFromAnOrchestratorThatOnlyDigests(t *testing.T) {
 	var orch Orchestrator = fixedDigest{}
-	if _, ok := orch.(contracts.MessageContext); ok {
+	if _, ok := orch.(MessageContext); ok {
 		t.Fatal("an orchestrator without ContextFor satisfies MessageContext")
 	}
 }
@@ -40,7 +40,7 @@ func TestMessageContextIsAbsentFromAnOrchestratorThatOnlyDigests(t *testing.T) {
 func TestMessageContextPassesTheMessageAndTheCap(t *testing.T) {
 	recall := &targetedRecall{}
 	var orch Orchestrator = recall
-	targeted, ok := orch.(contracts.MessageContext)
+	targeted, ok := orch.(MessageContext)
 	if !ok {
 		t.Fatal("an orchestrator with ContextFor does not satisfy MessageContext")
 	}

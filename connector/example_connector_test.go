@@ -54,7 +54,7 @@ func getNote(_ context.Context, store *notes, call connectorport.OperationCall) 
 	return connectorport.OperationOutput{Stream: io.NopCloser(strings.NewReader(saved))}, nil
 }
 
-func ExampleNewConnector() {
+func ExampleNew() {
 	run, err := putThenGet(context.Background(), notesConnector())
 	if err != nil {
 		fmt.Println(err)

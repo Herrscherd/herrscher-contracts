@@ -1,6 +1,7 @@
 package contracts
 
 import (
+	"errors"
 	"strconv"
 	"strings"
 
@@ -65,3 +66,6 @@ func validDNSLabel(label string) bool {
 func isLabelByte(character byte) bool {
 	return ascii.IsLetterOrDigit(character) || character == '-'
 }
+
+// ErrInvalidForgeHost reports text that names no forge host.
+var ErrInvalidForgeHost = errors.New("not a forge host")

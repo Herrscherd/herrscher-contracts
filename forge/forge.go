@@ -1,3 +1,4 @@
+// Package forge declares the port of a code forge: its repositories, pull requests, reviews, checks and issues, and the declaration of a forge plugin.
 package forge
 
 import (

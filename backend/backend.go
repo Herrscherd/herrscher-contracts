@@ -1,3 +1,4 @@
+// Package backend declares the port of a model backend: what answers a prompt, what a backend tells the host about its CLI and its files, and the compaction stages that shorten its conversation.
 package backend
 
 import (

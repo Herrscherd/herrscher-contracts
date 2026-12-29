@@ -90,18 +90,6 @@ func TestEventDelegatedIsOmittedWhenFalseAndRoundTripsWhenTrue(t *testing.T) {
 	}
 }
 
-func TestEventSinkIsOptionalCapability(t *testing.T) {
-	var _ EventSink = sinkStub{}
-	e := Event{Body: ChunkEvent{Text: "hi"}}
-	if e.Body.Type() != EventChunk || bodyAs[ChunkEvent](t, e.Body).Text != "hi" {
-		t.Fatalf("Event fields not wired: %+v", e)
-	}
-}
-
-type sinkStub struct{}
-
-func (sinkStub) Emit(Event) {}
-
 func TestEventCarriesTokenBreakdown(t *testing.T) {
 	e := Event{Body: ReplyEvent{Spend: Spend{Cost: 0.004, Tokens: 55, TokensIn: 30, CacheRead: 12, CacheCreate: 3}}}
 	b, err := json.Marshal(e)

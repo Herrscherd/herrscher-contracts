@@ -1,6 +1,7 @@
 package contracts
 
 import (
+	"errors"
 	"fmt"
 	"slices"
 )
@@ -60,3 +61,6 @@ func effects() []Effect {
 func (e Effect) known() bool {
 	return slices.Contains(effects(), e)
 }
+
+// ErrUnknownEffect reports an effect outside the closed set.
+var ErrUnknownEffect = errors.New("effect is none of read, write, send and admin")

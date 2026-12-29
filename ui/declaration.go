@@ -1,3 +1,4 @@
+// Package ui declares what a plugin adds to a client's interface, and checks the ui folder that says it.
 package ui
 
 import (

@@ -132,7 +132,7 @@ func TestDegradeForwardsSinks(t *testing.T) {
 	rec := &recordingSink{}
 	d := Degrade(rec)
 
-	es, ok := d.(contracts.EventSink)
+	es, ok := d.(EventSink)
 	if !ok {
 		t.Fatal("degraded gateway must satisfy EventSink")
 	}
@@ -141,7 +141,7 @@ func TestDegradeForwardsSinks(t *testing.T) {
 		t.Fatalf("Emit not forwarded to inner: %+v", rec.plain)
 	}
 
-	rs, ok := d.(contracts.RoutedEventSink)
+	rs, ok := d.(RoutedEventSink)
 	if !ok {
 		t.Fatal("degraded gateway must satisfy RoutedEventSink")
 	}
@@ -155,7 +155,7 @@ func TestDegradeEmitToFallsBackToEmit(t *testing.T) {
 	plain := &plainSink{}
 	d := Degrade(plain)
 
-	rs, ok := d.(contracts.RoutedEventSink)
+	rs, ok := d.(RoutedEventSink)
 	if !ok {
 		t.Fatal("degraded gateway must satisfy RoutedEventSink")
 	}
@@ -203,8 +203,8 @@ func TestDegradeDoesNotWidenSinkInterfaces(t *testing.T) {
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
 			d := Degrade(tc.inner)
-			_, isEvent := d.(contracts.EventSink)
-			_, isRouted := d.(contracts.RoutedEventSink)
+			_, isEvent := d.(EventSink)
+			_, isRouted := d.(RoutedEventSink)
 			if isEvent != tc.wantSink || isRouted != tc.wantSink {
 				t.Fatalf("EventSink=%v RoutedEventSink=%v, want %v", isEvent, isRouted, tc.wantSink)
 			}

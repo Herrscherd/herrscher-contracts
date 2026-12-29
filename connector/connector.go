@@ -1,3 +1,4 @@
+// Package connector declares the port of an external service an agent reads from or acts on: its operations, its instances, its secrets and its sign-in.
 package connector
 
 import (
@@ -124,13 +125,13 @@ func NewOperation[C any](spec OperationSpec, run func(ctx context.Context, insta
 	return Operation[C]{spec: spec, run: run}
 }
 
-// Config is what a connector receives to build an instance: its name, its kind, its non-secret settings and Dir, the directory the host keeps for the connector's own files, the same for every instance of the family and readable by the operator alone, empty when the host gives none, and Peers, the [contracts.PeerResolver] that hands the connector the instances its own settings declare, nil when the host gives none.
+// Config is what a connector receives to build an instance: its name, its kind, its non-secret settings and Dir, the directory the host keeps for the connector's own files, the same for every instance of the family and readable by the operator alone, empty when the host gives none, and Peers, the [PeerResolver] that hands the connector the instances its own settings declare, nil when the host gives none.
 type Config struct {
 	Instance contracts.ConnectorName
 	Kind     string
 	Settings contracts.PluginConfig
 	Dir      string
-	Peers    contracts.PeerResolver
+	Peers    PeerResolver
 }
 
 // Factory builds the instance of type C that the operations of a connector run on.
@@ -475,4 +476,9 @@ func (i *Instance) Close() error {
 		return nil
 	}
 	return i.closer.Close()
+}
+
+// Access is the access an operation declares: the resource it names and the level its effect implies.
+func (s *OperationSpec) Access() contracts.Access {
+	return contracts.Access{Resource: s.Resource, Level: s.Effect.Level()}
 }
