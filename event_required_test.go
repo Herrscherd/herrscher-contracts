@@ -3,7 +3,7 @@ package contracts
 import (
 	"encoding/json"
 	"errors"
-	"reflect"
+	"fmt"
 	"strings"
 	"testing"
 )
@@ -58,7 +58,7 @@ func TestAMissingRequiredFieldIsRefusedAtWriteTime(t *testing.T) {
 		ApprovalAskEvent{},
 		TurnFilesEvent{Files: []OutboundFile{{Name: "a.pdf"}}},
 	} {
-		t.Run(reflect.TypeOf(body).Name(), func(t *testing.T) {
+		t.Run(fmt.Sprintf("%T", body), func(t *testing.T) {
 			if _, err := json.Marshal(Event{Body: body}); !errors.Is(err, ErrInvalidEvent) {
 				t.Fatalf("json.Marshal(%T) error = %v, want ErrInvalidEvent", body, err)
 			}
@@ -93,7 +93,7 @@ func TestACallAnswerKeepsItsCallID(t *testing.T) {
 		HistoryPrunedEvent{CallID: "c1", Text: "x"},
 		HistoryErrorEvent{CallID: "c1", Failure: HistoryFailures()[0]},
 	} {
-		t.Run(reflect.TypeOf(body).Name(), func(t *testing.T) {
+		t.Run(fmt.Sprintf("%T", body), func(t *testing.T) {
 			wire, err := json.Marshal(Event{Body: body})
 			if err != nil {
 				t.Fatal(err)
@@ -105,7 +105,7 @@ func TestACallAnswerKeepsItsCallID(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			if !reflect.DeepEqual(got.Body, body) {
+			if got.Body != body {
 				t.Fatalf("read back %#v, want %#v", got.Body, body)
 			}
 		})
