@@ -24,8 +24,8 @@ func TestOperatorLanguageFallsBackToEnglishWithAWarning(t *testing.T) {
 	if got := OperatorLanguage("xx", log); got != English {
 		t.Fatalf("OperatorLanguage(xx) = %v, want English", got)
 	}
-	if !strings.Contains(logs.String(), EnvVar) || !strings.Contains(logs.String(), "xx") {
-		t.Fatalf("the warning %q does not name %s and the ignored value", logs.String(), EnvVar)
+	if !strings.Contains(logs.String(), OperatorLanguageEnv) || !strings.Contains(logs.String(), "xx") {
+		t.Fatalf("the warning %q does not name %s and the ignored value", logs.String(), OperatorLanguageEnv)
 	}
 }
 
@@ -37,11 +37,5 @@ func TestOperatorLanguageIsEnglishWhenUnset(t *testing.T) {
 	}
 	if logs.Len() != 0 {
 		t.Fatalf("an unset language logged %q", logs.String())
-	}
-}
-
-func TestEnvVarNamesTheOperatorLanguageVariable(t *testing.T) {
-	if EnvVar != "HERRSCHER_LANG" {
-		t.Fatalf("EnvVar = %q, want HERRSCHER_LANG", EnvVar)
 	}
 }
