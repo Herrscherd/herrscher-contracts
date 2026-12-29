@@ -296,7 +296,7 @@ const (
 
 // Codes returns every code, in declaration order.
 func Codes() []Code {
-	codes := make([]Code, 0, len(codeTable))
+	codes := make([]Code, 0, codeEnd)
 	for code := Code(1); code < codeEnd; code++ {
 		if _, known := code.row(); known {
 			codes = append(codes, code)
@@ -326,11 +326,7 @@ func (c Code) OptionalParams() []string {
 }
 
 func (c Code) row() (row, bool) {
-	if c == 0 || c >= codeEnd {
-		return row{}, false
-	}
-	entry := codeTable[c]
-	return entry, entry.key != ""
+	return codeRow(c)
 }
 
 func sortedNames(specs []paramSpec) []string {

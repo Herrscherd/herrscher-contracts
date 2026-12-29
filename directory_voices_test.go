@@ -7,6 +7,7 @@ import (
 
 type directoryControl struct {
 	SessionControl
+
 	voices map[string][]AgentVoice
 }
 

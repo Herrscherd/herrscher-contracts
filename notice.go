@@ -29,24 +29,9 @@ func (n Notice) params() (map[string]any, error) {
 	}
 	params := make(map[string]any, len(n.Args))
 	for _, arg := range n.Args {
-		value, valid := arg.param()
-		if !valid {
-			return nil, fmt.Errorf("argument of kind %d: %w", uint8(arg.kind), ErrNoticeArgs)
-		}
-		if err := arg.checkKind(); err != nil {
+		if err := n.bind(entry, arg, params); err != nil {
 			return nil, err
 		}
-		spec, declared := entry.spec(arg.name)
-		if !declared || spec.kind != arg.kind {
-			return nil, fmt.Errorf("argument of kind %d does not match code %q: %w", uint8(arg.kind), n.Code.Key(), ErrNoticeArgs)
-		}
-		if _, given := params[arg.name]; given {
-			return nil, fmt.Errorf("argument %q given twice: %w", arg.name, ErrNoticeArgs)
-		}
-		if err := n.checkValue(spec, value); err != nil {
-			return nil, err
-		}
-		params[arg.name] = value
 	}
 	for _, spec := range entry.required {
 		if _, given := params[spec.name]; !given {
@@ -54,6 +39,28 @@ func (n Notice) params() (map[string]any, error) {
 		}
 	}
 	return params, nil
+}
+
+func (n Notice) bind(entry row, arg Arg, params map[string]any) error {
+	value, valid := arg.param()
+	if !valid {
+		return fmt.Errorf("argument of kind %d: %w", uint8(arg.kind), ErrNoticeArgs)
+	}
+	if err := arg.checkKind(); err != nil {
+		return err
+	}
+	spec, declared := entry.spec(arg.name)
+	if !declared || spec.kind != arg.kind {
+		return fmt.Errorf("argument of kind %d does not match code %q: %w", uint8(arg.kind), n.Code.Key(), ErrNoticeArgs)
+	}
+	if _, given := params[arg.name]; given {
+		return fmt.Errorf("argument %q given twice: %w", arg.name, ErrNoticeArgs)
+	}
+	if err := n.checkValue(spec, value); err != nil {
+		return err
+	}
+	params[arg.name] = value
+	return nil
 }
 
 func (n Notice) checkValue(spec paramSpec, value any) error {

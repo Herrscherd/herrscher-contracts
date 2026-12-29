@@ -1250,12 +1250,11 @@ Messages a human reads are named by a code, not by a sentence. The host emits
 `Notice{Code, Args}` and the front end renders it.
 
 - `Code` is a closed `uint16` enum, each constant listed with its value in the table
-  below. Each code has one row in `codeTable`, which holds its catalog key
-  (`session.not_found`, ...) and its declared parameters. The table is sized by the
-  unexported sentinel `codeEnd`, and `TestEveryCodeConstantIsListed` reads the
-  `codeTable` literal and fails when a named constant has no row. `Code.Key()` reads
-  its row and returns `code.N` for a value outside the table. `Codes()` lists every
-  code that has a row.
+  below. Each code has one row in `codeRow`, a switch that returns its catalog key
+  (`session.not_found`, ...) and its declared parameters. `TestEveryCodeConstantIsListed`
+  reads the `codeRow` cases and fails when a named constant has no row. `Code.Key()`
+  reads its row and returns `code.N` for a value outside the list. `Codes()` lists every
+  code below the unexported sentinel `codeEnd` that has a row.
 - `Code.Params()` returns the names of the parameters a code takes, sorted by name, or
   nil when it takes none. The protocol schema (`schema/protocol.schema.json`) keeps
   `Notice.code` as an integer from 0 to 65535, and its `x-notice-codes` extension lists
