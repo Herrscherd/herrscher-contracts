@@ -121,9 +121,61 @@ func TestANestedModuleDoesNotCountForItsParent(t *testing.T) {
 	}
 }
 
+func TestAnEmbeddedFileIsAChangeOfItsPackage(t *testing.T) {
+	contracts := contractsCheckout(t)
+	release(t, contracts, "v0.11.0", map[string]string{"schema/protocol.json": "{}\n", "go.sum": "\n", "README.md": "text\n"})
+	if got := checked(t, contracts, importer(t, "v0.10.0", "schema")); got.code != exitBehind {
+		t.Fatalf("got %+v, want the importer of the schema behind", got)
+	}
+	if got := checked(t, contracts, importer(t, "v0.10.0", "")); got.code != exitCurrent {
+		t.Fatalf("got %+v, want the importer of the root current: go.sum and the README are in no package", got)
+	}
+}
+
+func TestAnImporterAheadOfTheLatestVersionIsNotBehind(t *testing.T) {
+	contracts := contractsCheckout(t)
+	write(t, contracts, map[string]string{"gateway/gateway.go": "package gateway\n"})
+	git(t, contracts, "commit", "-q", "-a", "-m", "next")
+	head, err := output(t.Context(), contracts, "git", "rev-parse", "--short=12", "HEAD")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := checked(t, contracts, importer(t, "v0.10.1-0.20261229195237-"+head, "gateway")); got.code != exitCurrent {
+		t.Fatalf("got %+v, want no importer behind", got)
+	}
+}
+
+func TestAPreReleaseIsNeverTheLatestVersion(t *testing.T) {
+	contracts := contractsCheckout(t)
+	release(t, contracts, "v0.11.0-rc.1", map[string]string{"gateway/gateway.go": "package gateway\n"})
+	for _, version := range []string{"v0.10.0", "v0.11.0-rc.1"} {
+		if got := checked(t, contracts, importer(t, version, "gateway")); got.code != exitCurrent {
+			t.Fatalf("importer on %s: got %+v, want no importer behind", version, got)
+		}
+	}
+}
+
+func TestAnImportUnderABuildTagCounts(t *testing.T) {
+	contracts := contractsCheckout(t)
+	dir := importer(t, "v0.9.0", "")
+	write(t, dir, map[string]string{"windows.go": "//go:build windows\n\npackage plugin\n\nimport _ \"" + modulePath + "/gateway\"\n"})
+	if got := checked(t, contracts, dir); got.code != exitBehind {
+		t.Fatalf("got %+v, want the importer behind on gateway", got)
+	}
+}
+
 func TestAPseudoVersionIsComparedByItsCommit(t *testing.T) {
-	if got := revision("v0.143.1-0.20261229195237-50a83923f868"); got != "50a83923f868" {
-		t.Fatalf("revision %q, want the commit of the pseudo version", got)
+	cases := map[string]string{
+		"v0.143.1-0.20261229195237-50a83923f868":      "50a83923f868",
+		"v0.0.0-20261229195237-50a83923f868":          "50a83923f868",
+		"v0.144.0-rc.1.0.20261229195237-50a83923f868": "50a83923f868",
+		"v0.144.0-rc.1": "v0.144.0-rc.1",
+		"v0.144.0":      "v0.144.0",
+	}
+	for version, want := range cases {
+		if got := revision(version); got != want {
+			t.Errorf("revision of %s = %q, want %q", version, got, want)
+		}
 	}
 }
 

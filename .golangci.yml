@@ -183,9 +183,12 @@ linters:
     rules:
       - path: _test\.go
         linters: [forbidigo, err113, gosec, goconst, mnd, varnamelen]
+      - path: ^tools/importerlag/
+        linters: [gosec]
+        text: "^G(204|702):"
       - path: ^(cmd|tools)/
         linters: [gosec]
-        text: "^G(204|304|702|703):"
+        text: "^G(304|703):"
       - path: ^plugin/registry\.go$
         linters: [gochecknoglobals]
         text: Default

@@ -64,10 +64,10 @@ host side is in
 
 This rule is mandatory for every change, like the one above.
 
-A type or a function belongs here when the host and at least one plugin, or two
-plugins of different modules, exchange it. A helper that one module uses stays
-in that module. A type of what a plugin does goes in a public package of that
-plugin (see above). The package that receives it is given by [Packages](#packages).
+A type or a function belongs here when the host exchanges it with at least one
+plugin. What two plugins exchange with each other is in a public package of the
+one that offers it (see above), and a helper that one module uses stays in that
+module. The package that receives an addition is given by [Packages](#packages).
 
 Each release makes every importer of a changed package move, so additions ship
 together:

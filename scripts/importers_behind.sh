@@ -8,7 +8,7 @@ checkouts=$(mktemp -d)
 trap 'rm -rf "$checkouts"' EXIT
 
 repositories=$(gh repo list "$owner" --visibility public --no-archived --source --limit 200 --json name --jq '.[].name')
-grep -vx "${module##*/}" <<<"$repositories" |
+{ grep -vx "${module##*/}" <<<"$repositories" || true; } |
 	xargs -P 8 -I '{}' git clone --quiet --depth 1 "https://github.com/$owner/{}" "$checkouts/{}"
 importers=()
 for checkout in "$checkouts"/*; do

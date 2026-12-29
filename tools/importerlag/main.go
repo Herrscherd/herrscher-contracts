@@ -1,17 +1,4 @@
 // Command importerlag names the modules that import an older version of this module although a package they import has changed since.
-//
-// Usage:
-//
-//	importerlag <contracts checkout> <importer checkout>...
-//
-// The contracts checkout must hold its tags. The newest version tag is the one every importer is compared to.
-//
-// Exit codes:
-//
-//	0   no importer is behind
-//	1   at least one importer is behind, each on its own line
-//	2   the command line is wrong
-//	74  a checkout cannot be read
 package main
 
 import (
@@ -29,6 +16,7 @@ import (
 	"os/signal"
 	"path"
 	"path/filepath"
+	"regexp"
 	"slices"
 	"strconv"
 	"strings"
@@ -54,6 +42,8 @@ var (
 	errNoVersion  = errors.New("the contracts checkout has no version tag")
 	errNotRequire = errors.New("the module does not require " + modulePath)
 )
+
+var pseudoVersion = regexp.MustCompile(`[-.]\d{14}-([0-9a-f]{12})$`)
 
 func main() {
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt)
@@ -97,7 +87,11 @@ func lateImporters(ctx context.Context, contracts string, importers []string) ([
 		if err != nil {
 			return nil, fmt.Errorf("%s: %w", importer, err)
 		}
-		if required == latest {
+		current, err := reached(ctx, contracts, required, latest)
+		if err != nil {
+			return nil, fmt.Errorf("%s: %w", importer, err)
+		}
+		if current {
 			continue
 		}
 		changed, err := changedPackages(ctx, contracts, required, latest)
@@ -135,11 +129,17 @@ func latestVersion(ctx context.Context, contracts string) (string, error) {
 	if err != nil {
 		return "", err
 	}
-	latest, _, _ := strings.Cut(tags, "\n")
-	if latest == "" {
-		return "", errNoVersion
+	for tag := range strings.Lines(tags) {
+		if tag = strings.TrimSpace(tag); !strings.Contains(tag, "-") {
+			return tag, nil
+		}
 	}
-	return latest, nil
+	return "", errNoVersion
+}
+
+func reached(ctx context.Context, contracts, required, latest string) (bool, error) {
+	missing, err := output(ctx, contracts, "git", "rev-list", "--count", revision(required)+".."+latest, "--")
+	return missing == "0", err
 }
 
 func requiredVersion(ctx context.Context, importer string) (string, error) {
@@ -172,23 +172,30 @@ func changedPackages(ctx context.Context, contracts, from, to string) (map[strin
 	changed := make(map[string]bool)
 	for file := range strings.Lines(files) {
 		file = strings.TrimSpace(file)
-		folder := path.Dir(file)
-		switch {
-		case folder == catalogsFolder:
-			changed[rootPackage] = true
-		case path.Ext(file) == ".go" && !strings.HasSuffix(file, "_test.go"):
+		if folder, counts := changedPackage(file); counts {
 			changed[folder] = true
 		}
 	}
 	return changed, nil
 }
 
-func revision(version string) string {
-	parts := strings.Split(version, "-")
-	if len(parts) == 1 {
-		return version
+func changedPackage(file string) (string, bool) {
+	folder := path.Dir(file)
+	switch extension := path.Ext(file); {
+	case strings.HasSuffix(file, "_test.go"), extension == ".md":
+		return "", false
+	case folder == catalogsFolder:
+		return rootPackage, true
+	default:
+		return folder, folder != rootPackage || extension == ".go"
 	}
-	return parts[len(parts)-1]
+}
+
+func revision(version string) string {
+	if commit := pseudoVersion.FindStringSubmatch(version); commit != nil {
+		return commit[1]
+	}
+	return version
 }
 
 func importedPackages(importer string) (map[string]bool, error) {
