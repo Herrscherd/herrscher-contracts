@@ -1,4 +1,4 @@
-package contracts
+package connector
 
 import (
 	"context"
@@ -53,7 +53,7 @@ func (c *cappedReader) Read(buffer []byte) (int, error) {
 		var probe [1]byte
 		read, err := c.reader.Read(probe[:])
 		if read > 0 {
-			return 0, ErrConnectorTooLarge
+			return 0, ErrTooLarge
 		}
 		return 0, err
 	}

@@ -1,8 +1,9 @@
-package contracts
+package connector
 
 import (
 	"slices"
 
+	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher-contracts/internal/connectorword"
 	"github.com/Herrscherd/herrscher-contracts/internal/weburl"
 )
@@ -19,16 +20,16 @@ func ReservedSettings() []string {
 	return []string{"name", "kind", "folders", "agents", reservedParamName}
 }
 
-// Validate checks the declaration and returns the first fault as a [*ConnectorDeclarationError].
+// Validate checks the declaration and returns the first fault as a [*DeclarationError].
 func (c *Connector) Validate() error {
 	if !connectorword.Valid(c.family) {
-		return &ConnectorDeclarationError{Err: ErrInvalidConnectorWord}
+		return &DeclarationError{Err: contracts.ErrInvalidConnectorWord}
 	}
 	if c.build == nil {
-		return &ConnectorDeclarationError{Err: ErrMissingRun}
+		return &DeclarationError{Err: ErrMissingRun}
 	}
 	if len(c.unbound) > 0 {
-		return &ConnectorDeclarationError{Operation: c.unbound[0], Err: ErrMissingRun}
+		return &DeclarationError{Operation: c.unbound[0], Err: ErrMissingRun}
 	}
 	if err := validateKinds(c.kinds); err != nil {
 		return err
@@ -37,17 +38,17 @@ func (c *Connector) Validate() error {
 	for index := range c.operations {
 		spec := &c.operations[index]
 		if seen[spec.Name] {
-			return &ConnectorDeclarationError{Operation: spec.Name, Err: ErrDuplicateDeclaration}
+			return &DeclarationError{Operation: spec.Name, Err: ErrDuplicateDeclaration}
 		}
 		seen[spec.Name] = true
 		if err := spec.validate(); err != nil {
-			return &ConnectorDeclarationError{Operation: spec.Name, Err: err}
+			return &DeclarationError{Operation: spec.Name, Err: err}
 		}
 		if param, err := spec.validateParams(); err != nil {
-			return &ConnectorDeclarationError{Operation: spec.Name, Param: param, Err: err}
+			return &DeclarationError{Operation: spec.Name, Param: param, Err: err}
 		}
 		if err := spec.validateOccupations(); err != nil {
-			return &ConnectorDeclarationError{Operation: spec.Name, Err: err}
+			return &DeclarationError{Operation: spec.Name, Err: err}
 		}
 	}
 	return nil
@@ -75,7 +76,7 @@ func (s *OperationSpec) declaresValue(name string) bool {
 func ValidateFamily(family string, reserved, registered []string) error {
 	switch {
 	case !connectorword.Valid(family):
-		return ErrInvalidConnectorWord
+		return contracts.ErrInvalidConnectorWord
 	case slices.Contains(reserved, family):
 		return ErrReservedFamily
 	case slices.Contains(registered, family):
@@ -87,16 +88,16 @@ func ValidateFamily(family string, reserved, registered []string) error {
 func (s *OperationSpec) validate() error {
 	switch {
 	case !connectorword.Valid(s.Name):
-		return ErrInvalidConnectorWord
+		return contracts.ErrInvalidConnectorWord
 	case slices.Contains(ReservedOperations(), s.Name):
 		return ErrReservedOperation
 	case s.Help == "":
 		return ErrMissingHelp
 	case s.Resource == "":
 		return ErrMissingResource
-	case s.Effect < EffectRead || s.Effect > EffectAdmin:
-		return ErrUnknownEffect
-	case s.Proposable && s.Effect != EffectWrite:
+	case s.Effect < contracts.EffectRead || s.Effect > contracts.EffectAdmin:
+		return contracts.ErrUnknownEffect
+	case s.Proposable && s.Effect != contracts.EffectWrite:
 		return ErrProposableEffect
 	case s.MaxDataBytes < 0:
 		return ErrInvalidDataCap
@@ -107,9 +108,9 @@ func (s *OperationSpec) validate() error {
 	switch {
 	case counts[ParamTarget] != 1 || !s.required(ParamTarget):
 		return ErrTargetCount
-	case s.Effect == EffectWrite && !s.required(ParamScopedPath):
+	case s.Effect == contracts.EffectWrite && !s.required(ParamScopedPath):
 		return ErrWriteWithoutScopedPath
-	case s.Effect == EffectRead && counts[ParamLocalSource] > 0:
+	case s.Effect == contracts.EffectRead && counts[ParamLocalSource] > 0:
 		return ErrReadWithLocalSource
 	case counts[ParamLocalSink] > 1 || (counts[ParamLocalSink] == 1 && !s.Stream):
 		return ErrSinkWithoutStream
@@ -125,7 +126,7 @@ func (s *OperationSpec) validateParams() (string, error) {
 		param := &s.Params[index]
 		switch {
 		case !connectorword.Valid(param.Name):
-			return param.Name, ErrInvalidConnectorWord
+			return param.Name, contracts.ErrInvalidConnectorWord
 		case param.Name == reservedParamName:
 			return param.Name, ErrReservedParam
 		case names[param.Name]:
@@ -159,28 +160,28 @@ func (s *OperationSpec) required(role ParamRole) bool {
 	return false
 }
 
-func validateKinds(kinds []ConnectorKind) error {
+func validateKinds(kinds []Kind) error {
 	if len(kinds) == 0 {
-		return &ConnectorDeclarationError{Err: ErrNoConnectorKind}
+		return &DeclarationError{Err: ErrNoKind}
 	}
 	seen := make(map[string]bool, len(kinds))
 	for index := range kinds {
 		kind := &kinds[index]
 		if seen[kind.Name] {
-			return &ConnectorDeclarationError{Kind: kind.Name, Err: ErrDuplicateDeclaration}
+			return &DeclarationError{Kind: kind.Name, Err: ErrDuplicateDeclaration}
 		}
 		seen[kind.Name] = true
 		if err := kind.validate(); err != nil {
-			return &ConnectorDeclarationError{Kind: kind.Name, Err: err}
+			return &DeclarationError{Kind: kind.Name, Err: err}
 		}
 	}
 	return nil
 }
 
-func (k *ConnectorKind) validate() error {
+func (k *Kind) validate() error {
 	switch {
 	case !connectorword.Valid(k.Name):
-		return ErrInvalidConnectorWord
+		return contracts.ErrInvalidConnectorWord
 	case k.Help == "":
 		return ErrMissingHelp
 	}
@@ -190,14 +191,14 @@ func (k *ConnectorKind) validate() error {
 		setting := &k.Settings[index]
 		switch {
 		case !connectorword.Valid(setting.Key):
-			return ErrInvalidConnectorWord
+			return contracts.ErrInvalidConnectorWord
 		case slices.Contains(ReservedSettings(), setting.Key):
 			return ErrReservedSetting
 		case keys[setting.Key]:
 			return ErrDuplicateDeclaration
 		case setting.Help == "":
 			return ErrMissingHelp
-		case setting.Key == ConnectorAccessToken:
+		case setting.Key == AccessToken:
 			return ErrSignInMismatch
 		case setting.SignInOnly && (!setting.Secret || k.SignIn != SignInInteractive):
 			return ErrSignInMismatch
@@ -213,14 +214,14 @@ func (k *ConnectorKind) validate() error {
 	return nil
 }
 
-func (k *ConnectorKind) pagesMatch() bool {
-	if k.Pages != (ConnectorPages{}) && (k.SignIn != SignInInteractive || !pageURLMatches(k.Pages.Install) || !pageURLMatches(k.Pages.Revoke)) {
+func (k *Kind) pagesMatch() bool {
+	if k.Pages != (Pages{}) && (k.SignIn != SignInInteractive || !pageURLMatches(k.Pages.Install) || !pageURLMatches(k.Pages.Revoke)) {
 		return false
 	}
 	if k.DefaultHost == "" {
 		return true
 	}
-	if _, err := ParseForgeHost(k.DefaultHost); err != nil {
+	if _, err := contracts.ParseForgeHost(k.DefaultHost); err != nil {
 		return false
 	}
 	return k.HostSetting != ""
@@ -230,7 +231,7 @@ func pageURLMatches(raw string) bool {
 	return raw == "" || weburl.IsHTTPS(raw)
 }
 
-func (k *ConnectorKind) clientIDMatches(endpoint OAuthEndpoint) bool {
+func (k *Kind) clientIDMatches(endpoint OAuthEndpoint) bool {
 	if endpoint.ClientIDSetting == "" {
 		return endpoint.ClientID != ""
 	}
@@ -245,7 +246,7 @@ func (k *ConnectorKind) clientIDMatches(endpoint OAuthEndpoint) bool {
 	return false
 }
 
-func (k *ConnectorKind) signInMatches(secrets int) bool {
+func (k *Kind) signInMatches(secrets int) bool {
 	endpointSet := k.OAuth.set()
 	interactiveSet := k.Interactive != nil
 	if k.SignIn != SignInInteractive && (k.Renewal.set() || k.HostSetting != "") {
@@ -268,7 +269,7 @@ func (e OAuthEndpoint) set() bool {
 	return e.AuthURL != "" || e.TokenURL != "" || e.ClientID != "" || e.ClientIDSetting != "" || e.PublicClientSecret != "" || e.RevocationURL != "" || len(e.Scopes) > 0
 }
 
-func (k *ConnectorKind) renewalMatches() bool {
+func (k *Kind) renewalMatches() bool {
 	if !k.Renewal.set() {
 		return k.HostSetting == ""
 	}
@@ -281,7 +282,7 @@ func (k *ConnectorKind) renewalMatches() bool {
 	return k.HostSetting == "" || k.plainSettingDeclared(k.HostSetting)
 }
 
-func (k *ConnectorKind) plainSettingDeclared(key string) bool {
+func (k *Kind) plainSettingDeclared(key string) bool {
 	for index := range k.Settings {
 		if k.Settings[index].Key == key {
 			return !k.Settings[index].Secret && !k.Settings[index].SignInOnly

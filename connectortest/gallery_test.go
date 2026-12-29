@@ -8,40 +8,41 @@ import (
 	"time"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher-contracts/connector"
 	"github.com/Herrscherd/herrscher-contracts/ui"
 )
 
-func gallerySpecs() []contracts.OperationSpec {
-	target := contracts.OperationParam{Name: "bank", Role: contracts.ParamTarget, Required: true}
-	lot := contracts.OperationParam{Name: "lot", Role: contracts.ParamScopedPath, Required: true}
-	value := func(required bool, names ...string) []contracts.OperationParam {
-		var params []contracts.OperationParam
+func gallerySpecs() []connector.OperationSpec {
+	target := connector.OperationParam{Name: "bank", Role: connector.ParamTarget, Required: true}
+	lot := connector.OperationParam{Name: "lot", Role: connector.ParamScopedPath, Required: true}
+	value := func(required bool, names ...string) []connector.OperationParam {
+		var params []connector.OperationParam
 		for _, name := range names {
-			params = append(params, contracts.OperationParam{Name: name, Role: contracts.ParamValue, Required: required})
+			params = append(params, connector.OperationParam{Name: name, Role: connector.ParamValue, Required: required})
 		}
 		return params
 	}
 	read, write := contracts.EffectRead, contracts.EffectWrite
-	return []contracts.OperationSpec{
-		{Name: "overview", Effect: read, Params: []contracts.OperationParam{target}},
+	return []connector.OperationSpec{
+		{Name: "overview", Effect: read, Params: []connector.OperationParam{target}},
 		{Name: "search", Effect: read, Params: append(value(false, "order", "limit", "project", "collection", "status", "rating", "generator", "source", "tag", "find", "after"), target)},
 		{Name: "show", Effect: read, Params: append(value(true, "entry"), target)},
 		{Name: "content", Effect: read, Params: append(value(true, "hash"), target)},
-		{Name: "annotate", Effect: write, Params: slices.Concat(value(true, "entry"), value(false, "status", "rating", "tag", "untag", "note"), []contracts.OperationParam{target, lot})},
-		{Name: "store", Effect: write, Params: append(value(false, "name"), target, lot, contracts.OperationParam{Name: "file", Role: contracts.ParamLocalSource, Required: true})},
-		{Name: "triage", Effect: write, Proposable: true, Params: slices.Concat(value(true, "changes"), value(false, "summary", "steps"), []contracts.OperationParam{target, lot, {Name: "author", Role: contracts.ParamValue, OperatorOnly: true}})},
+		{Name: "annotate", Effect: write, Params: slices.Concat(value(true, "entry"), value(false, "status", "rating", "tag", "untag", "note"), []connector.OperationParam{target, lot})},
+		{Name: "store", Effect: write, Params: append(value(false, "name"), target, lot, connector.OperationParam{Name: "file", Role: connector.ParamLocalSource, Required: true})},
+		{Name: "triage", Effect: write, Proposable: true, Params: slices.Concat(value(true, "changes"), value(false, "summary", "steps"), []connector.OperationParam{target, lot, {Name: "author", Role: connector.ParamValue, OperatorOnly: true}})},
 	}
 }
 
-func galleryConnector(specs []contracts.OperationSpec) *contracts.Connector {
-	operations := make([]contracts.Operation[*store], 0, len(specs))
+func galleryConnector(specs []connector.OperationSpec) *connector.Connector {
+	operations := make([]connector.Operation[*store], 0, len(specs))
 	for _, spec := range specs {
-		operations = append(operations, contracts.NewOperation(spec, func(context.Context, *store, contracts.OperationCall) (contracts.OperationOutput, error) {
-			return contracts.OperationOutput{}, nil
+		operations = append(operations, connector.NewOperation(spec, func(context.Context, *store, connector.OperationCall) (connector.OperationOutput, error) {
+			return connector.OperationOutput{}, nil
 		}))
 	}
-	return contracts.NewConnector("box", []contracts.ConnectorKind{vaultKind(false)},
-		func(context.Context, contracts.ConnectorConfig, contracts.ConnectorSecrets) (*store, error) {
+	return connector.New("box", []connector.Kind{vaultKind(false)},
+		func(context.Context, connector.Config, connector.Secrets) (*store, error) {
 			return &store{}, nil
 		}, operations...)
 }
@@ -53,32 +54,32 @@ func TestCheckGalleryPassesAFamilyThatAnswersEveryCall(t *testing.T) {
 
 func TestCheckGalleryNamesWhatTheClientCannotCall(t *testing.T) {
 	cases := map[string]struct {
-		breaks func([]contracts.OperationSpec) []contracts.OperationSpec
+		breaks func([]connector.OperationSpec) []connector.OperationSpec
 		want   string
 	}{
-		"a read is missing":           {func(specs []contracts.OperationSpec) []contracts.OperationSpec { return specs[1:] }, "overview: the family does not declare"},
-		"a declared write is missing": {func(specs []contracts.OperationSpec) []contracts.OperationSpec { return specs[:6] }, "triage: the family does not declare"},
-		"a read writes": {func(specs []contracts.OperationSpec) []contracts.OperationSpec {
+		"a read is missing":           {func(specs []connector.OperationSpec) []connector.OperationSpec { return specs[1:] }, "overview: the family does not declare"},
+		"a declared write is missing": {func(specs []connector.OperationSpec) []connector.OperationSpec { return specs[:6] }, "triage: the family does not declare"},
+		"a read writes": {func(specs []connector.OperationSpec) []connector.OperationSpec {
 			specs[1].Effect = contracts.EffectWrite
 			return specs
 		}, "search: effect"},
-		"a triage nobody proposes": {func(specs []contracts.OperationSpec) []contracts.OperationSpec {
+		"a triage nobody proposes": {func(specs []connector.OperationSpec) []connector.OperationSpec {
 			specs[6].Proposable = false
 			return specs
 		}, "triage: effect"},
-		"a filter is missing": {func(specs []contracts.OperationSpec) []contracts.OperationSpec {
+		"a filter is missing": {func(specs []connector.OperationSpec) []connector.OperationSpec {
 			specs[1].Params = specs[1].Params[1:]
 			return specs
 		}, "search: no param order"},
-		"an author open to a session": {func(specs []contracts.OperationSpec) []contracts.OperationSpec {
+		"an author open to a session": {func(specs []connector.OperationSpec) []connector.OperationSpec {
 			specs[6].Params[len(specs[6].Params)-1].OperatorOnly = false
 			return specs
 		}, "triage --author: role"},
-		"a lot that is no scoped path": {func(specs []contracts.OperationSpec) []contracts.OperationSpec {
-			specs[4].Params[len(specs[4].Params)-1].Role = contracts.ParamValue
+		"a lot that is no scoped path": {func(specs []connector.OperationSpec) []connector.OperationSpec {
+			specs[4].Params[len(specs[4].Params)-1].Role = connector.ParamValue
 			return specs
 		}, "annotate --lot: role"},
-		"a param the client may leave out": {func(specs []contracts.OperationSpec) []contracts.OperationSpec {
+		"a param the client may leave out": {func(specs []connector.OperationSpec) []connector.OperationSpec {
 			specs[1].Params[2].Required = true
 			return specs
 		}, "search --project: required"},

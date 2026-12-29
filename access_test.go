@@ -23,14 +23,6 @@ func TestEachEffectReachesItsOwnLevel(t *testing.T) {
 	}
 }
 
-func TestAnOperationAccessIsItsResourceAtItsEffectLevel(t *testing.T) {
-	spec := OperationSpec{Name: "put", Help: "h", Resource: Resource("boîte"), Effect: EffectSend}
-	want := Access{Resource: Resource("boîte"), Level: LevelSend}
-	if got := spec.Access(); got != want {
-		t.Errorf("Access() = %+v, want %+v", got, want)
-	}
-}
-
 func TestAccessIsValidOnlyWithAResourceAndAKnownLevel(t *testing.T) {
 	cases := []struct {
 		name   string

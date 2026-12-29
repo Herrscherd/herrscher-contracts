@@ -1,15 +1,17 @@
-package contracts
+package connector
 
 import (
 	"context"
 	"errors"
 	"testing"
+
+	contracts "github.com/Herrscherd/herrscher-contracts"
 )
 
 const renewalTokenURL = "https://github.com/login/oauth/access_token"
 
-func renewingKind(renewal OAuthEndpoint, hostSetting string, settings ...ConnectorSetting) ConnectorKind {
-	return ConnectorKind{
+func renewingKind(renewal OAuthEndpoint, hostSetting string, settings ...Setting) Kind {
+	return Kind{
 		Name:        "kind",
 		Help:        "h",
 		SignIn:      SignInInteractive,
@@ -20,17 +22,17 @@ func renewingKind(renewal OAuthEndpoint, hostSetting string, settings ...Connect
 	}
 }
 
-func testGrantingSignIn(context.Context, SignInRun) (ConnectorGrant, error) {
-	return ConnectorGrant{}, nil
+func testGrantingSignIn(context.Context, SignInRun) (Grant, error) {
+	return Grant{}, nil
 }
 
 func TestValidateMatchesARenewingInteractiveKind(t *testing.T) {
-	plainHost := ConnectorSetting{Key: "host", Help: "h"}
-	secretHost := ConnectorSetting{Key: "host", Help: "h", Secret: true}
-	plainClient := ConnectorSetting{Key: "client_id", Help: "h", Required: true}
+	plainHost := Setting{Key: "host", Help: "h"}
+	secretHost := Setting{Key: "host", Help: "h", Secret: true}
+	plainClient := Setting{Key: "client_id", Help: "h", Required: true}
 	cases := []struct {
 		name  string
-		kind  ConnectorKind
+		kind  Kind
 		valid bool
 	}{
 		{"renewal with a token URL and a client", renewingKind(OAuthEndpoint{TokenURL: renewalTokenURL, ClientID: "app"}, "", plainHost), true},
@@ -44,13 +46,13 @@ func TestValidateMatchesARenewingInteractiveKind(t *testing.T) {
 		{"renewal with revocation", renewingKind(OAuthEndpoint{TokenURL: renewalTokenURL, ClientID: "app", RevocationURL: renewalTokenURL}, "", plainHost), false},
 		{"host setting undeclared", renewingKind(OAuthEndpoint{TokenURL: renewalTokenURL, ClientID: "app"}, "host"), false},
 		{"host setting secret", renewingKind(OAuthEndpoint{TokenURL: renewalTokenURL, ClientID: "app"}, "host", secretHost), false},
-		{"host setting without renewal", ConnectorKind{SignIn: SignInInteractive, Interactive: testGrantingSignIn, Settings: []ConnectorSetting{plainHost}, HostSetting: "host"}, false},
-		{"renewal on keys", ConnectorKind{SignIn: SignInKeys, Settings: []ConnectorSetting{{Key: "token", Help: "h", Secret: true}}, Renewal: OAuthEndpoint{TokenURL: renewalTokenURL, ClientID: "app"}}, false},
-		{"renewal on oauth", ConnectorKind{SignIn: SignInOAuth, OAuth: OAuthEndpoint{AuthURL: renewalTokenURL, TokenURL: renewalTokenURL, ClientID: "app"}, Renewal: OAuthEndpoint{TokenURL: renewalTokenURL, ClientID: "app"}}, false},
+		{"host setting without renewal", Kind{SignIn: SignInInteractive, Interactive: testGrantingSignIn, Settings: []Setting{plainHost}, HostSetting: "host"}, false},
+		{"renewal on keys", Kind{SignIn: SignInKeys, Settings: []Setting{{Key: "token", Help: "h", Secret: true}}, Renewal: OAuthEndpoint{TokenURL: renewalTokenURL, ClientID: "app"}}, false},
+		{"renewal on oauth", Kind{SignIn: SignInOAuth, OAuth: OAuthEndpoint{AuthURL: renewalTokenURL, TokenURL: renewalTokenURL, ClientID: "app"}, Renewal: OAuthEndpoint{TokenURL: renewalTokenURL, ClientID: "app"}}, false},
 	}
 	for _, tc := range cases {
 		tc.kind.Name, tc.kind.Help = "kind", "h"
-		connector := NewConnector(testFamily, []ConnectorKind{tc.kind},
+		connector := New(testFamily, []Kind{tc.kind},
 			newTestBucket,
 			NewOperation(readSpec(), streaming("")))
 		err := connector.Validate()
@@ -62,8 +64,8 @@ func TestValidateMatchesARenewingInteractiveKind(t *testing.T) {
 
 func TestRenewalEndpointFollowsTheHostSetting(t *testing.T) {
 	kind := renewingKind(OAuthEndpoint{TokenURL: renewalTokenURL, ClientIDSetting: "client_id"}, "host",
-		ConnectorSetting{Key: "host", Help: "h"},
-		ConnectorSetting{Key: "client_id", Help: "h", Required: true})
+		Setting{Key: "host", Help: "h"},
+		Setting{Key: "client_id", Help: "h", Required: true})
 	cases := []struct {
 		name    string
 		host    string
@@ -82,7 +84,7 @@ func TestRenewalEndpointFollowsTheHostSetting(t *testing.T) {
 	for _, tc := range cases {
 		endpoint, err := kind.RenewalEndpoint(map[string]string{"host": tc.host, "client_id": " app "})
 		if tc.refused {
-			if !errors.Is(err, ErrInvalidForgeHost) {
+			if !errors.Is(err, contracts.ErrInvalidForgeHost) {
 				t.Errorf("%s: err = %v, want ErrInvalidForgeHost", tc.name, err)
 			}
 			continue
@@ -97,7 +99,7 @@ func TestRenewalEndpointFollowsTheHostSetting(t *testing.T) {
 }
 
 func TestRenewalEndpointRefusesAKindThatRenewsNothing(t *testing.T) {
-	kind := ConnectorKind{SignIn: SignInKeys}
+	kind := Kind{SignIn: SignInKeys}
 	if _, err := kind.RenewalEndpoint(nil); !errors.Is(err, ErrNoRenewal) {
 		t.Fatalf("RenewalEndpoint = %v, want ErrNoRenewal", err)
 	}

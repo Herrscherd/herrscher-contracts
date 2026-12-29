@@ -40,7 +40,7 @@ func (e *PeerAbsentError) Error() string {
 // Is reports that the error is [ErrPeerAbsent].
 func (e *PeerAbsentError) Is(target error) bool { return target == ErrPeerAbsent }
 
-// PeerResolver is what the host gives a connector through [ConnectorConfig.Peers]: Peer returns the value the peer connector offers its peers, built from that peer's own config and secrets. It answers only for an instance the connector declares in its settings, and the connector asserts the interface it needs on the value it gets.
+// PeerResolver is what the host gives a connector through [connector.Config.Peers]: Peer returns the value the peer connector offers its peers, built from that peer's own config and secrets. It answers only for an instance the connector declares in its settings, and the connector asserts the interface it needs on the value it gets.
 type PeerResolver interface {
 	Peer(ctx context.Context, name ConnectorName) (any, error)
 }

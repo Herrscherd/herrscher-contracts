@@ -1,4 +1,4 @@
-package contracts
+package connector
 
 import (
 	"context"
@@ -8,12 +8,14 @@ import (
 	"net/url"
 	"strings"
 	"time"
+
+	contracts "github.com/Herrscherd/herrscher-contracts"
 )
 
 // ErrNoRenewal reports a renewal asked of a kind whose tokens the host never renews.
 var ErrNoRenewal = errors.New("the kind of this instance renews no token")
 
-// SignIn is how the operator connects an instance of a [ConnectorKind].
+// SignIn is how the operator connects an instance of a [Kind].
 type SignIn int
 
 const (
@@ -42,8 +44,8 @@ func (s SignIn) String() string {
 	return fmt.Sprintf("SignIn(%d)", int(s))
 }
 
-// ConnectorSetting is one setting an instance of a kind takes when the operator adds it.
-type ConnectorSetting struct {
+// Setting is one setting an instance of a kind takes when the operator adds it.
+type Setting struct {
 	Key        string
 	Help       string
 	Required   bool
@@ -71,8 +73,8 @@ type SignInTerminal struct {
 
 // SignInRun is one sign in of a [SignInInteractive] kind as the host hands it to the plugin.
 type SignInRun struct {
-	Config   ConnectorConfig
-	Secrets  map[string]ConnectorSecret
+	Config   Config
+	Secrets  map[string]Secret
 	Terminal SignInTerminal
 	Link     func(link, note string)
 	Claim    func() error
@@ -82,45 +84,45 @@ type SignInRun struct {
 // Linked reports whether the daemon runs this sign in, with links in place of a terminal.
 func (r *SignInRun) Linked() bool { return r.Link != nil }
 
-// ConnectorTokens are the tokens of a renewing kind: the access token the plugin is lent, the refresh token only the host keeps, and the expiry of the access token.
-type ConnectorTokens struct {
-	AccessToken  ConnectorSecret
-	RefreshToken ConnectorSecret
+// Tokens are the tokens of a renewing kind: the access token the plugin is lent, the refresh token only the host keeps, and the expiry of the access token.
+type Tokens struct {
+	AccessToken  Secret
+	RefreshToken Secret
 	Expiry       time.Time
 }
 
-// ConnectorGrant is what an interactive sign in hands to the host: the secrets its kind stores, and the tokens of a kind that renews them.
-type ConnectorGrant struct {
-	Secrets map[string]ConnectorSecret
-	Tokens  *ConnectorTokens
+// Grant is what an interactive sign in hands to the host: the secrets its kind stores, and the tokens of a kind that renews them.
+type Grant struct {
+	Secrets map[string]Secret
+	Tokens  *Tokens
 }
 
 // InteractiveSignIn runs the sign in of a [SignInInteractive] kind.
-type InteractiveSignIn func(ctx context.Context, run SignInRun) (ConnectorGrant, error)
+type InteractiveSignIn func(ctx context.Context, run SignInRun) (Grant, error)
 
-// ConnectorPages are the web pages an interactive kind names for the host to show as given: the page where its app is installed and the page where its grants are revoked.
-type ConnectorPages struct {
+// Pages are the web pages an interactive kind names for the host to show as given: the page where its app is installed and the page where its grants are revoked.
+type Pages struct {
 	Install string
 	Revoke  string
 }
 
-// ConnectorKind is one service a connector reaches, one of the services a connector family reaches, with the sign in and the settings an instance of it takes.
-type ConnectorKind struct {
+// Kind is one service a connector reaches, one of the services a connector family reaches, with the sign in and the settings an instance of it takes.
+type Kind struct {
 	Name        string
 	Help        string
 	SignIn      SignIn
-	Settings    []ConnectorSetting
+	Settings    []Setting
 	OAuth       OAuthEndpoint
 	Renewal     OAuthEndpoint
 	HostSetting string
 	DefaultHost string
-	Pages       ConnectorPages
+	Pages       Pages
 	Interactive InteractiveSignIn
 	Linked      bool
 }
 
 // ForgeHostOf is the forge host an instance of this kind reaches: the host setting when the instance sets one, else the default host of the kind.
-func (k *ConnectorKind) ForgeHostOf(settings map[string]string) (ForgeHost, error) {
+func (k *Kind) ForgeHostOf(settings map[string]string) (contracts.ForgeHost, error) {
 	text := k.DefaultHost
 	if k.HostSetting != "" {
 		if set := strings.TrimSpace(settings[k.HostSetting]); set != "" {
@@ -128,25 +130,25 @@ func (k *ConnectorKind) ForgeHostOf(settings map[string]string) (ForgeHost, erro
 		}
 	}
 	if text == "" {
-		return ForgeHost{}, ErrInvalidForgeHost
+		return contracts.ForgeHost{}, contracts.ErrInvalidForgeHost
 	}
-	return ParseForgeHost(text)
+	return contracts.ParseForgeHost(text)
 }
 
 // RenewsTokens reports whether the host renews the tokens of this interactive kind at Renewal, so the access token is lent and the refresh token kept.
-func (k *ConnectorKind) RenewsTokens() bool {
+func (k *Kind) RenewsTokens() bool {
 	return k.SignIn == SignInInteractive && k.Renewal.TokenURL != ""
 }
 
 // RenewalEndpoint is the endpoint the host renews the tokens of this kind at for an instance with settings: the forge host setting, when set, replaces the host of the token URL, and the client ID setting resolves to its value.
-func (k *ConnectorKind) RenewalEndpoint(settings map[string]string) (OAuthEndpoint, error) {
+func (k *Kind) RenewalEndpoint(settings map[string]string) (OAuthEndpoint, error) {
 	if !k.RenewsTokens() {
 		return OAuthEndpoint{}, ErrNoRenewal
 	}
 	endpoint := k.Renewal
 	if k.HostSetting != "" {
 		if text := strings.TrimSpace(settings[k.HostSetting]); text != "" {
-			host, err := ParseForgeHost(text)
+			host, err := contracts.ParseForgeHost(text)
 			if err != nil {
 				return OAuthEndpoint{}, err
 			}
@@ -160,7 +162,7 @@ func (k *ConnectorKind) RenewalEndpoint(settings map[string]string) (OAuthEndpoi
 	return endpoint, nil
 }
 
-func urlOnHost(raw string, host ForgeHost) string {
+func urlOnHost(raw string, host contracts.ForgeHost) string {
 	parsed, err := url.Parse(raw)
 	if err != nil {
 		return raw
@@ -169,7 +171,7 @@ func urlOnHost(raw string, host ForgeHost) string {
 	return parsed.String()
 }
 
-func (k *ConnectorKind) lentSecrets(source ConnectorSecrets) declaredSecrets {
+func (k *Kind) lentSecrets(source Secrets) declaredSecrets {
 	writable := make(map[string]bool)
 	readable := make(map[string]bool)
 	for index := range k.Settings {
@@ -179,7 +181,7 @@ func (k *ConnectorKind) lentSecrets(source ConnectorSecrets) declaredSecrets {
 		}
 	}
 	if k.SignIn == SignInOAuth || k.RenewsTokens() {
-		readable[ConnectorAccessToken] = true
+		readable[AccessToken] = true
 	}
 	return declaredSecrets{source: source, readable: readable, writable: writable}
 }

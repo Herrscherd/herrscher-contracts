@@ -1,27 +1,29 @@
-package contracts
+package connector
 
 import (
 	"context"
 	"encoding/json"
 	"errors"
 	"time"
+
+	contracts "github.com/Herrscherd/herrscher-contracts"
 )
 
-// ConnectorHooks are what a connector does outside its operations, each optional: what it keeps of an instance in [ConnectorConfig.Dir] beside the secrets the host stores, and the external command it drives.
-type ConnectorHooks struct {
-	Holds        func(ctx context.Context, dir string, instance ConnectorName) (bool, error)
-	Forget       func(ctx context.Context, config ConnectorConfig) error
-	Tool         func(ctx context.Context, dir string) (ConnectorTool, error)
-	Sync         func(ctx context.Context, config ConnectorConfig, secrets ConnectorSecrets) error
+// Hooks are what a connector does outside its operations, each optional: what it keeps of an instance in [Config.Dir] beside the secrets the host stores, and the external command it drives.
+type Hooks struct {
+	Holds        func(ctx context.Context, dir string, instance contracts.ConnectorName) (bool, error)
+	Forget       func(ctx context.Context, config Config) error
+	Tool         func(ctx context.Context, dir string) (Tool, error)
+	Sync         func(ctx context.Context, config Config, secrets Secrets) error
 	SyncEvery    time.Duration
-	Notify       func(ctx context.Context, config ConnectorConfig, secrets ConnectorSecrets) ([]OperatorNotice, error)
+	Notify       func(ctx context.Context, config Config, secrets Secrets) ([]OperatorNotice, error)
 	NotifyEvery  time.Duration
-	DeclarePeers func(settings PluginConfig) ([]ConnectorName, error)
-	Peer         func(ctx context.Context, config ConnectorConfig, secrets ConnectorSecrets) (any, error)
-	Acknowledge  func(ctx context.Context, config ConnectorConfig, secrets ConnectorSecrets, ids []string) error
+	DeclarePeers func(settings contracts.PluginConfig) ([]contracts.ConnectorName, error)
+	Peer         func(ctx context.Context, config Config, secrets Secrets) (any, error)
+	Acknowledge  func(ctx context.Context, config Config, secrets Secrets, ids []string) error
 }
 
-// OperatorNotice is a message the host posts to the operator on behalf of a connector: Key is a catalog key of the connector, Params fill its placeholders, and the host renders it in the language of each operator. ID names the notice for [ConnectorHooks.Acknowledge] and is required: the host refuses a notice without one. The host acknowledges each notice it has posted, and until then the connector returns the notice again.
+// OperatorNotice is a message the host posts to the operator on behalf of a connector: Key is a catalog key of the connector, Params fill its placeholders, and the host renders it in the language of each operator. ID names the notice for [Hooks.Acknowledge] and is required: the host refuses a notice without one. The host acknowledges each notice it has posted, and until then the connector returns the notice again.
 //
 // With Withdraw set, the notice asks the host to withdraw the message it posted under the same ID instead of posting a new one; Key and Params are then ignored. The host acknowledges the withdrawal once the message is gone, a message already absent counting as gone, and until then the connector returns the notice again.
 type OperatorNotice struct {
@@ -31,21 +33,21 @@ type OperatorNotice struct {
 	Withdraw bool           `json:"withdraw,omitempty"`
 }
 
-// ConnectorTool is what [ConnectorHooks.Tool] found: the command it runs, its version, empty when it did not run, and Remedy, the catalog key of what the operator does when it does not run.
-type ConnectorTool struct {
+// Tool is what [Hooks.Tool] found: the command it runs, its version, empty when it did not run, and Remedy, the catalog key of what the operator does when it does not run.
+type Tool struct {
 	Command string
 	Version string
 	Remedy  string
 }
 
 // WithHooks sets the hooks of the connector and returns it.
-func (c *Connector) WithHooks(hooks ConnectorHooks) *Connector {
+func (c *Connector) WithHooks(hooks Hooks) *Connector {
 	c.hooks = hooks
 	return c
 }
 
 // Holds reports whether the connector's own files in dir name instance, false when it keeps none.
-func (c *Connector) Holds(ctx context.Context, dir string, instance ConnectorName) (bool, error) {
+func (c *Connector) Holds(ctx context.Context, dir string, instance contracts.ConnectorName) (bool, error) {
 	if c.hooks.Holds == nil {
 		return false, nil
 	}
@@ -53,7 +55,7 @@ func (c *Connector) Holds(ctx context.Context, dir string, instance ConnectorNam
 }
 
 // Forget removes what the connector keeps of the instance of config, nothing when it keeps nothing.
-func (c *Connector) Forget(ctx context.Context, config ConnectorConfig) error {
+func (c *Connector) Forget(ctx context.Context, config Config) error {
 	if c.hooks.Forget == nil {
 		return nil
 	}
@@ -61,9 +63,9 @@ func (c *Connector) Forget(ctx context.Context, config ConnectorConfig) error {
 }
 
 // Tool checks the command the connector drives, and reports false when it drives none.
-func (c *Connector) Tool(ctx context.Context, dir string) (ConnectorTool, bool, error) {
+func (c *Connector) Tool(ctx context.Context, dir string) (Tool, bool, error) {
 	if c.hooks.Tool == nil {
-		return ConnectorTool{}, false, nil
+		return Tool{}, false, nil
 	}
 	tool, err := c.hooks.Tool(ctx, dir)
 	return tool, true, err
@@ -71,7 +73,7 @@ func (c *Connector) Tool(ctx context.Context, dir string) (ConnectorTool, bool, 
 
 // TextView is what a [TextRenderer] receives: the target and the paths of the call, the data and the meta the operation returned, and Text, which renders a key of the plugin's own catalog in the caller's language.
 type TextView struct {
-	Target ConnectorName
+	Target contracts.ConnectorName
 	Paths  map[string]ScopedPath
 	Data   json.RawMessage
 	Meta   json.RawMessage
@@ -102,8 +104,8 @@ func (c *Connector) Text(operation string, view TextView) (string, error) {
 	return render(view)
 }
 
-// ConnectorScope is one scope of an instance as the host answers a read that declares a scoped path, called at the root of an instance that exposes scopes, in place of calling the plugin.
-type ConnectorScope struct {
+// Scope is one scope of an instance as the host answers a read that declares a scoped path, called at the root of an instance that exposes scopes, in place of calling the plugin.
+type Scope struct {
 	Path  string `json:"Path"`
 	Name  string `json:"Name"`
 	IsDir bool   `json:"IsDir"`
@@ -118,7 +120,7 @@ func (c *Connector) SyncEvery() time.Duration {
 }
 
 // Sync does the connector's own work on the instance of config, and does nothing when it has none.
-func (c *Connector) Sync(ctx context.Context, config ConnectorConfig, secrets ConnectorSecrets) error {
+func (c *Connector) Sync(ctx context.Context, config Config, secrets Secrets) error {
 	if c.hooks.Sync == nil {
 		return nil
 	}
@@ -134,7 +136,7 @@ func (c *Connector) NotifyEvery() time.Duration {
 }
 
 // Notify returns the notices the connector has due for the instance of config, and nothing when it has none.
-func (c *Connector) Notify(ctx context.Context, config ConnectorConfig, secrets ConnectorSecrets) ([]OperatorNotice, error) {
+func (c *Connector) Notify(ctx context.Context, config Config, secrets Secrets) ([]OperatorNotice, error) {
 	if c.hooks.Notify == nil {
 		return nil, nil
 	}
@@ -142,7 +144,7 @@ func (c *Connector) Notify(ctx context.Context, config ConnectorConfig, secrets 
 }
 
 // Acknowledge tells the connector that the host has posted the notices of ids, so it stops returning them from [Connector.Notify]; nothing happens when the connector declares no Acknowledge hook.
-func (c *Connector) Acknowledge(ctx context.Context, config ConnectorConfig, secrets ConnectorSecrets, ids []string) error {
+func (c *Connector) Acknowledge(ctx context.Context, config Config, secrets Secrets, ids []string) error {
 	if c.hooks.Acknowledge == nil || len(ids) == 0 {
 		return nil
 	}
@@ -150,17 +152,17 @@ func (c *Connector) Acknowledge(ctx context.Context, config ConnectorConfig, sec
 }
 
 // DeclaredPeers returns the instances a connector with these settings may use, as its DeclarePeers hook reads them. It returns none when the connector declares none, and the error of the hook when the settings are refused.
-func (c *Connector) DeclaredPeers(settings PluginConfig) ([]ConnectorName, error) {
+func (c *Connector) DeclaredPeers(settings contracts.PluginConfig) ([]contracts.ConnectorName, error) {
 	if c.hooks.DeclarePeers == nil {
 		return nil, nil
 	}
 	return c.hooks.DeclarePeers(settings)
 }
 
-// Peer builds the value the connector offers its peers from config and secrets, through its Peer hook. It fails with [ErrPeerNotOffered] when the connector gives none.
-func (c *Connector) Peer(ctx context.Context, config ConnectorConfig, secrets ConnectorSecrets) (any, error) {
+// Peer builds the value the connector offers its peers from config and secrets, through its Peer hook. It fails with [contracts.ErrPeerNotOffered] when the connector gives none.
+func (c *Connector) Peer(ctx context.Context, config Config, secrets Secrets) (any, error) {
 	if c.hooks.Peer == nil {
-		return nil, ErrPeerNotOffered
+		return nil, contracts.ErrPeerNotOffered
 	}
 	return c.hooks.Peer(ctx, config, secrets)
 }

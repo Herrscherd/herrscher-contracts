@@ -9,6 +9,7 @@ import (
 	"testing"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher-contracts/connector"
 	"github.com/Herrscherd/herrscher-contracts/ui"
 )
 
@@ -19,23 +20,23 @@ var errGalleryAnswer = errors.New("the gallery cannot draw the answer")
 type galleryCall struct {
 	effect     contracts.Effect
 	proposable bool
-	given      []contracts.OperationParam
-	mayGive    []contracts.OperationParam
+	given      []connector.OperationParam
+	mayGive    []connector.OperationParam
 }
 
-func galleryValues(names ...string) []contracts.OperationParam {
-	params := make([]contracts.OperationParam, 0, len(names))
+func galleryValues(names ...string) []connector.OperationParam {
+	params := make([]connector.OperationParam, 0, len(names))
 	for _, name := range names {
-		params = append(params, contracts.OperationParam{Name: name, Role: contracts.ParamValue})
+		params = append(params, connector.OperationParam{Name: name, Role: connector.ParamValue})
 	}
 	return params
 }
 
 func galleryCallOf(operation ui.GalleryOperation) galleryCall {
-	bank := contracts.OperationParam{Name: "bank", Role: contracts.ParamTarget}
-	lot := contracts.OperationParam{Name: "lot", Role: contracts.ParamScopedPath}
-	file := contracts.OperationParam{Name: "file", Role: contracts.ParamLocalSource}
-	author := contracts.OperationParam{Name: "author", Role: contracts.ParamValue, OperatorOnly: true}
+	bank := connector.OperationParam{Name: "bank", Role: connector.ParamTarget}
+	lot := connector.OperationParam{Name: "lot", Role: connector.ParamScopedPath}
+	file := connector.OperationParam{Name: "file", Role: connector.ParamLocalSource}
+	author := connector.OperationParam{Name: "author", Role: connector.ParamValue, OperatorOnly: true}
 	switch operation {
 	case ui.GallerySearchRead:
 		return galleryCall{
@@ -52,26 +53,26 @@ func galleryCallOf(operation ui.GalleryOperation) galleryCall {
 			mayGive: galleryValues("status", "rating", "tag", "untag"),
 		}
 	case ui.GalleryStoreWrite:
-		return galleryCall{effect: contracts.EffectWrite, given: []contracts.OperationParam{bank, lot, file}, mayGive: galleryValues("name")}
+		return galleryCall{effect: contracts.EffectWrite, given: []connector.OperationParam{bank, lot, file}, mayGive: galleryValues("name")}
 	case ui.GalleryTriageWrite:
 		return galleryCall{
 			effect: contracts.EffectWrite, proposable: true, given: append(galleryValues("changes"), bank, lot),
 			mayGive: append(galleryValues("summary", "steps"), author),
 		}
 	case ui.GalleryOverviewRead:
-		return galleryCall{effect: contracts.EffectRead, given: []contracts.OperationParam{bank}}
+		return galleryCall{effect: contracts.EffectRead, given: []connector.OperationParam{bank}}
 	default:
 		return galleryCall{}
 	}
 }
 
 // CheckGallery fails the test unless connector answers every call a gallery block makes to its family: the four reads, and the writes the block declares, each with the effect and the params the client gives, and no other required param.
-func CheckGallery(tb testing.TB, connector *contracts.Connector, writes ...ui.GalleryOperation) {
+func CheckGallery(tb testing.TB, connector *connector.Connector, writes ...ui.GalleryOperation) {
 	tb.Helper()
 	checkGallery(tb, connector, writes)
 }
 
-func checkGallery(report reporter, connector *contracts.Connector, writes []ui.GalleryOperation) {
+func checkGallery(report reporter, connector *connector.Connector, writes []ui.GalleryOperation) {
 	report.Helper()
 	for _, operation := range slices.Concat(ui.GalleryReads(), writes) {
 		spec, declared := connector.Operation(string(operation))
@@ -87,10 +88,10 @@ func checkGallery(report reporter, connector *contracts.Connector, writes []ui.G
 	}
 }
 
-func checkGalleryParams(report reporter, spec *contracts.OperationSpec, call *galleryCall) {
+func checkGalleryParams(report reporter, spec *connector.OperationSpec, call *galleryCall) {
 	report.Helper()
 	for _, want := range slices.Concat(call.given, call.mayGive) {
-		index := slices.IndexFunc(spec.Params, func(param contracts.OperationParam) bool { return param.Name == want.Name })
+		index := slices.IndexFunc(spec.Params, func(param connector.OperationParam) bool { return param.Name == want.Name })
 		if index < 0 {
 			report.Errorf("%s: no param %s", spec.Name, want.Name)
 			continue
@@ -100,7 +101,7 @@ func checkGalleryParams(report reporter, spec *contracts.OperationSpec, call *ga
 		}
 	}
 	for _, param := range spec.Params {
-		given := slices.ContainsFunc(call.given, func(known contracts.OperationParam) bool { return known.Name == param.Name })
+		given := slices.ContainsFunc(call.given, func(known connector.OperationParam) bool { return known.Name == param.Name })
 		if param.Required && !given {
 			report.Errorf("%s --%s: required, but the client does not always give it", spec.Name, param.Name)
 		}

@@ -9,6 +9,7 @@ import (
 	"testing/fstest"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher-contracts/connector"
 	"github.com/Herrscherd/herrscher-contracts/forge"
 	"github.com/Herrscherd/herrscher-contracts/memory"
 )
@@ -230,7 +231,7 @@ func TestPreferBackendLeavesAnEarlierPluginsSliceInItsOrder(t *testing.T) {
 
 func TestConnectorsIncludeAFamilyDeclaredByAPluginOfAnotherCategory(t *testing.T) {
 	var r Registry
-	family := contracts.NewConnector("github", []contracts.ConnectorKind{{Name: "github"}}, func(context.Context, contracts.ConnectorConfig, contracts.ConnectorSecrets) (struct{}, error) {
+	family := connector.New("github", []connector.Kind{{Name: "github"}}, func(context.Context, connector.Config, connector.Secrets) (struct{}, error) {
 		return struct{}{}, nil
 	})
 	r.Register(Plugin{Manifest: contracts.Manifest{Kind: "github", Category: contracts.CategoryForge}, Connector: family})

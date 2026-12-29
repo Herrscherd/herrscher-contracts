@@ -1,4 +1,4 @@
-package contracts
+package connector
 
 import (
 	"context"
@@ -9,6 +9,8 @@ import (
 	"strings"
 	"testing"
 	"time"
+
+	contracts "github.com/Herrscherd/herrscher-contracts"
 )
 
 const testFamily = "bucket"
@@ -24,12 +26,12 @@ func pathParam(name string, required bool) OperationParam {
 }
 
 func readSpec() OperationSpec {
-	return OperationSpec{Name: "get", Help: "h", Resource: ResourceConnection, Effect: EffectRead, Params: []OperationParam{targetParam(), pathParam("key", true)}, Stream: true, MaxBytes: 8}
+	return OperationSpec{Name: "get", Help: "h", Resource: contracts.ResourceConnection, Effect: contracts.EffectRead, Params: []OperationParam{targetParam(), pathParam("key", true)}, Stream: true, MaxBytes: 8}
 }
 
 func writeSpec() OperationSpec {
 	return OperationSpec{
-		Name: "put", Help: "h", Resource: ResourceConnection, Effect: EffectWrite, MaxBytes: 8,
+		Name: "put", Help: "h", Resource: contracts.ResourceConnection, Effect: contracts.EffectWrite, MaxBytes: 8,
 		Params: []OperationParam{
 			{Name: "from", Help: "h", Role: ParamLocalSource, Required: true},
 			{Name: "class", Help: "h", Role: ParamValue},
@@ -39,14 +41,14 @@ func writeSpec() OperationSpec {
 	}
 }
 
-func keysKind() ConnectorKind {
-	return ConnectorKind{Name: "s3", Help: "h", SignIn: SignInKeys, Settings: []ConnectorSetting{
+func keysKind() Kind {
+	return Kind{Name: "s3", Help: "h", SignIn: SignInKeys, Settings: []Setting{
 		{Key: "access_key_id", Help: "h", Required: true},
 		{Key: "secret_access_key", Help: "h", Required: true, Secret: true},
 	}}
 }
 
-func newTestBucket(context.Context, ConnectorConfig, ConnectorSecrets) (*testBucket, error) {
+func newTestBucket(context.Context, Config, Secrets) (*testBucket, error) {
 	return &testBucket{}, nil
 }
 
@@ -59,7 +61,7 @@ func testConnector(specs map[string]OperationSpec, runs map[string]runFunc) *Con
 			operations = append(operations, NewOperation(spec, runs[name]))
 		}
 	}
-	return NewConnector(testFamily, []ConnectorKind{keysKind()},
+	return New(testFamily, []Kind{keysKind()},
 		newTestBucket, operations...)
 }
 
@@ -80,18 +82,18 @@ func standardConnector() *Connector {
 	)
 }
 
-func buildTest(t *testing.T, connector *Connector, secrets ConnectorSecrets) *ConnectorInstance {
+func buildTest(t *testing.T, connector *Connector, secrets Secrets) *Instance {
 	t.Helper()
-	instance, err := connector.Build(context.Background(), ConnectorConfig{Instance: testInstance(t), Kind: "s3"}, secrets)
+	instance, err := connector.Build(context.Background(), Config{Instance: testInstance(t), Kind: "s3"}, secrets)
 	if err != nil {
 		t.Fatalf("Build: %v", err)
 	}
 	return instance
 }
 
-func testInstance(t *testing.T) ConnectorName {
+func testInstance(t *testing.T) contracts.ConnectorName {
 	t.Helper()
-	name, err := ParseConnectorName("assets")
+	name, err := contracts.ParseConnectorName("assets")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -125,12 +127,12 @@ func TestValidateNamesEachFaultAndWhereItIs(t *testing.T) {
 		param string
 		want  error
 	}{
-		{"operation name", withSpec(func(s *OperationSpec) { s.Name = "Put" }), "", ErrInvalidConnectorWord},
+		{"operation name", withSpec(func(s *OperationSpec) { s.Name = "Put" }), "", contracts.ErrInvalidConnectorWord},
 		{"operation named like a host verb", withSpec(func(s *OperationSpec) { s.Name = "grant" }), "", ErrReservedOperation},
 		{"operation help", withSpec(func(s *OperationSpec) { s.Help = "" }), "", ErrMissingHelp},
-		{"zero effect", withSpec(func(s *OperationSpec) { s.Effect = 0 }), "", ErrUnknownEffect},
+		{"zero effect", withSpec(func(s *OperationSpec) { s.Effect = 0 }), "", contracts.ErrUnknownEffect},
 		{"no resource", withSpec(func(s *OperationSpec) { s.Resource = "" }), "", ErrMissingResource},
-		{"effect beyond the set", withSpec(func(s *OperationSpec) { s.Effect = EffectAdmin + 1 }), "", ErrUnknownEffect},
+		{"effect beyond the set", withSpec(func(s *OperationSpec) { s.Effect = contracts.EffectAdmin + 1 }), "", contracts.ErrUnknownEffect},
 		{"no target", withSpec(func(s *OperationSpec) { s.Params = s.Params[:3] }), "", ErrTargetCount},
 		{"two targets", withSpec(func(s *OperationSpec) { s.Params = append(s.Params, targetParam()) }), "", ErrTargetCount},
 		{"optional target", withSpec(func(s *OperationSpec) { s.Params[3].Required = false }), "", ErrTargetCount},
@@ -144,10 +146,10 @@ func TestValidateNamesEachFaultAndWhereItIs(t *testing.T) {
 		{"duplicate param", withSpec(func(s *OperationSpec) { s.Params[1].Name = "key" }), "key", ErrDuplicateDeclaration},
 		{"param help", withSpec(func(s *OperationSpec) { s.Params[1].Help = "" }), "class", ErrMissingHelp},
 		{"zero role", withSpec(func(s *OperationSpec) { s.Params[1].Role = 0 }), "class", ErrUnknownParamRole},
-		{"read sending a local file", withSpec(func(s *OperationSpec) { s.Effect = EffectRead }), "", ErrReadWithLocalSource},
+		{"read sending a local file", withSpec(func(s *OperationSpec) { s.Effect = contracts.EffectRead }), "", ErrReadWithLocalSource},
 		{"cap above its ceiling", withSpec(func(s *OperationSpec) { s.MaxBytes = MaxOperationBytes + 1 }), "", ErrSizeCapTooLarge},
 		{"data cap above its ceiling", withSpec(func(s *OperationSpec) { s.MaxDataBytes = MaxOperationDataBytes + 1 }), "", ErrSizeCapTooLarge},
-		{"proposable read", withSpec(func(s *OperationSpec) { s.Proposable = true; s.Effect = EffectRead }), "", ErrProposableEffect},
+		{"proposable read", withSpec(func(s *OperationSpec) { s.Proposable = true; s.Effect = contracts.EffectRead }), "", ErrProposableEffect},
 		{"required param kept for the operator", withSpec(func(s *OperationSpec) {
 			s.Params[1].Required, s.Params[1].OperatorOnly = true, true
 		}), "class", ErrOperatorOnlyParam},
@@ -157,7 +159,7 @@ func TestValidateNamesEachFaultAndWhereItIs(t *testing.T) {
 	}
 	for _, tc := range cases {
 		err := testConnector(tc.specs, map[string]runFunc{"get": streaming(""), "put": streaming("")}).Validate()
-		declaration, located := errors.AsType[*ConnectorDeclarationError](err)
+		declaration, located := errors.AsType[*DeclarationError](err)
 		if !errors.Is(err, tc.want) || !located || declaration.Param != tc.param {
 			t.Errorf("%s: Validate = %v, want %v on param %q", tc.name, err, tc.want, tc.param)
 		}
@@ -175,7 +177,8 @@ func TestValidateAcceptsAnOptionalValueKeptForTheOperator(t *testing.T) {
 func TestValidateAcceptsAProposableWriteWithAnOccupationWindow(t *testing.T) {
 	spec := writeSpec()
 	spec.Proposable = true
-	spec.Params = append(spec.Params,
+	spec.Params = append(
+		spec.Params,
 		OperationParam{Name: "start", Help: "h", Role: ParamValue},
 		OperationParam{Name: "end", Help: "h", Role: ParamValue},
 	)
@@ -187,11 +190,11 @@ func TestValidateAcceptsAProposableWriteWithAnOccupationWindow(t *testing.T) {
 
 func TestASendNeedsNoScopedPath(t *testing.T) {
 	spec := OperationSpec{
-		Name: "put", Help: "h", Resource: ResourceConnection, Effect: EffectSend,
+		Name: "put", Help: "h", Resource: contracts.ResourceConnection, Effect: contracts.EffectSend,
 		Params: []OperationParam{{Name: "class", Help: "h", Role: ParamValue}, targetParam()},
 	}
-	if EffectSend.String() != "send" {
-		t.Errorf("EffectSend renders as %q, want send", EffectSend.String())
+	if contracts.EffectSend.String() != "send" {
+		t.Errorf("EffectSend renders as %q, want send", contracts.EffectSend.String())
 	}
 	if err := testConnector(map[string]OperationSpec{"put": spec}, map[string]runFunc{"put": streaming("")}).Validate(); err != nil {
 		t.Fatalf("a send without a scoped path: Validate = %v", err)
@@ -203,21 +206,21 @@ func TestValidateRefusesAnUnboundOperationAndADuplicate(t *testing.T) {
 	if err := unbound.Validate(); !errors.Is(err, ErrMissingRun) {
 		t.Errorf("unbound operation: Validate = %v, want ErrMissingRun", err)
 	}
-	duplicate := NewConnector(testFamily, []ConnectorKind{keysKind()},
+	duplicate := New(testFamily, []Kind{keysKind()},
 		newTestBucket,
 		NewOperation(readSpec(), streaming("")), NewOperation(readSpec(), streaming("")))
 	if err := duplicate.Validate(); !errors.Is(err, ErrDuplicateDeclaration) {
 		t.Errorf("duplicate operation: Validate = %v, want ErrDuplicateDeclaration", err)
 	}
-	var factory ConnectorFactory[*testBucket]
-	if err := NewConnector(testFamily, []ConnectorKind{keysKind()}, factory).Validate(); !errors.Is(err, ErrMissingRun) {
+	var factory Factory[*testBucket]
+	if err := New(testFamily, []Kind{keysKind()}, factory).Validate(); !errors.Is(err, ErrMissingRun) {
 		t.Errorf("nil factory: Validate = %v, want ErrMissingRun", err)
 	}
 }
 
 func TestValidateMatchesEachSignInWithItsSettings(t *testing.T) {
-	secret := []ConnectorSetting{{Key: "token", Help: "h", Secret: true}}
-	plain := []ConnectorSetting{{Key: "region", Help: "h"}}
+	secret := []Setting{{Key: "token", Help: "h", Secret: true}}
+	plain := []Setting{{Key: "region", Help: "h"}}
 	endpoint := OAuthEndpoint{AuthURL: "https://auth.example/a", TokenURL: "https://auth.example/t", ClientID: "id"}
 	withRevocation := endpoint
 	withRevocation.RevocationURL = "https://auth.example/revoke"
@@ -229,50 +232,50 @@ func TestValidateMatchesEachSignInWithItsSettings(t *testing.T) {
 	clientSetting := OAuthEndpoint{AuthURL: endpoint.AuthURL, TokenURL: endpoint.TokenURL, ClientIDSetting: "client_id"}
 	withBoth := clientSetting
 	withBoth.ClientID = "id"
-	requiredClient := []ConnectorSetting{{Key: "client_id", Help: "h", Required: true}}
-	optionalClient := []ConnectorSetting{{Key: "client_id", Help: "h"}}
-	secretClient := []ConnectorSetting{{Key: "client_id", Help: "h", Required: true, Secret: true}}
-	interactive := func(context.Context, SignInRun) (ConnectorGrant, error) {
-		return ConnectorGrant{}, nil
+	requiredClient := []Setting{{Key: "client_id", Help: "h", Required: true}}
+	optionalClient := []Setting{{Key: "client_id", Help: "h"}}
+	secretClient := []Setting{{Key: "client_id", Help: "h", Required: true, Secret: true}}
+	interactive := func(context.Context, SignInRun) (Grant, error) {
+		return Grant{}, nil
 	}
 	cases := []struct {
 		name  string
-		kind  ConnectorKind
+		kind  Kind
 		valid bool
 	}{
-		{"none without secret", ConnectorKind{SignIn: SignInNone, Settings: plain}, true},
-		{"none with a secret", ConnectorKind{SignIn: SignInNone, Settings: secret}, false},
-		{"keys with a secret", ConnectorKind{SignIn: SignInKeys, Settings: secret}, true},
-		{"keys without secret", ConnectorKind{SignIn: SignInKeys, Settings: plain}, false},
-		{"oauth with its endpoint", ConnectorKind{SignIn: SignInOAuth, OAuth: endpoint}, true},
-		{"oauth with a revocation endpoint", ConnectorKind{SignIn: SignInOAuth, OAuth: withRevocation}, true},
-		{"oauth with a revocation endpoint over http", ConnectorKind{SignIn: SignInOAuth, OAuth: revocationOver("http://auth.example/revoke")}, false},
-		{"oauth with a revocation endpoint without host", ConnectorKind{SignIn: SignInOAuth, OAuth: revocationOver("https:///revoke")}, false},
-		{"revocation endpoint without oauth", ConnectorKind{SignIn: SignInKeys, Settings: secret, OAuth: OAuthEndpoint{RevocationURL: "https://auth.example/revoke"}}, false},
-		{"oauth over http", ConnectorKind{SignIn: SignInOAuth, OAuth: OAuthEndpoint{AuthURL: "http://a.example", TokenURL: endpoint.TokenURL, ClientID: "id"}}, false},
-		{"oauth without client", ConnectorKind{SignIn: SignInOAuth, OAuth: OAuthEndpoint{AuthURL: endpoint.AuthURL, TokenURL: endpoint.TokenURL}}, false},
-		{"oauth with a client id setting", ConnectorKind{SignIn: SignInOAuth, Settings: requiredClient, OAuth: clientSetting}, true},
-		{"oauth with the client id and its setting", ConnectorKind{SignIn: SignInOAuth, Settings: requiredClient, OAuth: withBoth}, false},
-		{"oauth with no client at all", ConnectorKind{SignIn: SignInOAuth, OAuth: OAuthEndpoint{AuthURL: endpoint.AuthURL, TokenURL: endpoint.TokenURL}}, false},
-		{"oauth with an unknown client id setting", ConnectorKind{SignIn: SignInOAuth, Settings: plain, OAuth: clientSetting}, false},
-		{"oauth with a client id setting not required", ConnectorKind{SignIn: SignInOAuth, Settings: optionalClient, OAuth: clientSetting}, false},
-		{"oauth with a secret client id setting", ConnectorKind{SignIn: SignInOAuth, Settings: secretClient, OAuth: clientSetting}, false},
-		{"oauth shadowing the token", ConnectorKind{SignIn: SignInOAuth, OAuth: endpoint, Settings: []ConnectorSetting{{Key: ConnectorAccessToken, Help: "h"}}}, false},
-		{"interactive with its function", ConnectorKind{SignIn: SignInInteractive, Settings: secret, Interactive: interactive}, true},
-		{"interactive without function", ConnectorKind{SignIn: SignInInteractive, Settings: secret}, false},
-		{"interactive keeping its own credential", ConnectorKind{SignIn: SignInInteractive, Settings: plain, Interactive: interactive}, true},
-		{"interactive with a sign in only secret", ConnectorKind{SignIn: SignInInteractive, Settings: []ConnectorSetting{{Key: "password", Help: "h", Secret: true, SignInOnly: true}}, Interactive: interactive}, true},
-		{"sign in only that is no secret", ConnectorKind{SignIn: SignInInteractive, Settings: []ConnectorSetting{{Key: "password", Help: "h", SignInOnly: true}}, Interactive: interactive}, false},
-		{"keys with a sign in only secret", ConnectorKind{SignIn: SignInKeys, Settings: []ConnectorSetting{{Key: "password", Help: "h", Secret: true, SignInOnly: true}}}, false},
-		{"linked interactive", ConnectorKind{SignIn: SignInInteractive, Settings: plain, Interactive: interactive, Linked: true}, true},
-		{"linked with a secret to ask", ConnectorKind{SignIn: SignInInteractive, Settings: secret, Interactive: interactive, Linked: true}, false},
-		{"linked keys", ConnectorKind{SignIn: SignInKeys, Settings: secret, Linked: true}, false},
-		{"keys with an endpoint", ConnectorKind{SignIn: SignInKeys, Settings: secret, OAuth: endpoint}, false},
-		{"unknown sign in", ConnectorKind{SignIn: SignIn(9)}, false},
+		{"none without secret", Kind{SignIn: SignInNone, Settings: plain}, true},
+		{"none with a secret", Kind{SignIn: SignInNone, Settings: secret}, false},
+		{"keys with a secret", Kind{SignIn: SignInKeys, Settings: secret}, true},
+		{"keys without secret", Kind{SignIn: SignInKeys, Settings: plain}, false},
+		{"oauth with its endpoint", Kind{SignIn: SignInOAuth, OAuth: endpoint}, true},
+		{"oauth with a revocation endpoint", Kind{SignIn: SignInOAuth, OAuth: withRevocation}, true},
+		{"oauth with a revocation endpoint over http", Kind{SignIn: SignInOAuth, OAuth: revocationOver("http://auth.example/revoke")}, false},
+		{"oauth with a revocation endpoint without host", Kind{SignIn: SignInOAuth, OAuth: revocationOver("https:///revoke")}, false},
+		{"revocation endpoint without oauth", Kind{SignIn: SignInKeys, Settings: secret, OAuth: OAuthEndpoint{RevocationURL: "https://auth.example/revoke"}}, false},
+		{"oauth over http", Kind{SignIn: SignInOAuth, OAuth: OAuthEndpoint{AuthURL: "http://a.example", TokenURL: endpoint.TokenURL, ClientID: "id"}}, false},
+		{"oauth without client", Kind{SignIn: SignInOAuth, OAuth: OAuthEndpoint{AuthURL: endpoint.AuthURL, TokenURL: endpoint.TokenURL}}, false},
+		{"oauth with a client id setting", Kind{SignIn: SignInOAuth, Settings: requiredClient, OAuth: clientSetting}, true},
+		{"oauth with the client id and its setting", Kind{SignIn: SignInOAuth, Settings: requiredClient, OAuth: withBoth}, false},
+		{"oauth with no client at all", Kind{SignIn: SignInOAuth, OAuth: OAuthEndpoint{AuthURL: endpoint.AuthURL, TokenURL: endpoint.TokenURL}}, false},
+		{"oauth with an unknown client id setting", Kind{SignIn: SignInOAuth, Settings: plain, OAuth: clientSetting}, false},
+		{"oauth with a client id setting not required", Kind{SignIn: SignInOAuth, Settings: optionalClient, OAuth: clientSetting}, false},
+		{"oauth with a secret client id setting", Kind{SignIn: SignInOAuth, Settings: secretClient, OAuth: clientSetting}, false},
+		{"oauth shadowing the token", Kind{SignIn: SignInOAuth, OAuth: endpoint, Settings: []Setting{{Key: AccessToken, Help: "h"}}}, false},
+		{"interactive with its function", Kind{SignIn: SignInInteractive, Settings: secret, Interactive: interactive}, true},
+		{"interactive without function", Kind{SignIn: SignInInteractive, Settings: secret}, false},
+		{"interactive keeping its own credential", Kind{SignIn: SignInInteractive, Settings: plain, Interactive: interactive}, true},
+		{"interactive with a sign in only secret", Kind{SignIn: SignInInteractive, Settings: []Setting{{Key: "password", Help: "h", Secret: true, SignInOnly: true}}, Interactive: interactive}, true},
+		{"sign in only that is no secret", Kind{SignIn: SignInInteractive, Settings: []Setting{{Key: "password", Help: "h", SignInOnly: true}}, Interactive: interactive}, false},
+		{"keys with a sign in only secret", Kind{SignIn: SignInKeys, Settings: []Setting{{Key: "password", Help: "h", Secret: true, SignInOnly: true}}}, false},
+		{"linked interactive", Kind{SignIn: SignInInteractive, Settings: plain, Interactive: interactive, Linked: true}, true},
+		{"linked with a secret to ask", Kind{SignIn: SignInInteractive, Settings: secret, Interactive: interactive, Linked: true}, false},
+		{"linked keys", Kind{SignIn: SignInKeys, Settings: secret, Linked: true}, false},
+		{"keys with an endpoint", Kind{SignIn: SignInKeys, Settings: secret, OAuth: endpoint}, false},
+		{"unknown sign in", Kind{SignIn: SignIn(9)}, false},
 	}
 	for _, tc := range cases {
 		tc.kind.Name, tc.kind.Help = "kind", "h"
-		connector := NewConnector(testFamily, []ConnectorKind{tc.kind},
+		connector := New(testFamily, []Kind{tc.kind},
 			newTestBucket,
 			NewOperation(readSpec(), streaming("")))
 		err := connector.Validate()
@@ -309,14 +312,14 @@ type recordingSecrets struct {
 	replaced []string
 }
 
-func (r *recordingSecrets) Replace(_ context.Context, key string, _ ConnectorSecret) error {
+func (r *recordingSecrets) Replace(_ context.Context, key string, _ Secret) error {
 	r.replaced = append(r.replaced, key)
 	return nil
 }
 
-func (r *recordingSecrets) Secret(_ context.Context, key string) (ConnectorSecret, error) {
+func (r *recordingSecrets) Secret(_ context.Context, key string) (Secret, error) {
 	r.asked = append(r.asked, key)
-	return NewConnectorSecret("value-of-" + key)
+	return NewSecret("value-of-" + key)
 }
 
 func TestBuildLendsOnlyTheSecretsTheKindDeclares(t *testing.T) {
@@ -325,7 +328,7 @@ func TestBuildLendsOnlyTheSecretsTheKindDeclares(t *testing.T) {
 	if _, err := lent.Secret(context.Background(), "secret_access_key"); err != nil {
 		t.Errorf("declared secret: %v", err)
 	}
-	for _, key := range []string{"access_key_id", "session_token", ConnectorAccessToken} {
+	for _, key := range []string{"access_key_id", "session_token", AccessToken} {
 		if _, err := lent.Secret(context.Background(), key); !errors.Is(err, ErrUndeclaredSecret) {
 			t.Errorf("Secret(%q) = %v, want ErrUndeclaredSecret", key, err)
 		}
@@ -338,7 +341,7 @@ func TestBuildLendsOnlyTheSecretsTheKindDeclares(t *testing.T) {
 func TestBuildLetsAnInstanceReplaceOnlyItsDeclaredSecrets(t *testing.T) {
 	source := &recordingSecrets{}
 	lent := capturedSecrets(t, standardConnector(), source)
-	rotated, err := NewConnectorSecret("rotated")
+	rotated, err := NewSecret("rotated")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -346,13 +349,13 @@ func TestBuildLetsAnInstanceReplaceOnlyItsDeclaredSecrets(t *testing.T) {
 	if err := lent.Replace(ctx, "secret_access_key", rotated); err != nil {
 		t.Errorf("declared secret: Replace = %v", err)
 	}
-	for _, key := range []string{"access_key_id", "session_token", ConnectorAccessToken} {
+	for _, key := range []string{"access_key_id", "session_token", AccessToken} {
 		if err := lent.Replace(ctx, key, rotated); !errors.Is(err, ErrUndeclaredSecret) {
 			t.Errorf("Replace(%q) = %v, want ErrUndeclaredSecret", key, err)
 		}
 	}
-	if err := lent.Replace(ctx, "secret_access_key", ConnectorSecret{}); !errors.Is(err, ErrInvalidConnectorSecret) {
-		t.Errorf("Replace with the zero secret = %v, want ErrInvalidConnectorSecret", err)
+	if err := lent.Replace(ctx, "secret_access_key", Secret{}); !errors.Is(err, ErrInvalidSecret) {
+		t.Errorf("Replace with the zero secret = %v, want ErrInvalidSecret", err)
 	}
 	if strings.Join(source.replaced, ",") != "secret_access_key" {
 		t.Fatalf("the host store received %q, want only the declared secret", source.replaced)
@@ -360,20 +363,20 @@ func TestBuildLetsAnInstanceReplaceOnlyItsDeclaredSecrets(t *testing.T) {
 }
 
 func TestBuildNeverLetsAnOAuthInstanceReplaceItsAccessToken(t *testing.T) {
-	oauth := ConnectorKind{Name: "s3", Help: "h", SignIn: SignInOAuth, OAuth: OAuthEndpoint{
+	oauth := Kind{Name: "s3", Help: "h", SignIn: SignInOAuth, OAuth: OAuthEndpoint{
 		AuthURL: "https://auth.example/a", TokenURL: "https://auth.example/t", ClientID: "id", PublicClientSecret: "public",
 	}}
-	connector := NewConnector(testFamily, []ConnectorKind{oauth}, newTestBucket, NewOperation(readSpec(), streaming("")))
+	connector := New(testFamily, []Kind{oauth}, newTestBucket, NewOperation(readSpec(), streaming("")))
 	source := &recordingSecrets{}
 	lent := capturedSecrets(t, connector, source)
-	if _, err := lent.Secret(context.Background(), ConnectorAccessToken); err != nil {
+	if _, err := lent.Secret(context.Background(), AccessToken); err != nil {
 		t.Errorf("Secret(access token) = %v", err)
 	}
-	rotated, err := NewConnectorSecret("rotated")
+	rotated, err := NewSecret("rotated")
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := lent.Replace(context.Background(), ConnectorAccessToken, rotated); !errors.Is(err, ErrUndeclaredSecret) || len(source.replaced) > 0 {
+	if err := lent.Replace(context.Background(), AccessToken, rotated); !errors.Is(err, ErrUndeclaredSecret) || len(source.replaced) > 0 {
 		t.Fatalf("Replace(access token) = %v, reached %q, want ErrUndeclaredSecret and nothing stored", err, source.replaced)
 	}
 }
@@ -381,7 +384,7 @@ func TestBuildNeverLetsAnOAuthInstanceReplaceItsAccessToken(t *testing.T) {
 func TestValidateFamilyKeepsTheHostAndTheFirstConnector(t *testing.T) {
 	reserved := []string{"session", "approve"}
 	registered := []string{"drive"}
-	cases := map[string]error{"bucket": nil, "session": ErrReservedFamily, "drive": ErrFamilyTaken, "Drive": ErrInvalidConnectorWord, "": ErrInvalidConnectorWord}
+	cases := map[string]error{"bucket": nil, "session": ErrReservedFamily, "drive": ErrFamilyTaken, "Drive": contracts.ErrInvalidConnectorWord, "": contracts.ErrInvalidConnectorWord}
 	for family, want := range cases {
 		if err := ValidateFamily(family, reserved, registered); !errors.Is(err, want) || (want == nil && err != nil) {
 			t.Errorf("ValidateFamily(%q) = %v, want %v", family, err, want)
@@ -439,8 +442,8 @@ func TestRunEncodesDataOnceWithinItsCap(t *testing.T) {
 	}
 	call.Values = map[string]string{"text": strings.Repeat("x", 15)}
 	output, err = instance.Run(ctx, "get", call)
-	if !errors.Is(err, ErrConnectorTooLarge) || output.Data != nil {
-		t.Fatalf("data past its cap: Run = %v, %v, want ErrConnectorTooLarge and no data", output.Data, err)
+	if !errors.Is(err, ErrTooLarge) || output.Data != nil {
+		t.Fatalf("data past its cap: Run = %v, %v, want ErrTooLarge and no data", output.Data, err)
 	}
 	spec.MaxDataBytes = -1
 	if err := testConnector(map[string]OperationSpec{"get": spec}, map[string]runFunc{"get": streaming("")}).Validate(); !errors.Is(err, ErrInvalidDataCap) {
@@ -455,16 +458,16 @@ func TestRunCapsDataAtOneMebibyteByDefault(t *testing.T) {
 		return OperationOutput{Data: strings.Repeat("x", DefaultMaxDataBytes)}, nil
 	}})
 	instance := buildTest(t, connector, nil)
-	if _, err := instance.Run(context.Background(), "get", keyedCall(t, 0)); !errors.Is(err, ErrConnectorTooLarge) {
-		t.Fatalf("data past 1 MiB: Run = %v, want ErrConnectorTooLarge", err)
+	if _, err := instance.Run(context.Background(), "get", keyedCall(t, 0)); !errors.Is(err, ErrTooLarge) {
+		t.Fatalf("data past 1 MiB: Run = %v, want ErrTooLarge", err)
 	}
 }
 
-func capturedSecrets(t *testing.T, connector *Connector, source ConnectorSecrets) ConnectorSecrets {
+func capturedSecrets(t *testing.T, connector *Connector, source Secrets) Secrets {
 	t.Helper()
-	var lent ConnectorSecrets
-	capture := NewConnector(connector.Family(), connector.Kinds(),
-		func(_ context.Context, _ ConnectorConfig, secrets ConnectorSecrets) (*testBucket, error) {
+	var lent Secrets
+	capture := New(connector.Family(), connector.Kinds(),
+		func(_ context.Context, _ Config, secrets Secrets) (*testBucket, error) {
 			lent = secrets
 			return &testBucket{}, nil
 		}, NewOperation(readSpec(), streaming("")))
@@ -475,14 +478,14 @@ func capturedSecrets(t *testing.T, connector *Connector, source ConnectorSecrets
 func TestBuildRefusesWhatItCannotBuild(t *testing.T) {
 	connector := standardConnector()
 	ctx := context.Background()
-	if _, err := connector.Build(ctx, ConnectorConfig{Kind: "s3"}, nil); !errors.Is(err, ErrInvalidConnectorWord) {
+	if _, err := connector.Build(ctx, Config{Kind: "s3"}, nil); !errors.Is(err, contracts.ErrInvalidConnectorWord) {
 		t.Errorf("zero instance: %v, want ErrInvalidConnectorWord", err)
 	}
-	if _, err := connector.Build(ctx, ConnectorConfig{Instance: testInstance(t), Kind: "gcs"}, nil); !errors.Is(err, ErrUnknownConnectorKind) {
-		t.Errorf("unknown kind: %v, want ErrUnknownConnectorKind", err)
+	if _, err := connector.Build(ctx, Config{Instance: testInstance(t), Kind: "gcs"}, nil); !errors.Is(err, ErrUnknownKind) {
+		t.Errorf("unknown kind: %v, want ErrUnknownKind", err)
 	}
 	broken := testConnector(map[string]OperationSpec{"get": readSpec()}, nil)
-	if _, err := broken.Build(ctx, ConnectorConfig{Instance: testInstance(t), Kind: "s3"}, nil); !errors.Is(err, ErrMissingRun) {
+	if _, err := broken.Build(ctx, Config{Instance: testInstance(t), Kind: "s3"}, nil); !errors.Is(err, ErrMissingRun) {
 		t.Errorf("invalid declaration: %v, want ErrMissingRun", err)
 	}
 }
@@ -490,7 +493,7 @@ func TestBuildRefusesWhatItCannotBuild(t *testing.T) {
 func TestRunRefusesACallItWasNotBuiltFor(t *testing.T) {
 	instance := buildTest(t, standardConnector(), nil)
 	keyed := keyedCall(t, 8)
-	other, err := ParseConnectorName("other")
+	other, err := contracts.ParseConnectorName("other")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -503,8 +506,8 @@ func TestRunRefusesACallItWasNotBuiltFor(t *testing.T) {
 	}{
 		{"undeclared operation", "drop", OperationCall{Target: instance.Name()}, ErrUnknownOperation},
 		{"another target", "get", OperationCall{Target: other, Paths: keyed.Paths, MaxBytes: 8}, ErrWrongInstance},
-		{"no cap", "get", OperationCall{Target: instance.Name(), Paths: keyed.Paths}, ErrConnectorTooLarge},
-		{"cap above the declared one", "get", OperationCall{Target: instance.Name(), Paths: keyed.Paths, MaxBytes: 9}, ErrConnectorTooLarge},
+		{"no cap", "get", OperationCall{Target: instance.Name(), Paths: keyed.Paths}, ErrTooLarge},
+		{"cap above the declared one", "get", OperationCall{Target: instance.Name(), Paths: keyed.Paths, MaxBytes: 9}, ErrTooLarge},
 		{"required path missing", "get", OperationCall{Target: instance.Name(), MaxBytes: 8}, ErrMissingParam},
 		{"required path at the root", "get", OperationCall{Target: instance.Name(), Paths: map[string]ScopedPath{"key": {}}, MaxBytes: 8}, ErrMissingParam},
 		{"required source missing", "put", keyed, ErrMissingParam},
@@ -557,13 +560,13 @@ func TestRunBoundsTheStreamAndTheSourcesToTheCallCap(t *testing.T) {
 		t.Fatal(err)
 	}
 	read, err := io.ReadAll(output.Stream)
-	if string(read) != "0123" || !errors.Is(err, ErrConnectorTooLarge) {
-		t.Errorf("stream past the call cap = %q, %v, want 4 bytes then ErrConnectorTooLarge", read, err)
+	if string(read) != "0123" || !errors.Is(err, ErrTooLarge) {
+		t.Errorf("stream past the call cap = %q, %v, want 4 bytes then ErrTooLarge", read, err)
 	}
 	call := keyedCall(t, 4)
 	call.Sources = map[string]io.Reader{"from": strings.NewReader("01234")}
-	if _, err := instance.Run(ctx, "put", call); !errors.Is(err, ErrConnectorTooLarge) {
-		t.Errorf("source past the call cap, within the declared one: Run = %v, want ErrConnectorTooLarge", err)
+	if _, err := instance.Run(ctx, "put", call); !errors.Is(err, ErrTooLarge) {
+		t.Errorf("source past the call cap, within the declared one: Run = %v, want ErrTooLarge", err)
 	}
 	call.Sources["from"] = strings.NewReader("0123")
 	if _, err := instance.Run(ctx, "put", call); err != nil {
@@ -601,7 +604,8 @@ func TestRunHandsThePluginOnlyWhatTheOperationDeclares(t *testing.T) {
 
 func TestRunHandsOccupationsOnlyToAnOperationThatDeclaresAWindow(t *testing.T) {
 	declared := writeSpec()
-	declared.Params = append(declared.Params,
+	declared.Params = append(
+		declared.Params,
 		OperationParam{Name: "start", Help: "h", Role: ParamValue},
 		OperationParam{Name: "end", Help: "h", Role: ParamValue},
 	)
@@ -658,10 +662,10 @@ func TestRunHandsThePluginAnNFDPathByteForByte(t *testing.T) {
 func TestRunReturnsNothingButTheErrorWhenTheOperationFails(t *testing.T) {
 	stream := &closeRecorder{Reader: strings.NewReader("data")}
 	connector := testConnector(map[string]OperationSpec{"get": readSpec()}, map[string]runFunc{"get": func(context.Context, *testBucket, OperationCall) (OperationOutput, error) {
-		return OperationOutput{Data: strings.Repeat("x", 4<<20), Stream: stream}, ErrConnectorNotFound
+		return OperationOutput{Data: strings.Repeat("x", 4<<20), Stream: stream}, ErrNotFound
 	}})
 	output, err := buildTest(t, connector, nil).Run(context.Background(), "get", keyedCall(t, 8))
-	if !errors.Is(err, ErrConnectorNotFound) || output.Data != nil || output.Stream != nil || !stream.closed {
+	if !errors.Is(err, ErrNotFound) || output.Data != nil || output.Stream != nil || !stream.closed {
 		t.Fatalf("Run = data %d bytes, stream %v, %v, closed %v, want only the error and the stream closed", len(fmt.Sprint(output.Data)), output.Stream, err, stream.closed)
 	}
 }
@@ -698,12 +702,12 @@ func TestBoundStreamUnblocksAReadWhenTheContextEnds(t *testing.T) {
 }
 
 func TestConnectorSecretNeverPrints(t *testing.T) {
-	secret, err := NewConnectorSecret("s3cr3t-value")
+	secret, err := NewSecret("s3cr3t-value")
 	if err != nil {
 		t.Fatal(err)
 	}
 	encoded, err := json.Marshal(struct {
-		Secret ConnectorSecret `json:"secret"`
+		Secret Secret `json:"secret"`
 	}{secret})
 	if err != nil {
 		t.Fatal(err)
@@ -717,8 +721,8 @@ func TestConnectorSecretNeverPrints(t *testing.T) {
 		t.Fatal("Reveal returns the secret")
 	}
 	for _, refused := range []string{"", "line\nbreak"} {
-		if _, err := NewConnectorSecret(refused); !errors.Is(err, ErrInvalidConnectorSecret) {
-			t.Errorf("NewConnectorSecret(%q) = %v, want ErrInvalidConnectorSecret", refused, err)
+		if _, err := NewSecret(refused); !errors.Is(err, ErrInvalidSecret) {
+			t.Errorf("NewSecret(%q) = %v, want ErrInvalidSecret", refused, err)
 		}
 	}
 }

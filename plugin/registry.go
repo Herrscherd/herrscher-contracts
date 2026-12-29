@@ -8,6 +8,7 @@ import (
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher-contracts/command"
+	"github.com/Herrscherd/herrscher-contracts/connector"
 	"github.com/Herrscherd/herrscher-contracts/forge"
 	"github.com/Herrscherd/herrscher-contracts/gateway"
 	"github.com/Herrscherd/herrscher-contracts/memory"
@@ -49,7 +50,7 @@ type Plugin struct {
 	Forge            ForgeFactory
 	ForgeDeclaration *forge.Declaration
 	SecretShapes     []contracts.SecretShape
-	Connector        *contracts.Connector
+	Connector        *connector.Connector
 	Declaration      *contracts.BackendDeclaration
 	Skills           SkillsFactory
 	Discover         ModelDiscoverer

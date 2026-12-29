@@ -1,4 +1,4 @@
-package contracts
+package connector
 
 import (
 	"context"
@@ -8,23 +8,25 @@ import (
 	"strings"
 	"testing"
 	"time"
+
+	contracts "github.com/Herrscherd/herrscher-contracts"
 )
 
 func TestBuildNeverLendsASignInOnlySecret(t *testing.T) {
-	interactive := ConnectorKind{Name: "s3", Help: "h", SignIn: SignInInteractive, Settings: []ConnectorSetting{
+	interactive := Kind{Name: "s3", Help: "h", SignIn: SignInInteractive, Settings: []Setting{
 		{Key: "password", Help: "h", Secret: true, SignInOnly: true},
 		{Key: "session", Help: "h", Secret: true},
-	}, Interactive: func(context.Context, SignInRun) (ConnectorGrant, error) {
-		return ConnectorGrant{}, nil
+	}, Interactive: func(context.Context, SignInRun) (Grant, error) {
+		return Grant{}, nil
 	}}
-	connector := NewConnector(testFamily, []ConnectorKind{interactive}, newTestBucket, NewOperation(readSpec(), streaming("")))
+	connector := New(testFamily, []Kind{interactive}, newTestBucket, NewOperation(readSpec(), streaming("")))
 	source := &recordingSecrets{}
 	lent := capturedSecrets(t, connector, source)
 	ctx := context.Background()
 	if _, err := lent.Secret(ctx, "session"); err != nil {
 		t.Errorf("stored secret: %v", err)
 	}
-	rotated, err := NewConnectorSecret("rotated")
+	rotated, err := NewSecret("rotated")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -45,27 +47,27 @@ func TestHooksReachThePluginOnlyWhenItSetsThem(t *testing.T) {
 	if held, err := bare.Holds(ctx, "dir", testInstance(t)); held || err != nil {
 		t.Errorf("Holds without a hook = %v, %v, want false", held, err)
 	}
-	if err := bare.Forget(ctx, ConnectorConfig{}); err != nil {
+	if err := bare.Forget(ctx, Config{}); err != nil {
 		t.Errorf("Forget without a hook = %v", err)
 	}
 	if _, drives, err := bare.Tool(ctx, "dir"); drives || err != nil {
 		t.Errorf("Tool without a hook = %v, %v, want no command", drives, err)
 	}
 	errGone := errors.New("gone")
-	var forgotten ConnectorConfig
-	hooked := standardConnector().WithHooks(ConnectorHooks{
-		Holds: func(_ context.Context, dir string, name ConnectorName) (bool, error) {
+	var forgotten Config
+	hooked := standardConnector().WithHooks(Hooks{
+		Holds: func(_ context.Context, dir string, name contracts.ConnectorName) (bool, error) {
 			return dir == "dir" && name.String() == "assets", nil
 		},
-		Forget: func(_ context.Context, config ConnectorConfig) error { forgotten = config; return errGone },
-		Tool: func(context.Context, string) (ConnectorTool, error) {
-			return ConnectorTool{Command: "tool", Version: "v1"}, nil
+		Forget: func(_ context.Context, config Config) error { forgotten = config; return errGone },
+		Tool: func(context.Context, string) (Tool, error) {
+			return Tool{Command: "tool", Version: "v1"}, nil
 		},
 	})
 	if held, err := hooked.Holds(ctx, "dir", testInstance(t)); !held || err != nil {
 		t.Errorf("Holds = %v, %v, want true", held, err)
 	}
-	if err := hooked.Forget(ctx, ConnectorConfig{Instance: testInstance(t), Dir: "dir"}); !errors.Is(err, errGone) || forgotten.Dir != "dir" {
+	if err := hooked.Forget(ctx, Config{Instance: testInstance(t), Dir: "dir"}); !errors.Is(err, errGone) || forgotten.Dir != "dir" {
 		t.Errorf("Forget = %v with %+v, want the hook's error and the config", err, forgotten)
 	}
 	if tool, drives, err := hooked.Tool(ctx, "dir"); !drives || err != nil || tool.Version != "v1" {
@@ -74,7 +76,8 @@ func TestHooksReachThePluginOnlyWhenItSetsThem(t *testing.T) {
 }
 
 func TestTextRendersOnlyTheOperationsThatDeclareIt(t *testing.T) {
-	connector := NewConnector(testFamily, []ConnectorKind{keysKind()}, newTestBucket,
+	connector := New(
+		testFamily, []Kind{keysKind()}, newTestBucket,
 		NewOperation(readSpec(), streaming("")).WithText(func(view TextView) (string, error) {
 			var count int
 			if err := json.Unmarshal(view.Data, &count); err != nil {
@@ -104,16 +107,16 @@ func TestValidateRefusesEveryNameTheHostKeeps(t *testing.T) {
 	for _, name := range ReservedOperations() {
 		spec := readSpec()
 		spec.Name = name
-		err := NewConnector(testFamily, []ConnectorKind{keysKind()}, newTestBucket, NewOperation(spec, streaming(""))).Validate()
-		if declaration, located := errors.AsType[*ConnectorDeclarationError](err); !errors.Is(err, ErrReservedOperation) || !located || declaration.Operation != name {
+		err := New(testFamily, []Kind{keysKind()}, newTestBucket, NewOperation(spec, streaming(""))).Validate()
+		if declaration, located := errors.AsType[*DeclarationError](err); !errors.Is(err, ErrReservedOperation) || !located || declaration.Operation != name {
 			t.Errorf("operation %q: Validate = %v, want ErrReservedOperation on it", name, err)
 		}
 	}
 	for _, key := range ReservedSettings() {
 		kind := keysKind()
-		kind.Settings = append(kind.Settings, ConnectorSetting{Key: key, Help: "h"})
-		err := NewConnector(testFamily, []ConnectorKind{kind}, newTestBucket, NewOperation(readSpec(), streaming(""))).Validate()
-		if declaration, located := errors.AsType[*ConnectorDeclarationError](err); !errors.Is(err, ErrReservedSetting) || !located || declaration.Kind != kind.Name {
+		kind.Settings = append(kind.Settings, Setting{Key: key, Help: "h"})
+		err := New(testFamily, []Kind{kind}, newTestBucket, NewOperation(readSpec(), streaming(""))).Validate()
+		if declaration, located := errors.AsType[*DeclarationError](err); !errors.Is(err, ErrReservedSetting) || !located || declaration.Kind != kind.Name {
 			t.Errorf("setting %q: Validate = %v, want ErrReservedSetting on its kind", key, err)
 		}
 	}
@@ -133,23 +136,23 @@ func TestRunHandsTheMetaToTheHostEncodedWithinTheCap(t *testing.T) {
 		t.Fatalf("Run = %#v, %v, want the meta encoded", output.Meta, err)
 	}
 	large := testConnector(map[string]OperationSpec{"get": spec}, map[string]runFunc{"get": meta(strings.Repeat("x", 32))})
-	if _, err := buildTest(t, large, nil).Run(context.Background(), "get", keyedCall(t, 0)); !errors.Is(err, ErrConnectorTooLarge) {
-		t.Fatalf("Run with meta past the cap = %v, want ErrConnectorTooLarge", err)
+	if _, err := buildTest(t, large, nil).Run(context.Background(), "get", keyedCall(t, 0)); !errors.Is(err, ErrTooLarge) {
+		t.Fatalf("Run with meta past the cap = %v, want ErrTooLarge", err)
 	}
 }
 
 func TestSyncRunsOnlyWhenTheConnectorDeclaresIt(t *testing.T) {
 	ctx := context.Background()
-	config := ConnectorConfig{Instance: testInstance(t), Dir: "dir"}
+	config := Config{Instance: testInstance(t), Dir: "dir"}
 	if got := standardConnector().SyncEvery(); got != 0 {
 		t.Fatalf("SyncEvery without a hook = %v, want 0", got)
 	}
 	if err := standardConnector().Sync(ctx, config, nil); err != nil {
 		t.Fatalf("Sync without a hook = %v", err)
 	}
-	var ran ConnectorConfig
-	synced := standardConnector().WithHooks(ConnectorHooks{
-		Sync: func(_ context.Context, config ConnectorConfig, _ ConnectorSecrets) error {
+	var ran Config
+	synced := standardConnector().WithHooks(Hooks{
+		Sync: func(_ context.Context, config Config, _ Secrets) error {
 			ran = config
 			return nil
 		},
@@ -165,16 +168,16 @@ func TestSyncRunsOnlyWhenTheConnectorDeclaresIt(t *testing.T) {
 
 func TestNotifyRunsOnlyWhenTheConnectorDeclaresIt(t *testing.T) {
 	ctx := context.Background()
-	config := ConnectorConfig{Instance: testInstance(t), Dir: "dir"}
+	config := Config{Instance: testInstance(t), Dir: "dir"}
 	if got := standardConnector().NotifyEvery(); got != 0 {
 		t.Fatalf("NotifyEvery without a hook = %v, want 0", got)
 	}
 	if notices, err := standardConnector().Notify(ctx, config, nil); err != nil || notices != nil {
 		t.Fatalf("Notify without a hook = %v, %v, want nothing", notices, err)
 	}
-	var ran ConnectorConfig
-	notifying := standardConnector().WithHooks(ConnectorHooks{
-		Notify: func(_ context.Context, config ConnectorConfig, _ ConnectorSecrets) ([]OperatorNotice, error) {
+	var ran Config
+	notifying := standardConnector().WithHooks(Hooks{
+		Notify: func(_ context.Context, config Config, _ Secrets) ([]OperatorNotice, error) {
 			ran = config
 			return []OperatorNotice{{Key: "due", Params: map[string]any{"title": "call"}}}, nil
 		},
@@ -190,7 +193,7 @@ func TestNotifyRunsOnlyWhenTheConnectorDeclaresIt(t *testing.T) {
 }
 
 func TestNotifyEveryIsZeroWithoutANotifyHook(t *testing.T) {
-	period := standardConnector().WithHooks(ConnectorHooks{NotifyEvery: time.Minute})
+	period := standardConnector().WithHooks(Hooks{NotifyEvery: time.Minute})
 	if got := period.NotifyEvery(); got != 0 {
 		t.Fatalf("NotifyEvery with a period but no Notify hook = %v, want 0 so the host runs no loop", got)
 	}
@@ -198,13 +201,13 @@ func TestNotifyEveryIsZeroWithoutANotifyHook(t *testing.T) {
 
 func TestAcknowledgeReachesOnlyAConnectorThatDeclaresIt(t *testing.T) {
 	ctx := context.Background()
-	config := ConnectorConfig{Instance: testInstance(t), Dir: "dir"}
+	config := Config{Instance: testInstance(t), Dir: "dir"}
 	if err := standardConnector().Acknowledge(ctx, config, nil, []string{"r1"}); err != nil {
 		t.Fatalf("Acknowledge without a hook = %v, want nothing", err)
 	}
 	var acked []string
-	acking := standardConnector().WithHooks(ConnectorHooks{
-		Acknowledge: func(_ context.Context, _ ConnectorConfig, _ ConnectorSecrets, ids []string) error {
+	acking := standardConnector().WithHooks(Hooks{
+		Acknowledge: func(_ context.Context, _ Config, _ Secrets, ids []string) error {
 			acked = ids
 			return nil
 		},
@@ -216,8 +219,8 @@ func TestAcknowledgeReachesOnlyAConnectorThatDeclaresIt(t *testing.T) {
 		t.Fatalf("acknowledged %v, want the two identifiers", acked)
 	}
 	called := false
-	counting := standardConnector().WithHooks(ConnectorHooks{
-		Acknowledge: func(context.Context, ConnectorConfig, ConnectorSecrets, []string) error {
+	counting := standardConnector().WithHooks(Hooks{
+		Acknowledge: func(context.Context, Config, Secrets, []string) error {
 			called = true
 			return nil
 		},
