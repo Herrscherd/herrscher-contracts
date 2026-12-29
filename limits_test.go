@@ -73,10 +73,11 @@ func TestLimitWindowUnmarshalRefusesUnknownText(t *testing.T) {
 }
 
 func TestEventCarriesModelUsageOnTheWire(t *testing.T) {
-	want := Event{Body: ReplyEvent{Spend: Spend{Cost: 0.03, Models: []ModelUsage{
-		{Model: "model-opus-5-5", In: 1200, Out: 300, CacheRead: 9000, CacheCreate: 400, Cost: 0.025},
-		{Model: "model-haiku-5-5", In: 800, Out: 90, Cost: 0.005},
-	}}},
+	want := Event{
+		Body: ReplyEvent{Spend: Spend{Cost: 0.03, Models: []ModelUsage{
+			{Model: "model-opus-5-5", In: 1200, Out: 300, CacheRead: 9000, CacheCreate: 400, Cost: 0.025},
+			{Model: "model-haiku-5-5", In: 800, Out: 90, Cost: 0.005},
+		}}},
 	}
 	raw, err := json.Marshal(want)
 	if err != nil {
