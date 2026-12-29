@@ -31,7 +31,7 @@ func TestSubagentOmitsWhatItDoesNotCarry(t *testing.T) {
 }
 
 func TestEventCarriesPanels(t *testing.T) {
-	b, err := json.Marshal(Event{T: "todos", Todos: []TodoItem{{Text: "x", State: "pending"}}})
+	b, err := json.Marshal(Event{Body: TodosEvent{Todos: []TodoItem{{Text: "x", State: "pending"}}}})
 	if err != nil {
 		t.Fatal(err)
 	}

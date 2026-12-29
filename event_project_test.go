@@ -7,7 +7,7 @@ import (
 )
 
 func TestEventCarriesTheSettledProject(t *testing.T) {
-	b, err := json.Marshal(Event{T: "reply", Done: true, Project: "acme"})
+	b, err := json.Marshal(Event{Body: ReplyEvent{Project: "acme"}})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -18,13 +18,13 @@ func TestEventCarriesTheSettledProject(t *testing.T) {
 	if err := json.Unmarshal(b, &back); err != nil {
 		t.Fatal(err)
 	}
-	if back.Project != "acme" {
-		t.Fatalf("Project = %q, want %q", back.Project, "acme")
+	if back.Body.(ReplyEvent).Project != "acme" {
+		t.Fatalf("Project = %q, want %q", back.Body.(ReplyEvent).Project, "acme")
 	}
 }
 
 func TestEventWithoutAProjectStaysByteIdentical(t *testing.T) {
-	b, err := json.Marshal(Event{T: "reply", Done: true})
+	b, err := json.Marshal(Event{Body: ReplyEvent{}})
 	if err != nil {
 		t.Fatal(err)
 	}

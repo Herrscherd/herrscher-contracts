@@ -261,10 +261,10 @@ func TestSessionInfoHostBranchAccountRoundTripWhenSet(t *testing.T) {
 }
 
 func TestEventOriginIsOmittedWhenUnsetAndRoundTripsWhenSet(t *testing.T) {
-	if _, present := wireFieldsOf(t, Event{T: "input"})["origin"]; present {
+	if _, present := wireFieldsOf(t, Event{Body: InputEvent{}})["origin"]; present {
 		t.Fatal("wire JSON has an origin key for an event without one, want it omitted")
 	}
-	event := Event{T: "input", Origin: "discord"}
+	event := Event{Body: InputEvent{Origin: "discord"}}
 	if got := wireFieldsOf(t, event)["origin"]; got != "discord" {
 		t.Fatalf("wire origin = %v, want discord", got)
 	}
@@ -276,7 +276,7 @@ func TestEventOriginIsOmittedWhenUnsetAndRoundTripsWhenSet(t *testing.T) {
 	if err != nil {
 		t.Fatalf("decode %s: %v", encoded, err)
 	}
-	if back.Origin != "discord" {
-		t.Fatalf("decoded origin = %q, want discord", back.Origin)
+	if origin := back.Body.(InputEvent).Origin; origin != "discord" {
+		t.Fatalf("decoded origin = %q, want discord", origin)
 	}
 }

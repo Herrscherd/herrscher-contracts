@@ -13,7 +13,8 @@ import (
 
 const goldenEventDir = "testdata/events"
 
-func TestGoldenEventsReadAndWriteTheSameText(t *testing.T) {
+func goldenEventFiles(t *testing.T) []string {
+	t.Helper()
 	files, err := filepath.Glob(filepath.Join(goldenEventDir, "*.json"))
 	if err != nil {
 		t.Fatal(err)
@@ -21,7 +22,11 @@ func TestGoldenEventsReadAndWriteTheSameText(t *testing.T) {
 	if len(files) == 0 {
 		t.Fatal("no golden event in " + goldenEventDir)
 	}
-	for _, file := range files {
+	return files
+}
+
+func TestGoldenEventsReadAndWriteTheSameText(t *testing.T) {
+	for _, file := range goldenEventFiles(t) {
 		t.Run(strings.TrimSuffix(filepath.Base(file), ".json"), func(t *testing.T) {
 			want, err := os.ReadFile(file)
 			if err != nil {

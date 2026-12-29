@@ -7,28 +7,24 @@ import (
 	"fmt"
 	"strings"
 	"testing"
-	"time"
 
 	"github.com/Herrscherd/herrscher-contracts/echotest"
 )
 
 func richEvent() Event {
 	return Event{
-		T: "reply", Who: "alice", Origin: "discord", AuthorID: "42", From: "lead", AtMillis: 1795000000123, Text: "done", Notice: &Notice{Code: CodeMCPSignInRequired, Args: []Arg{Text("Name", "notion"), Text("Command", "mcp connect notion")}}, Value: "2", Done: true, Outcome: TurnInterrupted, Cost: 0.0042,
-		Tokens: 55, TokensIn: 30, CacheRead: 12, CacheCreate: 3,
-		Models:   []ModelUsage{{Model: "opus", In: 30, Out: 55, Cost: 0.004}},
-		Injected: []InjectedPart{{Part: ContextMemory, Tokens: 120}},
-		Resume:   "resume-1", Project: "acme", Attachments: []string{"shot.png"},
-		Turn:               &TurnContext{Place: TurnPlace{Platform: "Discord", PlatformKind: "discord", Server: "herrscher", Room: "general", RoomKind: RoomChannel}, Speaker: TurnSpeaker{Name: "alice", ID: "42"}, Shared: true, Opening: true, Capabilities: []string{"dm"}, Recent: []TurnMessage{{Author: "bob", Text: "hi"}}, Quoted: &TurnMessage{Author: "bob", Text: "earlier"}, Playbook: "pr-job"},
-		Summary:            &TurnSummary{Files: new(3), Tests: TestsPassed, DurationMs: new(int64(42000)), ReadyToPush: true},
-		SessionIncarnation: "session-42-v3", TurnID: "turn-8f31", Agent: "reviewer", Delegated: true,
-		Coordination: &CoordinationEvent{Kind: "delegated", SourceSession: "lead", Agent: "roblox-scripter"},
-		Queue:        &QueueChange{Op: QueueAdded},
-		Todos:        []TodoItem{{Text: "write the test", State: "doing"}},
-		Subagent:     &Subagent{ID: "sub-1", Name: "scout", Kind: "explore", State: "active"},
-		ToolCall:     &ToolCall{ID: "call-1", Tool: "bash", Detail: "go test", State: ToolCallStarted, At: time.Date(2026, time.November, 22, 10, 30, 15, 250000000, time.FixedZone("CET", 3600))},
+		SessionIncarnation: "session-42-v3", TurnID: "turn-8f31", Agent: "reviewer", AtMillis: 1795000000123,
+		Body: ReplyEvent{
+			Text: "done", Outcome: TurnInterrupted,
+			Spend:    Spend{Cost: 0.0042, Tokens: 55, TokensIn: 30, CacheRead: 12, CacheCreate: 3, Models: []ModelUsage{{Model: "opus", In: 30, Out: 55, Cost: 0.004}}},
+			Injected: []InjectedPart{{Part: ContextMemory, Tokens: 120}},
+			Resume:   "resume-1", Project: "acme",
+			Summary: &TurnSummary{Files: new(3), Tests: TestsPassed, DurationMs: new(int64(42000)), ReadyToPush: true},
+		},
 	}
 }
+
+const everyWireField = `{"t":"input","who":"alice","origin":"discord","from":"lead","author_id":"42","message_id":"m-1","text":"done","notice":{"code":55,"args":[{"name":"Name","kind":1,"value":"notion"}]},"value":"2","done":true,"outcome":"interrupted","cost":0.0042,"tokens":55,"tokens_in":30,"cache_read":12,"cache_create":3,"models":[{"model":"opus","in":30,"out":55,"cost":0.004}],"injected":[{"part":"memory","tokens":120}],"resume":"resume-1","project":"acme","attachments":["shot.png"],"turn":{"place":{"platform":"Discord","platform_kind":"discord","server":"herrscher","room":"general","room_kind":"channel"},"speaker":{"name":"alice","id":"42"},"shared":true,"opening":true},"summary":{"files":3,"tests":"passed","duration_ms":42000,"ready_to_push":true},"session_incarnation":"session-42-v3","turn_id":"turn-8f31","agent":"reviewer","delegated":true,"coordination":{"kind":"delegated","source_session":"lead"},"queue":{"op":"added"},"todos":[{"text":"write the test","state":"doing"}],"subagent":{"id":"sub-1","name":"scout","kind":"explore","state":"active"},"tool_call":{"id":"call-1","tool":"bash","detail":"go test","state":"started","at":"2026-11-22T10:30:15.25+01:00"},"at_ms":1795000000123}`
 
 func TestEventRoundTripKeepsEveryField(t *testing.T) {
 	encoded, err := json.Marshal(richEvent())
@@ -48,22 +44,26 @@ func TestEventRoundTripKeepsEveryField(t *testing.T) {
 	}
 }
 
-type eventEnvelope struct {
-	Event
-
-	Session string `json:"session"`
+func TestEveryWireFieldOfAnEventHasAType(t *testing.T) {
+	var fields map[string]json.RawMessage
+	if err := json.Unmarshal([]byte(everyWireField), &fields); err != nil {
+		t.Fatalf("Unmarshal(fields) error = %v", err)
+	}
+	if got := len(fields); got != len(eventWireFields()) {
+		t.Fatalf("sample names %d fields, the wire has %d", got, len(eventWireFields()))
+	}
 }
 
-func TestEmbeddingEventKeepsTheOuterDecoding(t *testing.T) {
-	var envelope eventEnvelope
-	if err := json.Unmarshal([]byte(`{"t":"reply","session":"s1"}`), &envelope); err != nil {
+func TestEventFrameDecodesFlatAndKeepsItsStamp(t *testing.T) {
+	var frame EventFrame
+	if err := json.Unmarshal([]byte(`{"t":"reply","done":true,"protocol":1,"session":"s1","seq":7,"turn_id":"turn-1"}`), &frame); err != nil {
 		t.Fatalf("Unmarshal() error = %v", err)
 	}
-	if envelope.Session != "s1" {
-		t.Fatalf("Session = %q, want %q: the embedded Event must not capture the decoding", envelope.Session, "s1")
+	if frame.Session != "s1" || frame.Seq != 7 || frame.Protocol != 1 || frame.TurnID != "turn-1" {
+		t.Fatalf("frame = %+v, want the session, seq, protocol and turn read flat", frame)
 	}
-	if envelope.T != "reply" {
-		t.Fatalf("T = %q, want %q", envelope.T, "reply")
+	if _, ok := frame.Body.(ReplyEvent); !ok {
+		t.Fatalf("Body = %T, want ReplyEvent", frame.Body)
 	}
 }
 
@@ -161,13 +161,10 @@ func TestDecodeEventLeavesASyntaxErrorUnwrapped(t *testing.T) {
 	}
 }
 
-func TestDecodeEventNullIsTheZeroEvent(t *testing.T) {
-	got, err := DecodeEvent([]byte(`null`))
-	if err != nil {
-		t.Fatalf("DecodeEvent(null) error = %v", err)
-	}
-	if got.T != "" || got.ToolCall != nil || len(got.Models) != 0 {
-		t.Fatalf("DecodeEvent(null) = %+v, want the zero Event", got)
+func TestDecodeEventNullNamesNoType(t *testing.T) {
+	_, err := DecodeEvent([]byte(`null`))
+	if !errors.Is(err, ErrUnknownEventType) || !errors.Is(err, ErrInvalidEvent) {
+		t.Fatalf("DecodeEvent(null) = %v, want ErrInvalidEvent wrapping ErrUnknownEventType", err)
 	}
 }
 
@@ -183,12 +180,8 @@ func TestPlainUnmarshalKeepsTheStandardLibraryTypeError(t *testing.T) {
 }
 
 func TestDecodeEventNamesEveryWireFieldOfAWrongJSONType(t *testing.T) {
-	encoded, err := json.Marshal(richEvent())
-	if err != nil {
-		t.Fatalf("Marshal() error = %v", err)
-	}
 	var fields map[string]json.RawMessage
-	if err = json.Unmarshal(encoded, &fields); err != nil {
+	if err := json.Unmarshal([]byte(everyWireField), &fields); err != nil {
 		t.Fatalf("Unmarshal(fields) error = %v", err)
 	}
 	for key, value := range fields {
@@ -221,17 +214,17 @@ func wrongJSONValueFor(value json.RawMessage) string {
 }
 
 func TestDecodeEventAcceptsNegativeZeroOnASignedField(t *testing.T) {
-	event, err := DecodeEvent([]byte(`{"t":"x","tokens":-0}`))
+	event, err := DecodeEvent([]byte(`{"t":"chunk","tokens":-0}`))
 	if err != nil {
 		t.Fatalf("DecodeEvent = %v, want -0 accepted on a signed field", err)
 	}
-	if event.Tokens != 0 {
-		t.Fatalf("Tokens = %d, want 0", event.Tokens)
+	if got := event.Body.(ChunkEvent).Tokens; got != 0 {
+		t.Fatalf("Tokens = %d, want 0", got)
 	}
 }
 
 func TestEventRoundTripKeepsTurnFailedOutcome(t *testing.T) {
-	encoded, err := json.Marshal(Event{T: "reply", Done: true, Outcome: TurnFailed})
+	encoded, err := json.Marshal(Event{Body: ReplyEvent{Outcome: TurnFailed}})
 	if err != nil {
 		t.Fatalf("Marshal() error = %v", err)
 	}
@@ -239,8 +232,8 @@ func TestEventRoundTripKeepsTurnFailedOutcome(t *testing.T) {
 	if err != nil {
 		t.Fatalf("DecodeEvent(%s) error = %v", encoded, err)
 	}
-	if got.Outcome != TurnFailed {
-		t.Fatalf("decoded outcome = %q, want %q", got.Outcome, TurnFailed)
+	if got.Body.(ReplyEvent).Outcome != TurnFailed {
+		t.Fatalf("decoded outcome = %q, want %q", got.Body.(ReplyEvent).Outcome, TurnFailed)
 	}
 	again, err := json.Marshal(got)
 	if err != nil {
@@ -252,14 +245,14 @@ func TestEventRoundTripKeepsTurnFailedOutcome(t *testing.T) {
 }
 
 func TestEventAtMillisIsMillisecondsAndOmittedWhenUnset(t *testing.T) {
-	stamped, err := json.Marshal(Event{T: "reply", AtMillis: 1795000000123})
+	stamped, err := json.Marshal(Event{Body: ReplyEvent{}, AtMillis: 1795000000123})
 	if err != nil {
 		t.Fatalf("Marshal() error = %v", err)
 	}
 	if !strings.Contains(string(stamped), `"at_ms":1795000000123`) {
 		t.Fatalf("stamped event lost its instant: %s", stamped)
 	}
-	unset, err := json.Marshal(Event{T: "reply"})
+	unset, err := json.Marshal(Event{Body: ReplyEvent{}})
 	if err != nil {
 		t.Fatalf("Marshal() error = %v", err)
 	}
@@ -288,8 +281,8 @@ func TestDecodeEventKeepsEveryQueueOperation(t *testing.T) {
 		if err != nil {
 			t.Fatalf("DecodeEvent(%s) = %v", op, err)
 		}
-		if event.Queue == nil || event.Queue.Op != op {
-			t.Fatalf("DecodeEvent(%s) kept %+v, want the operation", op, event.Queue)
+		if queue, ok := event.Body.(QueueEvent); !ok || queue.Op != op {
+			t.Fatalf("DecodeEvent(%s) kept %+v, want the operation", op, event.Body)
 		}
 	}
 }

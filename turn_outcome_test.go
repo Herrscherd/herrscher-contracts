@@ -37,7 +37,7 @@ func TestTurnOutcomeEmptyIsACompletedTurn(t *testing.T) {
 	if err != nil || outcome != "" {
 		t.Fatalf("ParseTurnOutcome(\"\") = %q, %v, want the completed turn", outcome, err)
 	}
-	encoded, err := json.Marshal(Event{T: "reply", Done: true})
+	encoded, err := json.Marshal(Event{Body: ReplyEvent{}})
 	if err != nil {
 		t.Fatalf("Marshal() error = %v", err)
 	}

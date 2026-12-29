@@ -162,33 +162,35 @@ func TestToolCallUnmarshalDecodesValidWire(t *testing.T) {
 }
 
 func TestEventWithToolCallKeepsWireForm(t *testing.T) {
-	want := Event{T: "status", ToolCall: &ToolCall{ID: "c1", Tool: "Bash", State: ToolCallStarted}}
+	want := Event{Body: StatusToolEvent{ToolCall: &ToolCall{ID: "c1", Tool: "Bash", State: ToolCallStarted}}}
 	const wantJSON = `{"t":"status","tool_call":{"id":"c1","tool":"Bash","state":"started"}}`
 	assertJSONRoundTrip(t, want, wantJSON, func(raw []byte) (any, error) {
 		var got Event
 		err := json.Unmarshal(raw, &got)
-		if err == nil && (got.ToolCall == nil || !sameWire(*got.ToolCall, *want.ToolCall)) {
-			t.Fatalf("Event decoded ToolCall %+v, want %+v", got.ToolCall, want.ToolCall)
+		status, _ := got.Body.(StatusToolEvent)
+		if err == nil && (status.ToolCall == nil || !sameWire(*status.ToolCall, *want.Body.(StatusToolEvent).ToolCall)) {
+			t.Fatalf("Event decoded ToolCall %+v, want %+v", status.ToolCall, want.Body)
 		}
 		return got, err
 	})
 }
 
 func TestEventWithFailedToolCallKeepsWireForm(t *testing.T) {
-	want := Event{T: "status", ToolCall: &ToolCall{ID: "c1", Tool: "Bash", State: ToolCallFailed, Error: "exit 1"}}
+	want := Event{Body: StatusToolEvent{ToolCall: &ToolCall{ID: "c1", Tool: "Bash", State: ToolCallFailed, Error: "exit 1"}}}
 	const wantJSON = `{"t":"status","tool_call":{"id":"c1","tool":"Bash","state":"failed","error":"exit 1"}}`
 	assertJSONRoundTrip(t, want, wantJSON, func(raw []byte) (any, error) {
 		var got Event
 		err := json.Unmarshal(raw, &got)
-		if err == nil && (got.ToolCall == nil || !sameWire(*got.ToolCall, *want.ToolCall)) {
-			t.Fatalf("Event decoded ToolCall %+v, want %+v", got.ToolCall, want.ToolCall)
+		status, _ := got.Body.(StatusToolEvent)
+		if err == nil && (status.ToolCall == nil || !sameWire(*status.ToolCall, *want.Body.(StatusToolEvent).ToolCall)) {
+			t.Fatalf("Event decoded ToolCall %+v, want %+v", status.ToolCall, want.Body)
 		}
 		return got, err
 	})
 }
 
 func TestEventWithoutToolCallOmitsIt(t *testing.T) {
-	got, err := json.Marshal(Event{T: "status"})
+	got, err := json.Marshal(Event{Body: StatusTextEvent{}})
 	if err != nil {
 		t.Fatalf("Marshal(Event without ToolCall): %v", err)
 	}
@@ -199,13 +201,14 @@ func TestEventWithoutToolCallOmitsIt(t *testing.T) {
 
 func TestEventToolCallKeepsObservedTime(t *testing.T) {
 	at := time.Date(2026, 11, 22, 10, 0, 0, 0, time.UTC)
-	want := Event{T: "status", ToolCall: &ToolCall{ID: "c1", Tool: "Bash", State: ToolCallFailed, At: at, Error: "exit 1"}}
+	want := Event{Body: StatusToolEvent{ToolCall: &ToolCall{ID: "c1", Tool: "Bash", State: ToolCallFailed, At: at, Error: "exit 1"}}}
 	const wantJSON = `{"t":"status","tool_call":{"id":"c1","tool":"Bash","state":"failed","at":"2026-11-22T10:00:00Z","error":"exit 1"}}`
 	assertJSONRoundTrip(t, want, wantJSON, func(raw []byte) (any, error) {
 		var got Event
 		err := json.Unmarshal(raw, &got)
-		if err == nil && (got.ToolCall == nil || !got.ToolCall.At.Equal(at) || got.ToolCall.State != ToolCallFailed) {
-			t.Fatalf("Event decoded ToolCall %+v, want %+v", got.ToolCall, want.ToolCall)
+		status, _ := got.Body.(StatusToolEvent)
+		if err == nil && (status.ToolCall == nil || !status.ToolCall.At.Equal(at) || status.ToolCall.State != ToolCallFailed) {
+			t.Fatalf("Event decoded ToolCall %+v, want %+v", status.ToolCall, want.Body)
 		}
 		return got, err
 	})
@@ -214,7 +217,7 @@ func TestEventToolCallKeepsObservedTime(t *testing.T) {
 func TestToolCallMarshalRefusesMalformedCallsInEvent(t *testing.T) {
 	for name, call := range invalidToolCalls() {
 		t.Run(name, func(t *testing.T) {
-			_, err := json.Marshal(Event{T: "status", ToolCall: &call})
+			_, err := json.Marshal(Event{Body: StatusToolEvent{ToolCall: &call}})
 			if !errors.Is(err, ErrInvalidToolCall) {
 				t.Fatalf("Marshal(Event with %s) error = %v, want ErrInvalidToolCall", name, err)
 			}
@@ -223,7 +226,7 @@ func TestToolCallMarshalRefusesMalformedCallsInEvent(t *testing.T) {
 }
 
 func TestEventMarshalWrapsToolCallRefusalInMarshalerError(t *testing.T) {
-	_, err := json.Marshal(Event{T: "status", ToolCall: &ToolCall{Tool: "Bash", State: ToolCallStarted}})
+	_, err := json.Marshal(Event{Body: StatusToolEvent{ToolCall: &ToolCall{Tool: "Bash", State: ToolCallStarted}}})
 	if !errors.Is(err, ErrInvalidToolCall) {
 		t.Fatalf("Marshal(Event with empty id) error = %v, want ErrInvalidToolCall", err)
 	}
