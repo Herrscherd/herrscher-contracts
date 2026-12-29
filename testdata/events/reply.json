@@ -1,0 +1,1 @@
+{"t":"reply","text":"Fait.","done":true,"cost":0.0042,"tokens":55,"tokens_in":30,"cache_read":12,"cache_create":3,"injected":[{"part":"memory","tokens":120}],"resume":"resume-1","project":"acme","summary":{"files":3,"tests":"passed","duration_ms":42000,"ready_to_push":true},"session_incarnation":"s-2","turn_id":"turn-8f31"}

@@ -1,0 +1,1 @@
+{"t":"input","who":"alice","origin":"discord","from":"lead","author_id":"42","text":"Résume le fichier","attachments":["shot.png"],"turn":{"place":{"platform":"Discord","platform_kind":"discord","server":"herrscher","room":"general","room_kind":"channel"},"speaker":{"name":"alice","id":"42"},"shared":true,"opening":true,"recent":[{"author":"bob","text":"hi"}]}}
