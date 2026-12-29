@@ -10,7 +10,7 @@ func declaredParams(t *testing.T) map[string][]string {
 	t.Helper()
 	declared := make(map[string][]string, len(Codes()))
 	for _, code := range Codes() {
-		if _, known := code.params(); !known {
+		if _, known := code.row(); !known {
 			t.Fatalf("code %q has no declared params", code.Key())
 		}
 		declared[code.Key()] = code.Params()
