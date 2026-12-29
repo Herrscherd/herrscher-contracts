@@ -4,13 +4,14 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"io/fs"
 	"net/http"
 	"slices"
 	"strings"
 	"unicode"
 
-	"github.com/Herrscherd/herrscher-contracts/i18n"
+	"github.com/Herrscherd/herrscher-contracts/internal/catalogkeys"
+	"github.com/Herrscherd/herrscher-contracts/internal/controlchar"
+	"github.com/Herrscherd/herrscher-contracts/internal/envname"
 )
 
 // Errors returned by ValidateSetup, matched with errors.Is.
@@ -127,11 +128,11 @@ func ValidateSetup(plugin *Plugin) error {
 	if setup.Module == "" || setup.Module[0] == '-' || strings.ContainsFunc(setup.Module, notModuleRune) {
 		return ErrSetupModule
 	}
-	texts, err := newPluginTexts(plugin.Catalog, ErrSetupText)
+	texts, err := catalogkeys.Load(plugin.Catalog, ErrSetupText)
 	if err != nil {
 		return err
 	}
-	if err := texts.need("about", setup.About); err != nil {
+	if err := texts.Need("about", setup.About); err != nil {
 		return err
 	}
 	if err := validateTrial(setup.Trial); err != nil {
@@ -161,46 +162,11 @@ func validateTrial(trial func(string) []string) error {
 	return nil
 }
 
-type pluginTexts struct {
-	catalog *i18n.Catalog
-	missing error
-}
-
-func newPluginTexts(source fs.FS, missing error) (pluginTexts, error) {
-	if source == nil {
-		return pluginTexts{missing: missing}, nil
-	}
-	catalog, err := i18n.NewCatalog(nil, source)
-	if err != nil {
-		return pluginTexts{}, fmt.Errorf("plugin catalog: %w", err)
-	}
-	return pluginTexts{catalog: catalog, missing: missing}, nil
-}
-
-func (c pluginTexts) need(where, key string) error {
-	if key == "" || c.catalog == nil || !c.catalog.Has(key) {
-		return fmt.Errorf("%s %q: %w", where, key, c.missing)
-	}
-	return nil
-}
-
-func (c pluginTexts) allow(where string, keys ...string) error {
-	for _, key := range keys {
-		if key == "" {
-			continue
-		}
-		if err := c.need(where, key); err != nil {
-			return err
-		}
-	}
-	return nil
-}
-
-func (s *SetupScreen) validate(texts pluginTexts, loginDeclared bool) error {
+func (s *SetupScreen) validate(texts catalogkeys.Keys, loginDeclared bool) error {
 	if len(s.Modes) == 0 {
 		return ErrSetupScreen
 	}
-	if err := texts.allow("screen", s.Title, s.Intro); err != nil {
+	if err := texts.Allow("screen", s.Title, s.Intro); err != nil {
 		return err
 	}
 	seen := make(map[string]bool)
@@ -216,20 +182,20 @@ func (s *SetupScreen) validate(texts pluginTexts, loginDeclared bool) error {
 	return nil
 }
 
-func (m *SetupMode) validate(texts pluginTexts, several bool, seen map[string]bool) error {
-	if m.Form != "" && !m.Form.known() {
+func (m *SetupMode) validate(texts catalogkeys.Keys, several bool, seen map[string]bool) error {
+	if m.Form != "" && !m.Form.Known() {
 		return ErrSetupForm
 	}
-	if err := texts.allow("mode", m.Label, m.Hint, m.Action); err != nil {
+	if err := texts.Allow("mode", m.Label, m.Hint, m.Action); err != nil {
 		return err
 	}
 	if several && m.Form != LoginKey {
-		if err := texts.need("mode label", m.Label); err != nil {
+		if err := texts.Need("mode label", m.Label); err != nil {
 			return err
 		}
 	}
 	if m.Check.Run != nil && m.Form == "" {
-		if err := texts.need("mode action", m.Action); err != nil {
+		if err := texts.Need("mode action", m.Action); err != nil {
 			return err
 		}
 	}
@@ -246,11 +212,11 @@ func (m *SetupMode) validate(texts pluginTexts, several bool, seen map[string]bo
 	return nil
 }
 
-func (f *SetupField) validate(texts pluginTexts, worded bool, seen map[string]bool) error {
-	if f.Key == "" || hasControlChar(f.Key) {
+func (f *SetupField) validate(texts catalogkeys.Keys, worded bool, seen map[string]bool) error {
+	if f.Key == "" || controlchar.In(f.Key) {
 		return ErrSetupField
 	}
-	if f.Env != "" && !validEnvName(f.Env) {
+	if f.Env != "" && !envname.Valid(f.Env) {
 		return ErrSetupEnv
 	}
 	if f.Summary && (f.Secret || f.Env == "") {
@@ -263,9 +229,9 @@ func (f *SetupField) validate(texts pluginTexts, worded bool, seen map[string]bo
 		seen[name] = name != "env "
 	}
 	if !worded || f.Label != "" {
-		if err := texts.need("label", f.Label); err != nil {
+		if err := texts.Need("label", f.Label); err != nil {
 			return err
 		}
 	}
-	return texts.allow("hint", f.Hint)
+	return texts.Allow("hint", f.Hint)
 }

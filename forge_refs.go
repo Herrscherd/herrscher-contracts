@@ -3,6 +3,8 @@ package contracts
 import (
 	"fmt"
 	"strings"
+
+	"github.com/Herrscherd/herrscher-contracts/internal/ascii"
 )
 
 const maxBranchNameBytes = 255
@@ -121,7 +123,7 @@ func validBranchName(text string) bool {
 	if text == "" || len(text) > maxBranchNameBytes || text == "@" || text == "HEAD" || strings.HasPrefix(text, "-") || strings.HasSuffix(text, ".") {
 		return false
 	}
-	if strings.Contains(text, "..") || strings.Contains(text, "@{") || !allBytes(text, isBranchNameByte) {
+	if strings.Contains(text, "..") || strings.Contains(text, "@{") || !ascii.All(text, isBranchNameByte) {
 		return false
 	}
 	for _, component := range strings.Split(text, "/") {

@@ -29,7 +29,7 @@ func (q PullRequestQuery) Listed() []PullRequestState {
 // Validate returns an error matching [ErrInvalidPullRequestQuery] when a state of States is not one of the declared states.
 func (q PullRequestQuery) Validate() error {
 	for index := range q.States {
-		if !q.States[index].isKnown() {
+		if !slices.Contains(PullRequestStates(), q.States[index]) {
 			return fmt.Errorf("state %d: %w", int(q.States[index]), ErrInvalidPullRequestQuery)
 		}
 	}
@@ -73,7 +73,7 @@ func NewPullRequestSummary(fields PullRequestFields) (PullRequestSummary, error)
 	if fields.Ref.number == 0 || fields.Head.IsZero() || fields.Base.IsZero() {
 		return PullRequestSummary{}, ErrInvalidRef
 	}
-	if !fields.State.isKnown() {
+	if !slices.Contains(PullRequestStates(), fields.State) {
 		return PullRequestSummary{}, fmt.Errorf("pull request %d state %d: %w", fields.Ref.number, int(fields.State), ErrUnknownPullRequestState)
 	}
 	return PullRequestSummary{

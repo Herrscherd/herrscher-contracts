@@ -4,13 +4,13 @@ import (
 	"errors"
 	"fmt"
 	"strings"
-	"unicode"
-	"unicode/utf8"
+
+	"github.com/Herrscherd/herrscher-contracts/internal/connectorword"
+	"github.com/Herrscherd/herrscher-contracts/internal/pathtext"
 )
 
 const (
-	maxConnectorWordBytes = 32
-	maxScopedPathBytes    = 1024
+	maxScopedPathBytes = 1024
 )
 
 var (
@@ -27,7 +27,7 @@ type ConnectorName struct {
 
 // ParseConnectorName checks an instance name: 1 to 32 lowercase letters, digits, - or _, starting with a letter or a digit.
 func ParseConnectorName(raw string) (ConnectorName, error) {
-	if !validConnectorWord(raw) {
+	if !connectorword.Valid(raw) {
 		return ConnectorName{}, ErrInvalidConnectorWord
 	}
 	return ConnectorName{value: raw}, nil
@@ -38,19 +38,6 @@ func (n ConnectorName) String() string { return n.value }
 
 // IsZero reports whether the name is the zero value, which names no instance.
 func (n ConnectorName) IsZero() bool { return n.value == "" }
-
-func validConnectorWord(raw string) bool {
-	if raw == "" || len(raw) > maxConnectorWordBytes {
-		return false
-	}
-	for index, char := range raw {
-		lowerOrDigit := (char >= 'a' && char <= 'z') || (char >= '0' && char <= '9')
-		if !lowerOrDigit && (index == 0 || (char != '-' && char != '_')) {
-			return false
-		}
-	}
-	return true
-}
 
 // ScopedPath is a checked path inside a connector instance: relative, slash separated, UTF-8, at most 1024 bytes, with no empty, .
 type ScopedPath struct {
@@ -76,37 +63,7 @@ func scopedPathFault(raw string) string {
 	if trimmed == "" {
 		return ""
 	}
-	return pathFault(trimmed)
-}
-
-func pathFault(text string) string {
-	switch {
-	case strings.ContainsRune(text, '\\'):
-		return "holds a backslash"
-	case !utf8.ValidString(text):
-		return "not UTF-8"
-	case strings.ContainsFunc(text, unicode.IsControl):
-		return "holds a control character"
-	case strings.ContainsFunc(text, invisibleRune):
-		return "holds an invisible or format character"
-	}
-	for segment := range strings.SplitSeq(text, "/") {
-		switch segment {
-		case "":
-			return "holds an empty segment"
-		case ".", "..":
-			return "holds a . or .. segment"
-		}
-	}
-	return ""
-}
-
-func invisibleRune(char rune) bool {
-	if char == ' ' {
-		return false
-	}
-	return unicode.In(char, unicode.Cf, unicode.Co, unicode.Cs, unicode.Zs, unicode.Zl, unicode.Zp,
-		unicode.Other_Default_Ignorable_Code_Point, unicode.Variation_Selector, unicode.Noncharacter_Code_Point)
+	return pathtext.Fault(trimmed)
 }
 
 // String renders the path, empty for the root.

@@ -3,6 +3,7 @@ package contracts
 import (
 	"errors"
 	"fmt"
+	"slices"
 )
 
 // Role is a human role. RoleOwner is the most privileged and RoleViewer the least; RoleNone is the explicit absence of a role.
@@ -17,12 +18,17 @@ const (
 	RoleNone
 )
 
+// Roles lists every role, from the most privileged to the least, with RoleNone last.
+func Roles() []Role {
+	return []Role{RoleOwner, RoleOperator, RoleMember, RoleViewer, RoleNone}
+}
+
 // ErrUnknownRole reports a role name that is none of the roles.
 var ErrUnknownRole = errors.New("unknown role")
 
 // ParseRole returns the role named by its stored text, and an error wrapping ErrUnknownRole for any other text. The empty text is RoleNone.
 func ParseRole(name string) (Role, error) {
-	for _, role := range []Role{RoleOwner, RoleOperator, RoleMember, RoleViewer, RoleNone} {
+	for _, role := range Roles() {
 		if role.text() == name {
 			return role, nil
 		}
@@ -47,11 +53,7 @@ func (r Role) Covers(minimum Role) bool {
 }
 
 func (r Role) known() bool {
-	switch r {
-	case RoleOwner, RoleOperator, RoleMember, RoleViewer, RoleNone:
-		return true
-	}
-	return false
+	return slices.Contains(Roles(), r)
 }
 
 func (r Role) text() string {

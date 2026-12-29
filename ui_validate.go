@@ -10,9 +10,13 @@ import (
 	"path"
 	"slices"
 	"strings"
+
+	"github.com/Herrscherd/herrscher-contracts/internal/catalogkeys"
+	"github.com/Herrscherd/herrscher-contracts/internal/controlchar"
+	"github.com/Herrscherd/herrscher-contracts/internal/weburl"
 )
 
-// Errors returned by LoadUI and ValidateUI, matched with errors.Is.
+// Errors returned by LoadUISource, matched with errors.Is.
 var (
 	ErrUIAbsent         = errors.New("plugin has no ui folder")
 	ErrUIDeclaration    = errors.New("ui declaration is not a valid ui.json")
@@ -57,44 +61,43 @@ const (
 	uiObjectReference     = "$object/"
 )
 
-// ValidateUI checks the ui folder a plugin declares, nil included, wrapping the matching sentinel error when it is refused.
-func ValidateUI(plugin *Plugin) error {
-	if plugin.UI == nil {
-		return nil
-	}
-	_, err := LoadUI(plugin)
-	return err
+// UISource is what a ui folder is checked against: the kind of the plugin it belongs to, the plugin's catalog and the settings its manifest declares. Folder is the ui folder itself, nil when the plugin has none.
+type UISource struct {
+	Kind     string
+	Folder   fs.FS
+	Catalog  fs.FS
+	Settings []Setting
 }
 
-// LoadUI reads and checks the ui folder of a plugin, returning [ErrUIAbsent] when it has none.
-func LoadUI(plugin *Plugin) (UIBundle, error) {
-	if plugin.UI == nil {
+// LoadUISource reads and checks the ui folder of a plugin, returning [ErrUIAbsent] when it has none.
+func LoadUISource(source *UISource) (UIBundle, error) {
+	if source.Folder == nil {
 		return UIBundle{}, ErrUIAbsent
 	}
-	declaration, err := readUIDeclaration(plugin.UI)
+	declaration, err := readUIDeclaration(source.Folder)
 	if err != nil {
 		return UIBundle{}, err
 	}
-	icons, err := readUIIcons(plugin.UI)
+	icons, err := readUIIcons(source.Folder)
 	if err != nil {
 		return UIBundle{}, err
 	}
-	texts, err := newPluginTexts(plugin.Catalog, ErrUIText)
+	texts, err := catalogkeys.Load(source.Catalog, ErrUIText)
 	if err != nil {
 		return UIBundle{}, err
 	}
 	check := uiCheck{
-		kind:     plugin.Manifest.Kind,
+		kind:     source.Kind,
 		texts:    texts,
 		icons:    icons,
 		views:    make(map[string][]string, len(declaration.Views)),
 		ids:      make(map[string]bool),
-		settings: plugin.Manifest.Config,
+		settings: source.Settings,
 	}
 	if err := check.declaration(&declaration); err != nil {
 		return UIBundle{}, err
 	}
-	return UIBundle{Kind: plugin.Manifest.Kind, Declaration: declaration, Icons: icons}, nil
+	return UIBundle{Kind: source.Kind, Declaration: declaration, Icons: icons}, nil
 }
 
 func readUIDeclaration(folder fs.FS) (UIDeclaration, error) {
@@ -132,7 +135,7 @@ func readCapped(folder fs.FS, name string, limit int64) ([]byte, error) {
 
 type uiCheck struct {
 	kind     string
-	texts    pluginTexts
+	texts    catalogkeys.Keys
 	icons    map[string]string
 	views    map[string][]string
 	ids      map[string]bool
@@ -183,7 +186,7 @@ func (c *uiCheck) rail(declaration *UIDeclaration) error {
 		if err := c.element(entry.ID, entry.Label, entry.Icon); err != nil {
 			return err
 		}
-		if err := c.texts.allow("rail "+entry.ID, entry.Description); err != nil {
+		if err := c.texts.Allow("rail "+entry.ID, entry.Description); err != nil {
 			return err
 		}
 		if err := c.opens(entry.Opens, nil); err != nil {
@@ -201,7 +204,7 @@ func (c *uiCheck) rail(declaration *UIDeclaration) error {
 func (c *uiCheck) viewScreens(declaration *UIDeclaration) error {
 	for index := range declaration.Views {
 		view := &declaration.Views[index]
-		if err := c.texts.need("view "+view.ID, view.Title); err != nil {
+		if err := c.texts.Need("view "+view.ID, view.Title); err != nil {
 			return err
 		}
 		if err := c.screen(&view.Root, uiScope{viewParams: view.Params, wholeView: true}); err != nil {
@@ -318,7 +321,7 @@ func (c *uiCheck) editors(declaration *UIDeclaration) error {
 		if err := c.id(editor.ID); err != nil {
 			return err
 		}
-		if err := c.texts.allow("editor "+editor.ID, editor.Description); err != nil {
+		if err := c.texts.Allow("editor "+editor.ID, editor.Description); err != nil {
 			return err
 		}
 		if !slices.Contains(UIEditorNames(), editor.Editor) {
@@ -336,7 +339,7 @@ func (c *uiCheck) element(identifier, label string, icon UIIcon) error {
 	if err := c.id(identifier); err != nil {
 		return err
 	}
-	if err := c.texts.need(identifier, label); err != nil {
+	if err := c.texts.Need(identifier, label); err != nil {
 		return err
 	}
 	return c.icon(identifier, icon)
@@ -432,7 +435,7 @@ func (c *uiCheck) blockSelf(block *UIBlock, scope uiScope) error {
 	if !slices.Contains(UITones(), block.Tone) {
 		return fmt.Errorf("%s: %w", where, ErrUIValue)
 	}
-	if err := c.texts.allow(where, block.Title, block.Text, block.Empty); err != nil {
+	if err := c.texts.Allow(where, block.Title, block.Text, block.Empty); err != nil {
 		return err
 	}
 	if err := c.icon(where, block.Icon); err != nil {
@@ -462,7 +465,7 @@ func (c *uiCheck) link(block *UIBlock, scope uiScope) error {
 		}
 		return nil
 	}
-	if !httpsURL(block.Href) {
+	if !weburl.IsHTTPS(block.Href) {
 		return ErrUILink
 	}
 	return nil
@@ -476,7 +479,7 @@ func (c *uiCheck) fields(fields []UIField) error {
 		if !slices.Contains(UIFormats(), field.Format) {
 			return fmt.Errorf("field %q: %w", field.Path, ErrUIValue)
 		}
-		if err := c.texts.allow("field "+field.Path, field.Label); err != nil {
+		if err := c.texts.Allow("field "+field.Path, field.Label); err != nil {
 			return err
 		}
 	}
@@ -499,10 +502,10 @@ func (c *uiCheck) action(action *UIAction, scope uiScope) error {
 			return err
 		}
 	}
-	if err := c.texts.need("action", action.Label); err != nil {
+	if err := c.texts.Need("action", action.Label); err != nil {
 		return err
 	}
-	if err := c.texts.allow("action "+action.Label, action.Confirm); err != nil {
+	if err := c.texts.Allow("action "+action.Label, action.Confirm); err != nil {
 		return err
 	}
 	if err := c.icon("action "+action.Label, action.Icon); err != nil {
@@ -540,7 +543,7 @@ func (c *uiCheck) binding(binding *UIBinding, scope uiScope) error {
 
 func params(values map[string]string, scope uiScope) error {
 	for name, value := range values {
-		if name == "" || hasControlChar(name) {
+		if name == "" || controlchar.In(name) {
 			return ErrUIReference
 		}
 		if strings.HasPrefix(value, "$") {
@@ -574,14 +577,14 @@ func (t UIBlockType) repeatsRows() bool {
 }
 
 func validArgv(argv []string) bool {
-	return len(argv) > 0 && !slices.ContainsFunc(argv, func(arg string) bool { return arg == "" || hasControlChar(arg) })
+	return len(argv) > 0 && !slices.ContainsFunc(argv, func(arg string) bool { return arg == "" || controlchar.In(arg) })
 }
 
 func validPointer(pointer string) bool {
 	if pointer == "" {
 		return true
 	}
-	if pointer[0] != '/' || hasControlChar(pointer) {
+	if pointer[0] != '/' || controlchar.In(pointer) {
 		return false
 	}
 	for index := range len(pointer) {

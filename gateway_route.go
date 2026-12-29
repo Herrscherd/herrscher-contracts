@@ -10,6 +10,9 @@ import (
 	"path"
 	"path/filepath"
 	"slices"
+
+	"github.com/Herrscherd/herrscher-contracts/internal/controlchar"
+	"github.com/Herrscherd/herrscher-contracts/internal/envname"
 )
 
 const (
@@ -74,7 +77,7 @@ func checkGatewayPreparation(preparation GatewayPreparation) error {
 		}
 	}
 	for name, value := range preparation.Env {
-		if !validEnvName(name) || name == envPath || hasControlChar(value) {
+		if !envname.Valid(name) || name == envPath || controlchar.In(value) {
 			return fmt.Errorf("%w: %q", ErrGatewayPreparationEnv, name)
 		}
 	}

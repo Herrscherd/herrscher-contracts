@@ -54,16 +54,16 @@ func uiDeclaration() UIDeclaration {
 	}
 }
 
-func uiFolder(t *testing.T, plugin *Plugin) fstest.MapFS {
+func uiFolder(t *testing.T, source *UISource) fstest.MapFS {
 	t.Helper()
-	folder, isMap := plugin.UI.(fstest.MapFS)
+	folder, isMap := source.Folder.(fstest.MapFS)
 	if !isMap {
-		t.Fatalf("plugin UI is %T, want fstest.MapFS", plugin.UI)
+		t.Fatalf("ui folder is %T, want fstest.MapFS", source.Folder)
 	}
 	return folder
 }
 
-func uiPlugin(t *testing.T, change func(*UIDeclaration)) *Plugin {
+func uiSource(t *testing.T, change func(*UIDeclaration)) *UISource {
 	t.Helper()
 	declaration := uiDeclaration()
 	if change != nil {
@@ -73,10 +73,11 @@ func uiPlugin(t *testing.T, change func(*UIDeclaration)) *Plugin {
 	if err != nil {
 		t.Fatalf("encode declaration: %v", err)
 	}
-	return &Plugin{
-		Manifest: Manifest{Kind: "drive", Config: []Setting{{Key: "remote", Env: "DRIVE_REMOTE"}}},
+	return &UISource{
+		Kind:     "drive",
+		Settings: []Setting{{Key: "remote", Env: "DRIVE_REMOTE"}},
 		Catalog:  uiCatalogFS(t),
-		UI: fstest.MapFS{
+		Folder: fstest.MapFS{
 			UIDeclarationFile: {Data: data},
 			"icons/drive.svg": {Data: []byte(driveIcon)},
 		},
@@ -84,29 +85,29 @@ func uiPlugin(t *testing.T, change func(*UIDeclaration)) *Plugin {
 }
 
 func TestLoadUIAcceptsACompleteDeclaration(t *testing.T) {
-	bundle, err := LoadUI(uiPlugin(t, nil))
+	bundle, err := LoadUISource(uiSource(t, nil))
 	if err != nil {
-		t.Fatalf("LoadUI = %v, want nil", err)
+		t.Fatalf("LoadUISource = %v, want nil", err)
 	}
 	if bundle.Kind != "drive" || bundle.Icons["drive.svg"] != driveIcon || len(bundle.Declaration.Views) != 1 {
-		t.Fatalf("LoadUI = %+v, want the drive bundle with its icon", bundle)
+		t.Fatalf("LoadUISource = %+v, want the drive bundle with its icon", bundle)
 	}
 }
 
 func TestLoadUIAcceptsAGalleryAsAWholeView(t *testing.T) {
-	plugin := uiPlugin(t, func(d *UIDeclaration) {
+	source := uiSource(t, func(d *UIDeclaration) {
 		d.Views[0].Root = UIBlock{Type: BlockGallery, Bind: &UIBinding{Verb: []string{"drive", "list"}}, Writes: GalleryWrites()}
 	})
-	if _, err := LoadUI(plugin); err != nil {
-		t.Fatalf("LoadUI with a gallery view = %v, want nil", err)
+	if _, err := LoadUISource(source); err != nil {
+		t.Fatalf("LoadUISource with a gallery view = %v, want nil", err)
 	}
 }
 
 func TestLoadUIAcceptsEveryEditorName(t *testing.T) {
 	for _, name := range UIEditorNames() {
-		plugin := uiPlugin(t, func(d *UIDeclaration) { d.Editors = []UIEditor{{ID: "drive.editor", Editor: name}} })
-		if _, err := LoadUI(plugin); err != nil {
-			t.Fatalf("LoadUI with editor %q = %v, want nil", name, err)
+		source := uiSource(t, func(d *UIDeclaration) { d.Editors = []UIEditor{{ID: "drive.editor", Editor: name}} })
+		if _, err := LoadUISource(source); err != nil {
+			t.Fatalf("LoadUISource with editor %q = %v, want nil", name, err)
 		}
 	}
 }
@@ -119,29 +120,26 @@ func TestUIEditorNamesAreTheClosedSet(t *testing.T) {
 }
 
 func TestLoadUIKeepsTheBrand(t *testing.T) {
-	bundle, err := LoadUI(uiPlugin(t, func(d *UIDeclaration) { d.Brand = "drive.svg" }))
+	bundle, err := LoadUISource(uiSource(t, func(d *UIDeclaration) { d.Brand = "drive.svg" }))
 	if err != nil {
-		t.Fatalf("LoadUI = %v, want nil", err)
+		t.Fatalf("LoadUISource = %v, want nil", err)
 	}
 	if bundle.Declaration.Brand != "drive.svg" {
-		t.Fatalf("LoadUI brand = %q, want drive.svg", bundle.Declaration.Brand)
+		t.Fatalf("LoadUISource brand = %q, want drive.svg", bundle.Declaration.Brand)
 	}
 }
 
 func TestValidateUIRefusesABrandOutsideTheIcons(t *testing.T) {
 	for _, brand := range []UIIcon{"other.svg", "refresh-cw", "../drive.svg"} {
-		if err := ValidateUI(uiPlugin(t, func(d *UIDeclaration) { d.Brand = brand })); !errors.Is(err, ErrUIBrand) {
-			t.Fatalf("ValidateUI with brand %q = %v, want ErrUIBrand", brand, err)
+		if _, err := LoadUISource(uiSource(t, func(d *UIDeclaration) { d.Brand = brand })); !errors.Is(err, ErrUIBrand) {
+			t.Fatalf("LoadUISource with brand %q = %v, want ErrUIBrand", brand, err)
 		}
 	}
 }
 
-func TestValidateUIAcceptsAPluginWithoutUI(t *testing.T) {
-	if err := ValidateUI(&Plugin{}); err != nil {
-		t.Fatalf("ValidateUI without a ui folder = %v, want nil", err)
-	}
-	if _, err := LoadUI(&Plugin{}); !errors.Is(err, ErrUIAbsent) {
-		t.Fatalf("LoadUI without a ui folder = %v, want ErrUIAbsent", err)
+func TestLoadRefusesASourceWithoutAFolder(t *testing.T) {
+	if _, err := LoadUISource(&UISource{}); !errors.Is(err, ErrUIAbsent) {
+		t.Fatalf("LoadUISource without a ui folder = %v, want ErrUIAbsent", err)
 	}
 }
 
@@ -225,8 +223,8 @@ func TestValidateUIRefusesEachBrokenPart(t *testing.T) {
 	}
 	for name, tc := range cases {
 		t.Run(name, func(t *testing.T) {
-			if err := ValidateUI(uiPlugin(t, tc.breaks)); !errors.Is(err, tc.want) {
-				t.Fatalf("ValidateUI = %v, want %v", err, tc.want)
+			if _, err := LoadUISource(uiSource(t, tc.breaks)); !errors.Is(err, tc.want) {
+				t.Fatalf("LoadUISource = %v, want %v", err, tc.want)
 			}
 		})
 	}
@@ -263,21 +261,21 @@ func TestValidateUILinkReferencesOnlyWhereTheyReach(t *testing.T) {
 	}
 	for name, tc := range cases {
 		t.Run(name, func(t *testing.T) {
-			err := ValidateUI(uiPlugin(t, tc.root))
+			_, err := LoadUISource(uiSource(t, tc.root))
 			if tc.want == nil && err != nil {
-				t.Fatalf("ValidateUI = %v, want nil", err)
+				t.Fatalf("LoadUISource = %v, want nil", err)
 			}
 			if tc.want != nil && !errors.Is(err, tc.want) {
-				t.Fatalf("ValidateUI = %v, want %v", err, tc.want)
+				t.Fatalf("LoadUISource = %v, want %v", err, tc.want)
 			}
 		})
 	}
 }
 
 func TestValidateUIAcceptsAScreenAtTheDepthLimit(t *testing.T) {
-	plugin := uiPlugin(t, func(d *UIDeclaration) { d.Widgets[0].Root = nested(8) })
-	if err := ValidateUI(plugin); err != nil {
-		t.Fatalf("ValidateUI with a screen 8 blocks deep = %v, want nil", err)
+	source := uiSource(t, func(d *UIDeclaration) { d.Widgets[0].Root = nested(8) })
+	if _, err := LoadUISource(source); err != nil {
+		t.Fatalf("LoadUISource with a screen 8 blocks deep = %v, want nil", err)
 	}
 }
 
@@ -302,8 +300,8 @@ func TestValidateUIBlockCountLimit(t *testing.T) {
 	}
 	for name, tc := range cases {
 		t.Run(name, func(t *testing.T) {
-			if err := ValidateUI(uiPlugin(t, tc.change)); !errors.Is(err, tc.want) {
-				t.Fatalf("ValidateUI = %v, want %v", err, tc.want)
+			if _, err := LoadUISource(uiSource(t, tc.change)); !errors.Is(err, tc.want) {
+				t.Fatalf("LoadUISource = %v, want %v", err, tc.want)
 			}
 		})
 	}
@@ -322,8 +320,8 @@ func TestValidateUIRefreshLimits(t *testing.T) {
 	for name, tc := range cases {
 		t.Run(name, func(t *testing.T) {
 			change := func(d *UIDeclaration) { d.Views[0].Root.Children[0].Bind.Refresh.EverySeconds = tc.seconds }
-			if err := ValidateUI(uiPlugin(t, change)); !errors.Is(err, tc.want) {
-				t.Fatalf("ValidateUI = %v, want %v", err, tc.want)
+			if _, err := LoadUISource(uiSource(t, change)); !errors.Is(err, tc.want) {
+				t.Fatalf("LoadUISource = %v, want %v", err, tc.want)
 			}
 		})
 	}
@@ -339,13 +337,13 @@ func TestValidateUIIconsFolderCountLimit(t *testing.T) {
 	}
 	for name, tc := range cases {
 		t.Run(name, func(t *testing.T) {
-			plugin := uiPlugin(t, nil)
-			folder := uiFolder(t, plugin)
+			source := uiSource(t, nil)
+			folder := uiFolder(t, source)
 			for index := range tc.extra {
 				folder[fmt.Sprintf("icons/icon-%03d.svg", index)] = &fstest.MapFile{Data: []byte(driveIcon)}
 			}
-			if err := ValidateUI(plugin); !errors.Is(err, tc.want) {
-				t.Fatalf("ValidateUI = %v, want %v", err, tc.want)
+			if _, err := LoadUISource(source); !errors.Is(err, tc.want) {
+				t.Fatalf("LoadUISource = %v, want %v", err, tc.want)
 			}
 		})
 	}
@@ -381,11 +379,11 @@ func (d recordingDir) ReadDir(count int) ([]fs.DirEntry, error) {
 }
 
 func TestValidateUIAsksForAtMostOneMoreIconThanTheLimit(t *testing.T) {
-	plugin := uiPlugin(t, nil)
+	source := uiSource(t, nil)
 	asked := 0
-	plugin.UI = recordingFS{FS: plugin.UI, asked: &asked}
-	if err := ValidateUI(plugin); err != nil {
-		t.Fatalf("ValidateUI = %v, want nil", err)
+	source.Folder = recordingFS{FS: source.Folder, asked: &asked}
+	if _, err := LoadUISource(source); err != nil {
+		t.Fatalf("LoadUISource = %v, want nil", err)
 	}
 	if asked != 129 {
 		t.Fatalf("icons folder asked for %d entries, want 129", asked)
@@ -393,10 +391,10 @@ func TestValidateUIAsksForAtMostOneMoreIconThanTheLimit(t *testing.T) {
 }
 
 func TestValidateUIAcceptsXMLSpaceAndLang(t *testing.T) {
-	plugin := uiPlugin(t, nil)
-	uiFolder(t, plugin)["icons/bad.svg"] = &fstest.MapFile{Data: []byte(`<svg xmlns="http://www.w3.org/2000/svg" xml:lang="en" xml:space="preserve"/>`)}
-	if err := ValidateUI(plugin); err != nil {
-		t.Fatalf("ValidateUI with xml:lang and xml:space = %v, want nil", err)
+	source := uiSource(t, nil)
+	uiFolder(t, source)["icons/bad.svg"] = &fstest.MapFile{Data: []byte(`<svg xmlns="http://www.w3.org/2000/svg" xml:lang="en" xml:space="preserve"/>`)}
+	if _, err := LoadUISource(source); err != nil {
+		t.Fatalf("LoadUISource with xml:lang and xml:space = %v, want nil", err)
 	}
 }
 
@@ -444,14 +442,14 @@ func TestValidateUIRefusesABrokenFolder(t *testing.T) {
 	}
 	for name, tc := range cases {
 		t.Run(name, func(t *testing.T) {
-			plugin := uiPlugin(t, nil)
-			folder, ok := plugin.UI.(fstest.MapFS)
+			source := uiSource(t, nil)
+			folder, ok := source.Folder.(fstest.MapFS)
 			if !ok {
 				t.Fatal("ui folder is not a MapFS")
 			}
 			tc.breaks(folder)
-			if err := ValidateUI(plugin); !errors.Is(err, tc.want) {
-				t.Fatalf("ValidateUI = %v, want %v", err, tc.want)
+			if _, err := LoadUISource(source); !errors.Is(err, tc.want) {
+				t.Fatalf("LoadUISource = %v, want %v", err, tc.want)
 			}
 		})
 	}
@@ -468,10 +466,10 @@ func svgOfSize(size int) []byte {
 }
 
 func TestValidateUIAcceptsAnIconAtTheSizeLimit(t *testing.T) {
-	plugin := uiPlugin(t, nil)
-	folder := uiFolder(t, plugin)
+	source := uiSource(t, nil)
+	folder := uiFolder(t, source)
 	folder["icons/big.svg"] = &fstest.MapFile{Data: svgOfSize(32768)}
-	if err := ValidateUI(plugin); err != nil {
-		t.Fatalf("ValidateUI with an icon of 32768 bytes = %v, want nil", err)
+	if _, err := LoadUISource(source); err != nil {
+		t.Fatalf("LoadUISource with an icon of 32768 bytes = %v, want nil", err)
 	}
 }

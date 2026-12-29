@@ -27,15 +27,15 @@ const (
 func (s ChecksState) String() string {
 	switch s {
 	case ChecksUnknown:
-		return unknownName
+		return "unknown"
 	case ChecksNone:
-		return noneName
+		return "none"
 	case ChecksPending:
 		return "pending"
 	case ChecksPassed:
 		return "passed"
 	case ChecksFailed:
-		return failedName
+		return "failed"
 	case ChecksActionRequired:
 		return "action_required"
 	}

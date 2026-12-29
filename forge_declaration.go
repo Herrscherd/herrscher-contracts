@@ -6,6 +6,8 @@ import (
 	"regexp"
 	"strings"
 	"time"
+
+	"github.com/Herrscherd/herrscher-contracts/internal/pathtext"
 )
 
 // ErrInvalidIssueWebhook reports an issue webhook declaration missing a part, or a route that is not a safe path.
@@ -53,5 +55,5 @@ func validRoute(route string) bool {
 	if !routePattern.MatchString(route) {
 		return false
 	}
-	return pathFault(strings.TrimPrefix(route, "/")) == ""
+	return pathtext.Fault(strings.TrimPrefix(route, "/")) == ""
 }

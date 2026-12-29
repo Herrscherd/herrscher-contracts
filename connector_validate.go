@@ -1,8 +1,10 @@
 package contracts
 
 import (
-	"net/url"
 	"slices"
+
+	"github.com/Herrscherd/herrscher-contracts/internal/connectorword"
+	"github.com/Herrscherd/herrscher-contracts/internal/weburl"
 )
 
 const reservedParamName = "json"
@@ -19,7 +21,7 @@ func ReservedSettings() []string {
 
 // Validate checks the declaration and returns the first fault as a [*ConnectorDeclarationError].
 func (c *Connector) Validate() error {
-	if !validConnectorWord(c.family) {
+	if !connectorword.Valid(c.family) {
 		return &ConnectorDeclarationError{Err: ErrInvalidConnectorWord}
 	}
 	if c.build == nil {
@@ -72,7 +74,7 @@ func (s *OperationSpec) declaresValue(name string) bool {
 // ValidateFamily checks the family of a connector the host is about to register: a connector word, none of the host's own verb families in reserved (session, agent, approve, schedule, memory and every other family the host registers), and none of the families in registered, those of the connectors registered before it.
 func ValidateFamily(family string, reserved, registered []string) error {
 	switch {
-	case !validConnectorWord(family):
+	case !connectorword.Valid(family):
 		return ErrInvalidConnectorWord
 	case slices.Contains(reserved, family):
 		return ErrReservedFamily
@@ -84,7 +86,7 @@ func ValidateFamily(family string, reserved, registered []string) error {
 
 func (s *OperationSpec) validate() error {
 	switch {
-	case !validConnectorWord(s.Name):
+	case !connectorword.Valid(s.Name):
 		return ErrInvalidConnectorWord
 	case slices.Contains(ReservedOperations(), s.Name):
 		return ErrReservedOperation
@@ -122,7 +124,7 @@ func (s *OperationSpec) validateParams() (string, error) {
 	for index := range s.Params {
 		param := &s.Params[index]
 		switch {
-		case !validConnectorWord(param.Name):
+		case !connectorword.Valid(param.Name):
 			return param.Name, ErrInvalidConnectorWord
 		case param.Name == reservedParamName:
 			return param.Name, ErrReservedParam
@@ -177,7 +179,7 @@ func validateKinds(kinds []ConnectorKind) error {
 
 func (k *ConnectorKind) validate() error {
 	switch {
-	case !validConnectorWord(k.Name):
+	case !connectorword.Valid(k.Name):
 		return ErrInvalidConnectorWord
 	case k.Help == "":
 		return ErrMissingHelp
@@ -187,7 +189,7 @@ func (k *ConnectorKind) validate() error {
 	for index := range k.Settings {
 		setting := &k.Settings[index]
 		switch {
-		case !validConnectorWord(setting.Key):
+		case !connectorword.Valid(setting.Key):
 			return ErrInvalidConnectorWord
 		case slices.Contains(ReservedSettings(), setting.Key):
 			return ErrReservedSetting
@@ -225,7 +227,7 @@ func (k *ConnectorKind) pagesMatch() bool {
 }
 
 func pageURLMatches(raw string) bool {
-	return raw == "" || httpsURL(raw)
+	return raw == "" || weburl.IsHTTPS(raw)
 }
 
 func (k *ConnectorKind) clientIDMatches(endpoint OAuthEndpoint) bool {
@@ -255,7 +257,7 @@ func (k *ConnectorKind) signInMatches(secrets int) bool {
 	case SignInKeys:
 		return secrets > 0 && !endpointSet && !interactiveSet
 	case SignInOAuth:
-		return httpsURL(k.OAuth.AuthURL) && httpsURL(k.OAuth.TokenURL) && revocationMatches(k.OAuth.RevocationURL) && k.clientIDMatches(k.OAuth) && !interactiveSet
+		return weburl.IsHTTPS(k.OAuth.AuthURL) && weburl.IsHTTPS(k.OAuth.TokenURL) && revocationMatches(k.OAuth.RevocationURL) && k.clientIDMatches(k.OAuth) && !interactiveSet
 	case SignInInteractive:
 		return !endpointSet && interactiveSet && k.renewalMatches()
 	}
@@ -273,7 +275,7 @@ func (k *ConnectorKind) renewalMatches() bool {
 	if k.Renewal.AuthURL != "" || k.Renewal.PublicClientSecret != "" || k.Renewal.RevocationURL != "" || len(k.Renewal.Scopes) > 0 {
 		return false
 	}
-	if !httpsURL(k.Renewal.TokenURL) || !k.clientIDMatches(k.Renewal) {
+	if !weburl.IsHTTPS(k.Renewal.TokenURL) || !k.clientIDMatches(k.Renewal) {
 		return false
 	}
 	return k.HostSetting == "" || k.plainSettingDeclared(k.HostSetting)
@@ -289,10 +291,5 @@ func (k *ConnectorKind) plainSettingDeclared(key string) bool {
 }
 
 func revocationMatches(raw string) bool {
-	return raw == "" || httpsURL(raw)
-}
-
-func httpsURL(raw string) bool {
-	parsed, err := url.Parse(raw)
-	return err == nil && parsed.Scheme == "https" && parsed.Host != ""
+	return raw == "" || weburl.IsHTTPS(raw)
 }

@@ -5,6 +5,8 @@ import (
 	"fmt"
 	"slices"
 	"strings"
+
+	"github.com/Herrscherd/herrscher-contracts/internal/catalogkeys"
 )
 
 // Setting is one config value a plugin declares it reads. Label and Group are keys of the plugin's catalog a client shows it under, Kind how a client edits it, Choices the values a choice or multi setting takes, Restart that the plugin reads it only when it starts, and Advanced that a client hides it until asked. A [SettingSecret] value is kept by the host's vault and never shown back.
@@ -60,7 +62,7 @@ var (
 
 // ValidateSettings checks how a plugin describes its settings to a client, wrapping the matching sentinel error when one is refused.
 func ValidateSettings(plugin *Plugin) error {
-	texts, err := newPluginTexts(plugin.Catalog, ErrSettingText)
+	texts, err := catalogkeys.Load(plugin.Catalog, ErrSettingText)
 	if err != nil {
 		return err
 	}
@@ -71,38 +73,38 @@ func ValidateSettings(plugin *Plugin) error {
 			return fmt.Errorf("setting %q: %w", setting.Key, ErrSettingRepeated)
 		}
 		seen[setting.Key] = true
-		if err := setting.validate(texts); err != nil {
+		if err := validateSetting(setting, texts); err != nil {
 			return fmt.Errorf("setting %q: %w", setting.Key, err)
 		}
 	}
 	return nil
 }
 
-func (s *Setting) validate(texts pluginTexts) error {
-	if !slices.Contains(SettingKinds(), s.Kind) {
+func validateSetting(setting *Setting, texts catalogkeys.Keys) error {
+	if !slices.Contains(SettingKinds(), setting.Kind) {
 		return ErrSettingKind
 	}
-	if err := texts.allow("setting", s.Label, s.Group); err != nil {
+	if err := texts.Allow("setting", setting.Label, setting.Group); err != nil {
 		return err
 	}
-	chooses := s.Kind == SettingChoose || s.Kind == SettingMulti
-	if chooses != (len(s.Choices) > 0) {
+	chooses := setting.Kind == SettingChoose || setting.Kind == SettingMulti
+	if chooses != (len(setting.Choices) > 0) {
 		return ErrSettingChoices
 	}
-	values := make([]string, 0, len(s.Choices))
-	for _, choice := range s.Choices {
+	values := make([]string, 0, len(setting.Choices))
+	for _, choice := range setting.Choices {
 		if choice.Value == "" || slices.Contains(values, choice.Value) {
 			return ErrSettingChoices
 		}
-		if err := texts.need("choice "+choice.Value, choice.Label); err != nil {
+		if err := texts.Need("choice "+choice.Value, choice.Label); err != nil {
 			return err
 		}
 		values = append(values, choice.Value)
 	}
-	if s.Kind == SettingSecret && s.Default != "" {
+	if setting.Kind == SettingSecret && setting.Default != "" {
 		return ErrSettingDefault
 	}
-	if s.Kind == SettingChoose && s.Default != "" && !slices.Contains(values, s.Default) {
+	if setting.Kind == SettingChoose && setting.Default != "" && !slices.Contains(values, setting.Default) {
 		return ErrSettingDefault
 	}
 	return nil

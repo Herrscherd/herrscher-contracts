@@ -258,22 +258,6 @@ func TestValidRelativePath(t *testing.T) {
 	}
 }
 
-func TestValidEnvName(t *testing.T) {
-	tests := map[string]bool{
-		"TOOL_HOME": true,
-		"tool2":     true,
-		"":          false,
-		"2TOOL":     false,
-		"TOOL-HOME": false,
-		"TOOLé":     false,
-	}
-	for input, want := range tests {
-		if got := validEnvName(input); got != want {
-			t.Errorf("validEnvName(%q) = %v, want %v", input, got, want)
-		}
-	}
-}
-
 func TestSignedInFromTextReadsTheCommonForms(t *testing.T) {
 	tests := map[string]struct {
 		output     string

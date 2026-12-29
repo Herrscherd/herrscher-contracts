@@ -1,5 +1,9 @@
 package contracts
 
+import (
+	"github.com/Herrscherd/herrscher-contracts/internal/ascii"
+)
+
 const maxForgeLoginBytes = 39
 
 // ForgeLogin is the login of an account on a forge, the name a mention carries.
@@ -25,7 +29,7 @@ func validForgeLogin(text string) bool {
 	if text == "" || len(text) > maxForgeLoginBytes || text[0] == '-' || text[0] == '.' {
 		return false
 	}
-	return allBytes(text, isForgeLoginByte)
+	return ascii.All(text, isForgeLoginByte)
 }
 
 func isForgeLoginByte(b byte) bool {

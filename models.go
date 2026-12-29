@@ -4,7 +4,8 @@ import (
 	"errors"
 	"fmt"
 	"strings"
-	"unicode"
+
+	"github.com/Herrscherd/herrscher-contracts/internal/controlchar"
 )
 
 // Errors returned by ValidateModels and NewGatewayCreds, matched with errors.Is.
@@ -23,10 +24,6 @@ var (
 	ErrCredsURLControlChar = errors.New("gateway credentials: base URL contains a control character")
 	ErrCredsTokenControl   = errors.New("gateway credentials: token contains a control character")
 )
-
-func hasControlChar(s string) bool {
-	return strings.ContainsFunc(s, unicode.IsControl)
-}
 
 // Route says who serves a model.
 type Route string
@@ -126,12 +123,12 @@ func validateModelControlChars(kind string, index int, spec *ModelSpec) error {
 	for _, field := range []struct{ name, value string }{
 		{"ID", spec.ID}, {"Label", spec.Label}, {"Arg", spec.Arg},
 	} {
-		if hasControlChar(field.value) {
+		if controlchar.In(field.value) {
 			return fmt.Errorf("backend %q: model #%d, field %s: %w", kind, index, field.name, ErrModelControlChar)
 		}
 	}
 	for effortIndex, effort := range spec.Efforts {
-		if hasControlChar(effort) {
+		if controlchar.In(effort) {
 			return fmt.Errorf("backend %q: model #%d, effort #%d: %w", kind, index, effortIndex, ErrModelControlChar)
 		}
 	}
@@ -190,9 +187,9 @@ func NewGatewayCreds(baseURL, token string) (GatewayCreds, error) {
 		return GatewayCreds{}, ErrCredsTokenNoURL
 	case token == "":
 		return GatewayCreds{}, ErrCredsURLNoToken
-	case hasControlChar(baseURL):
+	case controlchar.In(baseURL):
 		return GatewayCreds{}, ErrCredsURLControlChar
-	case hasControlChar(token):
+	case controlchar.In(token):
 		return GatewayCreds{}, ErrCredsTokenControl
 	}
 	return GatewayCreds{baseURL: baseURL, token: token}, nil

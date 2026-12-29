@@ -266,7 +266,7 @@ func checkLeafShape(leaf LeafNode) error {
 	switch {
 	case !leaf.name.valid() || leaf.run == nil:
 		return ErrShape
-	case !leaf.effect.Level().known():
+	case leaf.effect.Level() == 0:
 		return ErrEffect
 	case leaf.params.markWithoutParam:
 		return ErrParam
@@ -409,7 +409,7 @@ func hostPropertyError(name string) error {
 
 func (d Definition) checkClosed() error {
 	switch {
-	case d.role.set && !d.role.value.known():
+	case d.role.set && !slices.Contains(Roles(), d.role.value):
 		return fmt.Errorf("%w: role", ErrOverride)
 	case d.sessions.set && !d.sessions.value.known():
 		return fmt.Errorf("%w: sessions", ErrOverride)

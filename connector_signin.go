@@ -31,7 +31,7 @@ const (
 func (s SignIn) String() string {
 	switch s {
 	case SignInNone:
-		return noneName
+		return "none"
 	case SignInKeys:
 		return "keys"
 	case SignInOAuth:

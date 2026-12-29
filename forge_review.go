@@ -4,6 +4,8 @@ import (
 	"context"
 	"fmt"
 	"strings"
+
+	"github.com/Herrscherd/herrscher-contracts/internal/pathtext"
 )
 
 // ForgeReviewer is the optional port of a forge that moves a pull request through review, beside [Forge], whose SubmitReview, CommentOnLine and MergeAtHead act only on a [ReviewSubmission], a [LineComment] or a [PullRequestMerge] whose Validate passes.
@@ -129,7 +131,7 @@ func validAnchor(ref PullRequestRef, head CommitSHA) error {
 }
 
 func validDiffPath(text string) bool {
-	return strings.TrimSpace(text) != "" && pathFault(text) == ""
+	return strings.TrimSpace(text) != "" && pathtext.Fault(text) == ""
 }
 
 // PullRequestMerge is the merge of a pull request into its base branch, made only while the head of the branch is still the commit it names.

@@ -3,6 +3,8 @@ package contracts
 import (
 	"errors"
 	"fmt"
+
+	"github.com/Herrscherd/herrscher-contracts/internal/controlchar"
 )
 
 // Category names the role a plugin plays, and the registry queries plugins by it.
@@ -116,7 +118,7 @@ func ValidateManifestFacts(manifest Manifest) error {
 	default:
 		return fmt.Errorf("manifest %q, field Access: %w", manifest.Kind, ErrManifestAccess)
 	}
-	if hasControlChar(manifest.Maker) {
+	if controlchar.In(manifest.Maker) {
 		return fmt.Errorf("manifest %q, field Maker: %w", manifest.Kind, ErrManifestMaker)
 	}
 	return nil

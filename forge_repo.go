@@ -3,6 +3,9 @@ package contracts
 import (
 	"strings"
 	"unicode/utf8"
+
+	"github.com/Herrscherd/herrscher-contracts/internal/ascii"
+	"github.com/Herrscherd/herrscher-contracts/internal/netport"
 )
 
 const (
@@ -190,7 +193,7 @@ func splitSSHLocation(rest string) (repoLocation, bool) {
 	authority, path, found := strings.Cut(rest, "/")
 	account, isGitUser := strings.CutPrefix(authority, "git@")
 	host, port, hasPort := strings.Cut(account, ":")
-	if !found || !isGitUser || (hasPort && !isPort(port)) {
+	if !found || !isGitUser || (hasPort && !netport.Valid(port)) {
 		return repoLocation{}, false
 	}
 	return repoLocation{host: host, path: path}, true
@@ -220,9 +223,9 @@ func allValidRepoSegments(segments []string) bool {
 }
 
 func validRepoSegment(segment string) bool {
-	return segment != "" && segment[0] != '-' && segment[0] != '.' && allBytes(segment, isRepoSegmentByte)
+	return segment != "" && segment[0] != '-' && segment[0] != '.' && ascii.All(segment, isRepoSegmentByte)
 }
 
 func isRepoSegmentByte(character byte) bool {
-	return isLetterOrDigit(character) || character == '.' || character == '-' || character == '_'
+	return ascii.IsLetterOrDigit(character) || character == '.' || character == '-' || character == '_'
 }

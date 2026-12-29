@@ -7,6 +7,9 @@ import (
 	"path"
 	"slices"
 	"strings"
+
+	"github.com/Herrscherd/herrscher-contracts/internal/controlchar"
+	"github.com/Herrscherd/herrscher-contracts/internal/envname"
 )
 
 // LoginForm is how a backend's CLI signs its user in.
@@ -123,7 +126,7 @@ func (u UpstreamDeclaration) validate(provider string) error {
 	if !u.Auth.known() {
 		return ErrDeclarationAuthStyle
 	}
-	if hasControlChar(u.Telemetry) {
+	if controlchar.In(u.Telemetry) {
 		return ErrDeclarationControlChar
 	}
 	return nil
@@ -234,17 +237,17 @@ func (t TokenDeclaration) validate() error {
 	if t.Env == "" && t.VaultPrefix == "" && len(t.SetupCommand) == 0 && t.Issuer == "" {
 		return nil
 	}
-	if !validEnvName(t.Env) {
+	if !envname.Valid(t.Env) {
 		return ErrDeclarationEnvName
 	}
-	if hasControlChar(t.VaultPrefix) || hasControlChar(t.Issuer) {
+	if controlchar.In(t.VaultPrefix) || controlchar.In(t.Issuer) {
 		return ErrDeclarationControlChar
 	}
 	return validateCommand(t.SetupCommand, true)
 }
 
 func (u UsageDeclaration) validate() error {
-	if hasControlChar(u.Name) || hasControlChar(u.Glyph) {
+	if controlchar.In(u.Name) || controlchar.In(u.Glyph) {
 		return ErrDeclarationControlChar
 	}
 	return validateNames(u.Unpriced, ErrDeclarationUnpriced)
@@ -286,7 +289,7 @@ const (
 
 func (g GatewayEnv) validate() error {
 	for _, name := range []string{g.BaseURLEnv, g.TokenEnv, g.ModelEnv} {
-		if name != "" && !validEnvName(name) {
+		if name != "" && !envname.Valid(name) {
 			return ErrDeclarationEnvName
 		}
 	}
@@ -296,10 +299,10 @@ func (g GatewayEnv) validate() error {
 	if g.ModelEnv != "" && (g.ModelEnv == g.BaseURLEnv || g.ModelEnv == g.TokenEnv) {
 		return ErrDeclarationDuplicate
 	}
-	if g.BaseURLSuffix != "" && (!strings.HasPrefix(g.BaseURLSuffix, "/") || hasControlChar(g.BaseURLSuffix)) {
+	if g.BaseURLSuffix != "" && (!strings.HasPrefix(g.BaseURLSuffix, "/") || controlchar.In(g.BaseURLSuffix)) {
 		return ErrDeclarationSuffix
 	}
-	if hasControlChar(g.Provider) {
+	if controlchar.In(g.Provider) {
 		return ErrDeclarationControlChar
 	}
 	if !g.Auth.known() {
@@ -350,7 +353,7 @@ func (d BackendDeclaration) Validate() error {
 	if err := d.Owned.validate(); err != nil {
 		return fmt.Errorf("owned: %w", err)
 	}
-	if d.SessionMCPEnv != "" && !validEnvName(d.SessionMCPEnv) {
+	if d.SessionMCPEnv != "" && !envname.Valid(d.SessionMCPEnv) {
 		return fmt.Errorf("session mcp config: %w", ErrDeclarationEnvName)
 	}
 	if err := d.Upstream.validate(d.Gateway.Provider); err != nil {
@@ -389,16 +392,17 @@ func (l LoginDeclaration) validate() error {
 	if err := validateCommand(l.Command, false); err != nil {
 		return err
 	}
-	if !l.Form.known() {
+	if !l.Form.Known() {
 		return ErrDeclarationLoginForm
 	}
-	if hasControlChar(l.Issuer) {
+	if controlchar.In(l.Issuer) {
 		return ErrDeclarationControlChar
 	}
 	return validateNames(l.SecretFields, ErrDeclarationEmptySecret)
 }
 
-func (f LoginForm) known() bool {
+// Known reports whether the form is one the host knows how to run.
+func (f LoginForm) Known() bool {
 	switch f {
 	case LoginBrowser, LoginDevice, LoginKey:
 		return true
@@ -407,20 +411,20 @@ func (f LoginForm) known() bool {
 }
 
 func (h HomeDeclaration) validate() error {
-	if h.Env != "" && !validEnvName(h.Env) {
+	if h.Env != "" && !envname.Valid(h.Env) {
 		return ErrDeclarationEnvName
 	}
 	if h.Dir != "" && !validRelativePath(h.Dir) {
 		return ErrDeclarationHomeDir
 	}
 	for name, value := range h.Extra {
-		if !validEnvName(name) {
+		if !envname.Valid(name) {
 			return ErrDeclarationEnvName
 		}
 		if name == h.Env {
 			return ErrDeclarationDuplicate
 		}
-		if hasControlChar(value) {
+		if controlchar.In(value) {
 			return ErrDeclarationControlChar
 		}
 	}
@@ -432,7 +436,7 @@ func (q QuotaDeclaration) validate() error {
 		if marker == "" {
 			return ErrDeclarationEmptyMarker
 		}
-		if hasControlChar(marker) {
+		if controlchar.In(marker) {
 			return ErrDeclarationControlChar
 		}
 	}
@@ -466,7 +470,7 @@ func validateCommand(argv []string, empty bool) error {
 		if arg == "" {
 			return ErrDeclarationEmptyCommand
 		}
-		if hasControlChar(arg) {
+		if controlchar.In(arg) {
 			return ErrDeclarationControlChar
 		}
 	}
@@ -479,7 +483,7 @@ func validateNames(names []string, empty error) error {
 		if name == "" {
 			return empty
 		}
-		if hasControlChar(name) {
+		if controlchar.In(name) {
 			return ErrDeclarationControlChar
 		}
 		if seen[name] {
@@ -492,7 +496,7 @@ func validateNames(names []string, empty error) error {
 
 func validateEnvNames(names []string) error {
 	for _, name := range names {
-		if !validEnvName(name) {
+		if !envname.Valid(name) {
 			return ErrDeclarationEnvName
 		}
 	}
@@ -504,7 +508,7 @@ func validateApproval(aliases map[string]string) error {
 		if tool == "" || alias == "" {
 			return ErrDeclarationEmptyAlias
 		}
-		if hasControlChar(tool) || hasControlChar(alias) {
+		if controlchar.In(tool) || controlchar.In(alias) {
 			return ErrDeclarationControlChar
 		}
 		if tool == alias {
@@ -515,7 +519,7 @@ func validateApproval(aliases map[string]string) error {
 }
 
 func validRelativePath(relative string) bool {
-	if relative == "" || path.IsAbs(relative) || strings.ContainsRune(relative, '\\') || hasControlChar(relative) {
+	if relative == "" || path.IsAbs(relative) || strings.ContainsRune(relative, '\\') || controlchar.In(relative) {
 		return false
 	}
 	for _, segment := range strings.Split(relative, "/") {
@@ -524,20 +528,4 @@ func validRelativePath(relative string) bool {
 		}
 	}
 	return path.Clean(relative) != "."
-}
-
-func validEnvName(name string) bool {
-	if name == "" || name[0] >= '0' && name[0] <= '9' {
-		return false
-	}
-	for index := range len(name) {
-		if !envNameByte(name[index]) {
-			return false
-		}
-	}
-	return true
-}
-
-func envNameByte(character byte) bool {
-	return character == '_' || character >= 'A' && character <= 'Z' || character >= 'a' && character <= 'z' || character >= '0' && character <= '9'
 }
