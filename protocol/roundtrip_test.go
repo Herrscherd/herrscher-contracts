@@ -113,12 +113,18 @@ func TestEmbeddedValuesValidateAgainstTheirSchema(t *testing.T) {
 		if !ok {
 			t.Fatalf("EventFrame example %T is not an object", example)
 		}
-		eventType, _ := wire["t"].(string)
+		eventType, ok := wire["t"].(string)
+		if !ok {
+			t.Fatalf("EventFrame example has no string t: %v", wire)
+		}
 		definition, embedded := embeddedDefinitions()[eventType]
 		if !embedded {
 			continue
 		}
-		value, _ := wire["value"].(string)
+		value, ok := wire["value"].(string)
+		if !ok {
+			t.Fatalf("embedded %s example has no string value: %v", eventType, wire)
+		}
 		if err := validateEmbedded(t, compiler, definition, value); err != nil {
 			t.Errorf("value of %s: %v", eventType, err)
 		}
