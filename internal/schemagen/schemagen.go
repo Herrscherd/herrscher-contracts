@@ -4,6 +4,7 @@ package schemagen
 import (
 	"encoding/json"
 	"fmt"
+	"reflect"
 
 	"github.com/invopop/jsonschema"
 
@@ -37,7 +38,7 @@ func messages() []message {
 		{name: "UIContributions", direction: "daemon to client, the ok field of a command given ui contributions --json", value: protocol.UIContributions{}},
 		{name: "UICatalog", direction: "daemon to client, the ok field of a command given ui catalog --json", value: protocol.UICatalog{}},
 		{name: "EventCursor", direction: "client to daemon, events socket, optional first line", value: protocol.EventCursor{}},
-		{name: "EventFrame", direction: "daemon to client, events socket, one line per event", value: protocol.EventFrame{}},
+		{name: "EventFrame", direction: "daemon to client, events socket, one line per event", value: contracts.EventFrameShape()},
 		{name: approvalRequestDef, direction: "client to daemon, approval socket", value: contracts.ApprovalRequest{}},
 		{name: approvalAnswerDef, direction: "daemon to client, approval socket", value: contracts.ApprovalAnswer{}},
 	}
@@ -58,16 +59,16 @@ func hubMessages() []hubMessage {
 
 func auxiliary() []message {
 	return []message{
-		{name: "CompactionDone", value: protocol.CompactionDone{}},
-		{name: "CompactionFailure", value: protocol.CompactionFailure{}},
-		{name: "OutboundFrame", value: protocol.OutboundFrame{}},
-		{name: "MenuPayload", value: protocol.MenuPayload{}},
+		{name: "CompactionDone", value: contracts.CompactionDone{}},
+		{name: "CompactionFailure", value: contracts.CompactionFailure{}},
+		{name: "OutboundFrame", value: contracts.OutboundFrame{}},
+		{name: "MenuPayload", value: contracts.MenuPayload{}},
 	}
 }
 
 // Build returns the protocol schema, generated from the types of package protocol and of contracts.
 func Build() (*jsonschema.Schema, error) {
-	reflector := &jsonschema.Reflector{}
+	reflector := &jsonschema.Reflector{Namer: schemaName}
 	defs := jsonschema.Definitions{}
 	for _, msg := range append(messages(), auxiliary()...) {
 		addDefinition(defs, reflector, msg)
@@ -99,6 +100,15 @@ func Build() (*jsonschema.Schema, error) {
 	}, nil
 }
 
+var schemaNames = map[string]string{
+	reflect.TypeOf(contracts.EventFrameShape()).String():    "EventFrame",
+	reflect.TypeFor[contracts.EventOutboundFile]().String(): "OutboundFile",
+}
+
+func schemaName(t reflect.Type) string {
+	return schemaNames[t.String()]
+}
+
 func addDefinition(defs jsonschema.Definitions, reflector *jsonschema.Reflector, msg message) {
 	root := reflector.Reflect(msg.value)
 	for name, def := range root.Definitions {
@@ -107,6 +117,7 @@ func addDefinition(defs jsonschema.Definitions, reflector *jsonschema.Reflector,
 	if root.Ref == "" {
 		root.Definitions = nil
 		defs[msg.name] = root
+		return
 	}
 }
 
@@ -152,7 +163,7 @@ func refineCursor(defs jsonschema.Definitions) {
 
 func refineCompactionFailure(defs jsonschema.Definitions) {
 	failure := defs["CompactionFailure"]
-	failure.Properties.Set("reason", stringsSchema(protocol.CompactReasons()))
+	failure.Properties.Set("reason", enumSchema(contracts.CompactReasons()))
 }
 
 func refineApproval(defs jsonschema.Definitions) {

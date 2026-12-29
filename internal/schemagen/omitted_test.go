@@ -20,7 +20,7 @@ func TestOmittableFieldsAreNotRequired(t *testing.T) {
 	var declarations []string
 	for _, msg := range append(messages(), auxiliary()...) {
 		declaration := fmt.Sprintf("%T", msg.value)
-		if bareName(declaration) != msg.name {
+		if defName(declaration) != msg.name {
 			t.Errorf("%s is described by %s, which has another name", msg.name, declaration)
 			continue
 		}
@@ -55,6 +55,13 @@ func omissionErrors(defs jsonschema.Definitions, source sourceTypes, declaration
 	return errors.Join(errs...)
 }
 
+func defName(declaration string) string {
+	if name, renamed := schemaNames[declaration]; renamed {
+		return name
+	}
+	return bareName(declaration)
+}
+
 func (checker *omissionChecker) checkDeclarationAndType(declaration string, expr ast.Expr) error {
 	declarationErr := checker.checkDeclaration(declaration)
 	if checker.isUnresolvedQualifier(declaration, expr) {
@@ -81,7 +88,7 @@ func (checker *omissionChecker) checkDeclaration(declaration string) error {
 	if !declared {
 		return nil
 	}
-	name := bareName(declaration)
+	name := defName(declaration)
 	def := checker.defs[name]
 	structType, isStruct := expr.(*ast.StructType)
 	switch {
@@ -127,7 +134,7 @@ func (checker *omissionChecker) checkHandWritten(declaration string) error {
 	if !isStruct {
 		return fmt.Errorf("%s: its wire form %s is not a struct in the scanned packages", declaration, form.wire)
 	}
-	return checker.checkFields(schemaScope{owner: form.wire, definition: bareName(declaration), def: form.schema()}, wireStruct)
+	return checker.checkFields(schemaScope{owner: form.wire, definition: defName(declaration), def: form.schema()}, wireStruct)
 }
 
 func notAnObject(name string, def *jsonschema.Schema) error {
