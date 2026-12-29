@@ -429,7 +429,8 @@ func (CompactEvent) eventBody() {}
 
 // CompactProgressEvent is a line of progress of a compaction the bridge runs.
 type CompactProgressEvent struct {
-	Line string
+	CallID string
+	Line   string
 }
 
 // Type returns the event type of CompactProgressEvent.
@@ -439,6 +440,7 @@ func (CompactProgressEvent) eventBody() {}
 
 // CompactResultEvent is the result of a compaction the bridge ran: its note, the notice and the stats of the stage when there are any, and the tokens the history holds after it.
 type CompactResultEvent struct {
+	CallID         string
 	Note           string
 	Notice         *Notice
 	Stats          *CompactStats
@@ -453,6 +455,7 @@ func (CompactResultEvent) eventBody() {}
 
 // CompactErrorEvent is a compaction the bridge could not run.
 type CompactErrorEvent struct {
+	CallID      string
 	NoCompactor bool
 	Text        string
 }
@@ -474,8 +477,9 @@ func (HistoryReadEvent) eventBody() {}
 
 // HistoryEvent is a piece of a session's history the bridge answers with.
 type HistoryEvent struct {
-	Text string
-	Done bool
+	CallID string
+	Text   string
+	Done   bool
 }
 
 // Type returns the event type of HistoryEvent.
@@ -496,7 +500,8 @@ func (HistoryPruneEvent) eventBody() {}
 
 // HistoryPrunedEvent is the outcome of applied history edits, as JSON in Text.
 type HistoryPrunedEvent struct {
-	Text string
+	CallID string
+	Text   string
 }
 
 // Type returns the event type of HistoryPrunedEvent.
@@ -506,6 +511,7 @@ func (HistoryPrunedEvent) eventBody() {}
 
 // HistoryErrorEvent is a history exchange that failed, with its cause.
 type HistoryErrorEvent struct {
+	CallID  string
 	Failure HistoryFailure
 	Text    string
 }

@@ -163,6 +163,9 @@ func (e Event) toWire() (eventWire, error) {
 	if err := checkVocabulary(e.Body); err != nil {
 		return wire, err
 	}
+	if err := checkRequired(e.Body); err != nil {
+		return wire, err
+	}
 	err := writeBody(&wire, e.Body)
 	return wire, err
 }
@@ -196,6 +199,31 @@ func checkVocabulary(eventBody EventBody) error {
 		return memberError(body.Failure, ParseHistoryFailure)
 	}
 	return nil
+}
+
+func checkRequired(eventBody EventBody) error {
+	switch body := eventBody.(type) {
+	case StatusNoticeEvent:
+		return requiredError(body.Notice.Code != 0, EventStatus, "notice.code")
+	case NoticeEvent:
+		return requiredError(body.Notice.Code != 0, EventNotice, "notice.code")
+	case StatusCoordinationEvent:
+		return requiredError(body.Coordination.Kind != "", EventStatus, "coordination.kind")
+	case SubagentEvent:
+		return requiredError(body.Subagent.ID != "", EventSubagent, "subagent.id")
+	case ApprovalAskEvent:
+		return requiredError(body.Request.ID != "", EventApprovalAsk, "ID")
+	case TurnFilesEvent:
+		return requiredError(len(body.Files) == 0 || body.Dir != "", EventTurnFiles, "dir")
+	}
+	return nil
+}
+
+func requiredError(present bool, kind EventType, field string) error {
+	if present {
+		return nil
+	}
+	return missingBody(kind, field)
 }
 
 func memberError[Member ~string](member Member, parse func(string) (Member, error)) error {
@@ -328,13 +356,16 @@ func writeBody(wire *eventWire, eventBody EventBody) error {
 		wire.Tokens = body.TokensUsed
 		wire.TokensIn = body.TokenLimit
 	case CompactProgressEvent:
+		wire.Who = body.CallID
 		wire.Text = body.Line
 	case CompactResultEvent:
+		wire.Who = body.CallID
 		wire.Text = body.Note
 		wire.Done = body.TokensMeasured
 		wire.Tokens = body.TokensAfter
 		return setCompactResult(wire, body.Notice, body.Stats)
 	case CompactErrorEvent:
+		wire.Who = body.CallID
 		wire.Text = body.Text
 		if body.NoCompactor {
 			wire.Value = CompactErrorNoCompactor
@@ -342,14 +373,17 @@ func writeBody(wire *eventWire, eventBody EventBody) error {
 	case HistoryReadEvent:
 		wire.Who = body.CallID
 	case HistoryEvent:
+		wire.Who = body.CallID
 		wire.Text = body.Text
 		wire.Done = body.Done
 	case HistoryPruneEvent:
 		wire.Who = body.CallID
 		wire.Text = body.Text
 	case HistoryPrunedEvent:
+		wire.Who = body.CallID
 		wire.Text = body.Text
 	case HistoryErrorEvent:
+		wire.Who = body.CallID
 		wire.Text = body.Text
 		wire.Value = string(body.Failure)
 	case ApprovalAskEvent:
@@ -440,6 +474,9 @@ func (w eventWire) toEvent() (Event, error) {
 	if err != nil {
 		return Event{}, err
 	}
+	if err := checkRequired(body); err != nil {
+		return Event{}, err
+	}
 	return Event{
 		SessionIncarnation: w.SessionIncarnation,
 		TurnID:             w.TurnID,
@@ -522,7 +559,7 @@ func (w eventWire) readBody(kind EventType) (EventBody, error) {
 	case EventCompact:
 		return w.readCompact()
 	case EventCompactProgress:
-		return CompactProgressEvent{Line: w.Text}, nil
+		return CompactProgressEvent{CallID: w.Who, Line: w.Text}, nil
 	case EventCompactResult:
 		return w.readCompactResult()
 	case EventCompactError:
@@ -530,11 +567,11 @@ func (w eventWire) readBody(kind EventType) (EventBody, error) {
 	case EventHistoryRead:
 		return HistoryReadEvent{CallID: w.Who}, nil
 	case EventHistory:
-		return HistoryEvent{Text: w.Text, Done: w.Done}, nil
+		return HistoryEvent{CallID: w.Who, Text: w.Text, Done: w.Done}, nil
 	case EventHistoryPrune:
 		return HistoryPruneEvent{CallID: w.Who, Text: w.Text}, nil
 	case EventHistoryPruned:
-		return HistoryPrunedEvent{Text: w.Text}, nil
+		return HistoryPrunedEvent{CallID: w.Who, Text: w.Text}, nil
 	case EventHistoryError:
 		return w.readHistoryError()
 	case EventApprovalAsk:
@@ -694,7 +731,7 @@ func (w eventWire) readCompact() (EventBody, error) {
 }
 
 func (w eventWire) readCompactResult() (EventBody, error) {
-	body := CompactResultEvent{Note: w.Text, TokensAfter: w.Tokens, TokensMeasured: w.Done}
+	body := CompactResultEvent{CallID: w.Who, Note: w.Text, TokensAfter: w.Tokens, TokensMeasured: w.Done}
 	if w.Value == "" {
 		return body, nil
 	}
@@ -724,9 +761,9 @@ func (w eventWire) readTurnFiles() (EventBody, error) {
 func (w eventWire) readCompactError() (EventBody, error) {
 	switch w.Value {
 	case "":
-		return CompactErrorEvent{Text: w.Text}, nil
+		return CompactErrorEvent{CallID: w.Who, Text: w.Text}, nil
 	case CompactErrorNoCompactor:
-		return CompactErrorEvent{NoCompactor: true, Text: w.Text}, nil
+		return CompactErrorEvent{CallID: w.Who, NoCompactor: true, Text: w.Text}, nil
 	}
 	return nil, fmt.Errorf("%w: compact error value %q", ErrInvalidEvent, w.Value)
 }
@@ -736,7 +773,7 @@ func (w eventWire) readHistoryError() (EventBody, error) {
 	if err != nil {
 		return nil, err
 	}
-	return HistoryErrorEvent{Failure: failure, Text: w.Text}, nil
+	return HistoryErrorEvent{CallID: w.Who, Failure: failure, Text: w.Text}, nil
 }
 
 func (w eventWire) readApprovalAsk() (EventBody, error) {
