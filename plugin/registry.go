@@ -7,6 +7,7 @@ import (
 	"slices"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher-contracts/backend"
 	"github.com/Herrscherd/herrscher-contracts/command"
 	"github.com/Herrscherd/herrscher-contracts/connector"
 	"github.com/Herrscherd/herrscher-contracts/forge"
@@ -26,7 +27,7 @@ type (
 	// GatewayFactory builds a live gateway from runtime config.
 	GatewayFactory func(ctx context.Context, cfg contracts.PluginConfig) (GatewaySet, error)
 	// BackendFactory builds a live backend from runtime config, registered the same way as a GatewayFactory.
-	BackendFactory func(ctx context.Context, cfg contracts.PluginConfig) (contracts.Backend, error)
+	BackendFactory func(ctx context.Context, cfg contracts.PluginConfig) (backend.Backend, error)
 	// MemoryFactory builds a live memory from runtime config, registered the same way as a GatewayFactory.
 	MemoryFactory func(ctx context.Context, cfg contracts.PluginConfig) (memory.Memory, error)
 	// OrchestratorFactory builds a session-scoped Orchestrator.
@@ -34,7 +35,7 @@ type (
 	// SkillsFactory produces the plugin's playbook tree, one directory per skill.
 	SkillsFactory func(ctx context.Context, cfg contracts.PluginConfig) (fs.FS, error)
 	// CompactorFactory builds a compaction stage from runtime config, registered the same way as a GatewayFactory.
-	CompactorFactory func(ctx context.Context, cfg contracts.PluginConfig) (contracts.Compactor, error)
+	CompactorFactory func(ctx context.Context, cfg contracts.PluginConfig) (backend.Compactor, error)
 	// ForgeFactory builds the live forge of one forge host, registered the same way as a GatewayFactory.
 	ForgeFactory func(ctx context.Context, cfg contracts.PluginConfig, host contracts.ForgeHost, creds forge.Credentials) (forge.Forge, error)
 )
@@ -51,7 +52,7 @@ type Plugin struct {
 	ForgeDeclaration *forge.Declaration
 	SecretShapes     []contracts.SecretShape
 	Connector        *connector.Connector
-	Declaration      *contracts.BackendDeclaration
+	Declaration      *backend.Declaration
 	Skills           SkillsFactory
 	Discover         ModelDiscoverer
 	Probe            contracts.HealthProber

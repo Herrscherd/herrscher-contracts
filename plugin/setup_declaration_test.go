@@ -6,7 +6,7 @@ import (
 	"testing"
 	"testing/fstest"
 
-	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher-contracts/backend"
 )
 
 func setupCatalogFS() fstest.MapFS {
@@ -19,15 +19,15 @@ func passingCheck(context.Context, SetupProbe) SetupResult { return SetupResult{
 func setupPlugin() *Plugin {
 	return &Plugin{
 		Catalog:     setupCatalogFS(),
-		Declaration: &contracts.BackendDeclaration{Login: contracts.LoginDeclaration{Command: []string{"tree", "login"}, Form: contracts.LoginBrowser}},
+		Declaration: &backend.Declaration{Login: backend.LoginDeclaration{Command: []string{"tree", "login"}, Form: backend.LoginBrowser}},
 		Setup: &SetupDeclaration{
 			Module: "example.com/tree",
 			About:  "tree.about",
 			Trial:  func(prompt string) []string { return []string{"tree", "--ask=" + prompt} },
 			Screen: &SetupScreen{Modes: []SetupMode{
-				{Form: contracts.LoginBrowser, Label: "tree.label", Check: SetupCheck{Run: passingCheck}},
+				{Form: backend.LoginBrowser, Label: "tree.label", Check: SetupCheck{Run: passingCheck}},
 				{
-					Form:   contracts.LoginKey,
+					Form:   backend.LoginKey,
 					Fields: []SetupField{{Key: "key", Env: "TREE_KEY", Secret: true}, {Key: "lent"}},
 					Check:  SetupCheck{Reads: []string{"key", "lent"}, Run: passingCheck},
 				},

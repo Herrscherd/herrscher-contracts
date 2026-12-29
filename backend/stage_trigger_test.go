@@ -1,4 +1,4 @@
-package contracts
+package backend
 
 import (
 	"context"
@@ -10,7 +10,7 @@ type stageWithTrigger struct {
 	percent int
 }
 
-func (stageWithTrigger) Compact(context.Context, CompactRequest, func(BackendEvent)) (CompactResult, error) {
+func (stageWithTrigger) Compact(context.Context, CompactRequest, func(Event)) (CompactResult, error) {
 	return CompactResult{}, nil
 }
 
@@ -20,7 +20,7 @@ func (s stageWithTrigger) TriggerPercent() int {
 
 type stageWithoutTrigger struct{}
 
-func (stageWithoutTrigger) Compact(context.Context, CompactRequest, func(BackendEvent)) (CompactResult, error) {
+func (stageWithoutTrigger) Compact(context.Context, CompactRequest, func(Event)) (CompactResult, error) {
 	return CompactResult{}, nil
 }
 

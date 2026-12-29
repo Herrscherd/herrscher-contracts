@@ -9,6 +9,7 @@ import (
 	"testing/fstest"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher-contracts/backend"
 	"github.com/Herrscherd/herrscher-contracts/connector"
 	"github.com/Herrscherd/herrscher-contracts/forge"
 	"github.com/Herrscherd/herrscher-contracts/memory"
@@ -27,7 +28,7 @@ func TestRegistryFiltersByCategory(t *testing.T) {
 	})
 	r.Register(Plugin{
 		Manifest: contracts.Manifest{Kind: "alpha", Category: contracts.CategoryBackend},
-		Backend:  func(context.Context, contracts.PluginConfig) (contracts.Backend, error) { return nil, errStubFactory },
+		Backend:  func(context.Context, contracts.PluginConfig) (backend.Backend, error) { return nil, errStubFactory },
 	})
 
 	if got := r.Gateways(); len(got) != 1 || got[0].Manifest.Kind != "discord" {
@@ -56,7 +57,7 @@ func TestRegistryIsolatesMemory(t *testing.T) {
 	})
 	r.Register(Plugin{
 		Manifest: contracts.Manifest{Kind: "alpha", Category: contracts.CategoryBackend},
-		Backend:  func(context.Context, contracts.PluginConfig) (contracts.Backend, error) { return nil, errStubFactory },
+		Backend:  func(context.Context, contracts.PluginConfig) (backend.Backend, error) { return nil, errStubFactory },
 	})
 
 	got := r.Memories()
@@ -78,7 +79,7 @@ func TestRegistryIsolatesSkills(t *testing.T) {
 	})
 	r.Register(Plugin{
 		Manifest: contracts.Manifest{Kind: "alpha", Category: contracts.CategoryBackend},
-		Backend:  func(context.Context, contracts.PluginConfig) (contracts.Backend, error) { return nil, errStubFactory },
+		Backend:  func(context.Context, contracts.PluginConfig) (backend.Backend, error) { return nil, errStubFactory },
 	})
 
 	got := r.Skills()
@@ -115,11 +116,11 @@ func TestRegistryIsolatesCompactors(t *testing.T) {
 	var r Registry
 	r.Register(Plugin{
 		Manifest: contracts.Manifest{Kind: "alpha", Category: contracts.CategoryBackend, Capabilities: contracts.Capabilities{Compactor: true}},
-		Backend:  func(context.Context, contracts.PluginConfig) (contracts.Backend, error) { return nil, errStubFactory },
+		Backend:  func(context.Context, contracts.PluginConfig) (backend.Backend, error) { return nil, errStubFactory },
 	})
 	r.Register(Plugin{
 		Manifest:  contracts.Manifest{Kind: "jev", Category: contracts.CategoryCompactor, Capabilities: contracts.Capabilities{Compactor: true}},
-		Compactor: func(context.Context, contracts.PluginConfig) (contracts.Compactor, error) { return nil, errStubFactory },
+		Compactor: func(context.Context, contracts.PluginConfig) (backend.Compactor, error) { return nil, errStubFactory },
 	})
 	if got := r.Compactors(); len(got) != 1 || got[0].Manifest.Kind != "jev" {
 		t.Fatalf("Compactors() = %+v, want only the jev stage", got)
@@ -147,7 +148,7 @@ func TestRegistryIsolatesForges(t *testing.T) {
 	})
 	r.Register(Plugin{
 		Manifest: contracts.Manifest{Kind: "alpha", Category: contracts.CategoryBackend},
-		Backend:  func(context.Context, contracts.PluginConfig) (contracts.Backend, error) { return nil, errStubFactory },
+		Backend:  func(context.Context, contracts.PluginConfig) (backend.Backend, error) { return nil, errStubFactory },
 	})
 	got := r.Forges()
 	if len(got) != 1 || got[0].Manifest.Kind != "github" {

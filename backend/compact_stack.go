@@ -1,9 +1,11 @@
-package contracts
+package backend
 
 import (
 	"context"
 	"errors"
 	"fmt"
+
+	contracts "github.com/Herrscherd/herrscher-contracts"
 )
 
 // CompactStageBackend is the reserved stage name for the session's own backend compaction.
@@ -22,7 +24,7 @@ var ErrNoCompactStage = errors.New("no compaction stage")
 var ErrNilCompactor = errors.New("nil compactor")
 
 // RunCompactStack runs stages in order against req, and returns the result of the last stage that ran.
-func RunCompactStack(ctx context.Context, stages []CompactStage, req CompactRequest, onEvent func(BackendEvent)) (CompactResult, error) {
+func RunCompactStack(ctx context.Context, stages []CompactStage, req CompactRequest, onEvent func(Event)) (CompactResult, error) {
 	if len(stages) == 0 {
 		return CompactResult{}, ErrNoCompactStage
 	}
@@ -31,7 +33,7 @@ func RunCompactStack(ctx context.Context, stages []CompactStage, req CompactRequ
 	}
 	req.UsageMeasured = req.UsageMeasured && req.TokenLimit > 0
 	var result CompactResult
-	var stats []CompactStats
+	var stats []contracts.CompactStats
 	for _, stage := range stages {
 		var err error
 		result, err = runCompactStage(ctx, stage, req, onEvent)
@@ -51,9 +53,9 @@ func RunCompactStack(ctx context.Context, stages []CompactStage, req CompactRequ
 	return result, nil
 }
 
-func dropEvent(BackendEvent) {}
+func dropEvent(Event) {}
 
-func runCompactStage(ctx context.Context, stage CompactStage, req CompactRequest, onEvent func(BackendEvent)) (CompactResult, error) {
+func runCompactStage(ctx context.Context, stage CompactStage, req CompactRequest, onEvent func(Event)) (CompactResult, error) {
 	if err := ctx.Err(); err != nil {
 		return CompactResult{}, err
 	}
@@ -65,7 +67,7 @@ func runCompactStage(ctx context.Context, stage CompactStage, req CompactRequest
 	return result, err
 }
 
-func namedStats(stats *CompactStats, name string) *CompactStats {
+func namedStats(stats *contracts.CompactStats, name string) *contracts.CompactStats {
 	if stats == nil || stats.Stage != "" {
 		return stats
 	}
@@ -74,7 +76,7 @@ func namedStats(stats *CompactStats, name string) *CompactStats {
 	return &named
 }
 
-func appendStats(stats []CompactStats, measured *CompactStats) []CompactStats {
+func appendStats(stats []contracts.CompactStats, measured *contracts.CompactStats) []contracts.CompactStats {
 	if measured == nil {
 		return stats
 	}

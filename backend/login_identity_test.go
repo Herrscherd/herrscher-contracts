@@ -1,6 +1,8 @@
-package contracts
+package backend
 
-import "testing"
+import (
+	"testing"
+)
 
 type signedInWithIdentity struct{}
 

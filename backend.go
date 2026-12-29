@@ -1,7 +1,6 @@
 package contracts
 
 import (
-	"context"
 	"errors"
 	"fmt"
 	"mime"
@@ -10,17 +9,6 @@ import (
 
 	"github.com/Herrscherd/herrscher-contracts/i18n"
 )
-
-// Backend is the model edge: it turns one inbound prompt into a reply, optionally emitting intermediate progress events.
-type Backend interface {
-	Respond(ctx context.Context, p Prompt, onEvent func(BackendEvent)) (string, error)
-	Close() error
-}
-
-// ResumeAware is implemented by backends that can be resumed later.
-type ResumeAware interface {
-	ResumeToken() string
-}
 
 // Prompt is the platform-neutral input a backend answers: the message text, who sent it, its identity, and local filesystem paths to any attachments already downloaded for the backend to reference.
 type Prompt struct {
@@ -32,49 +20,6 @@ type Prompt struct {
 	Attachments []string      `json:"Attachments"`
 	Language    i18n.Language `json:"Language"`
 	Outbox      string        `json:"Outbox"`
-}
-
-// BackendKindNotice is the Kind of a BackendEvent that reports a notice for the human in its Notice field, such as a resume the backend had to drop.
-const BackendKindNotice = "notice"
-
-// BackendKindTool is the Kind of a BackendEvent that starts a tool call: its name in Tool, its detail in Detail, and the started transition in ToolCall.
-const BackendKindTool = "tool"
-
-// BackendKindToolDone is the Kind of a BackendEvent that reports the result of a tool call: the finished transition in ToolCall, with Tool and Detail left empty.
-const BackendKindToolDone = "tool_done"
-
-// BackendEvent is one intermediate occurrence a backend surfaces mid-turn for a progress consumer, and Kind says which one it is.
-type BackendEvent struct {
-	Kind        string
-	Tool        string
-	Detail      string
-	Cost        float64
-	IsError     bool
-	InTokens    int
-	OutTokens   int
-	CacheRead   int
-	CacheCreate int
-	Models      []ModelUsage
-	Todos       []TodoItem
-	Subagent    *Subagent
-	ToolCall    *ToolCall
-	Notice      *Notice
-}
-
-// PendingChoice is an interactive selection a backend is waiting on after a turn (e.g.
-type PendingChoice struct {
-	Question string
-	Options  []Choice
-}
-
-// ChoiceAware is implemented by backends that can pause on an interactive choice; after Respond the host asks PendingChoice whether to attach a select menu.
-type ChoiceAware interface {
-	PendingChoice() (PendingChoice, bool)
-}
-
-// ChoiceInjector is implemented by backends that can answer a pending choice out-of-band (a routed select-menu click), serialized with normal turns.
-type ChoiceInjector interface {
-	InjectChoice(ctx context.Context, value string) (string, error)
 }
 
 // OutboundFile is a file a backend rendered to disk while it answered.
@@ -119,9 +64,4 @@ func validateOutboundPath(path, outbox string) error {
 		return fmt.Errorf("%w: path is outside the outbox %q", ErrInvalidOutboundFile, outbox)
 	}
 	return nil
-}
-
-// FileProducer is an OPTIONAL capability of a backend: it hands over the files it rendered during the last Respond.
-type FileProducer interface {
-	TakeFiles() []OutboundFile
 }

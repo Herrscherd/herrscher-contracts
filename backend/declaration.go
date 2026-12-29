@@ -1,4 +1,4 @@
-package contracts
+package backend
 
 import (
 	"errors"
@@ -22,7 +22,7 @@ const (
 	LoginKey     LoginForm = "key"
 )
 
-// Errors returned by BackendDeclaration.Validate and BackendDeclaration.ProfileEnv, matched with errors.Is.
+// Errors returned by Declaration.Validate and Declaration.ProfileEnv, matched with errors.Is.
 var (
 	ErrDeclarationEmptyCommand   = errors.New("empty command")
 	ErrDeclarationControlChar    = errors.New("control character")
@@ -47,8 +47,8 @@ var (
 	ErrDeclarationKeybindings    = errors.New("key bindings need a file path relative to the home directory, named actions and contexts, and absolute https URLs")
 )
 
-// BackendDeclaration is what a backend plugin declares about the CLI it runs. The host builds the account registry, the vault, the choice per agent, the quota failover, the usage, the health and the launch environment from it, and names no backend. SkillsDir is the directory the CLI loads skills from, relative to a project or to the user's home. Install is the command that installs the CLI, which the host shows and never runs on its own; empty when the plugin declares none.
-type BackendDeclaration struct {
+// Declaration is what a backend plugin declares about the CLI it runs. The host builds the account registry, the vault, the choice per agent, the quota failover, the usage, the health and the launch environment from it, and names no backend. SkillsDir is the directory the CLI loads skills from, relative to a project or to the user's home. Install is the command that installs the CLI, which the host shows and never runs on its own; empty when the plugin declares none.
+type Declaration struct {
 	Login         LoginDeclaration
 	Install       []string
 	Status        []string
@@ -325,7 +325,7 @@ type QuotaDeclaration struct {
 }
 
 // Validate checks every declared fact, wrapping the matching sentinel error when one is refused.
-func (d BackendDeclaration) Validate() error {
+func (d Declaration) Validate() error {
 	if err := d.Login.validate(); err != nil {
 		return fmt.Errorf("login: %w", err)
 	}
@@ -365,7 +365,7 @@ func (d BackendDeclaration) Validate() error {
 	return validateApproval(d.Approval)
 }
 
-func (d BackendDeclaration) validateCommands() error {
+func (d Declaration) validateCommands() error {
 	if err := validateCommand(d.Status, true); err != nil {
 		return fmt.Errorf("status: %w", err)
 	}
@@ -375,7 +375,7 @@ func (d BackendDeclaration) validateCommands() error {
 	return nil
 }
 
-func (d BackendDeclaration) validateSession() error {
+func (d Declaration) validateSession() error {
 	if d.SkillsDir != "" && !validRelativePath(d.SkillsDir) {
 		return ErrDeclarationSkillsDir
 	}
@@ -444,7 +444,7 @@ func (q QuotaDeclaration) validate() error {
 }
 
 // ProfileEnv returns the variables that point the CLI at the profile directory dir: the home variable and the declared extras.
-func (d BackendDeclaration) ProfileEnv(dir string) (map[string]string, error) {
+func (d Declaration) ProfileEnv(dir string) (map[string]string, error) {
 	if d.Home.Env == "" {
 		return nil, ErrNoProfileHome
 	}

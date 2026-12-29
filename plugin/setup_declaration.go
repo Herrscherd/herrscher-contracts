@@ -10,6 +10,7 @@ import (
 	"unicode"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher-contracts/backend"
 	"github.com/Herrscherd/herrscher-contracts/internal/catalogkeys"
 	"github.com/Herrscherd/herrscher-contracts/internal/controlchar"
 	"github.com/Herrscherd/herrscher-contracts/internal/envname"
@@ -51,9 +52,9 @@ type SetupScreen struct {
 	Validate func(config contracts.PluginConfig) *SetupMessage
 }
 
-// SetupMode is one way to configure a plugin. Form is how it signs in, empty for a mode that only takes fields: the host runs the login command of the backend declaration for [contracts.LoginBrowser] and [contracts.LoginDevice], and words [contracts.LoginKey] itself where Label, Hint, Action or the label of a field is empty. Action is the label of the button that runs Check.
+// SetupMode is one way to configure a plugin. Form is how it signs in, empty for a mode that only takes fields: the host runs the login command of the backend declaration for [backend.LoginBrowser] and [backend.LoginDevice], and words [backend.LoginKey] itself where Label, Hint, Action or the label of a field is empty. Action is the label of the button that runs Check.
 type SetupMode struct {
-	Form   contracts.LoginForm
+	Form   backend.LoginForm
 	Label  string
 	Hint   string
 	Fields []SetupField
@@ -63,7 +64,7 @@ type SetupMode struct {
 
 // SignsIn reports whether the host runs the plugin's login command in this mode.
 func (m *SetupMode) SignsIn() bool {
-	return m.Form == contracts.LoginBrowser || m.Form == contracts.LoginDevice
+	return m.Form == backend.LoginBrowser || m.Form == backend.LoginDevice
 }
 
 // SetupField is one value of a mode. Env is the variable the host saves it under, empty for a value that is only lent to the check and never saved. Secret masks it, Path expands a leading ~, Required reports the plugin unconfigured while it is empty, and Summary shows the value, or Placeholder, as the state of the plugin. Placeholder is literal text.
@@ -192,7 +193,7 @@ func (m *SetupMode) validate(texts catalogkeys.Keys, several bool, seen map[stri
 	if err := texts.Allow("mode", m.Label, m.Hint, m.Action); err != nil {
 		return err
 	}
-	if several && m.Form != contracts.LoginKey {
+	if several && m.Form != backend.LoginKey {
 		if err := texts.Need("mode label", m.Label); err != nil {
 			return err
 		}
@@ -204,7 +205,7 @@ func (m *SetupMode) validate(texts catalogkeys.Keys, several bool, seen map[stri
 	}
 	keys := make([]string, 0, len(m.Fields))
 	for index := range m.Fields {
-		if err := m.Fields[index].validate(texts, m.Form == contracts.LoginKey, seen); err != nil {
+		if err := m.Fields[index].validate(texts, m.Form == backend.LoginKey, seen); err != nil {
 			return fmt.Errorf("field %q: %w", m.Fields[index].Key, err)
 		}
 		keys = append(keys, m.Fields[index].Key)

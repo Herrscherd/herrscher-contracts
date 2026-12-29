@@ -1,26 +1,28 @@
-package contracts
+package backend
 
 import (
 	"context"
 	"errors"
 	"slices"
 	"testing"
+
+	contracts "github.com/Herrscherd/herrscher-contracts"
 )
 
-type compactFunc func(context.Context, CompactRequest, func(BackendEvent)) (CompactResult, error)
+type compactFunc func(context.Context, CompactRequest, func(Event)) (CompactResult, error)
 
-func (f compactFunc) Compact(ctx context.Context, req CompactRequest, onEvent func(BackendEvent)) (CompactResult, error) {
+func (f compactFunc) Compact(ctx context.Context, req CompactRequest, onEvent func(Event)) (CompactResult, error) {
 	return f(ctx, req, onEvent)
 }
 
 var errStageFailed = errors.New("stage failed")
 
-func ignoreEvents(BackendEvent) {}
+func ignoreEvents(Event) {}
 
 func recordingStage(name string, result CompactResult, err error, seen *[]CompactRequest, ran *[]string) CompactStage {
 	return CompactStage{
 		Name: name,
-		Compactor: compactFunc(func(_ context.Context, req CompactRequest, _ func(BackendEvent)) (CompactResult, error) {
+		Compactor: compactFunc(func(_ context.Context, req CompactRequest, _ func(Event)) (CompactResult, error) {
 			*seen = append(*seen, req)
 			*ran = append(*ran, name)
 			return result, err
@@ -161,12 +163,12 @@ func TestRunCompactStackStopsBeforeAStageWhenTheContextIsCancelled(t *testing.T)
 	var ran []string
 	ctx, cancel := context.WithCancel(t.Context())
 	stages := []CompactStage{
-		{Name: "first", Compactor: compactFunc(func(context.Context, CompactRequest, func(BackendEvent)) (CompactResult, error) {
+		{Name: "first", Compactor: compactFunc(func(context.Context, CompactRequest, func(Event)) (CompactResult, error) {
 			ran = append(ran, "first")
 			cancel()
 			return CompactResult{}, nil
 		})},
-		{Name: "second", Compactor: compactFunc(func(context.Context, CompactRequest, func(BackendEvent)) (CompactResult, error) {
+		{Name: "second", Compactor: compactFunc(func(context.Context, CompactRequest, func(Event)) (CompactResult, error) {
 			ran = append(ran, "second")
 			return CompactResult{}, nil
 		})},
@@ -182,14 +184,14 @@ func TestRunCompactStackStopsBeforeAStageWhenTheContextIsCancelled(t *testing.T)
 
 func TestRunCompactStackForwardsProgressToEveryStage(t *testing.T) {
 	emitting := func(name string) CompactStage {
-		return CompactStage{Name: name, Compactor: compactFunc(func(_ context.Context, _ CompactRequest, onEvent func(BackendEvent)) (CompactResult, error) {
-			onEvent(BackendEvent{Kind: name})
+		return CompactStage{Name: name, Compactor: compactFunc(func(_ context.Context, _ CompactRequest, onEvent func(Event)) (CompactResult, error) {
+			onEvent(Event{Kind: name})
 			return CompactResult{}, nil
 		})}
 	}
 	var kinds []string
 	stages := []CompactStage{emitting("first"), emitting("second")}
-	_, err := RunCompactStack(t.Context(), stages, CompactRequest{}, func(event BackendEvent) {
+	_, err := RunCompactStack(t.Context(), stages, CompactRequest{}, func(event Event) {
 		kinds = append(kinds, event.Kind)
 	})
 	if err != nil {
@@ -232,8 +234,8 @@ func TestRunCompactStackKeepsMeasuredUsageThroughAnUnmeasuredStage(t *testing.T)
 }
 
 func TestRunCompactStackToleratesANilEventHandler(t *testing.T) {
-	emitting := CompactStage{Name: "emitting", Compactor: compactFunc(func(_ context.Context, _ CompactRequest, onEvent func(BackendEvent)) (CompactResult, error) {
-		onEvent(BackendEvent{Kind: "progress"})
+	emitting := CompactStage{Name: "emitting", Compactor: compactFunc(func(_ context.Context, _ CompactRequest, onEvent func(Event)) (CompactResult, error) {
+		onEvent(Event{Kind: "progress"})
 		return CompactResult{}, nil
 	})}
 	if _, err := RunCompactStack(t.Context(), []CompactStage{emitting}, CompactRequest{}, nil); err != nil {
@@ -260,38 +262,38 @@ func TestRunCompactStackDropsAnInitialUsageMeasuredWithoutATokenLimit(t *testing
 func TestRunCompactStackCollectsTheStatsOfEachStage(t *testing.T) {
 	cases := map[string]struct {
 		results []CompactResult
-		want    []CompactStats
+		want    []contracts.CompactStats
 	}{
 		"every stage reports": {
 			results: []CompactResult{
-				{Stats: &CompactStats{Outcome: CompactShort, Calls: 3, Pruned: 1}},
-				{Stats: &CompactStats{Outcome: CompactDryRun, Calls: 5, Requests: 2}},
+				{Stats: &contracts.CompactStats{Outcome: contracts.CompactShort, Calls: 3, Pruned: 1}},
+				{Stats: &contracts.CompactStats{Outcome: contracts.CompactDryRun, Calls: 5, Requests: 2}},
 			},
-			want: []CompactStats{
-				{Stage: "first", Outcome: CompactShort, Calls: 3, Pruned: 1},
-				{Stage: "second", Outcome: CompactDryRun, Calls: 5, Requests: 2},
+			want: []contracts.CompactStats{
+				{Stage: "first", Outcome: contracts.CompactShort, Calls: 3, Pruned: 1},
+				{Stage: "second", Outcome: contracts.CompactDryRun, Calls: 5, Requests: 2},
 			},
 		},
 		"a silent stage adds nothing": {
 			results: []CompactResult{
-				{Stats: &CompactStats{Outcome: CompactShort, Kept: 4}},
+				{Stats: &contracts.CompactStats{Outcome: contracts.CompactShort, Kept: 4}},
 				{},
 			},
-			want: []CompactStats{{Stage: "first", Outcome: CompactShort, Kept: 4}},
+			want: []contracts.CompactStats{{Stage: "first", Outcome: contracts.CompactShort, Kept: 4}},
 		},
 		"a stage's own name is kept": {
 			results: []CompactResult{
-				{Stats: &CompactStats{Stage: "custom", Outcome: CompactSkipped}},
+				{Stats: &contracts.CompactStats{Stage: "custom", Outcome: contracts.CompactSkipped}},
 				{},
 			},
-			want: []CompactStats{{Stage: "custom", Outcome: CompactSkipped}},
+			want: []contracts.CompactStats{{Stage: "custom", Outcome: contracts.CompactSkipped}},
 		},
 		"a done stage ends the collection": {
 			results: []CompactResult{
-				{Stats: &CompactStats{Outcome: CompactDone, Truncated: 2}, Done: true},
-				{Stats: &CompactStats{Outcome: CompactShort}},
+				{Stats: &contracts.CompactStats{Outcome: contracts.CompactDone, Truncated: 2}, Done: true},
+				{Stats: &contracts.CompactStats{Outcome: contracts.CompactShort}},
 			},
-			want: []CompactStats{{Stage: "first", Outcome: CompactDone, Truncated: 2}},
+			want: []contracts.CompactStats{{Stage: "first", Outcome: contracts.CompactDone, Truncated: 2}},
 		},
 	}
 	for name, tc := range cases {
@@ -317,9 +319,9 @@ func TestRunCompactStackKeepsTheStatsOfTheStagesBeforeAFailure(t *testing.T) {
 	var seen []CompactRequest
 	var ran []string
 	stages := []CompactStage{
-		recordingStage("first", CompactResult{Stats: &CompactStats{Outcome: CompactShort, Calls: 2}}, nil, &seen, &ran),
-		recordingStage("broken", CompactResult{Stats: &CompactStats{Outcome: CompactFailed}}, errStageFailed, &seen, &ran),
-		recordingStage("never", CompactResult{Stats: &CompactStats{Outcome: CompactDone}}, nil, &seen, &ran),
+		recordingStage("first", CompactResult{Stats: &contracts.CompactStats{Outcome: contracts.CompactShort, Calls: 2}}, nil, &seen, &ran),
+		recordingStage("broken", CompactResult{Stats: &contracts.CompactStats{Outcome: contracts.CompactFailed}}, errStageFailed, &seen, &ran),
+		recordingStage("never", CompactResult{Stats: &contracts.CompactStats{Outcome: contracts.CompactDone}}, nil, &seen, &ran),
 	}
 	result, err := RunCompactStack(t.Context(), stages, CompactRequest{}, ignoreEvents)
 	if !errors.Is(err, errStageFailed) {
@@ -328,7 +330,7 @@ func TestRunCompactStackKeepsTheStatsOfTheStagesBeforeAFailure(t *testing.T) {
 	if len(result.StageStats) != 2 || result.StageStats[0].Stage != "first" || result.StageStats[1].Stage != "broken" {
 		t.Fatalf("StageStats = %+v, want the stats of first and broken", result.StageStats)
 	}
-	if result.StageStats[0].Calls != 2 || result.StageStats[1].Outcome != CompactFailed {
+	if result.StageStats[0].Calls != 2 || result.StageStats[1].Outcome != contracts.CompactFailed {
 		t.Fatalf("StageStats = %+v, want first's calls and broken's failure", result.StageStats)
 	}
 }
