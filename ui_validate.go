@@ -295,7 +295,7 @@ func (c *uiCheck) notices(declaration *UIDeclaration) error {
 		if err := c.element(notice.ID, notice.Label, notice.Icon); err != nil {
 			return err
 		}
-		if !slices.Contains(UITones(), notice.Tone) {
+		if !slices.Contains(Tones(), notice.Tone) {
 			return fmt.Errorf("notice %q: %w", notice.ID, ErrUIValue)
 		}
 	}
@@ -432,7 +432,7 @@ func (c *uiCheck) blockSelf(block *UIBlock, scope uiScope) error {
 	if err := block.gallery(scope.wholeView); err != nil {
 		return fmt.Errorf("%s: %w", where, err)
 	}
-	if !slices.Contains(UITones(), block.Tone) {
+	if !slices.Contains(Tones(), block.Tone) {
 		return fmt.Errorf("%s: %w", where, ErrUIValue)
 	}
 	if err := c.texts.Allow(where, block.Title, block.Text, block.Empty); err != nil {
@@ -511,7 +511,7 @@ func (c *uiCheck) action(action *UIAction, scope uiScope) error {
 	if err := c.icon("action "+action.Label, action.Icon); err != nil {
 		return err
 	}
-	if !slices.Contains(UITones(), action.Tone) {
+	if !slices.Contains(Tones(), action.Tone) {
 		return fmt.Errorf("action %q: %w", action.Label, ErrUIValue)
 	}
 	if action.Opens != "" {

@@ -39,7 +39,7 @@ func uiDeclaration() UIDeclaration {
 				Fields: []UIField{{Label: "drive.name", Path: "/name"}, {Path: "/size", Format: UIFormatBytes}},
 				Actions: []UIAction{
 					{Label: "drive.open", Opens: "drive.files", Params: map[string]string{"folder": "$row/path"}},
-					{Label: "drive.sync", Icon: "refresh-cw", Run: []string{"drive", "sync"}, Params: map[string]string{"path": "$row/path"}, Confirm: "drive.confirm", Tone: UIToneWarning},
+					{Label: "drive.sync", Icon: "refresh-cw", Run: []string{"drive", "sync"}, Params: map[string]string{"path": "$row/path"}, Confirm: "drive.confirm", Tone: ToneWarning},
 				},
 			}, {Type: BlockLink, Text: "drive.open", Href: "https://drive.example.com/help"}}},
 		}},
@@ -48,7 +48,7 @@ func uiDeclaration() UIDeclaration {
 		Menus:    []UIMenuItem{{Object: UIObjectInstance, Action: UIAction{ID: "drive.menu-sync", Label: "drive.sync", Run: []string{"drive", "sync"}}}},
 		Palette:  []UIAction{{ID: "drive.palette-open", Label: "drive.open", Opens: "drive.files"}},
 		Status:   []UIStatusItem{{ID: "drive.status", Label: "drive.sync", Bind: UIBinding{Verb: []string{"drive", "pending"}}, Opens: "drive.files"}},
-		Notices:  []UINoticeCategory{{ID: "drive.conflicts", Label: "drive.sync", Tone: UIToneDanger}},
+		Notices:  []UINoticeCategory{{ID: "drive.conflicts", Label: "drive.sync", Tone: ToneDanger}},
 		Widgets:  []UIWidget{{ID: "drive.widget", Title: "drive.files", Root: UIBlock{Type: BlockStat, Bind: &UIBinding{Verb: []string{"drive", "pending"}}}}},
 		Editors:  []UIEditor{{ID: "drive.editor", Editor: UIEditorVSCode}},
 	}

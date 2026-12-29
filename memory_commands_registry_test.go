@@ -68,7 +68,11 @@ func familyNamesOf(t *testing.T, factory MemoryCommands) []string {
 	}
 	var names []string
 	for index := range families {
-		names = append(names, families[index].name.String())
+		var tree Tree
+		if err := tree.Insert(Native(), families[index]); err != nil {
+			t.Fatal(err)
+		}
+		names = append(names, tree.Specs()[0].Path[0])
 	}
 	return names
 }

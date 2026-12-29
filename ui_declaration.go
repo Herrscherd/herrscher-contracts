@@ -93,7 +93,7 @@ type UINoticeCategory struct {
 	ID    string `json:"id"`
 	Label string `json:"label"`
 	Icon  UIIcon `json:"icon,omitempty"`
-	Tone  UITone `json:"tone,omitempty"`
+	Tone  Tone   `json:"tone,omitempty"`
 }
 
 // UIWidget is a card a person may place on the client's home.
@@ -111,7 +111,7 @@ type UIBlock struct {
 	Text     string      `json:"text,omitempty"`
 	Empty    string      `json:"empty,omitempty"`
 	Icon     UIIcon      `json:"icon,omitempty"`
-	Tone     UITone      `json:"tone,omitempty"`
+	Tone     Tone        `json:"tone,omitempty"`
 	Href     string      `json:"href,omitempty"`
 	Bind     *UIBinding  `json:"bind,omitempty"`
 	Fields   []UIField   `json:"fields,omitempty"`
@@ -151,7 +151,7 @@ type UIAction struct {
 	Opens   string            `json:"opens,omitempty"`
 	Params  map[string]string `json:"params,omitempty"`
 	Confirm string            `json:"confirm,omitempty"`
-	Tone    UITone            `json:"tone,omitempty"`
+	Tone    Tone              `json:"tone,omitempty"`
 }
 
 // UIIcon names an icon: the name of a file of the plugin's icons folder, ending in .svg, or the name of an icon of the client's own set. A person may replace any icon in their interface profile.
@@ -194,21 +194,21 @@ func UIBlockTypes() []UIBlockType {
 	}
 }
 
-// UITone is the emphasis of an element.
-type UITone string
+// Tone is the emphasis of an element.
+type Tone string
 
-// The tones a client draws, UIToneDefault being the zero value.
+// The tones a client draws, ToneDefault being the zero value.
 const (
-	UIToneDefault UITone = ""
-	UIToneInfo    UITone = "info"
-	UIToneSuccess UITone = "success"
-	UIToneWarning UITone = "warning"
-	UIToneDanger  UITone = "danger"
+	ToneDefault Tone = ""
+	ToneInfo    Tone = "info"
+	ToneSuccess Tone = "success"
+	ToneWarning Tone = "warning"
+	ToneDanger  Tone = "danger"
 )
 
-// UITones lists every tone, in declaration order.
-func UITones() []UITone {
-	return []UITone{UIToneDefault, UIToneInfo, UIToneSuccess, UIToneWarning, UIToneDanger}
+// Tones lists every tone, in declaration order.
+func Tones() []Tone {
+	return []Tone{ToneDefault, ToneInfo, ToneSuccess, ToneWarning, ToneDanger}
 }
 
 // UIFormat is how a client writes a value, UIFormatText being the zero value.

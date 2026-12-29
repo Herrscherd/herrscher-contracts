@@ -84,7 +84,7 @@ type BotOption struct {
 type BotStatus struct {
 	BotOption
 
-	Tone UITone
+	Tone Tone
 }
 
 // BotApplication is the platform application a bot belongs to; InviteURL adds the bot to a server.
