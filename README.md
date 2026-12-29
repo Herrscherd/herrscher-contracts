@@ -141,6 +141,7 @@ it is absent.
 | `SessionIssue`, `ErrInvalidSessionIssue` | `session_control.go` | the issue a session was opened for, with the task boxes its body holds (`Number`, `Checked`, `Total`), and the refusal of an issue whose `Number` is not above zero or whose `Checked` is negative or above `Total`, on encoding and on decoding alike |
 | `DecodeEvent`, `ErrInvalidEvent` | `event.go` | the entry point that decodes an `Event` from its JSON, and the refusal of a field of the wrong type, named by its wire name, and of an outcome that names no turn outcome |
 | `TurnOutcome`, `TurnFailed`, `TurnInterrupted`, `ParseTurnOutcome`, `ErrUnknownTurnOutcome` | `turn_outcome.go` | how a turn ended when it did not complete (`failed` or `interrupted`), carried by `Event.Outcome` on the terminal reply. The empty outcome is a completed turn. Any other text is refused, and the refusal never repeats it |
+| `HandoffMode`, `HandoffNone`, `HandoffFull`, `HandoffSummary`, `HandoffModes`, `ParseHandoffMode`, `ErrHandoffMode` | `handoff_mode.go` | how much of the earlier conversation a session switch carries into the new backend (`none`, `full`, `summary`), the list of modes in the order they are offered, and the parse of a word into a mode. A word outside the list is refused with `ErrHandoffMode`, which never repeats the word. `HandoffRequest` in `coordinator.go` is a different concept |
 | `ErrInvalidApproval` | `approval.go` | the refusal of an `ApprovalRequest` or `ApprovalAnswer` field of the wrong JSON type, named by its wire name, and of an `ApprovalAnswer` whose `Decision` names no decision |
 | `HealthState`, `WorstHealth`, `ProbeAccess`, `ProbeReport`, `HealthProber` | `health.go` | the outcome of a health check (`ok`, `degraded`, `down`, `off`, `unknown`), the account it checks, and the plugin level function that runs it |
 | `LimitWindow`, `Limit`, `LimitReport`, `LimitReader`, `ErrLimitsUnavailable`, `ModelUsage` | `limits.go` | the vendor usage limits of an account (`five-hour`, `weekly`, `monthly`), the plan the vendor names, the plugin level function that reads them, and the usage of one model within a turn |
@@ -1249,10 +1250,12 @@ Messages a human reads are named by a code, not by a sentence. The host emits
 `Notice{Code, Args}` and the front end renders it.
 
 - `Code` is a closed `uint16` enum, each constant listed with its value in the table
-  below. `Code.Key()` returns its catalog key (`session.not_found`, ...) through an
-  exhaustive switch; a value outside the list returns its raw number, `code.N`.
-  `Codes()` lists every code, and a test scans the whole `uint16` range, so a
-  constant named in `Key` or `params` but missing from `Codes()` fails the suite.
+  below. Each code has one row in `codeTable`, which holds its catalog key
+  (`session.not_found`, ...) and its declared parameters. The table is sized by the
+  unexported sentinel `codeEnd`, and `TestEveryCodeConstantIsListed` reads the
+  `codeTable` literal and fails when a named constant has no row. `Code.Key()` reads
+  its row and returns `code.N` for a value outside the table. `Codes()` lists every
+  code that has a row.
 - `Code.Params()` returns the names of the parameters a code takes, sorted by name, or
   nil when it takes none. The protocol schema (`schema/protocol.schema.json`) keeps
   `Notice.code` as an integer from 0 to 65535, and its `x-notice-codes` extension lists
