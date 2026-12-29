@@ -34,9 +34,9 @@ import (
 | 4 | `i18n`, `internal/*` | the languages and catalogs, and the helpers of this module |
 
 A package imports only packages of a lower tier. Two families never import each
-other: a type that two of them need goes down to the root, and a type that joins
-several of them goes up to `plugin`. A type that only one family uses lives in
-that family. `layers_test.go` lists every package of the module with its
+other: a type that two of them need goes down to the root, and a type that only
+one family uses lives in that family. Only what depends on several families,
+such as `plugin.Plugin` and its factories, lives in `plugin`. `layers_test.go` lists every package of the module with its
 layer, and fails on an import that does not go down or on a package it does not
 list.
 
