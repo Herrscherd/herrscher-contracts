@@ -398,7 +398,7 @@ func codeRow(code Code) (row, bool) {
 		return row{key: "issue.task_undelivered", required: []paramSpec{argText(issueParam), argPositiveCount(countName)}}, true
 	case CodeNoticesUndelivered:
 		return row{key: "notices.undelivered", required: []paramSpec{argPositiveCount(countName)}}, true
-	default:
-		return row{}, false
+	case codeEnd:
 	}
+	return row{}, false
 }
