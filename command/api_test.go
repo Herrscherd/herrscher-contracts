@@ -1,6 +1,8 @@
-package contracts
+package command
 
-import "testing"
+import (
+	"testing"
+)
 
 func TestInputAccessors(t *testing.T) {
 	in := Input{Args: map[string]string{"name": "x", "flag": "true"}, Rest: []string{"a"}}

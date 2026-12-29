@@ -1,18 +1,20 @@
-package contracts
+package command
 
 import (
 	"context"
 	"slices"
 	"time"
+
+	contracts "github.com/Herrscherd/herrscher-contracts"
 )
 
 // Definition holds the properties a node may set, each one recording whether the node set it so that an unset property is inherited.
 type Definition struct {
-	role        optional[Role]
+	role        optional[contracts.Role]
 	sessions    optional[SessionAccess]
 	stewards    optional[SessionAccess]
-	access      optional[Resource]
-	reach       optional[UIReach]
+	access      optional[contracts.Resource]
+	reach       optional[contracts.UIReach]
 	tool        optional[bool]
 	plugins     optional[bool]
 	daemon      optional[Daemon]
@@ -86,19 +88,22 @@ type LeafNode struct {
 	def    Definition
 	leaf   leafFacts
 	name   Name
-	effect Effect
+	effect contracts.Effect
 	help   string
 	params paramSet
-	run    func(context.Context, Input) (Result, error)
+	run    func(context.Context, Input) (contracts.Result, error)
 }
 
-func (FamilyNode) node()   {}
-func (LeafNode) node()     {}
-func (LeafNode) command()  {}
+func (FamilyNode) node() {}
+
+func (LeafNode) node() {}
+
+func (LeafNode) command() {}
+
 func (GroupNode) command() {}
 
 // Family returns a top-level family with its role and its commands, which must name at least one.
-func Family(name Name, role Role, commands ...Command) FamilyNode {
+func Family(name Name, role contracts.Role, commands ...Command) FamilyNode {
 	return FamilyNode{def: Definition{role: some(role)}, name: name, commands: slices.Clone(commands)}
 }
 
@@ -108,12 +113,12 @@ func Group(name Name, subs ...LeafNode) GroupNode {
 }
 
 // Leaf returns an executable command with its effect and its handler.
-func Leaf(name Name, effect Effect, run func(context.Context, Input) (Result, error)) LeafNode {
+func Leaf(name Name, effect contracts.Effect, run func(context.Context, Input) (contracts.Result, error)) LeafNode {
 	return LeafNode{name: name, effect: effect, run: run}
 }
 
 // Role sets the lowest role that may run the family's commands, inherited by those that set none.
-func (f FamilyNode) Role(role Role) FamilyNode { f.def.role = some(role); return f }
+func (f FamilyNode) Role(role contracts.Role) FamilyNode { f.def.role = some(role); return f }
 
 // Sessions sets what agent sessions may do with the family's commands.
 func (f FamilyNode) Sessions(access SessionAccess) FamilyNode {
@@ -128,10 +133,13 @@ func (f FamilyNode) Stewards(access SessionAccess) FamilyNode {
 }
 
 // Access sets the resource the family's commands touch.
-func (f FamilyNode) Access(resource Resource) FamilyNode { f.def.access = some(resource); return f }
+func (f FamilyNode) Access(resource contracts.Resource) FamilyNode {
+	f.def.access = some(resource)
+	return f
+}
 
 // Reach sets which plugin interfaces may use the family's commands.
-func (f FamilyNode) Reach(reach UIReach) FamilyNode { f.def.reach = some(reach); return f }
+func (f FamilyNode) Reach(reach contracts.UIReach) FamilyNode { f.def.reach = some(reach); return f }
 
 // Tool sets whether the family's commands are offered to agents as tools.
 func (f FamilyNode) Tool(tool bool) FamilyNode { f.def.tool = some(tool); return f }
@@ -164,7 +172,7 @@ func (f FamilyNode) Identified(identified bool) FamilyNode {
 }
 
 // Role sets the lowest role that may run the group's leaves.
-func (g GroupNode) Role(role Role) GroupNode { g.def.role = some(role); return g }
+func (g GroupNode) Role(role contracts.Role) GroupNode { g.def.role = some(role); return g }
 
 // Sessions sets what agent sessions may do with the group's leaves.
 func (g GroupNode) Sessions(access SessionAccess) GroupNode { g.def.sessions = some(access); return g }
@@ -173,10 +181,13 @@ func (g GroupNode) Sessions(access SessionAccess) GroupNode { g.def.sessions = s
 func (g GroupNode) Stewards(access SessionAccess) GroupNode { g.def.stewards = some(access); return g }
 
 // Access sets the resource the group's leaves touch.
-func (g GroupNode) Access(resource Resource) GroupNode { g.def.access = some(resource); return g }
+func (g GroupNode) Access(resource contracts.Resource) GroupNode {
+	g.def.access = some(resource)
+	return g
+}
 
 // Reach sets which plugin interfaces may use the group's leaves.
-func (g GroupNode) Reach(reach UIReach) GroupNode { g.def.reach = some(reach); return g }
+func (g GroupNode) Reach(reach contracts.UIReach) GroupNode { g.def.reach = some(reach); return g }
 
 // Tool sets whether the group's leaves are offered to agents as tools.
 func (g GroupNode) Tool(tool bool) GroupNode { g.def.tool = some(tool); return g }
@@ -209,7 +220,7 @@ func (g GroupNode) Identified(identified bool) GroupNode {
 }
 
 // Role sets the lowest role that may run the leaf.
-func (l LeafNode) Role(role Role) LeafNode { l.def.role = some(role); return l }
+func (l LeafNode) Role(role contracts.Role) LeafNode { l.def.role = some(role); return l }
 
 // Sessions sets what agent sessions may do with the leaf.
 func (l LeafNode) Sessions(access SessionAccess) LeafNode { l.def.sessions = some(access); return l }
@@ -218,10 +229,13 @@ func (l LeafNode) Sessions(access SessionAccess) LeafNode { l.def.sessions = som
 func (l LeafNode) Stewards(access SessionAccess) LeafNode { l.def.stewards = some(access); return l }
 
 // Access sets the resource the leaf touches.
-func (l LeafNode) Access(resource Resource) LeafNode { l.def.access = some(resource); return l }
+func (l LeafNode) Access(resource contracts.Resource) LeafNode {
+	l.def.access = some(resource)
+	return l
+}
 
 // Reach sets which plugin interfaces may use the leaf.
-func (l LeafNode) Reach(reach UIReach) LeafNode { l.def.reach = some(reach); return l }
+func (l LeafNode) Reach(reach contracts.UIReach) LeafNode { l.def.reach = some(reach); return l }
 
 // Tool sets whether the leaf is offered to agents as a tool.
 func (l LeafNode) Tool(tool bool) LeafNode { l.def.tool = some(tool); return l }

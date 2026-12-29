@@ -7,6 +7,7 @@ import (
 	"slices"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher-contracts/command"
 )
 
 // GatewaySet is the coherent channel a gateway plugin provides to the host: the outbound messaging port plus every port the daemon and bridge loops need, all built from one PluginConfig.
@@ -59,7 +60,7 @@ type Plugin struct {
 
 // CommandSource is an optional capability of a live plugin instance: the verbs it contributes to the daemon's own command registry.
 type CommandSource interface {
-	Commands() ([]contracts.Command, error)
+	Commands() ([]command.Command, error)
 }
 
 // Registry collects plugins and queries them by category.

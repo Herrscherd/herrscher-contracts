@@ -1,4 +1,4 @@
-package contracts
+package command
 
 import (
 	"errors"
@@ -7,6 +7,8 @@ import (
 	"strings"
 	"time"
 	"unicode"
+
+	contracts "github.com/Herrscherd/herrscher-contracts"
 )
 
 // SessionAccess is what an agent or steward session may do with a command.
@@ -137,13 +139,13 @@ func (o optional[T]) or(inherited optional[T]) optional[T] {
 
 // Spec is one mounted command as a catalog, a help screen or a tool list reads it.
 type Spec struct {
-	Path   []string      `json:"path"`
-	Help   string        `json:"help,omitempty"`
-	Params []SpecParam   `json:"params,omitempty"`
-	Effect Effect        `json:"effect"`
-	Access *Access       `json:"access,omitempty"`
-	Tool   bool          `json:"tool,omitempty"`
-	Bound  time.Duration `json:"bound"`
+	Path   []string          `json:"path"`
+	Help   string            `json:"help,omitempty"`
+	Params []SpecParam       `json:"params,omitempty"`
+	Effect contracts.Effect  `json:"effect"`
+	Access *contracts.Access `json:"access,omitempty"`
+	Tool   bool              `json:"tool,omitempty"`
+	Bound  time.Duration     `json:"bound"`
 }
 
 // SpecParam is one parameter of a Spec.

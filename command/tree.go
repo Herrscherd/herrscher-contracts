@@ -1,4 +1,4 @@
-package contracts
+package command
 
 import (
 	"context"
@@ -6,6 +6,8 @@ import (
 	"maps"
 	"slices"
 	"time"
+
+	contracts "github.com/Herrscherd/herrscher-contracts"
 )
 
 // Tree holds the mounted commands, native and contributed. Its zero value is an empty tree.
@@ -27,12 +29,12 @@ type MountedLeaf struct{ mounted mountedLeaf }
 type Facts struct {
 	Path           []string
 	Help           string
-	Role           Role
+	Role           contracts.Role
 	Sessions       SessionAccess
 	Stewards       SessionAccess
-	Effect         Effect
-	Resource       Resource
-	Reach          UIReach
+	Effect         contracts.Effect
+	Resource       contracts.Resource
+	Reach          contracts.UIReach
 	Daemon         Daemon
 	StateLocked    bool
 	Tool           bool
@@ -136,7 +138,7 @@ func (t *Tree) Specs() []Spec {
 		facts := MountedLeaf{mounted: t.leaves[index]}.Facts()
 		spec := Spec{Path: facts.Path, Help: facts.Help, Effect: facts.Effect, Tool: facts.Tool, Bound: facts.Bound}
 		if facts.Resource != "" {
-			spec.Access = &Access{Resource: facts.Resource, Level: facts.Effect.Level()}
+			spec.Access = &contracts.Access{Resource: facts.Resource, Level: facts.Effect.Level()}
 		}
 		for _, param := range facts.Params {
 			spec.Params = append(spec.Params, SpecParam{Name: param.Name, Help: param.Help, Required: param.Required, Value: param.ValueRequired, Operand: param.Operand, Shown: param.Shown})
@@ -186,9 +188,9 @@ func (m MountedLeaf) Facts() Facts {
 }
 
 // Exec runs the mounted command, the only way to run one.
-func (m MountedLeaf) Exec(ctx context.Context, input Input) (Result, error) {
+func (m MountedLeaf) Exec(ctx context.Context, input Input) (contracts.Result, error) {
 	if m.mounted.leaf.run == nil {
-		return Result{}, ErrShape
+		return contracts.Result{}, ErrShape
 	}
 	return m.mounted.leaf.run(ctx, input)
 }
@@ -319,7 +321,7 @@ func (r Root) resolve(leaf LeafNode, ancestors []Definition, contributed bool) (
 	for _, ancestor := range ancestors {
 		resolved = resolved.over(ancestor)
 	}
-	if contributed && leaf.effect == EffectAdmin {
+	if contributed && leaf.effect == contracts.EffectAdmin {
 		for _, access := range []optional[SessionAccess]{resolved.sessions, resolved.stewards} {
 			if access.set && access.value != SessionNever {
 				return Definition{}, ErrSession
@@ -332,19 +334,19 @@ func (r Root) resolve(leaf LeafNode, ancestors []Definition, contributed bool) (
 
 func checkResolved(resolved Definition, leaf LeafNode, contributed bool) error {
 	switch {
-	case !resolved.role.set || resolved.role.value == RoleNone:
+	case !resolved.role.set || resolved.role.value == contracts.RoleNone:
 		return ErrNoRole
-	case contributed && !resolved.role.value.Covers(RoleOperator):
+	case contributed && !resolved.role.value.Covers(contracts.RoleOperator):
 		return ErrPluginRole
 	case contributed && resolved.access.value == "":
 		return ErrPluginAccess
 	case !resolved.sessions.set || !resolved.sessions.value.known() || !resolved.stewards.set || !resolved.stewards.value.known():
 		return ErrSession
-	case resolved.sessions.value == SessionReads && leaf.effect != EffectRead:
+	case resolved.sessions.value == SessionReads && leaf.effect != contracts.EffectRead:
 		return ErrSessionReads
 	case (resolved.sessions.value == SessionOwn || resolved.stewards.value == SessionOwn) && !leaf.leaf.sessionParam.set:
 		return ErrSessionOwn
-	case leaf.leaf.self.value && resolved.role.value != RoleViewer:
+	case leaf.leaf.self.value && resolved.role.value != contracts.RoleViewer:
 		return ErrSelf
 	}
 	return nil
@@ -409,7 +411,7 @@ func hostPropertyError(name string) error {
 
 func (d Definition) checkClosed() error {
 	switch {
-	case d.role.set && !slices.Contains(Roles(), d.role.value):
+	case d.role.set && !slices.Contains(contracts.Roles(), d.role.value):
 		return fmt.Errorf("%w: role", ErrOverride)
 	case d.sessions.set && !d.sessions.value.known():
 		return fmt.Errorf("%w: sessions", ErrOverride)

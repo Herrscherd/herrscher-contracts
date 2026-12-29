@@ -1,4 +1,8 @@
-package contracts
+package command
+
+import (
+	contracts "github.com/Herrscherd/herrscher-contracts"
+)
 
 type rootOrigin uint8
 
@@ -32,14 +36,14 @@ func Native() Root {
 		plugins:     some(false),
 		reconciled:  some(true),
 		announced:   some(true),
-		reach:       some(UIReach{}),
+		reach:       some(contracts.UIReach{}),
 	}}
 }
 
 // PluginRoot returns the root of contributed commands: the operator floor, sessions and stewards allowed, and the host-fixed route, lock, tool, reconciliation and announcement.
 func PluginRoot() Root {
 	return Root{origin: rootPlugin, def: Definition{
-		role:        some(RoleOperator),
+		role:        some(contracts.RoleOperator),
 		sessions:    some(SessionAll),
 		stewards:    some(SessionAll),
 		daemon:      some(DaemonNone),
@@ -47,6 +51,6 @@ func PluginRoot() Root {
 		tool:        some(false),
 		reconciled:  some(false),
 		announced:   some(true),
-		reach:       some(UIReach{}),
+		reach:       some(contracts.UIReach{}),
 	}}
 }

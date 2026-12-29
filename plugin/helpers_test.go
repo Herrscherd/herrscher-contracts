@@ -5,6 +5,7 @@ import (
 	"testing"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher-contracts/command"
 )
 
 func mustParseForgeHost(t *testing.T, text string) contracts.ForgeHost {
@@ -16,13 +17,13 @@ func mustParseForgeHost(t *testing.T, text string) contracts.ForgeHost {
 	return host
 }
 
-func nodeName(t *testing.T, text string) contracts.Name {
+func nodeName(t *testing.T, text string) command.Name {
 	t.Helper()
-	name, err := contracts.ParseName(text)
+	name, err := command.ParseName(text)
 	if err != nil {
 		t.Fatalf("ParseName(%q): %v", text, err)
 	}
 	return name
 }
 
-func nop(context.Context, contracts.Input) (contracts.Result, error) { return contracts.Result{}, nil }
+func nop(context.Context, command.Input) (contracts.Result, error) { return contracts.Result{}, nil }

@@ -8,22 +8,23 @@ import (
 	"testing/fstest"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher-contracts/command"
 	"github.com/Herrscherd/herrscher-contracts/plugin"
 )
 
 type contributor struct{}
 
-func (contributor) Commands() ([]contracts.Command, error) {
-	channel, err := contracts.ParseName("channel")
+func (contributor) Commands() ([]command.Command, error) {
+	channel, err := command.ParseName("channel")
 	if err != nil {
 		return nil, err
 	}
-	read, err := contracts.ParseName("read")
+	read, err := command.ParseName("read")
 	if err != nil {
 		return nil, err
 	}
-	leaf := contracts.Leaf(read, contracts.EffectRead, func(context.Context, contracts.Input) (contracts.Result, error) { return contracts.Result{}, nil }).Help("read a channel")
-	return []contracts.Command{contracts.Group(channel, leaf)}, nil
+	leaf := command.Leaf(read, contracts.EffectRead, func(context.Context, command.Input) (contracts.Result, error) { return contracts.Result{}, nil }).Help("read a channel")
+	return []command.Command{command.Group(channel, leaf)}, nil
 }
 
 var _ plugin.CommandSource = contributor{}

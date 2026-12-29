@@ -1,4 +1,4 @@
-package contracts
+package command
 
 import (
 	"bytes"
@@ -6,6 +6,8 @@ import (
 	"errors"
 	"testing"
 	"time"
+
+	contracts "github.com/Herrscherd/herrscher-contracts"
 )
 
 func specFixture() Spec {
@@ -13,8 +15,8 @@ func specFixture() Spec {
 		Path:   []string{"agent", "create"},
 		Help:   "create a durable companion agent",
 		Params: []SpecParam{{Name: "name", Help: "agent name", Required: true, Value: true, Shown: ShownPlain}, {Name: "token", Shown: ShownSecret}},
-		Effect: EffectWrite,
-		Access: &Access{Resource: ResourceConnection, Level: LevelWrite},
+		Effect: contracts.EffectWrite,
+		Access: &contracts.Access{Resource: contracts.ResourceConnection, Level: contracts.LevelWrite},
 		Tool:   true,
 		Bound:  time.Minute,
 	}
@@ -47,18 +49,18 @@ func TestSpecJSONRoundTrips(t *testing.T) {
 	if !bytes.Equal(again, raw) {
 		t.Fatalf("round trip = %s, want %s", again, raw)
 	}
-	if back.Effect != EffectWrite || back.Bound != time.Minute || back.Params[1].Shown != ShownSecret || back.Access == nil || back.Access.Level != LevelWrite {
+	if back.Effect != contracts.EffectWrite || back.Bound != time.Minute || back.Params[1].Shown != ShownSecret || back.Access == nil || back.Access.Level != contracts.LevelWrite {
 		t.Fatalf("round trip lost a fact: %+v", back)
 	}
 }
 
 func TestEachEffectAndShownRoundTripAsText(t *testing.T) {
-	for _, effect := range []Effect{EffectRead, EffectWrite, EffectSend, EffectAdmin} {
+	for _, effect := range []contracts.Effect{contracts.EffectRead, contracts.EffectWrite, contracts.EffectSend, contracts.EffectAdmin} {
 		text, err := effect.MarshalText()
 		if err != nil {
 			t.Fatalf("MarshalText(%v) = %v", effect, err)
 		}
-		var back Effect
+		var back contracts.Effect
 		if err := back.UnmarshalText(text); err != nil || back != effect {
 			t.Fatalf("UnmarshalText(%q) = %v, %v, want %v", text, back, err, effect)
 		}
@@ -76,17 +78,17 @@ func TestEachEffectAndShownRoundTripAsText(t *testing.T) {
 }
 
 func TestAnUnknownEffectOrShownIsRefused(t *testing.T) {
-	if _, err := Effect(0).MarshalText(); !errors.Is(err, ErrUnknownEffect) {
+	if _, err := contracts.Effect(0).MarshalText(); !errors.Is(err, contracts.ErrUnknownEffect) {
 		t.Fatalf("MarshalText(zero effect) = %v, want ErrUnknownEffect", err)
 	}
-	if _, err := json.Marshal(Spec{Path: []string{"x"}}); !errors.Is(err, ErrUnknownEffect) {
+	if _, err := json.Marshal(Spec{Path: []string{"x"}}); !errors.Is(err, contracts.ErrUnknownEffect) {
 		t.Fatalf("Marshal(Spec with no declared effect) = %v, want ErrUnknownEffect", err)
 	}
 	if _, err := Shown(0).MarshalText(); !errors.Is(err, ErrUnknownShown) {
 		t.Fatalf("MarshalText(zero shown) = %v, want ErrUnknownShown", err)
 	}
-	var effect Effect
-	if err := effect.UnmarshalText([]byte("lire")); !errors.Is(err, ErrUnknownEffect) {
+	var effect contracts.Effect
+	if err := effect.UnmarshalText([]byte("lire")); !errors.Is(err, contracts.ErrUnknownEffect) {
 		t.Fatalf("UnmarshalText(lire) = %v, want ErrUnknownEffect", err)
 	}
 	var shown Shown
@@ -94,7 +96,7 @@ func TestAnUnknownEffectOrShownIsRefused(t *testing.T) {
 		t.Fatalf("UnmarshalText(masqué) = %v, want ErrUnknownShown", err)
 	}
 	var spec Spec
-	if err := json.Unmarshal([]byte(`{"path":["x"],"effect":"lire","bound":0}`), &spec); !errors.Is(err, ErrUnknownEffect) {
+	if err := json.Unmarshal([]byte(`{"path":["x"],"effect":"lire","bound":0}`), &spec); !errors.Is(err, contracts.ErrUnknownEffect) {
 		t.Fatalf("Unmarshal(unknown effect) = %v, want ErrUnknownEffect", err)
 	}
 }

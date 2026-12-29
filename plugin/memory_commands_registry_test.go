@@ -5,6 +5,7 @@ import (
 	"testing"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher-contracts/command"
 )
 
 func TestTheRegistryCollectsTheEnvPrefixesItsPluginsDeclare(t *testing.T) {
@@ -54,11 +55,11 @@ func TestTheRegistryHandsTheLenderToTheFactoryUnchanged(t *testing.T) {
 func memoryFactory(t *testing.T, family string) MemoryCommands {
 	t.Helper()
 	name := nodeName(t, family)
-	return func(lend MemoryLender) ([]contracts.FamilyNode, error) {
+	return func(lend MemoryLender) ([]command.FamilyNode, error) {
 		if _, err := lend(context.Background(), func(contracts.Memory) (contracts.Result, error) { return contracts.Result{}, nil }); err != nil {
 			return nil, err
 		}
-		return []contracts.FamilyNode{contracts.Family(name, contracts.RoleOperator, contracts.Leaf(nodeName(t, "put"), contracts.EffectWrite, nop))}, nil
+		return []command.FamilyNode{command.Family(name, contracts.RoleOperator, command.Leaf(nodeName(t, "put"), contracts.EffectWrite, nop))}, nil
 	}
 }
 
@@ -72,8 +73,8 @@ func familyNamesOf(t *testing.T, factory MemoryCommands) []string {
 	}
 	var names []string
 	for index := range families {
-		var tree contracts.Tree
-		if err := tree.Insert(contracts.Native(), families[index]); err != nil {
+		var tree command.Tree
+		if err := tree.Insert(command.Native(), families[index]); err != nil {
 			t.Fatal(err)
 		}
 		names = append(names, tree.Specs()[0].Path[0])
