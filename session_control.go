@@ -27,6 +27,15 @@ type SessionControl interface {
 	Repos(ctx context.Context) ([]RepoRef, error)
 }
 
+// DirectoryVoices returns the voices the agents of ctrl have on gateway, or nil when ctrl keeps no agent directory.
+func DirectoryVoices(ctrl SessionControl, gateway string) []AgentVoice {
+	directory, ok := ctrl.(AgentDirectory)
+	if !ok {
+		return nil
+	}
+	return directory.AgentVoices(gateway)
+}
+
 // RepoRef is one selectable work target returned by SessionControl.Repos.
 type RepoRef struct {
 	Name        string

@@ -21,7 +21,7 @@ func TestCodesAreExactlyTheNamedOnes(t *testing.T) {
 	for raw := 1; raw <= math.MaxUint16; raw++ {
 		code := Code(raw)
 		named := !strings.HasPrefix(code.Key(), "code.")
-		_, declared := code.params()
+		_, declared := code.row()
 		if inList := slices.Contains(listed, code); named != inList || named != declared {
 			t.Fatalf("code %d: named %v, declared %v, listed %v; Key, params and Codes must name the same constants", raw, named, declared, inList)
 		}
@@ -125,7 +125,7 @@ func argOfKind(name string, kind ArgKind) Arg {
 func TestRenderRefusesRefForEveryDeclaredTextParam(t *testing.T) {
 	renderer := NewRenderer()
 	for _, code := range Codes() {
-		declared, known := code.params()
+		declared, known := declaredKinds(code)
 		if !known {
 			t.Fatalf("code %q has no declared params", code.Key())
 		}
@@ -144,7 +144,7 @@ func TestRenderRefusesRefForEveryDeclaredTextParam(t *testing.T) {
 func TestRenderAcceptsTextForEveryDeclaredParam(t *testing.T) {
 	renderer := NewRenderer()
 	for _, code := range Codes() {
-		declared, known := code.params()
+		declared, known := declaredKinds(code)
 		if !known {
 			t.Fatalf("code %q has no declared params", code.Key())
 		}
@@ -188,7 +188,7 @@ func TestEveryCodeConstantIsListed(t *testing.T) {
 	}
 	for _, name := range declared {
 		if !slices.Contains(listed, name) {
-			t.Errorf("constant %s has type Code but is missing from Codes()", name)
+			t.Errorf("constant %s has type Code but is missing from codeRow", name)
 		}
 	}
 }
@@ -239,7 +239,9 @@ func codeNamesInBlock(gen *ast.GenDecl) []string {
 		}
 		if typeName == "Code" {
 			for _, name := range value.Names {
-				names = append(names, name.Name)
+				if token.IsExported(name.Name) {
+					names = append(names, name.Name)
+				}
 			}
 		}
 	}
@@ -257,21 +259,25 @@ func codesListNames(file *ast.File) []string {
 	var names []string
 	for _, decl := range file.Decls {
 		fn, ok := decl.(*ast.FuncDecl)
-		if !ok || fn.Name.Name != "Codes" || fn.Body == nil {
+		if !ok || fn.Name.Name != "codeRow" {
 			continue
 		}
-		ast.Inspect(fn.Body, func(node ast.Node) bool {
-			lit, ok := node.(*ast.CompositeLit)
-			if !ok {
-				return true
-			}
-			for _, elt := range lit.Elts {
-				if ident, ok := elt.(*ast.Ident); ok {
-					names = append(names, ident.Name)
-				}
+		ast.Inspect(fn, func(node ast.Node) bool {
+			if clause, isClause := node.(*ast.CaseClause); isClause {
+				names = append(names, caseIdentNames(clause)...)
 			}
 			return true
 		})
+	}
+	return names
+}
+
+func caseIdentNames(clause *ast.CaseClause) []string {
+	var names []string
+	for _, expr := range clause.List {
+		if ident, ok := expr.(*ast.Ident); ok {
+			names = append(names, ident.Name)
+		}
 	}
 	return names
 }
@@ -1209,149 +1215,158 @@ func TestResultCarriesNoticeOrData(t *testing.T) {
 	}
 }
 
+type frozenCode struct {
+	code  Code
+	value uint16
+}
+
 func TestCodeValuesAreFrozen(t *testing.T) {
-	frozen := map[Code]uint16{
-		CodeSessionNotFound:                  1,
-		CodeSessionExists:                    2,
-		CodeUnknownAgent:                     3,
-		CodeSessionCreated:                   4,
-		CodeSessionClosed:                    5,
-		CodeUnexpected:                       6,
-		CodeSettingInvalid:                   7,
-		CodeSettingMissing:                   8,
-		CodeNodeMerged:                       9,
-		CodeCompactUnavailable:               10,
-		CodeCompacted:                        11,
-		CodeAddressPlaintextRefused:          12,
-		CodeCompactTimeoutInvalid:            13,
-		CodeCompactInstructionRefused:        14,
-		CodeCompactNoThread:                  15,
-		CodeSessionLimit:                     16,
-		CodeNoHome:                           17,
-		CodeNoHostRegistered:                 18,
-		CodeServiceControlUnavailable:        19,
-		CodeModelRequired:                    20,
-		CodeExplicitCmdRefused:               21,
-		CodeInvalidValue:                     22,
-		CodeSharedAgent:                      23,
-		CodeUnknownApprovalMode:              24,
-		CodeAgentExists:                      25,
-		CodeAgentInvalidName:                 26,
-		CodeAgentNotFound:                    27,
-		CodeUnsupportedHomeType:              28,
-		CodeEntityNotFound:                   29,
-		CodeEntityUnknown:                    30,
-		CodeScheduleNotFound:                 31,
-		CodeChannelKindUnder:                 32,
-		CodeChannelKindHome:                  33,
-		CodeInvalidValueHint:                 34,
-		CodeSessionCloseDirty:                35,
-		CodeHealthConnected:                  36,
-		CodeHealthSignedInAs:                 37,
-		CodeHealthNotLoggedIn:                38,
-		CodeHealthRateLimited:                39,
-		CodeHealthCredentialsRefused:         40,
-		CodeHealthUnreachable:                41,
-		CodeHealthEnvMissing:                 42,
-		CodeHealthRemedyRun:                  43,
-		CodeHealthRemedyEnvRestart:           44,
-		CodeAccountFallback:                  45,
-		CodeAccountNoQuota:                   46,
-		CodeTurnInterrupted:                  47,
-		CodeResumeLost:                       48,
-		CodeHealthRepoAccessUnreadable:       49,
-		CodeProjectNotFound:                  50,
-		CodeProjectExists:                    51,
-		CodeRepoNotInProject:                 52,
-		CodeRepoAmbiguous:                    53,
-		CodeRepoNotFound:                     54,
-		CodeMCPSignInRequired:                55,
-		CodeMCPSignInExpired:                 56,
-		CodeTurnTokenCeiling:                 57,
-		CodeConnectorSignIn:                  58,
-		CodeConnectorSignInOAuth:             59,
-		CodeConnectorSignInLinkStays:         60,
-		CodeConnectorReconnect:               61,
-		CodeSessionPRMerged:                  62,
-		CodeSessionPRClosed:                  63,
-		CodeSessionPrepareFailed:             64,
-		CodeSessionLaunchFailed:              65,
-		CodeSelfToolsRefused:                 66,
-		CodeSelfToolsRanAsked:                67,
-		CodeSelfToolsRanSteward:              68,
-		CodeSelfToolsRanDirect:               69,
-		CodeSelfToolsFailedAsked:             70,
-		CodeSelfToolsFailedSteward:           71,
-		CodeSelfToolsFailedDirect:            72,
-		CodeDaemonEnvRequested:               73,
-		CodeConnectorLinkUnrecorded:          74,
-		CodeOperatorLedgerUnreadable:         75,
-		CodeConnectorAddRequested:            76,
-		CodeDaemonRestartResumed:             77,
-		CodeSessionBannerWorktree:            78,
-		CodeSessionBannerWorktreeModel:       79,
-		CodeSessionBannerShared:              80,
-		CodeSessionBannerSharedModel:         81,
-		CodeSessionBannerNotGit:              82,
-		CodeSessionBannerNotGitModel:         83,
-		CodeSessionMCPProfile:                84,
-		CodeSessionMCPProfileKeptNone:        85,
-		CodeSessionMCPProfileDroppedNone:     86,
-		CodeSessionMCPProfileNone:            87,
-		CodeSessionBaseIgnored:               88,
-		CodeSessionBaseIgnoredShared:         89,
-		CodeSessionWorkdirGone:               90,
-		CodeSessionBannerNoRepoWorktree:      91,
-		CodeSessionBannerNoRepoWorktreeModel: 92,
-		CodeSessionBannerNoRepoShared:        93,
-		CodeSessionBannerNoRepoSharedModel:   94,
-		CodeSessionBannerNoRepoNotGit:        95,
-		CodeSessionBannerNoRepoNotGitModel:   96,
-		CodeConnectorNotice:                  97,
-		CodeConnectorWithdrawStuck:           98,
-		CodeOperatorPostUndrawn:              99,
-		CodeMemoryRestored:                   100,
-		CodeSkillApproved:                    101,
-		CodeSkillRevoked:                     102,
-		CodeProjectNoRepo:                    103,
-		CodeSessionProjectSet:                104,
-		CodeAccessRefused:                    105,
-		CodeAgentVendorDown:                  106,
-		CodeAgentFallbackDown:                107,
-		CodeHealthInterfaceDeclaration:       108,
-		CodeHealthInterfaceIcon:              109,
-		CodeHealthInterfaceText:              110,
-		CodeHealthInterfaceCatalog:           111,
-		CodeHealthInterfaceVerb:              112,
-		CodeRequestNotWaiting:                113,
-		CodeChoiceRefused:                    114,
-		CodeSessionNotCheckpointable:         115,
-		CodeApprovalPickMalformed:            116,
-		CodeApprovalPickNotOwned:             117,
-		CodeApproveAskUnauthenticated:        118,
-		CodeMCPHeaderUnauthenticated:         119,
-		CodeMCPHeaderNotYours:                120,
-		CodeMCPHeaderUnavailable:             121,
-		CodeMCPHeaderInsecure:                122,
-		CodeAccountTokenRefused:              123,
-		CodeAccountTokenExhausted:            124,
-		CodeHostOffline:                      125,
-		CodeQuotaLow:                         126,
-		CodeSkillPending:                     127,
-		CodeSessionChecksRed:                 128,
-		CodeMCPImportTracked:                 129,
-		CodeApprovalReminder:                 130,
-		CodeMemoryCeiling:                    131,
-		CodeMemoryCeilingLimit:               132,
-		CodeHeldNoticesLost:                  133,
-		CodeIssueTaskUndelivered:             134,
-		CodeNoticesUndelivered:               135,
-		CodeHostExists:                       136,
-		CodeHostKeyMismatch:                  137,
-		CodeHostProvisionFailed:              138,
-		CodeHostKeyStoreFailed:               139,
-		CodeHostRegisterFailed:               140,
-		CodeHostKeyWeak:                      141,
+	frozenList := []frozenCode{
+		{CodeSessionNotFound, 1},
+		{CodeSessionExists, 2},
+		{CodeUnknownAgent, 3},
+		{CodeSessionCreated, 4},
+		{CodeSessionClosed, 5},
+		{CodeUnexpected, 6},
+		{CodeSettingInvalid, 7},
+		{CodeSettingMissing, 8},
+		{CodeNodeMerged, 9},
+		{CodeCompactUnavailable, 10},
+		{CodeCompacted, 11},
+		{CodeAddressPlaintextRefused, 12},
+		{CodeCompactTimeoutInvalid, 13},
+		{CodeCompactInstructionRefused, 14},
+		{CodeCompactNoThread, 15},
+		{CodeSessionLimit, 16},
+		{CodeNoHome, 17},
+		{CodeNoHostRegistered, 18},
+		{CodeServiceControlUnavailable, 19},
+		{CodeModelRequired, 20},
+		{CodeExplicitCmdRefused, 21},
+		{CodeInvalidValue, 22},
+		{CodeSharedAgent, 23},
+		{CodeUnknownApprovalMode, 24},
+		{CodeAgentExists, 25},
+		{CodeAgentInvalidName, 26},
+		{CodeAgentNotFound, 27},
+		{CodeUnsupportedHomeType, 28},
+		{CodeEntityNotFound, 29},
+		{CodeEntityUnknown, 30},
+		{CodeScheduleNotFound, 31},
+		{CodeChannelKindUnder, 32},
+		{CodeChannelKindHome, 33},
+		{CodeInvalidValueHint, 34},
+		{CodeSessionCloseDirty, 35},
+		{CodeHealthConnected, 36},
+		{CodeHealthSignedInAs, 37},
+		{CodeHealthNotLoggedIn, 38},
+		{CodeHealthRateLimited, 39},
+		{CodeHealthCredentialsRefused, 40},
+		{CodeHealthUnreachable, 41},
+		{CodeHealthEnvMissing, 42},
+		{CodeHealthRemedyRun, 43},
+		{CodeHealthRemedyEnvRestart, 44},
+		{CodeAccountFallback, 45},
+		{CodeAccountNoQuota, 46},
+		{CodeTurnInterrupted, 47},
+		{CodeResumeLost, 48},
+		{CodeHealthRepoAccessUnreadable, 49},
+		{CodeProjectNotFound, 50},
+		{CodeProjectExists, 51},
+		{CodeRepoNotInProject, 52},
+		{CodeRepoAmbiguous, 53},
+		{CodeRepoNotFound, 54},
+		{CodeMCPSignInRequired, 55},
+		{CodeMCPSignInExpired, 56},
+		{CodeTurnTokenCeiling, 57},
+		{CodeConnectorSignIn, 58},
+		{CodeConnectorSignInOAuth, 59},
+		{CodeConnectorSignInLinkStays, 60},
+		{CodeConnectorReconnect, 61},
+		{CodeSessionPRMerged, 62},
+		{CodeSessionPRClosed, 63},
+		{CodeSessionPrepareFailed, 64},
+		{CodeSessionLaunchFailed, 65},
+		{CodeSelfToolsRefused, 66},
+		{CodeSelfToolsRanAsked, 67},
+		{CodeSelfToolsRanSteward, 68},
+		{CodeSelfToolsRanDirect, 69},
+		{CodeSelfToolsFailedAsked, 70},
+		{CodeSelfToolsFailedSteward, 71},
+		{CodeSelfToolsFailedDirect, 72},
+		{CodeDaemonEnvRequested, 73},
+		{CodeConnectorLinkUnrecorded, 74},
+		{CodeOperatorLedgerUnreadable, 75},
+		{CodeConnectorAddRequested, 76},
+		{CodeDaemonRestartResumed, 77},
+		{CodeSessionBannerWorktree, 78},
+		{CodeSessionBannerWorktreeModel, 79},
+		{CodeSessionBannerShared, 80},
+		{CodeSessionBannerSharedModel, 81},
+		{CodeSessionBannerNotGit, 82},
+		{CodeSessionBannerNotGitModel, 83},
+		{CodeSessionMCPProfile, 84},
+		{CodeSessionMCPProfileKeptNone, 85},
+		{CodeSessionMCPProfileDroppedNone, 86},
+		{CodeSessionMCPProfileNone, 87},
+		{CodeSessionBaseIgnored, 88},
+		{CodeSessionBaseIgnoredShared, 89},
+		{CodeSessionWorkdirGone, 90},
+		{CodeSessionBannerNoRepoWorktree, 91},
+		{CodeSessionBannerNoRepoWorktreeModel, 92},
+		{CodeSessionBannerNoRepoShared, 93},
+		{CodeSessionBannerNoRepoSharedModel, 94},
+		{CodeSessionBannerNoRepoNotGit, 95},
+		{CodeSessionBannerNoRepoNotGitModel, 96},
+		{CodeConnectorNotice, 97},
+		{CodeConnectorWithdrawStuck, 98},
+		{CodeOperatorPostUndrawn, 99},
+		{CodeMemoryRestored, 100},
+		{CodeSkillApproved, 101},
+		{CodeSkillRevoked, 102},
+		{CodeProjectNoRepo, 103},
+		{CodeSessionProjectSet, 104},
+		{CodeAccessRefused, 105},
+		{CodeAgentVendorDown, 106},
+		{CodeAgentFallbackDown, 107},
+		{CodeHealthInterfaceDeclaration, 108},
+		{CodeHealthInterfaceIcon, 109},
+		{CodeHealthInterfaceText, 110},
+		{CodeHealthInterfaceCatalog, 111},
+		{CodeHealthInterfaceVerb, 112},
+		{CodeRequestNotWaiting, 113},
+		{CodeChoiceRefused, 114},
+		{CodeSessionNotCheckpointable, 115},
+		{CodeApprovalPickMalformed, 116},
+		{CodeApprovalPickNotOwned, 117},
+		{CodeApproveAskUnauthenticated, 118},
+		{CodeMCPHeaderUnauthenticated, 119},
+		{CodeMCPHeaderNotYours, 120},
+		{CodeMCPHeaderUnavailable, 121},
+		{CodeMCPHeaderInsecure, 122},
+		{CodeAccountTokenRefused, 123},
+		{CodeAccountTokenExhausted, 124},
+		{CodeHostOffline, 125},
+		{CodeQuotaLow, 126},
+		{CodeSkillPending, 127},
+		{CodeSessionChecksRed, 128},
+		{CodeMCPImportTracked, 129},
+		{CodeApprovalReminder, 130},
+		{CodeMemoryCeiling, 131},
+		{CodeMemoryCeilingLimit, 132},
+		{CodeHeldNoticesLost, 133},
+		{CodeIssueTaskUndelivered, 134},
+		{CodeNoticesUndelivered, 135},
+		{CodeHostExists, 136},
+		{CodeHostKeyMismatch, 137},
+		{CodeHostProvisionFailed, 138},
+		{CodeHostKeyStoreFailed, 139},
+		{CodeHostRegisterFailed, 140},
+		{CodeHostKeyWeak, 141},
+	}
+	frozen := make(map[Code]uint16, len(frozenList))
+	for _, item := range frozenList {
+		frozen[item.code] = item.value
 	}
 	if len(frozen) != len(Codes()) {
 		t.Fatalf("%d codes frozen, %d listed: every code needs its frozen value", len(frozen), len(Codes()))
