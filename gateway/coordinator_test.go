@@ -1,4 +1,4 @@
-package contracts
+package gateway
 
 import (
 	"context"
@@ -97,12 +97,18 @@ func TestCreateSessionHasParent(t *testing.T) {
 
 type mergeStub struct{}
 
-func (mergeStub) Handoff(context.Context, HandoffRequest) (string, error)   { return "", nil }
+func (mergeStub) Handoff(context.Context, HandoffRequest) (string, error) { return "", nil }
+
 func (mergeStub) Delegate(context.Context, DelegateRequest) (string, error) { return "", nil }
-func (mergeStub) Report(context.Context, ReportRequest) (string, error)     { return "", nil }
-func (mergeStub) Merge(context.Context, MergeRequest) (string, error)       { return "", nil }
-func (mergeStub) Seal(context.Context, SealRequest) (string, error)         { return "", nil }
-func (mergeStub) FanOut(context.Context, FanOutRequest) ([]string, error)   { return nil, nil }
+
+func (mergeStub) Report(context.Context, ReportRequest) (string, error) { return "", nil }
+
+func (mergeStub) Merge(context.Context, MergeRequest) (string, error) { return "", nil }
+
+func (mergeStub) Seal(context.Context, SealRequest) (string, error) { return "", nil }
+
+func (mergeStub) FanOut(context.Context, FanOutRequest) ([]string, error) { return nil, nil }
+
 func (mergeStub) Route(context.Context, RouteRequest) (string, string, error) {
 	return "", "", nil
 }
@@ -117,12 +123,18 @@ func TestCoordinatorPortIncludesMerge(t *testing.T) {
 
 type sealStub struct{}
 
-func (sealStub) Handoff(context.Context, HandoffRequest) (string, error)   { return "", nil }
+func (sealStub) Handoff(context.Context, HandoffRequest) (string, error) { return "", nil }
+
 func (sealStub) Delegate(context.Context, DelegateRequest) (string, error) { return "", nil }
-func (sealStub) Report(context.Context, ReportRequest) (string, error)     { return "", nil }
-func (sealStub) Merge(context.Context, MergeRequest) (string, error)       { return "", nil }
-func (sealStub) Seal(context.Context, SealRequest) (string, error)         { return "", nil }
-func (sealStub) FanOut(context.Context, FanOutRequest) ([]string, error)   { return nil, nil }
+
+func (sealStub) Report(context.Context, ReportRequest) (string, error) { return "", nil }
+
+func (sealStub) Merge(context.Context, MergeRequest) (string, error) { return "", nil }
+
+func (sealStub) Seal(context.Context, SealRequest) (string, error) { return "", nil }
+
+func (sealStub) FanOut(context.Context, FanOutRequest) ([]string, error) { return nil, nil }
+
 func (sealStub) Route(context.Context, RouteRequest) (string, string, error) {
 	return "", "", nil
 }
@@ -137,12 +149,18 @@ func TestCoordinatorPortIncludesSeal(t *testing.T) {
 
 type fanoutStub struct{}
 
-func (fanoutStub) Handoff(context.Context, HandoffRequest) (string, error)   { return "", nil }
+func (fanoutStub) Handoff(context.Context, HandoffRequest) (string, error) { return "", nil }
+
 func (fanoutStub) Delegate(context.Context, DelegateRequest) (string, error) { return "", nil }
-func (fanoutStub) Report(context.Context, ReportRequest) (string, error)     { return "", nil }
-func (fanoutStub) Merge(context.Context, MergeRequest) (string, error)       { return "", nil }
-func (fanoutStub) Seal(context.Context, SealRequest) (string, error)         { return "", nil }
-func (fanoutStub) FanOut(context.Context, FanOutRequest) ([]string, error)   { return nil, nil }
+
+func (fanoutStub) Report(context.Context, ReportRequest) (string, error) { return "", nil }
+
+func (fanoutStub) Merge(context.Context, MergeRequest) (string, error) { return "", nil }
+
+func (fanoutStub) Seal(context.Context, SealRequest) (string, error) { return "", nil }
+
+func (fanoutStub) FanOut(context.Context, FanOutRequest) ([]string, error) { return nil, nil }
+
 func (fanoutStub) Route(context.Context, RouteRequest) (string, string, error) {
 	return "", "", nil
 }
@@ -157,12 +175,18 @@ func TestCoordinatorPortIncludesFanOut(t *testing.T) {
 
 type routeStub struct{}
 
-func (routeStub) Handoff(context.Context, HandoffRequest) (string, error)   { return "", nil }
+func (routeStub) Handoff(context.Context, HandoffRequest) (string, error) { return "", nil }
+
 func (routeStub) Delegate(context.Context, DelegateRequest) (string, error) { return "", nil }
-func (routeStub) Report(context.Context, ReportRequest) (string, error)     { return "", nil }
-func (routeStub) Merge(context.Context, MergeRequest) (string, error)       { return "", nil }
-func (routeStub) Seal(context.Context, SealRequest) (string, error)         { return "", nil }
-func (routeStub) FanOut(context.Context, FanOutRequest) ([]string, error)   { return nil, nil }
+
+func (routeStub) Report(context.Context, ReportRequest) (string, error) { return "", nil }
+
+func (routeStub) Merge(context.Context, MergeRequest) (string, error) { return "", nil }
+
+func (routeStub) Seal(context.Context, SealRequest) (string, error) { return "", nil }
+
+func (routeStub) FanOut(context.Context, FanOutRequest) ([]string, error) { return nil, nil }
+
 func (routeStub) Route(context.Context, RouteRequest) (string, string, error) {
 	return "", "", nil
 }

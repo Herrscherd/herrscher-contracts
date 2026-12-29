@@ -1,30 +1,31 @@
-package contracts
+package gateway
 
 import (
 	"context"
 	"errors"
 	"testing"
 
+	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher-contracts/i18n"
 )
 
-func operatorNotice() Notice {
-	return Notice{Code: CodeConnectorReconnect, Args: []Arg{Text("Family", "family-c"), Text("Instance", "instance-1"), Text("Kind", "kind-x")}}
+func operatorNotice() contracts.Notice {
+	return contracts.Notice{Code: contracts.CodeConnectorReconnect, Args: []contracts.Arg{contracts.Text("Family", "family-c"), contracts.Text("Instance", "instance-1"), contracts.Text("Kind", "kind-x")}}
 }
 
 type operatorGateway struct {
 	recGateway
 
-	private   []Notice
-	withdrawn []MessageID
+	private   []contracts.Notice
+	withdrawn []contracts.MessageID
 }
 
-func (g *operatorGateway) PostNoticeForOperator(_ context.Context, _ Conversation, _ i18n.Language, notice Notice) (MessageID, error) {
+func (g *operatorGateway) PostNoticeForOperator(_ context.Context, _ contracts.Conversation, _ i18n.Language, notice contracts.Notice) (contracts.MessageID, error) {
 	g.private = append(g.private, notice)
 	return "p1,p2", nil
 }
 
-func (g *operatorGateway) WithdrawForOperator(_ context.Context, _ Conversation, msg MessageID) error {
+func (g *operatorGateway) WithdrawForOperator(_ context.Context, _ contracts.Conversation, msg contracts.MessageID) error {
 	g.withdrawn = append(g.withdrawn, msg)
 	return nil
 }
@@ -33,10 +34,10 @@ type operatorSink struct {
 	operatorGateway
 }
 
-func (s *operatorSink) EmitTo(Conversation, Event) {}
+func (s *operatorSink) EmitTo(contracts.Conversation, contracts.Event) {}
 
 func TestDegradeKeepsTheOperatorPortOfAGatewayThatHasIt(t *testing.T) {
-	ctx, conv := context.Background(), Conversation{Gateway: "discord", ID: "c"}
+	ctx, conv := context.Background(), contracts.Conversation{Gateway: "discord", ID: "c"}
 	plain, sink := &operatorGateway{}, &operatorSink{}
 	for _, tc := range []struct {
 		name  string
@@ -61,8 +62,8 @@ func TestDegradeKeepsTheOperatorPortOfAGatewayThatHasIt(t *testing.T) {
 }
 
 func TestDegradeNeverPostsForTheOperatorThroughAnotherPort(t *testing.T) {
-	ctx, conv := context.Background(), Conversation{Gateway: "term", ID: "c"}
-	inner := &recGateway{manifest: Manifest{Capabilities: full()}}
+	ctx, conv := context.Background(), contracts.Conversation{Gateway: "term", ID: "c"}
+	inner := &recGateway{manifest: contracts.Manifest{Capabilities: full()}}
 	wrapped := Degrade(inner)
 	if _, ok := OperatorPosterOf(wrapped); ok {
 		t.Fatal("OperatorPosterOf(Degrade(g)) = true for a gateway without the port")

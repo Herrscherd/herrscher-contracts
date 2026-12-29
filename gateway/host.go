@@ -1,6 +1,10 @@
-package contracts
+package gateway
 
-import "context"
+import (
+	"context"
+
+	contracts "github.com/Herrscherd/herrscher-contracts"
+)
 
 // Channel identifies a conversation a gateway can create or reuse.
 type Channel struct {
@@ -18,14 +22,14 @@ type ChannelReader interface {
 	Enabled() bool
 	DefaultChannel() string
 	EnsureChannel(ctx context.Context, parentID, name string) (Channel, error)
-	Read(ctx context.Context, channelID string, limit int, after string) ([]Message, error)
+	Read(ctx context.Context, channelID string, limit int, after string) ([]contracts.Message, error)
 	Unreact(ctx context.Context, channelID, messageID, emoji string) error
 	UpsertStatusMessage(ctx context.Context, channelID, messageID, content string) (string, error)
 }
 
 // MenuRouter is an optional channel capability: post an interactive menu whose picks are delivered back to a named neutral route (e.g.
 type MenuRouter interface {
-	RouteMenu(ctx context.Context, channelID, replyTo, prompt, route string, opts []Choice) (MessageID, error)
+	RouteMenu(ctx context.Context, channelID, replyTo, prompt, route string, opts []contracts.Choice) (contracts.MessageID, error)
 }
 
 // ChannelAdmin is the optional channel-management capability the manager needs to create/archive session channels and post into them.

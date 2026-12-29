@@ -1,6 +1,8 @@
-package contracts
+package gateway
 
-import "context"
+import (
+	"context"
+)
 
 var _ Foreground = fgStub{}
 

@@ -1,4 +1,4 @@
-package contracts
+package gateway
 
 import (
 	"encoding/json"

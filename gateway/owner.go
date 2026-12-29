@@ -1,4 +1,4 @@
-package contracts
+package gateway
 
 // OwnerDeclarer is the optional port of a gateway that names the identity of the person who runs it, such as chat:189234; the host links that identity to its local person the first time it acts, unless it already belongs to someone else.
 type OwnerDeclarer interface {

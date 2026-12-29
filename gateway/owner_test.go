@@ -1,6 +1,8 @@
-package contracts
+package gateway
 
-import "testing"
+import (
+	"testing"
+)
 
 type ownedGateway struct {
 	recGateway

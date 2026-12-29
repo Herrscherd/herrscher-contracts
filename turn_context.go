@@ -90,7 +90,7 @@ type TurnMention struct {
 	Checks []TurnCheck  `json:"checks,omitempty"`
 }
 
-// TurnContext is what is known about the conversation an inbound message belongs to. The gateway fills it, except Mentions, which the host alone reads from the forge. The host renders it into the context of the turn; the message itself stays in [Inbound.Text].
+// TurnContext is what is known about the conversation an inbound message belongs to. The gateway fills it, except Mentions, which the host alone reads from the forge. The host renders it into the context of the turn; the message itself stays in [gateway.Inbound.Text].
 type TurnContext struct {
 	Place        TurnPlace     `json:"place"`
 	Speaker      TurnSpeaker   `json:"speaker"`

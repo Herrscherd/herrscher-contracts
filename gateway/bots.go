@@ -1,10 +1,11 @@
-package contracts
+package gateway
 
 import (
 	"context"
 	"errors"
 	"time"
 
+	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher-contracts/i18n"
 )
 
@@ -84,7 +85,7 @@ type BotOption struct {
 type BotStatus struct {
 	BotOption
 
-	Tone Tone
+	Tone contracts.Tone
 }
 
 // BotApplication is the platform application a bot belongs to; InviteURL adds the bot to a server.

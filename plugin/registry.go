@@ -8,14 +8,15 @@ import (
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher-contracts/command"
+	"github.com/Herrscherd/herrscher-contracts/gateway"
 )
 
 // GatewaySet is the coherent channel a gateway plugin provides to the host: the outbound messaging port plus every port the daemon and bridge loops need, all built from one PluginConfig.
 type GatewaySet struct {
-	Gateway contracts.Gateway
-	Reader  contracts.ChannelReader
-	Admin   contracts.ChannelAdmin
-	Prober  contracts.Prober
+	Gateway gateway.Gateway
+	Reader  gateway.ChannelReader
+	Admin   gateway.ChannelAdmin
+	Prober  gateway.Prober
 }
 
 type (

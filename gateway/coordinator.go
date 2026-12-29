@@ -1,6 +1,8 @@
-package contracts
+package gateway
 
-import "context"
+import (
+	"context"
+)
 
 // HandoffRequest is the typed intent for a relay A→B: FromSession finishes and B (a ToAgent profile) continues the same committed work.
 type HandoffRequest struct {
