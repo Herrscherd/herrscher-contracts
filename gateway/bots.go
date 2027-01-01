@@ -49,6 +49,7 @@ type BotStanding struct {
 	Commands    BotCommands
 	Limits      BotLimits
 	Permissions []BotPermission
+	Groups      []BotGroup
 	Events      []BotEvent
 }
 
@@ -134,6 +135,12 @@ type BotPermission struct {
 	Name        string
 	Granted     bool
 	Consequence string
+}
+
+// BotGroup is one group of people on the server of a bot: ID is the group a message carries, as [contracts.WithPrincipalGroups] takes it, and Name is what a person reads.
+type BotGroup struct {
+	ID   string
+	Name string
 }
 
 // BotEvent is one thing that happened to the connection of a bot.
