@@ -17,6 +17,8 @@ type BotDesk interface {
 	WriteBotProfile(ctx context.Context, agent string, change BotProfileChange) error
 	// RefreshBot applies at once what [AgentDirectory] now says of the agent: its presence, whether it is paused, and where it answers.
 	RefreshBot(ctx context.Context, agent string) error
+	// RenameBot moves the live bot of agent to newName without cutting its connection, and answers [ErrNoOwnBot] when agent has none. The host calls it once [AgentDirectory] lists newName.
+	RenameBot(ctx context.Context, agent, newName string) error
 	// FindBotPlace returns the identifier of the one conversation that text names, by its name or its identifier, among those the bot reads and writes in; it refuses with [ErrUnknownBotPlace] or [ErrAmbiguousBotPlace].
 	FindBotPlace(ctx context.Context, agent, text string) (string, error)
 }

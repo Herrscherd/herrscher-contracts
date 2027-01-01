@@ -17,6 +17,8 @@ func (deskGateway) WriteBotProfile(context.Context, string, BotProfileChange) er
 
 func (deskGateway) RefreshBot(context.Context, string) error { return nil }
 
+func (deskGateway) RenameBot(context.Context, string, string) error { return nil }
+
 func (deskGateway) FindBotPlace(context.Context, string, string) (string, error) { return "42", nil }
 
 type wrappedDeskGateway struct {
