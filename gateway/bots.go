@@ -15,12 +15,20 @@ type BotDesk interface {
 	BotStanding(ctx context.Context, agent string, lang i18n.Language) (BotStanding, error)
 	// WriteBotProfile checks the whole change before it writes any of it, then writes its fields one by one: a caller reads the profile again after an error.
 	WriteBotProfile(ctx context.Context, agent string, change BotProfileChange) error
-	// RefreshBot applies at once what [AgentDirectory] now says of the agent: its presence, and whether it is paused.
+	// RefreshBot applies at once what [AgentDirectory] now says of the agent: its presence, whether it is paused, and where it answers.
 	RefreshBot(ctx context.Context, agent string) error
+	// FindBotPlace returns the identifier of the one conversation that text names, by its name or its identifier, among those the bot reads and writes in; it refuses with [ErrUnknownBotPlace] or [ErrAmbiguousBotPlace].
+	FindBotPlace(ctx context.Context, agent, text string) (string, error)
 }
 
 // ErrNoOwnBot reports an agent that speaks through the gateway's own bot, or not at all.
 var ErrNoOwnBot = errors.New("this agent has no bot of its own on this gateway")
+
+// ErrUnknownBotPlace reports a conversation that does not exist, that the bot cannot see, or where it cannot write.
+var ErrUnknownBotPlace = errors.New("this bot reaches no such conversation")
+
+// ErrAmbiguousBotPlace reports a name that several conversations share, so only an identifier tells them apart.
+var ErrAmbiguousBotPlace = errors.New("several conversations have this name")
 
 // ErrBotProfileRefused reports a profile that does not fit the platform, such as a picture in a format it does not know, whether the gateway or the platform itself refused it.
 var ErrBotProfileRefused = errors.New("this bot profile does not fit the platform")
