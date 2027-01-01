@@ -11,16 +11,22 @@ import (
 
 // BotDesk is the optional port of a gateway that signs agents in as bots of their own; every text it returns is written in the language it is given, and an agent without a bot of its own is refused with [ErrNoOwnBot].
 type BotDesk interface {
+	BotRenamer
+
 	// BotStanding reads what the platform can tell, and marks the standing Partial when a part of it could not be read.
 	BotStanding(ctx context.Context, agent string, lang i18n.Language) (BotStanding, error)
 	// WriteBotProfile checks the whole change before it writes any of it, then writes its fields one by one: a caller reads the profile again after an error.
 	WriteBotProfile(ctx context.Context, agent string, change BotProfileChange) error
 	// RefreshBot applies at once what [AgentDirectory] now says of the agent: its presence, whether it is paused, and where it answers.
 	RefreshBot(ctx context.Context, agent string) error
-	// RenameBot moves the live bot of agent to newName without cutting its connection, and answers [ErrNoOwnBot] when agent has none. The host calls it once [AgentDirectory] lists newName.
-	RenameBot(ctx context.Context, agent, newName string) error
 	// FindBotPlace returns the identifier of the one conversation that text names, by its name or its identifier, among those the bot reads and writes in; it refuses with [ErrUnknownBotPlace] or [ErrAmbiguousBotPlace].
 	FindBotPlace(ctx context.Context, agent, text string) (string, error)
+}
+
+// BotRenamer is the optional port of a gateway that signs agents in as bots of their own and can rename one while it stays connected. A gateway may have it without the rest of [BotDesk].
+type BotRenamer interface {
+	// RenameBot moves the live bot of agent to newName without cutting its connection, and answers [ErrNoOwnBot] when agent has none. The host calls it once [AgentDirectory] lists newName.
+	RenameBot(ctx context.Context, agent, newName string) error
 }
 
 // ErrNoOwnBot reports an agent that speaks through the gateway's own bot, or not at all.
@@ -42,6 +48,12 @@ var ErrStaySilent = errors.New("the agent leaves this message unanswered")
 func BotDeskOf(gateway Gateway) (BotDesk, bool) {
 	desk, ok := innermostGateway(gateway).(BotDesk)
 	return desk, ok
+}
+
+// BotRenamerOf returns the renaming port of gateway, looking through any wrapper as [BotDeskOf] does.
+func BotRenamerOf(gateway Gateway) (BotRenamer, bool) {
+	renamer, ok := innermostGateway(gateway).(BotRenamer)
+	return renamer, ok
 }
 
 // BotStanding is how the bot of one agent stands on its platform, read when it is asked: ConnectedAt is zero while the bot is signed out, Latency is zero when it was not measured, and Limits holds what the platform accepts. Partial is true when a part could not be read, and that part is then empty without meaning there is nothing.
