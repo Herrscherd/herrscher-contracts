@@ -143,6 +143,7 @@ it is absent.
 | `memory.TurnReactor` | `memory/turn_reactor.go` | optional | `React` handles in-band memory markers and strips them |
 | `memory.MessageContext` | `memory/message_context.go` | optional | `ContextFor` recalls the background for the message being answered, within a token cap |
 | `memory.CountedContext` | `memory/counted_context.go` | optional | `ContextWithItems` and `ContextForWithItems` return the text of `Context` or `ContextFor` with the nodes it was written from; a node counts once as soon as one of its lines is in the text, so a host can count the memories it injects. An orchestrator without this capability gives an unknown count (`Items` absent), since a host is expected to fall back to `Context` or `ContextFor` |
+| `memory.LimitedContext` | `memory/limited_context.go` | optional | `ContextForWithin` recalls the background for the message being answered within a `RecallLimit`: how many memories are looked up, and the token cap of the text. A zero `Items` leaves the number to the orchestrator, a zero `Tokens` leaves the text uncapped |
 
 ### Code forge
 
