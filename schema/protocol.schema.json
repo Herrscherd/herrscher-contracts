@@ -2136,6 +2136,43 @@
       },
       "type": "array"
     },
+    "SessionMCP": {
+      "properties": {
+        "servers": {
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "off": {
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "wanted": {
+          "$ref": "#/$defs/SessionMCPWanted"
+        }
+      },
+      "additionalProperties": false,
+      "type": "object",
+      "required": [
+        "servers",
+        "off"
+      ]
+    },
+    "SessionMCPWanted": {
+      "properties": {
+        "server": {
+          "type": "string"
+        }
+      },
+      "additionalProperties": false,
+      "type": "object",
+      "required": [
+        "server"
+      ]
+    },
     "SessionPreviousAgent": {
       "properties": {
         "name": {
@@ -2321,6 +2358,9 @@
             "$ref": "#/$defs/SessionFollow"
           },
           "type": "array"
+        },
+        "mcp": {
+          "$ref": "#/$defs/SessionMCP"
         }
       },
       "additionalProperties": false,
