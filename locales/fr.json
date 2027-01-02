@@ -671,6 +671,11 @@
     "other": "{{.Key}} révoqué (une promotion déjà faite reste ; défaites-la avec `memory unlink` puis `memory restore`)"
   },
   {
+    "id": "skill.rejected",
+    "description": "Reply of a skill refusal, the learned skill Key is archived and no session gets it",
+    "other": "{{.Key}} refusée : les sessions ne la reçoivent plus (la remettre avec `memory restore`)"
+  },
+  {
     "id": "session.access_refused",
     "description": "Un accès refusé, affiché avec le motif que donne l'hôte dans la langue de l'opérateur, qui nomme aussi le remède",
     "other": "{{.Reason}}"

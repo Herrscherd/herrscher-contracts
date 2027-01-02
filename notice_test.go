@@ -693,6 +693,11 @@ func TestRenderNoticeInEachLanguage(t *testing.T) {
 			"skills/x approuvé",
 		},
 		{
+			Notice{Code: CodeSkillRejected, Args: []Arg{Text("Key", "skills/x")}},
+			"skills/x rejected: sessions no longer get it (bring it back with `memory restore`)",
+			"skills/x refusée : les sessions ne la reçoivent plus (la remettre avec `memory restore`)",
+		},
+		{
 			Notice{Code: CodeSkillRevoked, Args: []Arg{Text("Key", "skills/x")}},
 			"revoked skills/x (a promotion already made stands; unmake it with `memory unlink` and `memory restore`)",
 			"skills/x révoqué (une promotion déjà faite reste ; défaites-la avec `memory unlink` puis `memory restore`)",
@@ -1363,6 +1368,7 @@ func TestCodeValuesAreFrozen(t *testing.T) {
 		{CodeHostKeyStoreFailed, 139},
 		{CodeHostRegisterFailed, 140},
 		{CodeHostKeyWeak, 141},
+		{CodeSkillRejected, 142},
 	}
 	frozen := make(map[Code]uint16, len(frozenList))
 	for _, item := range frozenList {

@@ -1676,6 +1676,7 @@ key and its arguments, never an empty message. The table lists every code.
 | 139 | `host.key_store_failed` | `CodeHostKeyStoreFailed` | `Path`, `Reason` | CodeHostKeyStoreFailed reports that the host key could not be written to the known_hosts file Path; Reason is the cause. |
 | 140 | `host.register_failed` | `CodeHostRegisterFailed` | `Host`, `Reason` | CodeHostRegisterFailed reports that the host Host could not be recorded in the host registry; Reason is the cause. |
 | 141 | `host.key_weak` | `CodeHostKeyWeak` | `Host` | CodeHostKeyWeak reports that the RSA host key of the host Host is shorter than the minimum, so the key is refused. |
+| 142 | `skill.rejected` | `CodeSkillRejected` | `Key` | CodeSkillRejected reports that the learned skill Key was refused, so it stays archived until it is restored, approved or written again. |
 
 Log lines, CLI syntax and flags, protocol markers and the prompts sent to agents
 are not translated. They stay in English.

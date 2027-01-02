@@ -291,6 +291,8 @@ const (
 	CodeHostRegisterFailed
 	// CodeHostKeyWeak reports that the RSA host key of the host Host is shorter than the minimum, so the key is refused.
 	CodeHostKeyWeak
+	// CodeSkillRejected reports that the learned skill Key was refused, so it stays archived until it is restored, approved or written again.
+	CodeSkillRejected
 	codeEnd
 )
 
