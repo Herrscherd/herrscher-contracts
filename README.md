@@ -716,14 +716,14 @@ never runs on its own), `Status` (the argv whose exit 0 means signed in), `Home`
 (phrases the CLI prints when its quota is spent), `gateway.Gateway` (the variables of a
 gateway route and the key pool they come from), `Upstream` (the service that key
 pool reaches: base URL, `backend.GatewayAuth` and telemetry name), `Usage` (how usage
-shows in the panels), `SkillsDir` (where the CLI loads skills from), `Keybindings` (the key
+shows in the panels), `SkillsDir` (where the CLI loads skills from), `MCPFiles` (the files the CLI reads its MCP servers from, the key that holds them, and whether it honors `AlwaysLoad`), `Keybindings` (the key
 bindings file an interface of the host can import, and the action and context
 names it accepts), `Approval` (tool aliases,
 from the CLI's tool name to the name the host's approval rules use), `Owned` (the `backend.OwnedPaths` the backend writes, relative
 to the working directory and to the profile directory, which the host leaves
 alone for its checks and git excludes), `backend.Workspace` (a `backend.WorkspacePreparer`
 that writes the files the CLI reads from the agent's working directory, from the
-generic `backend.Workspace` input the host gives it: directory, `backend.MCPServer`s (whose `EnvForward` names the variables a command server takes from the CLI's own environment, whose `OAuth` marks a server the session's own configuration also carries, so the CLI must not load it twice, and whose `ToolTimeout` is how long the CLI may wait for one tool call, zero leaving its default), `backend.Hook`s
+generic `backend.Workspace` input the host gives it: directory, `backend.MCPServer`s (whose `EnvForward` names the variables a command server takes from the CLI's own environment, whose `OAuth` marks a server the session's own configuration also carries, so the CLI must not load it twice, whose `ToolTimeout` is how long the CLI may wait for one tool call, zero leaving its default, and whose `AlwaysLoad` asks the CLI to load the tools of the server into the context from the start, false leaving its default), `backend.Hook`s
 whose `FailClosed` makes a failing command deny the call, the agent's
 `backend.Instructions` (persona and optional user notes) and the host's `Settings`
 model), `SessionMCPEnv` (the variable through which the backend takes the path

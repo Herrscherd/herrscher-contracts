@@ -55,7 +55,7 @@ type Hook struct {
 	Timeout    time.Duration
 }
 
-// MCPServer is one MCP server a session may use, reached by a command or by a URL. ToolTimeout is how long the CLI may wait for one call to a tool of the server, zero leaving the CLI's own default.
+// MCPServer is one MCP server a session may use, reached by a command or by a URL. ToolTimeout is how long the CLI may wait for one call to a tool of the server, zero leaving the CLI's own default. AlwaysLoad asks for the tools of the server in the context from the start, false leaving the CLI's own default.
 type MCPServer struct {
 	Name        string
 	URL         string
@@ -67,6 +67,7 @@ type MCPServer struct {
 	Disabled    bool
 	OAuth       bool
 	ToolTimeout time.Duration
+	AlwaysLoad  bool
 }
 
 // TokenEvent is one usage record read from a transcript: the tokens one model call consumed, and the session and model it belongs to. CacheWriteLong counts the tokens written to a prompt cache kept for the longest retention the format declares. DedupeKey names the model call, opaque to the host: when it is not empty, the host counts the first event with that key across all transcripts of a scan and skips the others.

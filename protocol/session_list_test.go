@@ -44,6 +44,12 @@ func TestSessionListRefusesAWireOutsideTheDaemonShape(t *testing.T) {
 		"checks outside the set": func(s map[string]any) {
 			s["pullRequest"] = map[string]any{"number": 1, "state": "open", "draft": false, "checks": "queued"}
 		},
+		"cut servers omitted": func(s map[string]any) {
+			s["mcp"] = map[string]any{"servers": []any{}}
+		},
+		"wanted server unnamed": func(s map[string]any) {
+			s["mcp"] = map[string]any{"servers": []any{}, "off": []any{}, "wanted": make(map[string]any)}
+		},
 		"pull request draft omitted": func(s map[string]any) {
 			s["pullRequest"] = map[string]any{"number": 1, "state": "open"}
 		},
@@ -214,5 +220,38 @@ func TestSessionRowCarriesTheFollowingConversationsOnlyWhenThereAreSome(t *testi
 	want := `[{"gateway":"discord","level":"all","place":"salon-1","threadCreatedAt":"2026-12-20T10:00:00Z"},{"gateway":"mail","level":"agreements","place":"alice@example.test"},{"gateway":"chat","level":"all"}]`
 	if string(encoded) != want {
 		t.Fatalf("follows = %s, want %s", encoded, want)
+	}
+}
+
+func TestSessionRowCarriesTheMCPServersOfTheSession(t *testing.T) {
+	if _, present := wireOf(t, protocol.SessionRow{ID: "alice-id"})["mcp"]; present {
+		t.Fatal("mcp written for a session whose servers are not known")
+	}
+	cases := map[string]struct {
+		servers protocol.SessionMCP
+		want    string
+	}{
+		"no server": {want: `{"off":[],"servers":[]}`},
+		"one cut, one awaited": {
+			servers: protocol.SessionMCP{Servers: []string{"notes", "tickets"}, Off: []string{"notes"}, Wanted: &protocol.SessionMCPWanted{Server: "tickets"}},
+			want:    `{"off":["notes"],"servers":["notes","tickets"],"wanted":{"server":"tickets"}}`,
+		},
+	}
+	validator := validatorFor(t, compiledSchema(t), "SessionList")
+	for name, sample := range cases {
+		t.Run(name, func(t *testing.T) {
+			alice := sessionRowExample()
+			alice.MCP = &sample.servers
+			encoded, err := json.Marshal(wireOf(t, alice)["mcp"])
+			if err != nil {
+				t.Fatalf("marshal: %v", err)
+			}
+			if string(encoded) != sample.want {
+				t.Fatalf("mcp = %s, want %s", encoded, sample.want)
+			}
+			if err := validator.Validate(wireValue(t, protocol.SessionList{alice})); err != nil {
+				t.Fatalf("the schema refuses %s: %v", encoded, err)
+			}
+		})
 	}
 }

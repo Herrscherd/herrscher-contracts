@@ -47,6 +47,8 @@ func TestDeclaredSessionFactsPass(t *testing.T) {
 	declaration.Token = TokenDeclaration{Env: "TOOL_KEY", Issuer: "Console"}
 	declaration.Usage.Unpriced = []string{"preview"}
 	declaration.Keybindings = KeybindingsDeclaration{Path: ".tool/keys.json", Actions: []string{"chat:submit"}, Contexts: []string{"Chat"}, SchemaURL: "https://example.test/keys.json", DocsURL: "https://example.test/docs"}
+	declaration.Owned.Worktree = []string{".tool/mcp.json"}
+	declaration.MCPFiles = MCPFilesDeclaration{User: ".tool.json", Worktree: ".tool/mcp.json", Section: "servers", AlwaysLoads: true}
 	if err := declaration.Validate(); err != nil {
 		t.Fatalf("Validate = %v, want nil", err)
 	}
@@ -142,6 +144,14 @@ func TestBackendDeclarationRefusesEachBadFact(t *testing.T) {
 		{"token issuer without a token", func(d *Declaration) { d.Token = TokenDeclaration{Issuer: "console.example"} }, ErrDeclarationEnvName},
 		{"usage name with a control character", func(d *Declaration) { d.Usage = UsageDeclaration{Name: "a\tb"} }, ErrDeclarationControlChar},
 		{"skills directory escaping the project", func(d *Declaration) { d.SkillsDir = "../skills" }, ErrDeclarationSkillsDir},
+		{"MCP files without a section", func(d *Declaration) { d.MCPFiles = MCPFilesDeclaration{User: ".tool.json"} }, ErrDeclarationMCPFiles},
+		{"an MCP section without a file", func(d *Declaration) { d.MCPFiles = MCPFilesDeclaration{Section: "servers"} }, ErrDeclarationMCPFiles},
+		{"an MCP user file outside the home", func(d *Declaration) {
+			d.MCPFiles = MCPFilesDeclaration{User: "../tool.json", Section: "servers"}
+		}, ErrDeclarationMCPFiles},
+		{"an MCP worktree file the backend does not own", func(d *Declaration) {
+			d.MCPFiles = MCPFilesDeclaration{Worktree: "foreign.json", Section: "servers"}
+		}, ErrDeclarationMCPFiles},
 		{"key bindings outside the home", func(d *Declaration) { d.Keybindings.Path = "../keys.json" }, ErrDeclarationKeybindings},
 		{"key binding actions without a file", func(d *Declaration) { d.Keybindings.Actions = []string{"chat:submit"} }, ErrDeclarationKeybindings},
 		{"key binding documentation in clear text", func(d *Declaration) {

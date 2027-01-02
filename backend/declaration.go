@@ -44,6 +44,7 @@ var (
 	ErrDeclarationSkillsDir      = errors.New("skills directory must be a relative path without parent references")
 	ErrDeclarationConversations  = errors.New("a conversation format needs the transcripts and the config directory of the backend")
 	ErrDeclarationUnpriced       = errors.New("empty unpriced model name")
+	ErrDeclarationMCPFiles       = errors.New("MCP files need the key that holds the servers, a path relative to the home directory and an owned worktree file")
 	ErrDeclarationKeybindings    = errors.New("key bindings need a file path relative to the home directory, named actions and contexts, and absolute https URLs")
 )
 
@@ -72,6 +73,34 @@ type Declaration struct {
 	ShellSettings ShellSettings
 	SkillsDir     string
 	Keybindings   KeybindingsDeclaration
+	MCPFiles      MCPFilesDeclaration
+}
+
+// MCPFilesDeclaration is where the CLI reads its MCP servers: the User file relative to the user's home, which a person fills by hand, the Worktree file, one of the owned files, which the workspace preparer writes, and the Section, the key that holds the servers in both. AlwaysLoads means the preparer honors MCPServer.AlwaysLoad. An empty Section means the backend declares no such file.
+type MCPFilesDeclaration struct {
+	User        string
+	Worktree    string
+	Section     string
+	AlwaysLoads bool
+}
+
+func (m MCPFilesDeclaration) validate(owned []string) error {
+	if m == (MCPFilesDeclaration{}) {
+		return nil
+	}
+	if m.Section == "" || controlchar.In(m.Section) {
+		return ErrDeclarationMCPFiles
+	}
+	if m.User == "" && m.Worktree == "" {
+		return ErrDeclarationMCPFiles
+	}
+	if m.User != "" && !validRelativePath(m.User) {
+		return ErrDeclarationMCPFiles
+	}
+	if m.Worktree != "" && !slices.Contains(owned, m.Worktree) {
+		return ErrDeclarationMCPFiles
+	}
+	return nil
 }
 
 // KeybindingsDeclaration is the key bindings file the CLI reads, which an interface of the host can import: its path relative to the user's home, the actions and contexts it may name, and the URLs of its JSON schema and documentation. An empty Path means the CLI has no such file.
@@ -384,6 +413,9 @@ func (d Declaration) validateSession() error {
 	}
 	if err := d.Keybindings.validate(); err != nil {
 		return fmt.Errorf("keybindings: %w", err)
+	}
+	if err := d.MCPFiles.validate(d.Owned.Worktree); err != nil {
+		return fmt.Errorf("mcp files: %w", err)
 	}
 	return nil
 }

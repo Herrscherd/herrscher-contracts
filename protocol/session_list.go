@@ -52,6 +52,7 @@ type SessionRow struct {
 	OpenPullRequests    int                    `json:"openPullRequests,omitempty"`
 	Activity            string                 `json:"activity,omitempty"`
 	Follows             []SessionFollow        `json:"follows,omitempty"`
+	MCP                 *SessionMCP            `json:"mcp,omitempty"`
 }
 
 // MarshalJSON writes the gateways as an array, empty when nil, so the wire never carries null where the schema names an array.
@@ -100,6 +101,31 @@ type SessionFollow struct {
 	Place           string `json:"place,omitempty"`
 	ThreadCreatedAt string `json:"threadCreatedAt,omitempty"`
 	Level           string `json:"level"`
+}
+
+// SessionMCP is the MCP servers of a session: those it holds before its own cuts, those it cut, and the one its turn waits for.
+type SessionMCP struct {
+	Servers []string          `json:"servers"`
+	Off     []string          `json:"off"`
+	Wanted  *SessionMCPWanted `json:"wanted,omitempty"`
+}
+
+// MarshalJSON writes both lists as arrays, empty when nil, so the wire never carries null where the schema names an array.
+func (m SessionMCP) MarshalJSON() ([]byte, error) {
+	type wire SessionMCP
+	servers := wire(m)
+	if servers.Servers == nil {
+		servers.Servers = []string{}
+	}
+	if servers.Off == nil {
+		servers.Off = []string{}
+	}
+	return json.Marshal(servers)
+}
+
+// SessionMCPWanted is the MCP server a held turn waits for somebody to connect.
+type SessionMCPWanted struct {
+	Server string `json:"server"`
 }
 
 // SessionPreviousAgent is a sub-agent a session kept once that sub-agent was closed.
