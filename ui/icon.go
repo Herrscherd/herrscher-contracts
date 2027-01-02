@@ -60,7 +60,7 @@ func readUIIcons(folder fs.FS) (map[string]string, error) {
 		if err != nil {
 			return nil, err
 		}
-		if err := checkIcon(data); err != nil {
+		if err := CheckIcon(data); err != nil {
 			return nil, fmt.Errorf("icon %q: %w", name, err)
 		}
 		icons[name] = string(data)
@@ -92,7 +92,8 @@ func readAtMostIcons(dir fs.File) ([]fs.DirEntry, error) {
 	return entries, err
 }
 
-func checkIcon(data []byte) error {
+// CheckIcon refuses data unless it is a plain SVG icon: one svg root, the shapes of an icon only, nothing that runs code or loads anything. The error is ErrIconFile.
+func CheckIcon(data []byte) error {
 	decoder := xml.NewDecoder(bytes.NewReader(data))
 	decoder.Strict = true
 	var walk iconWalk
