@@ -320,6 +320,8 @@ func codeRow(code Code) (row, bool) {
 		return row{key: "skill.approved", required: []paramSpec{argText("Key")}}, true
 	case CodeSkillRevoked:
 		return row{key: "skill.revoked", required: []paramSpec{argText("Key")}}, true
+	case CodeSkillRejected:
+		return row{key: "skill.rejected", required: []paramSpec{argText("Key")}}, true
 	case CodeProjectNoRepo:
 		return row{key: "project.no_repo", required: []paramSpec{argText(nameParam)}}, true
 	case CodeSessionProjectSet:

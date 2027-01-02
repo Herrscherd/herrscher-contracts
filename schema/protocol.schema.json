@@ -1970,6 +1970,13 @@
               "params": [
                 "Host"
               ]
+            },
+            {
+              "code": 142,
+              "key": "skill.rejected",
+              "params": [
+                "Key"
+              ]
             }
           ]
         },
